@@ -302,3 +302,15 @@ test("the row's own child fare is listed beside another child band, so the bot s
   assert.equal(withWrittenHotelSeparators({ hotel: "Норвел: Altara Resort 4*, Velmor Hotel 4*", extra: { destinations: ["Норвел"] } }, "Буудал: Altara Resort 4*, Velmor Hotel 4* (сонголтоор)").hotel,
     "Altara Resort 4* эсвэл Velmor Hotel 4*");
 });
+
+test("«20+1» seats are 20 travellers and a guide; a price heading left without its figures is no note", async () => {
+  const { scrubPartnerPrices, seatsWithoutGuide } = await import("../src/lib/tripProposalFinalize");
+  assert.deepEqual(seatsWithoutGuide({ seats_total: 21, seats_left: 20 }, "Суудлын тоо: 20+1"), { seats_total: 20, seats_left: 20 });
+  const plain = { seats_total: 21 };
+  assert.equal(seatsWithoutGuide(plain, "Суудлын тоо: 21"), plain);
+  const p = proposal();
+  const fields = p.actions[0].fields as Record<string, unknown>;
+  fields.notes = "Норвелээс эхлээд Норвелд дуусах үнэ.\nПаспорт авч явна.\nВизийн үнэ: 150,000₮";
+  scrubPartnerPrices(p);
+  assert.equal(fields.notes, "Паспорт авч явна.\nВизийн үнэ: 150,000₮");
+});

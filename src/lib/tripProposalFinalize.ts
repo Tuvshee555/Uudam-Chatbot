@@ -162,6 +162,19 @@ export function withoutEchoedClaims(fields: Row, evidence: string): Row {
   return JSON.stringify(next) === JSON.stringify(fields) ? fields : next;
 }
 /**
+ * "Суудлын тоо: 20+1" is 20 travellers and their guide (owner, 2026-12-02): read as 21 seats, one more than can be sold.
+ */
+export function seatsWithoutGuide(fields: Row, sourceText: string | undefined): Row {
+  const match = /суудл\S*(?:\s+тоо)?\s*[:：-]?\s*(\d{1,3})\s*\+\s*1(?!\d)/iu.exec(text(sourceText));
+  const seats = match ? Number(match[1]) : 0;
+  if (!seats) return fields;
+  const next = { ...fields };
+  for (const key of ["seats_total", "seats_left"]) if (next[key] === seats + 1) next[key] = seats;
+  return next.seats_total === fields.seats_total && next.seats_left === fields.seats_left ? fields : next;
+}
+/** A price heading whose yuan figures were taken out ("… дуусах үнэ.") says nothing by itself. */
+const BARE_PRICE_HEADING = /^[^\d]*(?<!\p{L})үнэ\s*[:.]?$/iu;
+/**
  * A row whose passenger list names another child band but not the row's own child fare: the bot prints the list, so
  * the main child fare was never said (a real file, 2026-12-02: 4-11 at the child price, 2-4 as the only listed row).
  * The fare joins the list with the age the reader found for a child; without an age nothing is added.
@@ -323,7 +336,9 @@ export function scrubPartnerPrices(proposal: AIChangeProposal): void {
       if (typeof value === "number" && (foreign ? value !== 0 : misreadYuan(key, value))) fields[key] = null;
     }
     if (foreign) fields.currency = "MNT";
-    for (const key of ["notes", "source_description"]) if (typeof fields[key] === "string") fields[key] = withoutPartnerPrices(fields[key]);
+    for (const key of ["notes", "source_description"]) if (typeof fields[key] === "string") {
+      fields[key] = withoutPartnerPrices(fields[key]).split(/\n/).filter((line) => !BARE_PRICE_HEADING.test(line.trim())).join("\n").trim();
+    }
     const extra = record(fields.extra);
     if (Object.keys(extra).length) {
       const next: Row = { ...extra };
@@ -620,6 +635,8 @@ export async function finalizeNewTripActions(proposal: AIChangeProposal, options
     if (withoutCityHotels !== fields) Object.assign(fields, { hotel: withoutCityHotels.hotel, extra: withoutCityHotels.extra });
     const withoutEcho = withoutEchoedBedRows(fields, [text(options.sourceText), text(options.note)].filter(Boolean).join("\n"));
     if (withoutEcho !== fields) fields.extra = withoutEcho.extra;
+    const seated = seatsWithoutGuide(fields, options.sourceText);
+    if (seated !== fields) Object.assign(fields, seated);
     const withChild = withMainChildRow(fields);
     if (withChild !== fields) fields.extra = withChild.extra;
     // Every priced row's day is on the calendar, and each day's seat state (full / few seats)
