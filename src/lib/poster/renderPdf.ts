@@ -14,6 +14,7 @@ import { ensureConnectedTripSchema } from "../connectedTripStore";
 import type { PosterPdfRow } from "./pdf";
 import { isAllowedPosterPdfImageUrl } from "./pdfImagePolicy";
 import { posterPdfHeight } from "./pdfLayout";
+import { mediaUrlsIn } from "../mediaHost";
 import { brandText, getBrand } from "../brand";
 import { applyBrandFaresToPoster, posterFareMap, tripFareMap, type FareMap } from "../brandFares";
 
@@ -83,7 +84,8 @@ export async function renderPosterPdf(poster: PosterPdfRow) {
     readFile(path.join(root,"public/fonts/NotoSans-Regular.ttf")),
     readFile(path.join(root,"public/fonts/NotoSans-Bold.ttf")),
   ]);
-  const markup = renderToStaticMarkup(createElement(Poster, {
+  // Only here, never in the cache key above: a changed key would redraw every stored PDF.
+  const markup = mediaUrlsIn(renderToStaticMarkup(createElement(Poster, {
     trip, upd: noop, addItem: noop, removeItem: noop, insertDay: noop, reorderDay: noop,
     addPriceRow: noop, addPriceCol: noop, removePriceCol: noop, onDayPhotoFile: noop,
     dayPhotoInputRefs: { current: {} }, page1Ref: { current: null },
@@ -91,7 +93,7 @@ export async function renderPosterPdf(poster: PosterPdfRow) {
     wordmark: { name: brand.wordmark, sub: brand.wordmarkSub },
     posterStyle: { headlineScale: 1, infoScale: 1, dayTitleScale: 1, dayTextScale: 1,
       photoScale: 0.75, ...trip.style },
-  }));
+  })));
   const localExecutable = process.env.CHROME_EXECUTABLE_PATH || [
     "C:/Program Files/Google/Chrome/Application/chrome.exe",
     "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",

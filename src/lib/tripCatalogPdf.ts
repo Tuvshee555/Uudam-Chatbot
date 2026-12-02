@@ -22,6 +22,7 @@
  */
 
 import type { jsPDF } from "jspdf";
+import { mediaUrl } from "./mediaHost";
 import type { TravelTrip } from "./adminTypes";
 
 /* ---------------------------------------------------------------- layout */
@@ -158,6 +159,10 @@ function field(trip: TravelTrip, key: string): unknown {
 }
 
 function photoUrlFor(url: string): string {
+  return mediaUrl(resizedPhotoUrl(url));
+}
+
+function resizedPhotoUrl(url: string): string {
   if (!url.startsWith("https://res.cloudinary.com/")) return url;
   if (!url.includes("/image/upload/")) return url;
   if (url.includes(`/image/upload/${PHOTO_TRANSFORM}/`)) return url;

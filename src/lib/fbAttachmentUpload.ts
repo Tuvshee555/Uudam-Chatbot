@@ -5,6 +5,7 @@ import { BOT_MESSAGE_METADATA } from "./messenger";
 import { assertBotMaySend } from "./takeoverGuard";
 import { logError, logInfo } from "./observability";
 import { isPosterPdfEndpointUrl } from "./poster/pdfUrl";
+import { mediaUrl } from "./mediaHost";
 
 const GDRIVE_VIEW_RE = /drive\.google\.com\/file\/d\/([^/?#]+)/;
 const FB_API_VERSION = "v19.0";
@@ -282,12 +283,12 @@ async function buildPdfFromImageUrl(
   imageUrl: string,
   fallbackFilename: string,
 ): Promise<{ buffer: Buffer; filename: string } | null> {
-  let downloaded = await downloadImageBuffer(imageUrl);
+  let downloaded = await downloadImageBuffer(mediaUrl(imageUrl));
   if (
     (!downloaded || (!downloaded.contentType.includes("png") && !downloaded.contentType.includes("jpeg") && !downloaded.contentType.includes("jpg"))) &&
     imageUrl.startsWith("https://res.cloudinary.com/")
   ) {
-    downloaded = await downloadImageBuffer(toCloudinaryJpegUrl(imageUrl));
+    downloaded = await downloadImageBuffer(mediaUrl(toCloudinaryJpegUrl(imageUrl)));
   }
   if (!downloaded) return null;
 

@@ -1,0 +1,41 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { thumb } from "../src/components/admin/tripReview/photoThumb";
+import { mediaUrl, mediaUrlsIn } from "../src/lib/mediaHost";
+import { applyTestEnv } from "./helpers/env";
+
+const HOST = "https://media.example.dev";
+const OLD = "https://res.cloudinary.com/dbzydfkhc/image/upload/v1/uudam-travel-trips/a.jpg";
+
+test("saved photos load from our host under the same path", () => {
+  assert.equal(mediaUrl(OLD, HOST), `${HOST}/dbzydfkhc/image/upload/v1/uudam-travel-trips/a.jpg`);
+  assert.equal(mediaUrl(OLD, ""), OLD, "off: Cloudinary as before");
+});
+
+test("other accounts, other hosts, and raw or private files are left alone", () => {
+  for (const url of [
+    "https://res.cloudinary.com/demo/image/upload/a.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/raw/upload/v1/passport.pdf",
+    "https://res.cloudinary.com/dbzydfkhc/image/authenticated/s--x--/a.jpg",
+    "https://example.org/a.jpg",
+  ]) assert.equal(mediaUrl(url, HOST), url);
+});
+
+test("links inside poster HTML move too", () => {
+  assert.equal(mediaUrlsIn(`<i style="background:url(${OLD})"></i>`, HOST), `<i style="background:url(${HOST}/dbzydfkhc/image/upload/v1/uudam-travel-trips/a.jpg)"></i>`);
+});
+
+test("Messenger is given our host's address, still as the sharp poster JPEG", async () => {
+  applyTestEnv();
+  (await import("../src/lib/env")).resetEnvCacheForTests();
+  const { toMessengerImageUrl } = await import("../src/lib/messenger");
+  const sent = toMessengerImageUrl(OLD);
+  assert.doesNotMatch(sent, /res\.cloudinary\.com/);
+  assert.match(sent, /\/dbzydfkhc\/image\/upload\/f_jpg,q_100,c_limit,w_2160,h_8192\/v1\//);
+  assert.equal(toMessengerImageUrl(sent), sent, "never transformed twice");
+});
+
+test("admin thumbnails come from our host", () => {
+  assert.doesNotMatch(thumb(OLD, 160, 120), /res\.cloudinary\.com/);
+});

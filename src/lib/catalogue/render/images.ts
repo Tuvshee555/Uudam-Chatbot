@@ -10,6 +10,7 @@ import type { IncomingHttpHeaders } from "node:http";
 import type { Readable } from "node:stream";
 import { isAllowedPosterPdfImageUrl, isPublicIpAddress, normalizedUrlHost } from "../../poster/pdfImagePolicy";
 import type { CatalogueImageFetcher } from "./renderTypes";
+import { mediaUrl } from "../../mediaHost";
 
 const MAX_DOWNLOAD_BYTES = 20 * 1024 * 1024;
 const FETCH_TIMEOUT_MS = 12_000;
@@ -210,7 +211,7 @@ async function fetchChain(startUrl: string, deps: ImageGuardDeps, attempt: numbe
 export function createGuardedImageFetcher(overrides: Partial<ImageGuardDeps> = {}): CatalogueImageFetcher {
   const deps: ImageGuardDeps = { lookup: systemLookup, request: requestPinned, ...overrides };
   return async rawUrl => {
-    const url = cloudinaryFriendly(rawUrl);
+    const url = mediaUrl(cloudinaryFriendly(rawUrl));
     if (!isAllowedPosterPdfImageUrl(url)) return null;
     for (let attempt = 0; attempt < 2; attempt++) {
       const ctrl = new AbortController();

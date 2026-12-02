@@ -8,6 +8,7 @@
  */
 import { askOpenAIChatParts } from "../openaiFallback";
 import { isHostedPhotoUrl } from "../tripPhotoEdit";
+import { mediaUrl } from "../mediaHost";
 
 const MAX_PHOTOS = 24;
 const MAX_BYTES = 4_000_000;
@@ -22,7 +23,7 @@ const LOOK_PROMPT = [
 
 async function bytesOf(url: string): Promise<{ mimeType: string; data: string }> {
   if (!isHostedPhotoUrl(url)) throw new Error("Зөвхөн манай сервер дээрх зургийг харна.");
-  const response = await fetch(url, { signal: AbortSignal.timeout(20_000) });
+  const response = await fetch(mediaUrl(url), { signal: AbortSignal.timeout(20_000) });
   if (!response.ok) throw new Error("Зургийг татаж чадсангүй.");
   const buffer = Buffer.from(await response.arrayBuffer());
   if (buffer.length > MAX_BYTES) throw new Error("Зураг хэтэрхий том байна.");
