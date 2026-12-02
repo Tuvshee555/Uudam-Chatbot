@@ -101,11 +101,16 @@ function selectionQuestion(result: TripOfferResult, text: string, quote?: (optio
       : field === "package" ? "Аль багцыг сонгох вэ?"
         : field === "passengers" ? "Хүүхэд тус бүрийн насыг хэлнэ үү."
           : "Хямдралын нөхцөл танд тохирох эсэхийг тодруулна уу.";
-  return [question, ...(field === "date" ? listedDates(result.options, text) : compactReplyOptions(result.options, text)).map((option) => {
+  let quoted = false;
+  const options = (field === "date" ? listedDates(result.options, text) : compactReplyOptions(result.options, text)).map((option) => {
     const price = result.options.includes(option) ? quote?.(option) : null;
+    if (price) quoted = true;
     const mark = field === "date" && result.options.includes(option) ? dateMark?.(option) : "";
     return `• ${field === "date" ? mnDate(option) : option}${mark ? ` — ${mark}` : ""}${price ? `\n${price}` : ""}`;
-  })].join("\n");
+  });
+  // Each option with its fares is its own paragraph: sanitizeAssistantReply drops a fare line repeated
+  // inside one, so of two hotels at the same price the second lost its fare.
+  return [question, ...options].join(quoted ? "\n\n" : "\n");
 }
 
 /** A missing choice should help the customer compare, rather than repeat a
@@ -113,16 +118,31 @@ function selectionQuestion(result: TripOfferResult, text: string, quote?: (optio
 function selectionFareQuote(trip: TravelTrip, selection: TripSelection, result: TripOfferResult, now: Date, text: string) {
   if (result.status !== "needs_selection" || !selection.date || !["hotel", "package"].includes(result.fields[0])) return undefined;
   const preferences = replyPreferences(text);
-  const fareKinds = preferences.full || preferences.fareKinds.length ? preferences.fareKinds : ["adult", "child"] as const;
-  return (option: string): string | null => {
-    const card = resolveTripOfferFareCard(trip, { date: selection.date,
-      hotel: result.fields[0] === "hotel" ? option : selection.hotel,
-      packageId: result.fields[0] === "package" ? option : selection.package,
-    }, now);
+  const resolveChoice = (option: string, packageId?: string) => resolveTripOfferFareCard(trip, { date: selection.date,
+    hotel: result.fields[0] === "hotel" ? option : selection.hotel,
+    packageId: packageId ?? (result.fields[0] === "package" ? option : selection.package),
+  }, now);
+  const packagesOf = (card: TripOfferResult): string[] | null =>
+    result.fields[0] === "hotel" && card.status === "needs_selection" && card.fields[0] === "package" ? card.options : null;
+  // Hotels sold in several packages make a long menu: each one's adult fare, unless a child's was asked.
+  const compare = result.options.some((option) => packagesOf(resolveChoice(option)));
+  const fareKinds = preferences.full || preferences.fareKinds.length ? preferences.fareKinds : compare ? ["adult"] as const : ["adult", "child"] as const;
+  const fareLines = (card: TripOfferResult): string | null => {
     if (card.status !== "ready" || missingRequestedFares(card, preferences.requiredFareKinds).length) return null;
     return renderOfferReplyWithConditions(trip, card, { fareKinds: [...fareKinds], showTotal: false })?.split("\n")
       .filter(line => line !== mnDate(card.offer.date)
         && line !== (result.fields[0] === "hotel" ? card.offer.hotel : card.offer.packageId)).join("\n") || null;
+  };
+  return (option: string): string | null => {
+    const card = resolveChoice(option);
+    // A hotel sold in packages (with / without the programme): each package's fare, named on its own
+    // line. Without it only the hotels sold in one package had a price, and a price question got one
+    // villa's fare beside two bare hotel names (live 2026-12-02).
+    const packages = packagesOf(card);
+    if (!packages) return fareLines(card);
+    const fares = packages.map((packageId) => fareLines(resolveChoice(option, packageId))?.split("\n")
+      .filter((line) => line !== packageId).map((line) => `${packageId} — ${line}`).join("\n"));
+    return fares.every(Boolean) ? fares.join("\n") : null;
   };
 }
 

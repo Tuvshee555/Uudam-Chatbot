@@ -313,3 +313,26 @@ test("a price question for a date sold at two hotels shows both hotels' fares", 
   assert.match(plan!.reply, /Буудал: Hotel Peln[\s\S]*3,000,000₮/);
   assert.doesNotMatch(plan!.reply, /Аль буудлын/);
 });
+
+// Live 2026-12-02: five hotels on one date, the first ones sold with and without the programme. A price
+// question got one villa's fare beside two bare hotel names.
+test("a price question over hotels sold in packages gives every listed hotel's fare per package", () => {
+  const row = (hotel: string, package_id: string, adult_price: number, child = adult_price - 200_000) => ({ dates: ["2026-10-08"], hotel, package_id, adult_price,
+    passenger_prices: [{ label: "Хүүхэд", age_range: "2-11 нас", price: child }] });
+  const t = trip({ hotel: "", adult_price: null, child_price: null, infant_price: null, extra: { price_groups: [
+    row("Hotel Lumi", "Хөтөлбөргүй", 2_000_000), row("Hotel Lumi", "Хөтөлбөртэй", 2_300_000),
+    // The same fare as Hotel Lumi's dearer package: it belongs to this hotel too and must not be dropped.
+    row("Hotel Peln", "Хөтөлбөргүй", 2_300_000), row("Hotel Peln", "Хөтөлбөртэй", 2_600_000),
+    row("Villa Orv", "Хөтөлбөргүй", 3_400_000), row("Villa Tas", "Хөтөлбөргүй", 3_300_000), row("Villa Nel", "Хөтөлбөргүй", 3_200_000),
+  ] } });
+  const plan = buildTripAnswerPlan({ text: "10 сарын 8 аяллын үнэ хэд вэ", trips: [t], route: route(), now });
+  assert.equal(plan?.status, "clarify");
+  const block = (hotel: string) => plan!.reply.split("\n\n").find((part) => part.startsWith(`• ${hotel}`)) || "";
+  assert.equal(block("Hotel Lumi"), "• Hotel Lumi\nХөтөлбөргүй — Том хүн: 2,000,000₮\nХөтөлбөртэй — Том хүн: 2,300,000₮");
+  assert.equal(block("Hotel Peln"), "• Hotel Peln\nХөтөлбөргүй — Том хүн: 2,300,000₮\nХөтөлбөртэй — Том хүн: 2,600,000₮");
+  assert.match(block("Villa Orv"), /3,400,000₮/);
+  assert.notEqual(verifyTripReply({ reply: plan!.reply, trips: [t], now }), "REFER", "the fact checker accepts it");
+  const child = buildTripAnswerPlan({ text: "10 сарын 8 хүүхдийн үнэ хэд вэ", trips: [t], route: route(), now });
+  assert.match(child!.reply, /Хөтөлбөртэй — Хүүхэд \(2-11 нас\): 2,400,000₮/);
+  assert.doesNotMatch(child!.reply, /Том хүн/);
+});

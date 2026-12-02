@@ -259,6 +259,27 @@ test("customer journeys reach their goal with grounded facts", async (context) =
       const price = await say("returning", "үнэ");
       if (/₮/.test(price.text)) assert.match(price.text, /^НОРВЕЛ ХОТЫН АЯЛАЛ\n/, "a price from old context names its trip");
     });
+
+    // Live 2026-12-02: trip, date, then "price" on a date sold at five hotels, two of them with and without
+    // the programme. The bot asked the hotel again and priced one villa only. These fares are price rows,
+    // not the catalogue's adult_price, so the turns are checked here instead of by assertGrounded.
+    await context.test("a price asked on a date with several hotels and packages gives each listed hotel's fares", async () => {
+      const row = (hotel: string, package_id: string, adult_price: number) => ({ dates: ["2098-03-16"], hotel, package_id, adult_price });
+      harness.catalog([...catalog, trip("isle", "ЗЕЛМАР АРЛЫН АЯЛАЛ", ["2098-03-16"], [2_111_000, 1_911_000, null], { adult_price: null, child_price: null, extra: {
+        customer_visible: true, aliases: ["Зелмар"], price_groups: [
+          row("Lumen Lodge", "Хөтөлбөргүй", 2_111_000), row("Lumen Lodge", "Хөтөлбөртэй", 2_411_000),
+          row("Sable Lodge", "Хөтөлбөргүй", 2_411_000), row("Sable Lodge", "Хөтөлбөртэй", 2_711_000),
+          row("Orv Villa", "Хөтөлбөргүй", 3_411_000), row("Tas Villa", "Хөтөлбөргүй", 3_311_000), row("Nel Villa", "Хөтөлбөргүй", 3_211_000),
+        ],
+      } })]);
+      await harness.turn("isle", "Зелмар арлын аялал", one("isle"));
+      await harness.turn("isle", "3/16", one("isle", { date: "2098-03-16" }));
+      const price = (await harness.turn("isle", "Аялалын үнэ", one("isle"))).sends.map((send) => send.text).join("\n");
+      assert.match(price, /• Lumen Lodge\nХөтөлбөргүй — Том хүн: 2,111,000₮\nХөтөлбөртэй — Том хүн: 2,411,000₮/);
+      assert.match(price, /• Sable Lodge\nХөтөлбөргүй — Том хүн: 2,411,000₮\nХөтөлбөртэй — Том хүн: 2,711,000₮/);
+      assert.match(price, /• Orv Villa[\s\S]*3,411,000₮/);
+      harness.catalog(catalog);
+    });
   } finally {
     await harness.close();
   }
