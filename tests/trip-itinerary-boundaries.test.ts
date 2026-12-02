@@ -55,3 +55,14 @@ test("source-grounded poster itinerary keeps its documented foreign boundaries",
 
   assert.equal(result.errors.some((issue) => issue.code.startsWith("itinerary_missing_")), false);
 });
+
+test("a first day written as a route and a vehicle, with no verb, starts in Ulaanbaatar; one from the border does not", async () => {
+  assert.equal(itineraryStartsInUlaanbaatar({ title: "УБ – ЗАМЫН ҮҮД", description: "УБ-Замын үүд галт тэрэг .Хоол: өөрсдөө" }), true);
+  assert.equal(itineraryStartsInUlaanbaatar({ title: "Эрээн – Норвел", description: "Эрээн-Норвел автобус" }), false);
+  assert.equal(itineraryStartsInUlaanbaatar({ title: "Норвел", description: "Норвел-УБ галт тэрэг" }), false);
+  const { withStandardTransitDays } = await import("../src/lib/tripTransitDays");
+  const days = [{ title: "УБ – ЗАМЫН ҮҮД", description: "УБ-Замын үүд галт тэрэг" }, { title: "Норвел", description: "Чөлөөт өдөр" }, { title: "УБ", description: "УБ хотод ирээд аялал өндөрлөнө." }];
+  const built = withStandardTransitDays(days, "land_flight");
+  assert.equal(built.added, 0);
+  assert.equal(built.days.length, 3);
+});

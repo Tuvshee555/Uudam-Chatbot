@@ -7,6 +7,11 @@ const ULAANBAATAR = /улаанба+тар|улаан\s*баатар|(?:^|\s|[-�
 const OUTBOUND_TRAVEL = /нис|хөөр|х[өо]д|мордох|яв|зорин|гарна|сууж|суугаад|оч|departure|depart/i;
 const RETURN_TRAVEL = /буц|ир|хүрэлцэн|бууж|газар|өндөрл|дуус|эх орон|хөөр|return|arriv|land/i;
 
+// "УБ-Замын үүд галт тэрэг": a day written as a route out of Ulaanbaatar and its vehicle, with no verb. Read as no
+// start, the house train day was put in front of the file's own and a 10-day trip became 11 (a real file, 2026-12-02).
+const ROUTE_FROM_HOME = /^\s*(?:улаанба+тар|улаан\s*баатар|уб)(?:\s+хот)?\s*[-–—→]\s*\p{L}/iu;
+const VEHICLE = /галт\s*тэрэг|автобус|нислэг|онгоц/iu;
+
 function value(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
 }
@@ -19,6 +24,7 @@ export function itineraryStartsInUlaanbaatar(day: ItineraryDayLike | undefined):
   if (!day) return false;
   const title = value(day.title);
   const description = value(day.description);
+  if (ROUTE_FROM_HOME.test(description) && VEHICLE.test(description)) return true;
   return hasUlaanbaatar(`${title} ${description}`) && OUTBOUND_TRAVEL.test(description);
 }
 

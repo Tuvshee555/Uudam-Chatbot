@@ -234,3 +234,71 @@ test("child rows 'with / without a bed' no source mentions are the template's ec
   assert.equal(withoutEchoedBedRows(withBeds, "Хүүхэд оргүй 1,200,000₮"), withBeds);
   assert.equal(withoutEchoedBedRows(withBeds, ""), withBeds);
 });
+
+test("a single-room fee in yuan never becomes a tugrug price; a real tugrug one stays", async () => {
+  const { scrubPartnerPrices } = await import("../src/lib/tripProposalFinalize");
+  const single = (amount: number) => {
+    const p = proposal();
+    const fields = p.actions[0].fields as Record<string, unknown> & { extra: Record<string, unknown> };
+    fields.extra = { ...fields.extra, single_room_supplements: [{ label: "Ганцаараа", price: amount }], price_groups: [{ dates: ["2098-12-25"], adult_price: 3_100_000, single_price: amount }] };
+    scrubPartnerPrices(p);
+    return fields.extra as { single_room_supplements: unknown[]; price_groups: Array<{ adult_price: number; single_price: number | null }> };
+  };
+  assert.equal(single(1050).price_groups[0].single_price, null);
+  assert.equal(single(1050).price_groups[0].adult_price, 3_100_000);
+  assert.equal(single(1050).single_room_supplements.length, 0);
+  assert.equal(single(650_000).price_groups[0].single_price, 650_000);
+  assert.equal(single(650_000).single_room_supplements.length, 1);
+});
+
+test("hotels listed with a comma: a written choice is «A эсвэл B», two cities are «A + B», any other comma stays", async () => {
+  const { withSuggestedHotelProfiles, withWrittenHotelSeparators } = await import("../src/lib/tripHotelNames");
+  const read = (hotel: string, source: string) => {
+    const fields = withWrittenHotelSeparators({ hotel, extra: { destinations: ["Норвел", "Лумиа"], itinerary_days: [{ day: 1, hotel }] } }, source);
+    const extra = withSuggestedHotelProfiles(fields).extra as { hotel_profiles: Array<{ name: string }>; itinerary_days: Array<{ hotel: string }> };
+    assert.equal(extra.itinerary_days[0].hotel, fields.hotel);
+    return [fields.hotel, extra.hotel_profiles.length];
+  };
+  const pair = "Altara Resort (Palm tower) 4*, Velmor Plaza Hotel 4*";
+  assert.deepEqual(read(pair, "Байрлах буудал: Altara Resort (Palm tower) 4*, Velmor Plaza Hotel\n4* (сонголтоор)"), ["Altara Resort (Palm tower) 4* эсвэл Velmor Plaza Hotel 4*", 2]);
+  assert.deepEqual(read("Норвел Altara 5 star, Лумиа-Velmor Hotel", "Буудал: Норвел Altara 5 star , Лумиа-Velmor Hotel"), ["Норвел Altara 5 star + Лумиа-Velmor Hotel", 2]);
+  assert.deepEqual(read("Altara Bay, Old Town", "Буудал: Altara Bay, Old Town"), ["Altara Bay, Old Town", 1]);
+});
+
+test("a free fare or an 'included' condition the file never states is the template's echo and goes; a stated one stays", async () => {
+  const { finalizeNewTripActions } = await import("../src/lib/tripProposalFinalize");
+  const read = async (sourceText: string) => {
+    const p = proposal();
+    const fields = p.actions[0].fields as Record<string, unknown> & { extra: Record<string, unknown> };
+    fields.infant_price = 0;
+    fields.extra = { ...fields.extra, age_rules: { adult: "", child: "", infant: "Нярай үнэгүй" },
+      important_notes: ["Нярай үнэгүй.", "Оройн хоол орой бүр багтсан.", "Паспорт авч явна."],
+      price_groups: [{ dates: ["2098-12-11"], adult_price: null, child_price: 0, infant_price: 0, passenger_prices: [{ label: "Нярай", price: 0, note: "Үнэгүй" }] }] };
+    await finalizeNewTripActions(p, { sourceText });
+    const extra = fields.extra as { price_groups: unknown[]; important_notes: string[]; age_rules: { infant: string } };
+    return { infant: fields.infant_price, rows: extra.price_groups.length, notes: extra.important_notes, rule: extra.age_rules.infant };
+  };
+  assert.deepEqual(await read("Норвел хотын аялал. Хоол: Өглөөний цай, оройн хоол."), { infant: null, rows: 0, notes: ["Паспорт авч явна."], rule: "" });
+  const stated = await read("Норвел хотын аялал. Нярай үнэгүй. Оройн хоол орой бүр багтсан.");
+  assert.equal(stated.infant, 0);
+  assert.equal(stated.rows, 1);
+  assert.deepEqual(stated.notes, ["Нярай үнэгүй.", "Оройн хоол орой бүр багтсан.", "Паспорт авч явна."]);
+  assert.equal(stated.rule, "Нярай үнэгүй");
+});
+
+test("the row's own child fare is listed beside another child band, so the bot says both; a city before the hotels is no name", async () => {
+  const { withMainChildRow } = await import("../src/lib/tripProposalFinalize");
+  const { buildFareSection } = await import("../src/lib/tripFareBlock");
+  const fields = (age: string) => ({ route_name: "Норвел", extra: { age_rules: { child: age }, price_groups: [{ dates: ["2098-12-25"], adult_price: 3_100_000, child_price: 2_700_000,
+    passenger_prices: [{ label: "Хүүхэд оргүй", age_range: "2-4 нас", price: 2_300_000 }] }] } });
+  const trip = { id: "t", category: "", operator_name: "", duration_text: "", adult_price: 3_100_000, child_price: 2_700_000, infant_price: null, currency: "MNT", departure_dates: ["2098-12-25"],
+    seats_total: null, seats_left: null, has_food: null, status: "active" as const, notes: "", hotel: "", source_description: "", photo_urls: [], created_at: "", updated_at: "" };
+  const said = buildFareSection({ ...trip, ...withMainChildRow(fields("4-11 нас")) } as never, new Date("2098-12-01T00:00:00Z")).join("\n");
+  assert.match(said, /4-11 нас.*2,700,000₮/u);
+  assert.match(said, /2-4 нас.*2,300,000₮/u);
+  const noAge = fields("");
+  assert.equal(withMainChildRow(noAge), noAge);
+  const { withWrittenHotelSeparators } = await import("../src/lib/tripHotelNames");
+  assert.equal(withWrittenHotelSeparators({ hotel: "Норвел: Altara Resort 4*, Velmor Hotel 4*", extra: { destinations: ["Норвел"] } }, "Буудал: Altara Resort 4*, Velmor Hotel 4* (сонголтоор)").hotel,
+    "Altara Resort 4* эсвэл Velmor Hotel 4*");
+});

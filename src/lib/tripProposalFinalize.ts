@@ -14,7 +14,7 @@ import { askOpenAIChatParts } from "./openaiFallback";
 import { logWarn } from "./observability";
 import { uploadImageToCloudinary } from "./tripPhotoImport/upload";
 import { describeImageBuffer, isSameImage, type ImageMarks } from "./tripPhotoImport/dedupePhotos";
-import { withSuggestedHotelProfiles, withoutPlaceOnlyHotels } from "./tripHotelNames";
+import { withSuggestedHotelProfiles, withWrittenHotelSeparators, withoutPlaceOnlyHotels } from "./tripHotelNames";
 import { MIN_TRIP_PRICE_MNT, PARTNER_PRICE, PRICE_MISSING, PRICE_QUESTION_MARK, mentionsPartnerPrice, parseMntPrices, withoutPartnerPrices } from "./tripPriceRules";
 import {
   collectPhotoCandidates, downloadPhoto, photoQueriesForTrip, photosWantedFor, rankPhotos, withoutSamePictures, type FoundPhoto,
@@ -125,6 +125,63 @@ export function withoutEchoedBedRows(fields: Row, evidence: string): Row {
   const departure_date_groups = clean(extra.departure_date_groups);
   return changed ? { ...fields, extra: { ...extra, price_groups, departure_date_groups } } : fields;
 }
+
+const FREE_WORDS = /үнэгүй|үнэ\s*төлбөргүй|төлбөргүй|(?<![a-z])free(?![a-z])/iu;
+const INCLUSION_CLAIM = /үнэгүй|төлбөргүй|багтсан|багтана|багтаагүй/iu;
+/**
+ * The reading template's own examples echoed back as facts of the trip: a file with no price at all came out with
+ * «Нярай үнэгүй», a child fare of 0 and «Оройн хоол орой бүр багтсан» (a real file, 2026-12-02). A free fare stays only
+ * when the file or the admin's note says "free"; a condition that something is free or included stays only when all its
+ * words are there. With no text (a picture) nothing can be checked and nothing is touched.
+ */
+export function withoutEchoedClaims(fields: Row, evidence: string): Row {
+  if (!evidence.trim()) return fields;
+  const said = evidence.toLowerCase().replace(/\s+/g, " ");
+  const free = FREE_WORDS.test(said);
+  const grounded = (line: unknown) => !INCLUSION_CLAIM.test(text(line))
+    || text(line).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((word) => word.length >= 3).every((word) => said.includes(word.slice(0, 5)));
+  const extra = { ...record(fields.extra) };
+  const next: Row = { ...fields };
+  if (!free) {
+    for (const key of PRICE_FIELDS) if (next[key] === 0) next[key] = null;
+    for (const key of ["price_groups", "departure_date_groups"]) {
+      if (Array.isArray(extra[key])) extra[key] = (extra[key] as unknown[]).map((entry) => {
+        const row = { ...record(entry) };
+        for (const field of PRICE_FIELDS) if (row[field] === 0) row[field] = null;
+        if (Array.isArray(row.passenger_prices)) row.passenger_prices = row.passenger_prices.filter((band) => record(band).price !== 0);
+        return row;
+      });
+    }
+    for (const key of ["infant_prices", "child_rules"]) {
+      if (Array.isArray(extra[key])) extra[key] = (extra[key] as unknown[]).filter((entry) => !FREE_WORDS.test(JSON.stringify(entry)) && record(entry).price !== 0);
+    }
+    if (extra.age_rules) extra.age_rules = Object.fromEntries(Object.entries(record(extra.age_rules)).map(([key, value]) => [key, FREE_WORDS.test(text(value)) ? "" : value]));
+  }
+  if (Array.isArray(extra.important_notes)) extra.important_notes = extra.important_notes.filter(grounded);
+  if (Object.keys(extra).length) next.extra = extra;
+  return JSON.stringify(next) === JSON.stringify(fields) ? fields : next;
+}
+/**
+ * A row whose passenger list names another child band but not the row's own child fare: the bot prints the list, so
+ * the main child fare was never said (a real file, 2026-12-02: 4-11 at the child price, 2-4 as the only listed row).
+ * The fare joins the list with the age the reader found for a child; without an age nothing is added.
+ */
+export function withMainChildRow(fields: Row): Row {
+  const extra = record(fields.extra);
+  const age = text(record(extra.age_rules).child);
+  if (!/\d/.test(age) || !Array.isArray(extra.price_groups)) return fields;
+  let changed = false;
+  const price_groups = (extra.price_groups as unknown[]).map((entry) => {
+    const row = record(entry);
+    const listed = Array.isArray(row.passenger_prices) ? row.passenger_prices.map(record) : [];
+    const children = listed.filter((band) => /хүүхэд|child/iu.test(text(band.label)));
+    if (typeof row.child_price !== "number" || row.child_price <= 0 || !children.length
+      || children.some((band) => band.price === row.child_price || text(band.age_range) === age)) return entry;
+    changed = true;
+    return { ...row, passenger_prices: [{ label: "Хүүхэд", age_range: age, price: row.child_price }, ...listed] };
+  });
+  return changed ? { ...fields, extra: { ...extra, price_groups } } : fields;
+}
 /**
  * The admin's note says the group rides the train ("галт тэрэгтэй", "2 талдаа галт тэргээр", "стандарт галт
  * тэрэгний өдрүүд"); "галт тэрэггүй" says the opposite.
@@ -167,6 +224,8 @@ function scrubPriceRow(entry: unknown): Row | null {
   const row = { ...record(entry) };
   if (foreignCurrency(row.currency) || mentionsPartnerPrice(row.label)) return null;
   for (const key of PRICE_FIELDS) if (misreadYuan(key, row[key])) row[key] = null;
+  // A single-room fee in yuan («1050 юань») was kept as "1,050₮" and the bot quotes it (a real file, 2026-12-02).
+  if (misreadYuan("infant_price", row.single_price)) row.single_price = null;
   for (const key of ["note", "notes", "label"]) if (typeof row[key] === "string") row[key] = withoutPartnerPrices(row[key]);
   if (Array.isArray(row.passenger_prices)) {
     row.passenger_prices = row.passenger_prices.filter((band) => {
@@ -272,6 +331,10 @@ export function scrubPartnerPrices(proposal: AIChangeProposal): void {
       // A list line that is a partner's price (a settlement price among the notes) is not a condition of the trip.
       for (const key of ["important_notes", "included_items", "excluded_items"]) {
         if (Array.isArray(next[key])) next[key] = (next[key] as unknown[]).filter((line) => !mentionsPartnerPrice(line));
+      }
+      if (Array.isArray(next.single_room_supplements)) {
+        next.single_room_supplements = (next.single_room_supplements as unknown[]).filter((entry) => !foreignCurrency(record(entry).currency)
+          && !Object.values(record(entry)).some((amount) => misreadYuan("infant_price", amount)));
       }
       // A row priced only in yuan goes, but its departure days stay: «12сар5/10/12 | 3450юань» lost its dates
       // with its price and the new trip came with no departure at all (2026-11-25).
@@ -535,12 +598,20 @@ export async function finalizeNewTripActions(proposal: AIChangeProposal, options
   /** A revision of a card already read (no file text here). */ revision?: boolean;
   /** The agency's own day photos by place (tripPhotoLibrary.ts), read only when a trip needs photos. */ loadLibrary?: () => Promise<LibraryPhoto[]> } = {}): Promise<void> {
   let library: LibraryPhoto[] | undefined;
+  // Before the price rows are judged: a row whose only "fare" is an echoed 0 is no priced row.
+  if (text(options.sourceText)) for (const action of newTripActions(proposal)) {
+    const fields = action.fields as Row;
+    const real = withoutEchoedClaims(fields, [text(options.sourceText), text(options.note)].join("\n"));
+    if (real !== fields) Object.assign(fields, real);
+  }
   scrubPartnerPrices(proposal);
   for (const action of newTripActions(proposal)) {
     const fields = action.fields as Row;
     const specific = specificFileTitle(fields);
     if (specific) fields.route_name = specific;
     const route = routeName(action);
+    const separated = withWrittenHotelSeparators(fields, options.sourceText);
+    if (separated !== fields) Object.assign(fields, { ...(typeof separated.hotel === "string" ? { hotel: separated.hotel } : {}), extra: separated.extra });
     // The hotels the file names are the trip's hotels from the start (name only): until
     // 2026-11-06 each was a «+» suggestion the admin had to click, or it was never saved.
     const withHotels = withSuggestedHotelProfiles(fields);
@@ -549,6 +620,8 @@ export async function finalizeNewTripActions(proposal: AIChangeProposal, options
     if (withoutCityHotels !== fields) Object.assign(fields, { hotel: withoutCityHotels.hotel, extra: withoutCityHotels.extra });
     const withoutEcho = withoutEchoedBedRows(fields, [text(options.sourceText), text(options.note)].filter(Boolean).join("\n"));
     if (withoutEcho !== fields) fields.extra = withoutEcho.extra;
+    const withChild = withMainChildRow(fields);
+    if (withChild !== fields) fields.extra = withChild.extra;
     // Every priced row's day is on the calendar, and each day's seat state (full / few seats)
     // moves off the rows so the review shows it per day (tripDayStates.ts; put back on save).
     const scheduled = liftDayStates(withPricedDaysOnCalendar(fields, options.now ?? new Date()), options.now ?? new Date());
