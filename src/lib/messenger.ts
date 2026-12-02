@@ -170,6 +170,14 @@ export async function sendTypingOn(
 
 export { quickReplyTitle };
 
+function quickRepliesOf(labels: string[]) {
+  return labels.slice(0, 11).map((label) => ({
+    content_type: "text",
+    title: quickReplyTitle(label),
+    payload: label.slice(0, 1000),
+  }));
+}
+
 /**
  * Send inline quick-reply buttons after a text message.
  * Buttons appear as tappable chips below the message in Messenger.
@@ -181,11 +189,7 @@ export async function sendQuickReplies(
   token: string,
   trace?: UpstreamTraceOptions,
 ) {
-  const quickReplies = labels.slice(0, 11).map((label) => ({
-    content_type: "text",
-    title: quickReplyTitle(label),
-    payload: label.slice(0, 1000),
-  }));
+  const quickReplies = quickRepliesOf(labels);
   if (isReferReply(text) || isMetaOutboundDisabled()) {
     await postToMessenger(graphMessagesEndpoint(token), { recipient: { id: recipientId }, message: { text } }, trace);
     return;
@@ -253,6 +257,8 @@ export async function sendImageMessage(
   imageUrl: string,
   token: string,
   trace?: UpstreamTraceOptions,
+  /** Messenger drops a message's quick replies once another message follows: the last picture carries them again. */
+  buttons: string[] = [],
 ) {
   await postToMessenger(
     graphMessagesEndpoint(token),
@@ -264,6 +270,7 @@ export async function sendImageMessage(
           type: "image",
           payload: { url: toMessengerImageUrl(imageUrl), is_reusable: true },
         },
+        ...(buttons.length ? { quick_replies: quickRepliesOf(buttons) } : {}),
         metadata: BOT_MESSAGE_METADATA,
       },
     },

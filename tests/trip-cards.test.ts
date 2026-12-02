@@ -1,0 +1,109 @@
+/**
+ * Owner, 2026-12-02: older customers do not open the website link, so a reply that links ONE trip is followed by that
+ * trip's large-text pictures. Trip names, prices and dates here are invented.
+ */
+import assert from "node:assert/strict";
+import test from "node:test";
+import { applyTestEnv } from "./helpers/env";
+import type { TravelTrip } from "../src/lib/travelTypes";
+
+applyTestEnv();
+
+function trip(fields: Partial<TravelTrip> = {}): TravelTrip {
+  return {
+    id: "velmor-1", category: "Аялал", operator_name: "", route_name: "Вэлмор – Кардан аялал", duration_text: "8 өдөр 7 шөнө",
+    adult_price: 1_100_000, child_price: 900_000, infant_price: null, currency: "MNT", departure_dates: ["2098-03-17"],
+    seats_total: null, seats_left: null, has_food: true, status: "active", notes: "", hotel: "", source_description: "",
+    photo_urls: ["https://example.test/velmor.jpg"],
+    extra: {
+      website_slug: "velmor-kardan", website_published: true,
+      itinerary_days: [
+        { day: 1, title: "Вэлмор хот", description: "Хотоор алхана. Музей үзнэ.", photo: "https://example.test/day1.jpg" },
+        { day: 2, title: "Кардан нуур", description: "Завиар явна." },
+      ],
+    },
+    created_at: "", updated_at: "", ...fields,
+  };
+}
+const NOW = new Date("2098-01-10T04:00:00Z");
+
+test("the pictures print the bot's own fare lines, never a second price", async () => {
+  const { buildTripCardContent } = await import("../src/lib/tripCards/content");
+  const { buildFareSection } = await import("../src/lib/tripFareBlock");
+  const content = buildTripCardContent(trip(), { now: NOW });
+  const printed = content.prices.flatMap((group) => group.rows.map((row) => `• ${row.label}: ${row.value}`));
+  const spoken = buildFareSection(trip(), NOW).filter((line) => line.startsWith("• "));
+  assert.ok(spoken.length > 0);
+  assert.deepEqual(printed, spoken);
+  assert.equal(content.headline?.price, "1,100,000₮");
+  assert.deepEqual(content.days.map((day) => day.day), [1, 2]);
+});
+
+test("a trip with no fare prints no price at all", async () => {
+  const { buildTripCardContent } = await import("../src/lib/tripCards/content");
+  const content = buildTripCardContent(trip({ adult_price: null, child_price: null }), { now: NOW });
+  assert.equal(content.headline, null);
+  assert.deepEqual(content.prices, []);
+});
+
+test("every hotel's prices stay under their own date, hotel and package", async () => {
+  const { priceGroupsOf } = await import("../src/lib/tripCards/content");
+  const groups = priceGroupsOf(["💰 Үнэ:", "", "3/17:", "Буудал: Алтан · ганцаараа боломжгүй", "Багц: А", "• Том хүн: 1,000,000₮", "",
+    "Буудал: Мөнгөн", "Багц: Б", "• Том хүн: 2,000,000₮", "", "3/24:", "• Том хүн: 3,000,000₮", "", "📅 Гарах өдрүүд:", "3/17, 3/24"]);
+  assert.deepEqual(groups.map((group) => [group.heading, group.rows[0]?.value ?? group.notes[0]]), [
+    ["3/17 · Буудал: Алтан · ганцаараа боломжгүй · Багц: А", "1,000,000₮"],
+    ["3/17 · Буудал: Мөнгөн · Багц: Б", "2,000,000₮"],
+    ["3/24", "3,000,000₮"],
+    ["Гарах өдрүүд", "3/17, 3/24"],
+  ]);
+});
+
+test("a long day keeps whole sentences; a changed price changes the pictures' version", async () => {
+  const { buildTripCardContent, dayExcerpt, tripCardHash } = await import("../src/lib/tripCards/content");
+  assert.equal(dayExcerpt("Хотоор алхана. Музей үзнэ. Дараа нь нуур руу явна.", 30), "Хотоор алхана. Музей үзнэ.");
+  assert.match(dayExcerpt("үг ".repeat(100), 50), /^.{1,50}$/u);
+  const hash = (fields: Partial<TravelTrip>) => tripCardHash(buildTripCardContent(trip(fields), { now: NOW }));
+  assert.equal(hash({}), hash({}));
+  assert.notEqual(hash({}), hash({ adult_price: 1_200_000 }));
+});
+
+test("pictures follow exactly one open trip's link", async () => {
+  const { tripLinkedInReply, tripCardsEnabled } = await import("../src/lib/tripCards/send");
+  const link = "https://uudamtravel.mn/trips/velmor-kardan";
+  assert.equal(tripLinkedInReply(`Вэлмор\n${link}`, [trip()])?.id, "velmor-1");
+  assert.equal(tripLinkedInReply("Вэлмор 1,100,000₮", [trip()]), null);
+  assert.equal(tripLinkedInReply(`${link}\nhttps://uudamtravel.mn/trips/other`, [trip()]), null);
+  assert.equal(tripLinkedInReply(link, [trip({ status: "sold_out" })]), null);
+  assert.equal(tripCardsEnabled({ NODE_ENV: "test" }), false);
+  assert.equal(tripCardsEnabled({ NODE_ENV: "production", VERCEL_ENV: "production" }), true);
+  assert.equal(tripCardsEnabled({ NODE_ENV: "production", VERCEL_ENV: "production", TRIP_CARDS: "off" }), false);
+});
+
+test("sending: in order, buttons on the last picture only, and a failed drawing never fails the turn", async (context) => {
+  const { sendTripCardsForReply } = await import("../src/lib/tripCards/send");
+  process.env.TRIP_CARDS = "on";
+  const messages: Array<{ attachment: { payload: { url: string } }; quick_replies?: unknown[]; metadata: string }> = [];
+  let drawing = 200;
+  context.mock.method(globalThis, "fetch", async (input: unknown, init?: RequestInit) => {
+    if (String(input).includes("/api/trip-cards")) return new Response(JSON.stringify({ version: "abc-1", count: 3 }), { status: drawing });
+    assert.match(String(input), /^https:\/\/graph\.facebook\.com\//);
+    messages.push(JSON.parse(String(init?.body)).message);
+    return new Response(JSON.stringify({ message_id: "m" }), { status: 200 });
+  });
+  const send = (reply: string, platform = "facebook") => sendTripCardsForReply({ platform, senderId: "cards-sender", reply, token: "test-token",
+    trips: async () => [trip()], replyRowId: null, asked: true, buttons: ["Захиалах"] });
+  try {
+    assert.equal(await send("Вэлмор\nhttps://uudamtravel.mn/trips/velmor-kardan"), 3);
+    assert.deepEqual(messages.map((message) => new URL(message.attachment.payload.url).searchParams.get("n")), ["1", "2", "3"]);
+    assert.deepEqual(messages.map((message) => message.quick_replies?.length ?? 0), [0, 0, 1]);
+    assert.ok(messages.every((message) => message.metadata === "uudam-bot-message"), "an untagged echo would pause the bot");
+    messages.length = 0;
+    assert.equal(await send("Вэлмор 1,100,000₮"), 0);
+    assert.equal(await send("https://uudamtravel.mn/trips/velmor-kardan", "instagram"), 0);
+    drawing = 500;
+    assert.equal(await send("https://uudamtravel.mn/trips/velmor-kardan"), 0);
+    assert.deepEqual(messages, []);
+  } finally {
+    delete process.env.TRIP_CARDS;
+  }
+});

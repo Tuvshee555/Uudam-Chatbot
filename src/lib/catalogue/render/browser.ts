@@ -112,6 +112,19 @@ function serialised<T>(job: () => Promise<T>): Promise<T> {
   return run;
 }
 
+/** One page in a fresh browser, under the same one-at-a-time rule (trip cards, src/lib/tripCards). */
+export function withRenderPage<T>(opts: { width: number; height: number; scale: number }, job: (page: Page) => Promise<T>): Promise<T> {
+  return serialised(async () => {
+    const browser = await launch();
+    try {
+      const context = await browser.newContext({ viewport: { width: opts.width, height: opts.height }, deviceScaleFactor: opts.scale });
+      return await job(await context.newPage());
+    } finally {
+      await closeQuietly(browser);
+    }
+  });
+}
+
 export type PageAudit = {
   /** Pages (1-based) whose content did not fit. */
   overflowPages: { page: number; what: string }[];
@@ -195,7 +208,7 @@ export type BrowserRenderResult = {
   audit: PageAudit;
 };
 
-async function preparePage(page: Page, html: string): Promise<void> {
+export async function preparePage(page: Page, html: string): Promise<void> {
   // Only data: URLs may load. A request for anything else is dropped before it leaves the machine.
   await page.route("**/*", route => (route.request().url().startsWith("data:") ? route.continue() : route.abort()));
   await page.setContent(html, { waitUntil: "load", timeout: 60_000 });

@@ -269,6 +269,7 @@ export async function sendPhotoAlbum(
   await recordImageMessage(senderId, delivered);
 }
 
+/** Returns the trip page link it sent as its own message, if it did: the trip's pictures follow that link too (tripCards/send.ts). */
 export async function sendTripMediaForReply(
   platform: Platform,
   senderId: string,
@@ -278,7 +279,7 @@ export async function sendTripMediaForReply(
   pageId: string,
   igUserId?: string | null,
   trace?: { requestId: string; correlationId: string; source: string },
-) {
+): Promise<string | void> {
   if (platform !== "facebook" || !token) {
     recordCounter("webhook.trip_media_skipped_total", 1, { platform, reason: !token ? "missing_token" : "unsupported_platform" });
     return;
@@ -318,7 +319,7 @@ export async function sendTripMediaForReply(
             pageId,
             senderHash: hashIdentifier(senderId),
           });
-          return;
+          return websiteLink;
         } catch (error) {
           recordReplyMediaDelivery("trip_link", "failed");
           logWarn("webhook.trip_link_send_failed", {

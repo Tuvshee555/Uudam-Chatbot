@@ -82,6 +82,7 @@ import { hasDepartureDateAvailabilityIntent, requestsDateWindow } from "../../li
 import { AMBIGUOUS_REPLY_MARKER, appendLeadCaptureCta, buildAmbiguousPassengerTotalReply, buildAmbiguousTripReply, buildArchivedTripNotice, buildBudgetReply, buildClarificationButtons, buildCompareReply, buildDiscountReply, buildPriceObjectionReply, buildProgramOrStructuredReply, buildSeatsReply, buildSmartButtons, buildStandalonePriceLookupReply, buildBarePriceOrBudgetReply, isBarePriceMessage, buildStructuredTripReply, buildDateQuestionReply, buildGroupSizeReply, hasBudgetIntent, hasCompareIntent, hasDiscountIntent, hasSeatsIntent, hasStandalonePriceLookupIntent, hasProgramIntent, isGenericTripRequest, isStructuredTripQuestion, resolveTripFromUserMessage, sanitizeTripForCustomers, buildSoldOutPrecedenceReply, withoutHiddenTrips, } from "../../lib/travelFastPaths";
 import { buildHandoffReplyWithContact, claimSeasonSend, extractTripPhotosForReply, getActiveSeason, GREETING_BUTTONS, hasTripPhotoIntent, isFirstMessage, isGreetingButton, matchSeasonByText, resolveGoodbyeContactText, resolveGoodbyeEnabled, resolveGreetingConfig, resolveSeasons, sampleWelcomePhotos, } from "../../lib/welcomeFlow";
 import { handlePhotoOnlyMode } from "../../lib/webhookPhotoOnly";
+import { sendTripCardsForReply } from "../../lib/tripCards/send";
 import {
   scheduleAttachmentDocumentPipeline,
   handleAttachmentOnlyMessage,
@@ -477,7 +478,8 @@ async function handleMessageTurn(
     rememberSource: string;
     counter?: string;
     buttons?: string[];
-    afterDeliver?: () => Promise<void>;
+    /** May return the trip page link it sent as its own message. */
+    afterDeliver?: () => Promise<string | void>;
     decision?: TripAnswerDecision;
     catalogTripIds?: string[];
     verifyConfiguredFacts?: boolean;
@@ -599,8 +601,9 @@ async function handleMessageTurn(
     // used to put a blank placeholder row ahead of the real caption in
     // travel_conversations, which reads backwards in the admin inbox even
     // though customers received the messages in the right order.
+    let replyRowId: number | null = null;
     try {
-      await appendMessage(senderId, "assistant", reply);
+      replyRowId = await appendMessage(senderId, "assistant", reply);
       await setLastReplyConsistent(sessionId, reply);
     } catch (error) {
       logWarn("webhook.reply_state_persist_failed", {
@@ -612,7 +615,9 @@ async function handleMessageTurn(
       });
     }
     await settleFollowUp(senderId, asked);
-    if (!noDataReply && input.afterDeliver) await input.afterDeliver();
+    const linkSent = input.afterDeliver ? await input.afterDeliver() : undefined;
+    await sendTripCardsForReply({ platform, senderId, reply: linkSent ? `${reply}\n${linkSent}` : reply, token, trips: getGroundingTrips, replyRowId, buttons, trace,
+      asked: getReplyMediaPolicy(text, reply).allowed });
     await rememberTurn(noDataReply ? `${input.rememberSource}_handoff` : input.rememberSource);
     if (pauseAfterContactCapture) await pauseBookedCustomer(senderId);
     if (input.counter) recordCounter(input.counter, 1, { platform });
@@ -1944,7 +1949,7 @@ async function handleMessageTurn(
           if (programReply.mediaUrls.length > 0) {
             await sendPhotoAlbum(senderId, limitReplyPhotos(programReply.mediaUrls, mediaPolicy.photoLimit), token, trace);
           } else if (programReply.trip) {
-            await sendTripMediaForReply(
+            return await sendTripMediaForReply(
               platform,
               senderId,
               safeProgramReply,
@@ -2008,7 +2013,7 @@ async function handleMessageTurn(
           : buildSmartButtons(safeStructuredReply, trips) || undefined,
         afterDeliver: async () => {
           if (hasTripPhotoIntent(intentText)) {
-            await sendTripMediaForReply(
+            return await sendTripMediaForReply(
               platform,
               senderId,
               safeStructuredReply,
@@ -2375,8 +2380,9 @@ async function handleMessageTurn(
   if (!delivered) {
     throw new RetryableWebhookError("delivery_failed:assistant_reply");
   }
+  let replyRowId: number | null = null;
   try {
-    await appendMessage(senderId, "assistant", safeReply);
+    replyRowId = await appendMessage(senderId, "assistant", safeReply);
     await setLastReplyConsistent(sessionId, safeReply);
   } catch (error) {
     logWarn("webhook.reply_state_persist_failed", {
@@ -2389,7 +2395,7 @@ async function handleMessageTurn(
   }
   await settleFollowUp(senderId, asked);
   await rememberTurn("api.webhook.reply");
-  await sendTripMediaForReply(
+  const linkSent = await sendTripMediaForReply(
     platform,
     senderId,
     safeReply,
@@ -2399,6 +2405,8 @@ async function handleMessageTurn(
     igUserId,
     trace,
   );
+  await sendTripCardsForReply({ platform, senderId, reply: linkSent ? `${safeReply}\n${linkSent}` : safeReply, token, trips: getTrips, replyRowId, buttons: replyButtons, trace,
+    asked: getReplyMediaPolicy(text, safeReply).allowed });
   if (pauseAfterContactCapture) await pauseBookedCustomer(senderId);
 }
 /** One persisted record of what happened to a customer message (inboundTrace.ts). */

@@ -50,6 +50,7 @@ export async function appendMessage(
     outcome.stored = true;
     if (rowId !== null) outcome.userRowIds.push(rowId);
   });
+  return rowId;
 }
 
 // REFER protocol lives in reply.ts (env-free) so callers/tests don't drag in
