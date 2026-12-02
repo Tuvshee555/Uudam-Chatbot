@@ -1,0 +1,32 @@
+name: Messenger health
+
+# Can each bot still receive and answer Messenger messages? A dead page token raises no error by itself:
+# the Magnai page was silent for ten days before anyone noticed (2026-12-02). A failed run is emailed by GitHub.
+# Both bots share the same CRON_SECRET.
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        bot: [uudam-chatbot, magnai-chatbot]
+    steps:
+      - name: Ask Meta whether the page still works
+        env:
+          CRON_SECRET: ${{ secrets.PARTNER_SYNC_CRON_SECRET }}
+        run: |
+          test -n "$CRON_SECRET"
+          STATUS=$(curl --silent --show-error --retry 2 --retry-delay 15 --max-time 45 \
+            --header "Authorization: Bearer $CRON_SECRET" \
+            --output "$RUNNER_TEMP/health.json" --write-out '%{http_code}' \
+            "https://${{ matrix.bot }}.vercel.app/api/cron/messenger-health")
+          cat "$RUNNER_TEMP/health.json"
+          test "$STATUS" = "200"

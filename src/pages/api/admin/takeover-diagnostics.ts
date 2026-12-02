@@ -1,6 +1,7 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { requireAdminAccess } from "../../../lib/adminAccess";
 import { getEnv } from "../../../lib/env";
+import { metaErrorOf } from "../../../lib/messengerPageHealth";
 import { queryNeon } from "../../../lib/neonDb";
 
 export const config = { maxDuration: 120 };
@@ -68,6 +69,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       page: `…${page.pageId.slice(-4)}`,
       token: { valid: data.is_valid ?? null, type: data.type ?? null, scopes: data.scopes ?? [], expiresAt: data.expires_at || null,
         dataAccessExpiresAt: data.data_access_expires_at || null, debugStatus: debug.status },
+      // Meta's own reason when it refuses the token (expired, password changed, account locked, app removed).
+      tokenError: metaErrorOf(debug.body), subscribedError: metaErrorOf(subscribed.body),
       subscribedApps: apps, subscribedStatus: subscribed.status,
       graphVersion: { appDefault: unversioned.version, whenV19Requested: pinned.version },
     });
