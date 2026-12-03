@@ -357,6 +357,7 @@ const VERB_KEYS: Record<string, (action: Row) => Row> = {
     const kept = KEEP(BASE_KEYS)(action);
     if (text(action.old_url)) kept.old_url = text(action.old_url);
     for (const key of ["position", "day"]) if (typeof action[key] === "number" && Number.isFinite(action[key])) kept[key] = Math.trunc(action[key] as number);
+    if (action.cover === true) return { ...kept, cover: true };
     if (action.remove === true) kept.remove = true;
     else if (text(action.new_url)) kept.new_url = text(action.new_url);
     // A credit line is a small record of plain strings (title, author, license, page, provider).

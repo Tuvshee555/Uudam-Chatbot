@@ -8,7 +8,7 @@
  * clarification answer, so choosing another transport rebuilds the days.
  */
 import { MAX_TRIP_PHOTOS } from "./tripPhotoEdit";
-import { pickLibraryPhotos, type LibraryPhoto } from "./tripPhotoLibrary";
+import { pickLibraryPhotos, stayCoverPhoto, type LibraryPhoto } from "./tripPhotoLibrary";
 import type { AIChangeProposal, AITripAction, ConflictItem, TravelTrip } from "./travelTypes";
 import { askOpenAIChatParts } from "./openaiFallback";
 import { logWarn } from "./observability";
@@ -466,7 +466,9 @@ function withHousePhotos(fields: Row, days: ItineraryDay[], library: LibraryPhot
     const url = byDay.get(typeof day.day === "number" ? day.day : index + 1);
     return url && !text(day.photo) ? { ...day, photo: url } : day;
   });
-  fields.photo_urls = Array.from(new Set([...existing, ...picks.map((pick) => pick.url)])).slice(0, MAX_TRIP_PHOTOS);
+  // The first photo is the cover: with none of the trip's own, the place it stays at, not the first stopover.
+  const cover = existing.length ? null : stayCoverPhoto(next, text(fields.route_name));
+  fields.photo_urls = Array.from(new Set([...existing, ...(cover ? [cover] : []), ...picks.map((pick) => pick.url)])).slice(0, MAX_TRIP_PHOTOS);
   fields.extra = { ...record(fields.extra), itinerary_days: next };
   return { days: next, added: picks.length };
 }

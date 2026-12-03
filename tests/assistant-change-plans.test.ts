@@ -337,3 +337,23 @@ test("a partner-synced trip refuses edits its 30-minute run would undo; photos, 
   assert.equal(partnerEditProblem(trip, { action: "patch", fields: { route_name: "ВЭЛМОР 2099", extra: { customer_visible: false } } }), null);
   assert.equal(partnerEditProblem(trip, { action: "patch", fields: { notes: trip.notes } }), null, "a value the trip already holds is not an edit");
 });
+
+test("a photo the trip already has becomes the cover: every day and every other photo stays (2026-12-03)", async () => {
+  const before = fixtureTrip();
+  const cover = planPhotoEdit(before, { day: 2, cover: true }, fixturePoster());
+  assert.equal(cover.ok, true, cover.ok ? "" : cover.reason);
+  if (cover.ok) {
+    assert.deepEqual(cover.plan.fields.photo_urls, [P2, P1, P3]);
+    assert.equal(cover.plan.fields.extra, undefined, "no program day is touched");
+    const poster = cover.plan.poster as Row;
+    assert.equal(poster.hero_image, P2);
+    const shown = [poster.hero_image, ...(poster.days as Row[]).map((day) => day.photo)];
+    for (const photo of [P1, P2, P3]) assert.ok(shown.includes(photo), "the poster still holds every photo");
+    assert.deepEqual(cover.plan.thumbs, { before: P1, after: P2 });
+  }
+  assert.equal(planPhotoEdit({ ...before, photo_urls: [P2, P1, P3] }, { position: 1, cover: true }, null).ok, false, "already the cover");
+  assert.equal(planPhotoEdit(before, { position: 9, cover: true }, null).ok, false);
+  const kept = sanitizeTripEditAction({ action: "replace_photo", trip_id: before.id, day: 2, cover: true, new_url: "https://partner.example/x.jpg" } as never) as Row;
+  assert.equal(kept.cover, true);
+  assert.equal(kept.new_url, undefined);
+});

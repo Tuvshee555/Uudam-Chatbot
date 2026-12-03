@@ -187,11 +187,13 @@ function ageBandsAction(raw: Row, trip: TravelTrip, ctx: ProposalContext): Store
 }
 
 function photoAction(raw: Row, trip: TravelTrip, ctx: ProposalContext): StoredAction | string {
+  const cover = raw.cover === true;
   const remove = raw.remove === true;
   const newUrl = text(raw.new_url);
-  if (!remove && !newUrl) return "шинэ зураг алга";
+  if (cover && (remove || newUrl)) return "нүүр зураг болгох (cover) үйлдэлд new_url, remove хэрэггүй";
+  if (!cover && !remove && !newUrl) return "шинэ зураг алга";
   // Only a photo already on our Cloudinary: anything else is fetched downstream without a guard.
-  if (!remove && (!isHostedPhotoUrl(newUrl) || !ctx.hosted.has(newUrl))) return "шинэ зураг манай сервер дээр байршаагүй (эхлээд host_image)";
+  if (!cover && !remove && (!isHostedPhotoUrl(newUrl) || !ctx.hosted.has(newUrl))) return "шинэ зураг манай сервер дээр байршаагүй (эхлээд host_image)";
   const targets = [text(raw.old_url) ? 1 : 0, typeof raw.position === "number" ? 1 : 0, typeof raw.day === "number" ? 1 : 0].reduce((a, b) => a + b, 0);
   if (targets !== 1) return "аль зургийг солихыг (байрлал, өдөр эсвэл зураг) нэг утгаар заана";
   return {
@@ -199,7 +201,7 @@ function photoAction(raw: Row, trip: TravelTrip, ctx: ProposalContext): StoredAc
     ...(text(raw.old_url) ? { old_url: text(raw.old_url) } : {}),
     ...(typeof raw.position === "number" ? { position: Math.trunc(raw.position) } : {}),
     ...(typeof raw.day === "number" ? { day: Math.trunc(raw.day) } : {}),
-    ...(remove ? { remove: true } : { new_url: newUrl }),
+    ...(cover ? { cover: true } : remove ? { remove: true } : { new_url: newUrl }),
     // A photo find_photos brought keeps its credit line (a Wikimedia photo's author and licence).
     ...(!remove && ctx.photoCredits?.get(newUrl) ? { credit: ctx.photoCredits.get(newUrl) } : {}),
   };

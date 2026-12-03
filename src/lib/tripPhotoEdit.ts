@@ -38,6 +38,8 @@ export function isHostedPhotoUrl(url: unknown, cloudName: string | null | undefi
 
 export type PhotoEditInput = {
   old_url?: string; position?: number; day?: number; new_url?: string; remove?: boolean;
+  /** Make the photo named by old_url / position / day the trip's cover; nothing is replaced or removed. */
+  cover?: boolean;
   /** The new photo's credit line (title, author, license, page), kept under extra.photo_credits. */
   credit?: unknown;
 };
@@ -108,8 +110,36 @@ function targetPhoto(trip: TravelTrip, input: PhotoEditInput, poster: Row | null
   return { ok: true, old, day: null, where: position >= 0 ? `${position + 1}-р зураг` : "Зураг" };
 }
 
+/** One of the trip's own photos becomes its cover: first in the gallery and the poster's hero. Every day keeps its photo. */
+function planCoverPhoto(trip: TravelTrip, input: PhotoEditInput, poster: Row | null): PlanOutcome<PhotoEditPlan> {
+  const target = targetPhoto(trip, input, poster);
+  if (!target.ok) return target;
+  const photo = target.old;
+  const photos = trip.photo_urls || [];
+  if (!photo || !isHostedPhotoUrl(photo)) return { ok: false, reason: `${target.where} алга тул нүүр зураг болгох боломжгүй.` };
+  if (photos[0] === photo && (!poster || poster.hero_image === photo)) return { ok: false, reason: "Энэ зураг аль хэдийн нүүр зураг байна." };
+  const nextPhotos = [photo, ...photos.filter((url) => url !== photo)];
+  if (nextPhotos.length > MAX_TRIP_PHOTOS) return { ok: false, reason: `Нэг аялалд ${MAX_TRIP_PHOTOS}-аас олон зураг хадгалахгүй.` };
+  const posterKeys: string[] = [];
+  let nextPoster: Row | undefined;
+  if (poster) {
+    const days = records(poster.days).map((day) => ({ ...day }));
+    // The old cover may have lived only as the hero: it stays on the poster as a photo-only slot.
+    const shown = new Set(posterPhotoList({ hero_image: photo, days }));
+    const lastDay = days.reduce((max, day, at) => Math.max(max, Number(day.day) || at + 1), 0);
+    nextPhotos.filter((url) => !shown.has(url)).forEach((url, at) => days.push({ day: lastDay + at + 1, route: "", summary: "", photo: url }));
+    if (JSON.stringify(days) !== JSON.stringify(poster.days ?? [])) posterKeys.push("days");
+    if (poster.hero_image !== photo) posterKeys.push("hero_image");
+    if (posterKeys.length) nextPoster = { ...poster, days, hero_image: photo };
+  }
+  return { ok: true, plan: { fields: { photo_urls: nextPhotos }, ...(nextPoster ? { poster: nextPoster } : {}), posterKeys,
+    lines: [`${target.where} нүүр зураг болно (бусад зураг хэвээр)`], warnings: [],
+    thumbs: { ...(photos[0] && photos[0] !== photo ? { before: photos[0] } : {}), after: photo }, old_url: photo } };
+}
+
 export function planPhotoEdit(trip: TravelTrip, input: PhotoEditInput, posterData: unknown | null): PlanOutcome<PhotoEditPlan> {
   const poster = posterData && typeof posterData === "object" ? { ...record(posterData) } : null;
+  if (input.cover === true) return planCoverPhoto(trip, input, poster);
   const remove = input.remove === true;
   const newUrl = remove ? "" : text(input.new_url);
   if (!remove && !isHostedPhotoUrl(newUrl)) {

@@ -542,3 +542,31 @@ test("a long tab name is cut between words, and a price question always names it
   assert.match(question.text, /^«НОРВЕЛ – ЛУМИА ХОТЫН АЯЛАЛ»: Зарлах үнэ дээр/);
   assert.deepEqual(question.options.map((option) => option.label), ["450 юань тусдаа", "Одоохондоо хөндөхгүй"]);
 });
+
+test("a photo of a sight goes only to a day about that sight, and the cover is the place the trip stays at (2026-12-03)", async () => {
+  const { bracketSight, stayCoverPhoto } = await import("../src/lib/tripPhotoLibrary");
+  assert.deepEqual(bracketSight("Норвел–Лумиа"), []);
+  const bridge = `${CLOUD}/bridge.jpg`;
+  // The same picture was already wrongly saved on another trip's flight home.
+  const library = buildPhotoLibrary([
+    trip({ id: "t-sight", route_name: "НОРВЕЛ АЯЛАЛ", extra: { itinerary_days: [day(1, "Норвел–Лумиа (шилэн гүүр)", bridge)] } }),
+    trip({ id: "t-wrong", route_name: "ЛУМИА АЯЛАЛ", extra: { itinerary_days: [day(1, "БУЦАХ ӨДӨР ЛУМИА", bridge)] } }),
+  ]);
+  assert.deepEqual(pickLibraryPhotos(library, [day(1, "ЛУМИА – УЛААНБААТАР")]), [], "never the flight home");
+  assert.deepEqual(pickLibraryPhotos(library, [{ ...day(1, "ЛУМИА"), description: "Шилэн гүүрээр алхана." }]).map((pick) => pick.url), [bridge]);
+  const days = [day(1, "УБ – ЗАМЫН ҮҮД"), day(2, "ЭРЭЭН – НОРВЕЛ", `${CLOUD}/temple.jpg`), day(3, "НОРВЕЛ – ЛУМИА", `${CLOUD}/road.jpg`),
+    day(4, "ЛУМИА", `${CLOUD}/beach.jpg`), day(5, "ЛУМИА"), day(6, "ЛУМИА – НОРВЕЛ")];
+  assert.equal(stayCoverPhoto(days, "ШИНЭ ОНЫ АЯЛАЛ"), `${CLOUD}/beach.jpg`);
+  assert.equal(stayCoverPhoto([day(1, "НОРВЕЛ", `${CLOUD}/a.jpg`), day(2, "ЛУМИА", `${CLOUD}/b.jpg`)], "АЯЛАЛ"), null, "a tie is not decided");
+});
+
+test("a photo used on several days is of the place they share, never of a town one of them merely passes (2026-12-03)", () => {
+  const bridge = `${CLOUD}/lumia-bridge.jpg`;
+  const library = buildPhotoLibrary([
+    trip({ id: "t-1", route_name: "НЭГ АЯЛАЛ", extra: { itinerary_days: [day(1, "НОРВЕЛ – ЛУМИА", bridge)] } }),
+    trip({ id: "t-2", route_name: "ХОЁР АЯЛАЛ", extra: { itinerary_days: [day(1, "ЛУМИА – ТАРВИС", bridge)] } }),
+  ]);
+  assert.deepEqual(pickLibraryPhotos(library, [day(1, "НОРВЕЛ")]), []);
+  assert.deepEqual(pickLibraryPhotos(library, [day(1, "ТАРВИС")]), []);
+  assert.deepEqual(pickLibraryPhotos(library, [day(1, "ЛУМИА")]).map((pick) => pick.url), [bridge]);
+});

@@ -290,7 +290,7 @@ function actionVerb(action: AIAction): string {
     case "set_visibility": return row.visible === true ? "Сайтад харуулах" : "Сайтаас нуух";
     case "patch_itinerary_day": return "Хөтөлбөрийн өдөр";
     case "set_age_bands": return "Насны ангилал";
-    case "replace_photo": return row.remove === true ? "Зураг хасах" : "Зураг солих";
+    case "replace_photo": return (row as { cover?: unknown }).cover === true ? "Нүүр зураг болгох" : row.remove === true ? "Зураг хасах" : "Зураг солих";
     case "add_hotel_photos": return "Буудлын зураг нэмэх";
     case "append_notes": return "Тайлбарт нэмэх";
     case "fare_change_all": return "Олон аяллын үнэ";
@@ -1030,7 +1030,7 @@ function needsFullTrip(action: AIAction & { day?: unknown }, trip: TravelTripLik
 
 type TravelTripLike = { id: string; photo_urls?: string[]; extra?: Record<string, unknown> | null };
 
-function photoThumbsOf(action: AIAction & { new_url?: unknown; old_url?: unknown; position?: unknown; remove?: unknown; day?: unknown }, trip?: TravelTripLike | null) {
+function photoThumbsOf(action: AIAction & { new_url?: unknown; old_url?: unknown; position?: unknown; remove?: unknown; day?: unknown; cover?: unknown }, trip?: TravelTripLike | null) {
   const after = action.remove === true ? undefined : typeof action.new_url === "string" ? action.new_url : undefined;
   const position = typeof action.position === "number" ? action.position : null;
   const day = typeof action.day === "number" ? action.day : null;
@@ -1040,6 +1040,8 @@ function photoThumbsOf(action: AIAction & { new_url?: unknown; old_url?: unknown
     : position && trip?.photo_urls ? trip.photo_urls[position - 1] : dayPhoto;
   // A day's photo on a trip read only as a list row: not known yet (the card said "Зураггүй" for a second, 2026-11-22).
   const beforeUnknown = !before && day !== null && (!trip || isTripListProjection(trip as never));
+  // A cover change: the cover now, and the photo that takes its place.
+  if (action.cover === true) return before ? { ...(trip?.photo_urls?.[0] && trip.photo_urls[0] !== before ? { before: trip.photo_urls[0] } : {}), after: before } : undefined;
   return before || after ? { ...(before ? { before } : {}), ...(after ? { after } : {}), ...(beforeUnknown ? { beforeUnknown: true } : {}) } : undefined;
 }
 

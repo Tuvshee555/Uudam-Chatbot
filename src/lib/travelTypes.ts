@@ -206,6 +206,8 @@ export type AITripAction = {
   new_url?: string;
   /** replace_photo: remove the photo instead of replacing it. */
   remove?: boolean;
+  /** replace_photo: make this photo of the trip its cover; nothing is replaced. */
+  cover?: boolean;
   /** replace_photo: the new photo's credit line (title, author, license, page), kept under extra.photo_credits. */
   credit?: Record<string, unknown>;
   /** add_hotel_photos: the hotel (as the trip names it) and the photos added to it, already on our Cloudinary (hostImage). */

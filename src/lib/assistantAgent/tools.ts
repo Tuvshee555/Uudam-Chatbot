@@ -88,6 +88,7 @@ const ACTION_ITEM = {
     new_urls: { type: "array", items: { type: "string" }, description: "add_hotel_photos: the photos of that ONE hotel, URLs returned by host_image (never a raw outside link)." },
     new_url: { type: "string", description: "replace_photo: the new photo, a URL returned by host_image (never a raw outside link)." },
     remove: { type: "boolean", description: "replace_photo: true removes the photo instead of replacing it." },
+    cover: { type: "boolean", description: "replace_photo: true makes this photo of the trip (named by day, position or old_url) its cover; no new_url, every day keeps its photo." },
     change: {
       type: "object",
       description: "fare_change_all: the change for every fare of each trip (free fares stay free under everyone).",

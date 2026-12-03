@@ -22,6 +22,8 @@ export type LibraryPhoto = {
   transit?: string;
   /** Every place the photo's own trip visits: a train-day photo is reused only by a trip to the same places. */
   trip_places?: string[];
+  /** What the day's title says in brackets ("(шилэн гүүр)"): the sight the photo most likely shows. */
+  sight?: string[];
   /** The photo's credit line where its own trip keeps one (a photo that came from Wikimedia Commons). */
   credit?: Record<string, unknown>;
 };
@@ -39,6 +41,31 @@ const SIBLING_PLACES = 2;
 export function dayPlaces(title: unknown): string[] {
   const tokens = distinctiveTokens(String(title ?? "")).map((token) => SAME_PLACE[token] ?? token).filter((token) => !TRANSIT.has(token));
   return [...new Set(tokens)];
+}
+
+/** The sight a title names in brackets, as stems: "Норвел–Лумиа (шилэн гүүр)" → шилэн, гүүр. */
+export function bracketSight(title: unknown): string[] {
+  const inside = [...String(title ?? "").matchAll(/\(([^)]{4,60})\)/gu)].map((match) => match[1]).join(" ");
+  return inside ? dayPlaces(inside).filter((word) => !["шууд", "өдөр", "буудл"].includes(word)) : [];
+}
+
+/**
+ * The photo a new trip's cover should be: of the place where the trip stays, not of the first stopover that has a photo
+ * (a beach trip got a temple of the transit city, 2026-12-03). The stay is the place with the most days of its own;
+ * places named in the trip's name count more. Null when no day photo is clearly of it.
+ */
+export function stayCoverPhoto(days: DayLike[], routeName: string): string | null {
+  const weight = new Map<string, number>();
+  const named = dayPlaces(routeName);
+  for (const day of days) {
+    const places = dayPlaces(day.title);
+    for (const place of places) weight.set(place, (weight.get(place) || 0) + (places.length === 1 ? 3 : 1) + (named.includes(place) ? 1 : 0));
+  }
+  const ranked = [...weight.entries()].sort((a, b) => b[1] - a[1]);
+  if (!ranked.length || (ranked[1] && ranked[1][1] === ranked[0][1])) return null;
+  const stay = ranked[0][0];
+  const own = days.filter((day) => text(day.photo) && dayPlaces(day.title).includes(stay)).sort((a, b) => dayPlaces(a.title).length - dayPlaces(b.title).length);
+  return own.length && dayPlaces(own[0].title).length === 1 ? text(own[0].photo) : null;
 }
 
 /** The train-route towns a day's title names, as one key ("уб+зү", "эрээн+зү", "уб"); "" when it names none. */
@@ -76,6 +103,7 @@ export function buildPhotoLibrary(trips: TravelTrip[]): LibraryPhoto[] {
       const credit = (trip.extra?.photo_credits as Record<string, unknown> | undefined)?.[url];
       out.push({ url, trip_id: trip.id, trip_name: trip.route_name, day_title: text(day.title), places, live: trip.status === "active",
         trip_places: tripPlaces,
+        ...(bracketSight(day.title).length ? { sight: bracketSight(day.title) } : {}),
         ...(transit ? { transit } : {}),
         ...(credit && typeof credit === "object" ? { credit: credit as Record<string, unknown> } : {}) });
     }
@@ -101,17 +129,37 @@ export function pickLibraryPhotos(library: LibraryPhoto[], days: DayLike[], opti
   // less sure: «УБ - ШАНХАЙ» of a Shanghai + mountain trip showed a mountain, and a Shanghai-only trip got it
   // (2026-11-25).
   const ownPlaces = placesOfDays(days);
+  // A photo of a sight goes only to a day that speaks of the sight, wherever else the same picture was already put
+  // (the glass bridge of «Хайкоу–Саняа (шилэн гүүр)» became the flight home of a Sanya trip, 2026-12-03).
+  const sights = new Map<string, string[]>();
+  for (const photo of library) if (photo.sight?.length) sights.set(photo.url, [...(sights.get(photo.url) || []), ...photo.sight]);
+  // A picture used on several days shows what those days have in common: one on «Саняа – Хайкоу», «Хайкоу – Датун» and
+  // «Улаанбаатар – Хайкоу» is of Хайкоу, never of Саняа (a Haikou bridge was offered for a Sanya day, 2026-12-03).
+  const common = new Map<string, string[]>();
+  for (const photo of library) if (photo.places.length) {
+    const before = common.get(photo.url);
+    common.set(photo.url, before ? before.filter((place) => photo.places.includes(place)) : photo.places);
+  }
+  // Days with nothing in common (one of them a wrong pick) decide nothing: each keeps its own places.
+  const placesOf = (photo: LibraryPhoto) => common.get(photo.url)?.length ? common.get(photo.url)! : photo.places;
+  const speaksOf = (day: DayLike, photo: LibraryPhoto) => {
+    const sight = sights.get(photo.url);
+    if (!sight) return true;
+    const said = `${text(day.title)} ${text(day.description)}`.toLowerCase();
+    return sight.some((word) => said.includes(word));
+  };
   const sameTrip = (photo: LibraryPhoto) => Boolean(photo.trip_places?.length) && photo.trip_places!.every((place) => ownPlaces.includes(place));
   days.forEach((day, index) => {
     if (text(day.photo)) return;
     const wanted = dayPlaces(day.title);
     if (!wanted.length) return;
     library.forEach((photo, order) => {
-      if (!usable(photo)) return;
-      const shared = photo.places.filter((place) => wanted.includes(place));
+      if (!usable(photo) || !speaksOf(day, photo)) return;
+      const places = placesOf(photo);
+      const shared = places.filter((place) => wanted.includes(place));
       if (!shared.length) return;
       // Shared places count most; a photo whose day also names other places is a weaker witness.
-      const score = shared.length * 10 - (photo.places.length - shared.length) * 2 - (wanted.length - shared.length) + (photo.live ? 1 : 0) + (sameTrip(photo) ? 5 : 0);
+      const score = shared.length * 10 - (places.length - shared.length) * 2 - (wanted.length - shared.length) + (photo.live ? 1 : 0) + (sameTrip(photo) ? 5 : 0);
       pairs.push({ index, order, photo, score, shared });
     });
   });
