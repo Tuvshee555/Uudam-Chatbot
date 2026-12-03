@@ -1,0 +1,888 @@
+{
+ "version": "2026-12-03",
+ "sources": {
+  "macau-cover": {
+   "subject": "macau-cover",
+   "title": "The Center of Macau Peninsula Night View.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:The_Center_of_Macau_Peninsula_Night_View.jpg",
+   "url": "https://commons.wikimedia.org/wiki/Special:FilePath/The%20Center%20of%20Macau%20Peninsula%20Night%20View.jpg?width=1920",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "author": "Charlie fong",
+   "provider": "Wikimedia Commons"
+  },
+  "sanya-cover": {
+   "subject": "sanya-cover",
+   "title": "Yalong bay from Aegean Conifer Suites Resort - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Yalong_bay_from_Aegean_Conifer_Suites_Resort_-_panoramio.jpg",
+   "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Yalong%20bay%20from%20Aegean%20Conifer%20Suites%20Resort%20-%20panoramio.jpg?width=1920",
+   "license": "CC BY 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
+   "author": "Tanya Dedyukhina",
+   "provider": "Wikimedia Commons"
+  },
+  "chongqing-cover": {
+   "subject": "chongqing-cover",
+   "title": "Yuzhong CBD 20240722.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Yuzhong_CBD_20240722.jpg",
+   "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Yuzhong%20CBD%2020240722.jpg?width=1920",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "author": "HoweyYuan",
+   "provider": "Wikimedia Commons"
+  },
+  "beijing-cover": {
+   "subject": "beijing-cover",
+   "title": "Hall of Supreme Harmony (Forbidden City) 1.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Hall_of_Supreme_Harmony_(Forbidden_City)_1.jpg",
+   "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Hall%20of%20Supreme%20Harmony%20(Forbidden%20City)%201.jpg?width=1920",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "author": "EditQ",
+   "provider": "Wikimedia Commons"
+  },
+  "pattaya-street": {
+   "subject": "pattaya-street",
+   "title": "Walking Street Night view 2018.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Walking_Street_Night_view_2018.jpg",
+   "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Walking%20Street%20Night%20view%202018.jpg?width=1920",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "author": "Wpcpey",
+   "provider": "Wikimedia Commons"
+  },
+  "bana-hills": {
+   "subject": "bana-hills",
+   "title": "Ba Na Hills (I).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Ba_Na_Hills_(I).jpg",
+   "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Ba%20Na%20Hills%20(I).jpg?width=1920",
+   "license": "CC BY 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+   "author": "Supanu",
+   "provider": "Wikimedia Commons"
+  },
+  "cairo-citadel": {
+   "subject": "cairo-citadel",
+   "title": "Muhammad Ali Mosque 1.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Muhammad_Ali_Mosque_1.jpg",
+   "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Muhammad%20Ali%20Mosque%201.jpg?width=1920",
+   "license": "CC BY-SA 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "author": "kallerna",
+   "provider": "Wikimedia Commons"
+  },
+  "ordos-city": {
+   "subject": "ordos-city",
+   "title": "Ordos Museum.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Ordos_Museum.jpg",
+   "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Ordos%20Museum.jpg?width=1920",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "author": "Popolon",
+   "provider": "Wikimedia Commons"
+  },
+  "phuket-beach": {
+   "subject": "phuket-beach",
+   "title": "Kata Beach1.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Kata_Beach1.jpg",
+   "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Kata%20Beach1.jpg?width=1920",
+   "license": "CC BY 2.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+   "author": "Radek Kucharski",
+   "provider": "Wikimedia Commons"
+  },
+  "phuket-big-buddha": {
+   "subject": "phuket-big-buddha",
+   "title": "Big Buddha - Phuket.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Big_Buddha_-_Phuket.jpg",
+   "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Big%20Buddha%20-%20Phuket.jpg?width=1920",
+   "license": "CC0",
+   "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+   "author": "Mussi Katz",
+   "provider": "Wikimedia Commons"
+  },
+  "zjj-glass-bridge": {
+   "subject": "zjj-glass-bridge",
+   "title": "Zhangjiajie Glass Bridge 07.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Zhangjiajie_Glass_Bridge_07.jpg",
+   "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Zhangjiajie%20Glass%20Bridge%2007.jpg?width=1920",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "author": "Codas",
+   "provider": "Wikimedia Commons"
+  },
+  "zjj-bailong": {
+   "subject": "zjj-bailong",
+   "title": "湖南-张家界-百龙天梯 - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%E6%B9%96%E5%8D%97-%E5%BC%A0%E5%AE%B6%E7%95%8C-%E7%99%BE%E9%BE%99%E5%A4%A9%E6%A2%AF_-_panoramio.jpg",
+   "url": "https://commons.wikimedia.org/wiki/Special:FilePath/%E6%B9%96%E5%8D%97-%E5%BC%A0%E5%AE%B6%E7%95%8C-%E7%99%BE%E9%BE%99%E5%A4%A9%E6%A2%AF%20-%20panoramio.jpg?width=1920",
+   "license": "CC BY-SA 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "author": "Nyx Ning",
+   "provider": "Wikimedia Commons"
+  },
+  "shanghai-animal": {
+   "subject": "shanghai-animal",
+   "title": "Shanghai Wild Animal Park Main Entrance.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Shanghai_Wild_Animal_Park_Main_Entrance.jpg",
+   "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Shanghai%20Wild%20Animal%20Park%20Main%20Entrance.jpg?width=1920",
+   "license": "CC BY-SA 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "author": "周一楠",
+   "provider": "Wikimedia Commons"
+  },
+  "shanghai-disney": {
+   "subject": "shanghai-disney",
+   "title": "Shanghai disneyland castle.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Shanghai_disneyland_castle.jpg",
+   "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Shanghai%20disneyland%20castle.jpg?width=1920",
+   "license": "CC BY 2.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+   "author": "Jeremy Thompson",
+   "provider": "Wikimedia Commons"
+  },
+  "shanghai-yuyuan": {
+   "subject": "shanghai-yuyuan",
+   "title": "2024-Apr Shanghai Yu Yuan Garden 豫园 - img 20.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:2024-Apr_Shanghai_Yu_Yuan_Garden_%E8%B1%AB%E5%9B%AD_-_img_20.jpg",
+   "url": "https://commons.wikimedia.org/wiki/Special:FilePath/2024-Apr%20Shanghai%20Yu%20Yuan%20Garden%20%E8%B1%AB%E5%9B%AD%20-%20img%2020.jpg?width=1920",
+   "license": "CC BY 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+   "author": "Chainwit.",
+   "provider": "Wikimedia Commons"
+  },
+  "shanghai-xintiandi": {
+   "subject": "shanghai-xintiandi",
+   "title": "Xintiandi 21741-Shanghai (33049647215).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Xintiandi_21741-Shanghai_(33049647215).jpg",
+   "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Xintiandi%2021741-Shanghai%20(33049647215).jpg?width=1920",
+   "license": "CC BY 2.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+   "author": "xiquinhosilva",
+   "provider": "Wikimedia Commons"
+  },
+  "shanghai-nanjing-road": {
+   "subject": "shanghai-nanjing-road",
+   "title": "2014.11.15.181414 Nanjing Road Pedestrian Zone Shanghai.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:2014.11.15.181414_Nanjing_Road_Pedestrian_Zone_Shanghai.jpg",
+   "url": "https://commons.wikimedia.org/wiki/Special:FilePath/2014.11.15.181414%20Nanjing%20Road%20Pedestrian%20Zone%20Shanghai.jpg?width=1920",
+   "license": "CC0",
+   "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+   "author": "Hermann Luyken",
+   "provider": "Wikimedia Commons"
+  },
+  "phuquoc-beach": {
+   "subject": "phuquoc-beach",
+   "title": "Bai-sao-phu-quoc-tuonglamphotos.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Bai-sao-phu-quoc-tuonglamphotos.jpg",
+   "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Bai-sao-phu-quoc-tuonglamphotos.jpg?width=1920",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "author": "Trantuonglam",
+   "provider": "Wikimedia Commons"
+  },
+  "phuquoc-cable": {
+   "subject": "phuquoc-cable",
+   "title": "Hon Thom Cable Car aerial view Phu Quoc Island Vietnam.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Hon_Thom_Cable_Car_aerial_view_Phu_Quoc_Island_Vietnam.jpg",
+   "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Hon%20Thom%20Cable%20Car%20aerial%20view%20Phu%20Quoc%20Island%20Vietnam.jpg?width=1920",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "author": "Vivu Vietnam",
+   "provider": "Wikimedia Commons"
+  },
+  "chongqing-cruise": {
+   "subject": "chongqing-cruise",
+   "title": "Chaotianmen nightview 20240721.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Chaotianmen_nightview_20240721.jpg",
+   "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Chaotianmen%20nightview%2020240721.jpg?width=1920",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "author": "HoweyYuan",
+   "provider": "Wikimedia Commons"
+  },
+  "hakone-ashi": {
+   "subject": "hakone-ashi",
+   "title": "View of Mount Fuji from Lake Ashi.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:View_of_Mount_Fuji_from_Lake_Ashi.jpg",
+   "url": "https://commons.wikimedia.org/wiki/Special:FilePath/View%20of%20Mount%20Fuji%20from%20Lake%20Ashi.jpg?width=1920",
+   "license": "CC0",
+   "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+   "author": "Quercus acuta",
+   "provider": "Wikimedia Commons"
+  },
+  "tokyo-tower": {
+   "subject": "tokyo-tower",
+   "title": "Tokyo Tower at night (1).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Tokyo_Tower_at_night_(1).jpg",
+   "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Tokyo%20Tower%20at%20night%20(1).jpg?width=1920",
+   "license": "CC BY-SA 2.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "author": "Melv_L - MACASR",
+   "provider": "Wikimedia Commons"
+  },
+  "pattaya-cover": {
+   "subject": "Pattaya bay",
+   "title": "Pattaya bay, Thailand",
+   "page": "https://www.rawpixel.com/image/5956402/free-public-domain-cc0-photo",
+   "url": "https://images.rawpixel.com/editor_1024/czNmcy1wcml2YXRlL3Jhd3BpeGVsX2ltYWdlcy93ZWJzaXRlX2NvbnRlbnQvbHIvcHgxNDQxMzYzLWltYWdlLWt3eXFiaGpqLmpwZw.jpg",
+   "license": "CC0",
+   "author": "rawpixel",
+   "provider": "rawpixel (public domain CC0)"
+  },
+  "hohhot-science-museum": {
+   "subject": "Inner Mongolia Science and Technology Museum",
+   "title": "内蒙古科技馆",
+   "page": "https://commons.wikimedia.org/wiki/File:%E5%86%85%E8%92%99%E5%8F%A4%E7%A7%91%E6%8A%80%E9%A6%86.jpg",
+   "url": "https://commons.wikimedia.org/wiki/Special:FilePath/%E5%86%85%E8%92%99%E5%8F%A4%E7%A7%91%E6%8A%80%E9%A6%86.jpg?width=1920",
+   "license": "CC BY-SA 4.0",
+   "author": "HCCB3947",
+   "provider": "Wikimedia Commons"
+  }
+ },
+ "trips": [
+  {
+   "n": 2,
+   "title": "БАНГКОК – ПАТТАЯ хөтөлбөртэй илүү боломжын үнэтэй аялал МИАТ шууд нислэг",
+   "sourceTripId": "trip-563d0f85-7044-4e41-807a-aa46ea6d99b2",
+   "posterId": "poster-for-trip-563d0f85-7044-4e41-807a-aa46ea6d99b2",
+   "reviewed": [
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765434/uudam-travel-trips/m1urdvqzvwi95wkhssvr.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765435/uudam-travel-trips/e0flpugt32tysxtntjev.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765439/uudam-travel-trips/nuw6l0tajays2g61sd8d.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794390165/uudam-travel-trips/yylkmzsf4o5nzuysfxwt.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794390168/uudam-travel-trips/ui0eke85zr7m1fkh7oak.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765442/uudam-travel-trips/d7155ybzcjcfguk51kep.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765443/uudam-travel-trips/qri1dfedct81uwyp2nes.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765446/uudam-travel-trips/cz4n75mryz4bcqlkyxyk.jpg"
+   ],
+   "days": {
+    "5": "src:pattaya-street",
+    "7": null
+   },
+   "remove": [
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794390168/uudam-travel-trips/ui0eke85zr7m1fkh7oak.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765443/uudam-travel-trips/qri1dfedct81uwyp2nes.jpg"
+   ]
+  },
+  {
+   "n": 3,
+   "title": "Бээжин - Жинин – Жанжакоу - Эрээн – 4 ХОТЫН АЯЛАЛ",
+   "sourceTripId": "trip-a5eb3b21-e809-4743-9eb9-21c4d5170f2d",
+   "posterId": "a5eb3b21-e809-4743-9eb9-21c4d5170f2d",
+   "reviewed": [
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789033488/uudam-travel-trips/twscrv2vxb1xmaodlpfr.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791962148/uudam-connected-trips/5450347122f3c1eb1884eeafd4afffa80db3fd69b75c8eee9ab8df0f068f92e0.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791534301/uudam/trips/ekf30ujpxv7mx4ca7bbu.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791534288/uudam/trips/pbxxkw0hzaugxwuavzvy.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791534301/uudam/trips/vxqra14ypkzi7yrtqvvi.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765449/uudam-travel-trips/yy5pwyiokeohzz1by4ie.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765451/uudam-travel-trips/wcvclxahc4h7ojdnovdv.jpg"
+   ],
+   "days": {
+    "6": null
+   },
+   "remove": [
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765449/uudam-travel-trips/yy5pwyiokeohzz1by4ie.jpg"
+   ]
+  },
+  {
+   "n": 4,
+   "title": "Бээжин - Цанжоу - Тяньжин - Жанжакоу аялал",
+   "sourceTripId": "trip-beijing-cangzhou-tianjin-zhangjiakou-2026",
+   "posterId": "poster-for-trip-beijing-cangzhou-tianjin-zhangjiakou-2026",
+   "reviewed": [
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765453/uudam-travel-trips/kcbfnqeguoff9bmlgg4r.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791962267/uudam-connected-trips/a364ebb7927bd52f885ad07af9e61637f02019eec9af5b983b187b20f93db89c.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791534301/uudam/trips/ekf30ujpxv7mx4ca7bbu.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791962329/uudam-connected-trips/f086b7760d3b69247ff6fbb022fdfe768f217e0701e0d4a589f1e8286a31970c.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765455/uudam-travel-trips/egimqozr90g0mtwlsk6f.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765449/uudam-travel-trips/yy5pwyiokeohzz1by4ie.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765451/uudam-travel-trips/wcvclxahc4h7ojdnovdv.jpg"
+   ],
+   "days": {
+    "6": null
+   },
+   "remove": [
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765449/uudam-travel-trips/yy5pwyiokeohzz1by4ie.jpg"
+   ]
+  },
+  {
+   "n": 6,
+   "title": "ВЬЕТНАМ — ДАНАНГ АЯЛАЛ",
+   "sourceTripId": "trip-poster-gazarchin-vietnam-danang-2026-2027",
+   "posterId": "poster-gazarchin-vietnam-danang-2026-2027",
+   "reviewed": [
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765457/uudam-travel-trips/hpzbpqf8yvnsazlplucs.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791021237/uudam-travel-trips/xqnfofovltne69ith4ys.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791021247/uudam-travel-trips/x8b58hcwqv1vuvpubdlm.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791021254/uudam-travel-trips/pasukqcoy5agdskbzecz.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791021329/uudam-travel-trips/qa0hiszvyzwudwzrixq4.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791021290/uudam-travel-trips/d6u59cvhlfllilufwqq5.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765459/uudam-travel-trips/xdvbjfotsobtmczzntp5.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765461/uudam-travel-trips/x96kcpsf9ikrvhmvsfv3.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765464/uudam-travel-trips/esrv8r3gymxrnxe9sjdb.jpg"
+   ],
+   "days": {
+    "5": "src:bana-hills",
+    "6": null
+   },
+   "remove": [
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791021290/uudam-travel-trips/d6u59cvhlfllilufwqq5.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765459/uudam-travel-trips/xdvbjfotsobtmczzntp5.jpg"
+   ]
+  },
+  {
+   "n": 9,
+   "title": "Датун - Хайкоу Хайнан аялал",
+   "sourceTripId": "trip-df7932b5-dd53-4491-be61-4e81603cd84a",
+   "posterId": "poster-for-trip-df7932b5-dd53-4491-be61-4e81603cd84a",
+   "reviewed": [
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1795243022/uudam-travel-trips/fefcbdsuwsar4kvlxv6r.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791962148/uudam-connected-trips/5450347122f3c1eb1884eeafd4afffa80db3fd69b75c8eee9ab8df0f068f92e0.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791974928/uudam-travel-trips/partner-yalong.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791614490/uudam-travel-trips/vbs3ovgknc1jvlcaspkr.webp",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793010869/uudam-connected-trips/68fe625f086aa86db3a0340441377a56c5ef1214f15c988676969f3b6b9776e3.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791974928/uudam-travel-trips/partner-monkeyisland.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765370/uudam-travel-trips/pzwhxsb0rgrma00ccuwr.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1795341544/uudam-travel-trips/tpsweagnyt7chp7gerk3.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1795341544/uudam-travel-trips/utr7hcqub3tkojitztdf.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1795341452/uudam-travel-trips/famnldohgx6vgpmlx6t4.jpg"
+   ],
+   "remove": [
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1795341452/uudam-travel-trips/famnldohgx6vgpmlx6t4.jpg"
+   ]
+  },
+  {
+   "n": 10,
+   "title": "ЕГИПЕТ шууд нислэгтэй аялал",
+   "sourceTripId": "trip-poster-global-egypt-direct-flight-2026-12-05",
+   "posterId": "poster-global-egypt-direct-flight-2026-12-05",
+   "reviewed": [
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789116347/uudam-travel-trips/d8nizlakflspotrwhiw2.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789116353/uudam-travel-trips/ombjjiaxl1plg0ycpfog.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789116356/uudam-travel-trips/c0vr3bgztbc9lx3mowxf.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789116359/uudam-travel-trips/tsji4bogmn3ci1krd38v.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789116367/uudam-travel-trips/wuz05mgmiksz6sk6wg9o.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789116363/uudam-travel-trips/yiqkamdavxmixovkm7od.jpg"
+   ],
+   "days": {
+    "1": null,
+    "2": "src:cairo-citadel",
+    "7": null
+   },
+   "remove": [
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789116353/uudam-travel-trips/ombjjiaxl1plg0ycpfog.jpg"
+   ]
+  },
+  {
+   "n": 11,
+   "title": "ЖИНИН – ХӨХ ХОТ - ОРДОС ХОТЫН ЭРҮҮЛ МЭНДИЙН ШИНЖИЛГЭЭТЭЙ АЯЛАЛ",
+   "sourceTripId": "trip-b658be86-52f7-4247-ad0f-65a92e9e4eb2",
+   "posterId": "b658be86-52f7-4247-ad0f-65a92e9e4eb2",
+   "reviewed": [
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765470/uudam-travel-trips/cwzp46wry7y9suk0h2ww.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791962148/uudam-connected-trips/5450347122f3c1eb1884eeafd4afffa80db3fd69b75c8eee9ab8df0f068f92e0.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765472/uudam-travel-trips/maybobvujwotvijecosa.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765475/uudam-travel-trips/rx4v4e1gfnr75pgaeyyt.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789033662/uudam-travel-trips/ohs6rf5sdwvrbvuoghza.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765476/uudam-travel-trips/jwabjurkilp1u7t1k0hy.jpg"
+   ],
+   "remove": [
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765476/uudam-travel-trips/jwabjurkilp1u7t1k0hy.jpg"
+   ],
+   "add": [
+    "src:ordos-city"
+   ]
+  },
+  {
+   "n": 12,
+   "title": "ЖИНИН-МИНИ АВАТАР-ХӨХ ХОТЫН АЯЛАЛ",
+   "sourceTripId": "trip-e57f3ce7-fd2f-4c49-b372-f4ac0ecf9ded",
+   "posterId": "e57f3ce7-fd2f-4c49-b372-f4ac0ecf9ded",
+   "reviewed": [
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765479/uudam-travel-trips/ybw7z59zbbdmnullqrx7.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791962148/uudam-connected-trips/5450347122f3c1eb1884eeafd4afffa80db3fd69b75c8eee9ab8df0f068f92e0.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765482/uudam-travel-trips/hl3cruhnnehpbivruquh.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765472/uudam-travel-trips/maybobvujwotvijecosa.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793781407/uudam-travel-trips/midql5hujv2hwemusmlg.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765484/uudam-travel-trips/rp1sicggws7ozrbdrthd.jpg"
+   ],
+   "remove": [
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765484/uudam-travel-trips/rp1sicggws7ozrbdrthd.jpg"
+   ],
+   "add": [
+    "src:hohhot-science-museum"
+   ]
+  },
+  {
+   "n": 14,
+   "title": "ЖИНИНЬ • БЭЭЖИН",
+   "sourceTripId": "trip-poster-8eb72174-3c8a-496f-9a10-15add9bbced9",
+   "posterId": "poster-8eb72174-3c8a-496f-9a10-15add9bbced9",
+   "reviewed": [
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765451/uudam-travel-trips/wcvclxahc4h7ojdnovdv.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791962148/uudam-connected-trips/5450347122f3c1eb1884eeafd4afffa80db3fd69b75c8eee9ab8df0f068f92e0.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791534301/uudam/trips/ekf30ujpxv7mx4ca7bbu.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791955073/uudam-travel-trips/jinin-beejin-aquarium.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765486/uudam-travel-trips/dq4sdgs4kpvwrzgxegvh.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791962267/uudam-connected-trips/a364ebb7927bd52f885ad07af9e61637f02019eec9af5b983b187b20f93db89c.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765487/uudam-travel-trips/eqxbmxyy4tp3ve8krorp.jpg"
+   ],
+   "days": {
+    "6": null
+   },
+   "remove": [
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765486/uudam-travel-trips/dq4sdgs4kpvwrzgxegvh.jpg"
+   ]
+  },
+  {
+   "n": 15,
+   "title": "Макао – Жухай – Хайлин арал - ХАМТ ОЛНЫ ЗАХИАЛГА - 2026-12-15-с өмнөх өдрүүдэд хамт олны захиалга авна",
+   "sourceTripId": "trip-1dfaa749-5c1c-4cd0-9179-244e5e4342a0",
+   "posterId": "poster-for-trip-1dfaa749-5c1c-4cd0-9179-244e5e4342a0",
+   "reviewed": [
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791534167/uudam-connected-trips/83359d993ae31f83360280976ec6f0437d4a4a8553e720155539c03ffa1df486.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791534171/uudam-connected-trips/191d1b0be2bbfc459eb04484cab5a9e49895f51e2149ad1621c9198eb10f254f.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791534169/uudam-connected-trips/7bce085ed17ae49a62572269d3b1f31865fa640edd5a4fd42b95921cc6dd2b84.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791534170/uudam-connected-trips/3f045500dd3fbd6d4ac14775b53cb0a58c66b5648567266513ba883d6c5433f8.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791534173/uudam-connected-trips/2410caac07f75b44be3f507b72b58ce846515ba59e8cb62a6cddeb7a026121f4.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791534174/uudam-connected-trips/3addd2a56f58fbf7a498f20447808558a9cd95355606981cffa6091138484fcb.jpg"
+   ],
+   "cover": "src:macau-cover",
+   "remove": [
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791534167/uudam-connected-trips/83359d993ae31f83360280976ec6f0437d4a4a8553e720155539c03ffa1df486.jpg"
+   ]
+  },
+  {
+   "n": 18,
+   "title": "ПУКЕТ хөтөлбөртэй аялал МИАТ шууд нислэг",
+   "sourceTripId": "trip-39b1321d-64b7-4555-9564-436f787bc91c",
+   "posterId": "poster-for-trip-39b1321d-64b7-4555-9564-436f787bc91c",
+   "reviewed": [
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1792217504/uudam-connected-trips/d2cfd1572ef8de2cc1f035c06b3a8c879c4d7b63ceda51869f271d8ced4bbd47.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1795856514/uudam-travel-trips/cd3i9coyjqexjs3xnqc7.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1795856514/uudam-travel-trips/g4st1epi1q3jseamwade.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791109159/uudam/trips/to2llynfl9fnhkiddxfd.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794390094/uudam-travel-trips/eanygwahdtpb0lcjv1k2.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1795856514/uudam-travel-trips/eemfxdfvvaigf3ctpnuq.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791109159/uudam/trips/dfq4hr7dutmsbte49zev.avif",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1795856516/uudam-travel-trips/jzbpqlypnckjfqt8kng9.jpg"
+   ],
+   "days": {
+    "1": null,
+    "3": "src:phuket-beach",
+    "6": "src:phuket-big-buddha",
+    "8": null
+   },
+   "remove": [
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1795856514/uudam-travel-trips/cd3i9coyjqexjs3xnqc7.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1795856514/uudam-travel-trips/eemfxdfvvaigf3ctpnuq.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1795856516/uudam-travel-trips/jzbpqlypnckjfqt8kng9.jpg"
+   ]
+  },
+  {
+   "n": 19,
+   "title": "Паттая – Бангкок хотуудын хөтөлбөртэй аялал",
+   "sourceTripId": "trip-b997ad2b-273f-4b86-8183-d27f2bfb6a88",
+   "posterId": "poster-for-trip-b997ad2b-273f-4b86-8183-d27f2bfb6a88",
+   "reviewed": [
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765442/uudam-travel-trips/d7155ybzcjcfguk51kep.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794390089/uudam-travel-trips/kqdx8p3by2ouoaaw3tjh.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794390089/uudam-travel-trips/ymxtak3dztu1apvobidz.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765439/uudam-travel-trips/nuw6l0tajays2g61sd8d.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794390092/uudam-travel-trips/evudnppdeb72l97uaeu0.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794390088/uudam-travel-trips/rmiqrywhdhjngf7ab5wx.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794390094/uudam-travel-trips/eanygwahdtpb0lcjv1k2.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765495/uudam-travel-trips/cejtqhwhwm6paiqfzr1g.jpg"
+   ],
+   "days": {
+    "7": null
+   },
+   "remove": [
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765495/uudam-travel-trips/cejtqhwhwm6paiqfzr1g.jpg"
+   ]
+  },
+  {
+   "n": 21,
+   "title": "ТАЙЛАНД – Улаанбаатар - Паттаяа нислэг",
+   "sourceTripId": "trip-poster-2e475b2f-3ef9-4ea9-9c7d-94bce967068f",
+   "posterId": "poster-2e475b2f-3ef9-4ea9-9c7d-94bce967068f",
+   "reviewed": [
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1790753928/uudam-connected-trips/68fb34f84cde3c41881b4eb1c53be56cfb7a5ffc05f9cf1833acf962d913e673.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1790753930/uudam-connected-trips/6ec8e94005ba000df27f682662675ee7733df3fd41a262ac056215c598a83587.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1790753930/uudam-connected-trips/1f31abc780a432af24429e7c1e0c7874f6eb8e70c6d6ae3895d8cb6c4e87edd2.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1790753930/uudam-connected-trips/66d0675d0a8a10ffd19a4cae6a0afe7b37bd9338ea99209575bc527acdc6bb74.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1790753931/uudam-connected-trips/1751d67893df7c5f22a790ba6d0dc84463d20107f678b28205de229a64a280a8.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1790753931/uudam-connected-trips/a06e688a86d8b193bb9d50ed09c36101cb01d07835cd2e3b190adf1d87ba68de.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1790753932/uudam-connected-trips/68124490305cc49a7cbe6d4632ec4ce4c1462fa0b30d2815dd5c4fd10f99e975.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1790753932/uudam-connected-trips/63863a70ec97e5035e8ba94120ed9f2367cd9096fd936ad0119cb6d6b270dc0b.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765496/uudam-travel-trips/kfaeiyf7rtn1oyzkduym.jpg"
+   ],
+   "cover": "src:pattaya-cover",
+   "remove": [
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1790753928/uudam-connected-trips/68fb34f84cde3c41881b4eb1c53be56cfb7a5ffc05f9cf1833acf962d913e673.jpg"
+   ]
+  },
+  {
+   "n": 22,
+   "title": "ТАЙЛАНД — ПУКЕТ АЯЛАЛ",
+   "sourceTripId": "trip-poster-gazarchin-thailand-phuket-2026-2027",
+   "posterId": "poster-gazarchin-thailand-phuket-2026-2027",
+   "reviewed": [
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791109180/uudam/trips/ledqu28qxxjocm3qvw8q.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791109159/uudam/trips/dfq4hr7dutmsbte49zev.avif",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791109159/uudam/trips/pnqspbvhoay04p4w1qve.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791109159/uudam/trips/to2llynfl9fnhkiddxfd.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791109158/uudam/trips/f9te4mrnp4hcahkf9gqg.avif",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791109158/uudam/trips/wovbdgbqz2qephqq7i6r.avif",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791109159/uudam/trips/yz5z6fh6voja8odgfdg3.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791109159/uudam/trips/p6q1mcg82qppvhzgpjhq.jpg"
+   ],
+   "days": {
+    "7": "src:phuket-beach"
+   },
+   "remove": [
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791109159/uudam/trips/yz5z6fh6voja8odgfdg3.jpg"
+   ]
+  },
+  {
+   "n": 24,
+   "title": "ТЭНГЭРИЙН ХААЛГАНЫ ГАЗАР НИСЛЭГ ХОСОЛСОН АЯЛАЛ ( Жанжиажэ - Аватар )",
+   "sourceTripId": "trip-8388d0a8-cc2c-4333-b5da-0195f4ca0062",
+   "posterId": "8388d0a8-cc2c-4333-b5da-0195f4ca0062",
+   "reviewed": [
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789033619/uudam-travel-trips/a8cypu91crqtdpbd3oo2.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789033624/uudam-travel-trips/p6ntdvv0xuhirzm6jsv7.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793411233/uudam-connected-trips/6259d54704e8154a3ab092e050881c52dbce63d11e90ae687dfadb7c2248764a.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789033631/uudam-travel-trips/i9odbjujn9k5zqfwqhap.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789033635/uudam-travel-trips/vzuukx6gk8veotnptx6q.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789033628/uudam-travel-trips/uxrgxdnyw6fexk2o7f1q.jpg"
+   ],
+   "remove": [
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789033628/uudam-travel-trips/uxrgxdnyw6fexk2o7f1q.jpg"
+   ],
+   "add": [
+    "src:zjj-glass-bridge"
+   ]
+  },
+  {
+   "n": 25,
+   "title": "Тайланд газар нислэг хосолсон аялал -Жинин-Бээжин-Бангкок-Паттайя -2",
+   "sourceTripId": "trip-1efa224e-bd69-4d50-b195-7fe42948dc8c",
+   "posterId": "poster-for-trip-1efa224e-bd69-4d50-b195-7fe42948dc8c",
+   "reviewed": [
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1795347984/uudam-travel-trips/ajiqvsp72ye3xowyddbz.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789033488/uudam-travel-trips/twscrv2vxb1xmaodlpfr.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1795243022/uudam-travel-trips/fefcbdsuwsar4kvlxv6r.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791534301/uudam/trips/ekf30ujpxv7mx4ca7bbu.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791020308/uudam-travel-trips/aixeakrtzecl1xke9wrc.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1790753931/uudam-connected-trips/a06e688a86d8b193bb9d50ed09c36101cb01d07835cd2e3b190adf1d87ba68de.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793411232/uudam-connected-trips/cfd2a5ee62a98f72202c6c20504448183362222393685106e516125b2a2cb5a0.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1790753930/uudam-connected-trips/6ec8e94005ba000df27f682662675ee7733df3fd41a262ac056215c598a83587.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765496/uudam-travel-trips/kfaeiyf7rtn1oyzkduym.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1790753932/uudam-connected-trips/63863a70ec97e5035e8ba94120ed9f2367cd9096fd936ad0119cb6d6b270dc0b.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791962309/uudam-connected-trips/f2ce67daf5ff224b1d928d906a98ebe4da2353bfa32622c7854d1c07ae55de46.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791534301/uudam/trips/mwvlbjdo2u4dwxuviiux.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1795347984/uudam-travel-trips/bm6shc2mfmw0vwyujhfm.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1795347984/uudam-travel-trips/uauqmu3gx2hnuwbe2kpa.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1795347984/uudam-travel-trips/lbnjxazssnt1uymvzhrf.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1795347984/uudam-travel-trips/s6vwy65ugw5cezopfpm2.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1795347984/uudam-travel-trips/eg5bn96u3wuge9ahvypa.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1795347985/uudam-travel-trips/os9k5piqpdvdecbjyb5a.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1795347984/uudam-travel-trips/rsqakml0hao0gp4axisj.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1795347984/uudam-travel-trips/gyqxdhf7lboufxajninu.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1795347984/uudam-travel-trips/x00itn2fndruotowmp0r.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1795347984/uudam-travel-trips/gvnoplwdgm0hcn2ts4zc.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1795347984/uudam-travel-trips/g9jfxyao41tqbotcrfta.jpg"
+   ],
+   "cover": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1795347984/uudam-travel-trips/s6vwy65ugw5cezopfpm2.jpg",
+   "remove": [
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1795347984/uudam-travel-trips/lbnjxazssnt1uymvzhrf.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1795347984/uudam-travel-trips/eg5bn96u3wuge9ahvypa.jpg"
+   ]
+  },
+  {
+   "n": 27,
+   "title": "УБ-Шанхай хотын 1,2,3-р сарын аяллын хөтөлбөр",
+   "sourceTripId": "trip-a66de503-6605-42dc-8c37-a1c10efbfbbb",
+   "posterId": "poster-for-trip-a66de503-6605-42dc-8c37-a1c10efbfbbb",
+   "reviewed": [
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793960483/uudam-travel-trips/ieqktn35rgwlkwlzsap8.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793960483/uudam-travel-trips/pfdbgypqczx32yec20bv.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793960483/uudam-travel-trips/bsvfkxmu7znvltmmaucx.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793960485/uudam-travel-trips/wn0sbbjfvcq5ix8g1k7w.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793960485/uudam-travel-trips/fpmyn5xusf56b7x0zz9v.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793960485/uudam-travel-trips/swssamgkio0pb5j2tq5y.jpg"
+   ],
+   "days": {
+    "2": "src:shanghai-animal",
+    "4": "src:shanghai-disney"
+   },
+   "remove": [
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793960483/uudam-travel-trips/pfdbgypqczx32yec20bv.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793960485/uudam-travel-trips/wn0sbbjfvcq5ix8g1k7w.jpg"
+   ]
+  },
+  {
+   "n": 28,
+   "title": "УБ-Шанхай хотын 12-р сарын аяллын хөтөлбөр",
+   "sourceTripId": "trip-9e28439c-2039-455f-834f-8f06116fc17a",
+   "posterId": "9e28439c-2039-455f-834f-8f06116fc17a",
+   "reviewed": [
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765510/uudam-travel-trips/v66qklkccc0lvuku76qw.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789033823/uudam-travel-trips/eiuqedbetmu503q4nixg.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793411236/uudam-connected-trips/c8f38541cba4aa038d8795aa245e9cb13146f2a8169a29de5cee7afba783450e.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765511/uudam-travel-trips/niyh5bmqbfbr1zysxi5j.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789033829/uudam-travel-trips/hekmujcdxvws7cg7cbvy.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765512/uudam-travel-trips/dlnca1syfvzeldmvim3w.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789033825/uudam-travel-trips/y7iavycwqpxdxasatoru.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789033833/uudam-travel-trips/c2dmqeaiuhhz2fs30o7d.jpg"
+   ],
+   "days": {
+    "3": null,
+    "4": "src:shanghai-nanjing-road"
+   },
+   "remove": [
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765511/uudam-travel-trips/niyh5bmqbfbr1zysxi5j.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789033829/uudam-travel-trips/hekmujcdxvws7cg7cbvy.jpg"
+   ]
+  },
+  {
+   "n": 29,
+   "title": "УБ-Шанхай хямдралтай аялал",
+   "sourceTripId": "trip-82d1d320-9df5-46d0-a258-9fb4905e77b6",
+   "posterId": "poster-for-trip-82d1d320-9df5-46d0-a258-9fb4905e77b6",
+   "reviewed": [
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793960483/uudam-travel-trips/ieqktn35rgwlkwlzsap8.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793960483/uudam-travel-trips/pfdbgypqczx32yec20bv.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793960483/uudam-travel-trips/bsvfkxmu7znvltmmaucx.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793960485/uudam-travel-trips/wn0sbbjfvcq5ix8g1k7w.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793960485/uudam-travel-trips/fpmyn5xusf56b7x0zz9v.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793960485/uudam-travel-trips/swssamgkio0pb5j2tq5y.jpg"
+   ],
+   "days": {
+    "2": "src:shanghai-yuyuan",
+    "3": "src:shanghai-xintiandi",
+    "4": "src:shanghai-nanjing-road"
+   },
+   "remove": [
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793960483/uudam-travel-trips/pfdbgypqczx32yec20bv.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793960483/uudam-travel-trips/bsvfkxmu7znvltmmaucx.jpg"
+   ]
+  },
+  {
+   "n": 30,
+   "title": "ФуКуок арлын хөтөлбөртэй аялал",
+   "sourceTripId": "trip-d6821ecb-6c01-4720-8fbd-6b131dea0800",
+   "posterId": "poster-for-trip-d6821ecb-6c01-4720-8fbd-6b131dea0800",
+   "reviewed": [
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794390245/uudam-travel-trips/i1rrt5c3thzrfjlbbqid.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794390245/uudam-travel-trips/cj5tmd9aj2awgytrrwrl.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794390245/uudam-travel-trips/zniw5mp9iw5bd05o602f.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794390250/uudam-travel-trips/evfkztlfqivb8n2dt8ot.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794390250/uudam-travel-trips/ycviyn75h3rpbjiinckd.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794390249/uudam-travel-trips/ctopt37qaxtuc2c4uby3.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794390253/uudam-travel-trips/l7nzbis5xtgjf6bwidga.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794390253/uudam-travel-trips/q1kp9wgu511z60nonjaj.jpg"
+   ],
+   "days": {
+    "1": null,
+    "2": "src:phuquoc-cable",
+    "6": "src:phuquoc-beach"
+   },
+   "remove": [
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794390245/uudam-travel-trips/cj5tmd9aj2awgytrrwrl.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794390249/uudam-travel-trips/ctopt37qaxtuc2c4uby3.jpg"
+   ]
+  },
+  {
+   "n": 34,
+   "title": "ХАЙНАН – САНЬЯА АЯЛАЛ-Лхагва",
+   "sourceTripId": "trip-poster-5bf8e4a6-55cc-4074-bcbf-669527e2530c",
+   "posterId": "poster-5bf8e4a6-55cc-4074-bcbf-669527e2530c",
+   "reviewed": [
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791969549/uudam-connected-trips/958721c0d771dc7250865e32d6b673870a89d34f6220205acc0cacbdc2ecc751.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791969550/uudam-connected-trips/90df668d4a62f43de531b6b7dd7ae81fe3dc50ebdf2f9ef13f53e5a900f049cf.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791969550/uudam-connected-trips/994afaa5657c7f16fd23e909b5ede9f4ae3df73552af9f58c4f2bed2583cbc47.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791969550/uudam-connected-trips/e5afb8519f9bde8d9e71d5d313d42f17ecb15e5e6e5c98259ac8e10bd05d0558.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791969551/uudam-connected-trips/1ce57d5479a8781246b9bad66637c5b0f3d6236e64f301b387cb67b678bce314.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791969551/uudam-connected-trips/e84eaad5768ea210b75f57afe810150d5825de922482ca13615d537086813c29.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793411360/uudam-connected-trips/7fba6b06e4920d2ab53a8dd9979f4160815d404b154452b480b0ee4ae8524e56.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765372/uudam-travel-trips/uvbqtmyhltutk2qhvqwd.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791969553/uudam-connected-trips/481983aeb7d69081c3e5953bfe5534d8239fee869fd9d5dd9ee01f0e5432c13f.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765376/uudam-travel-trips/jnxdjkwav31b0xwohn7r.jpg"
+   ],
+   "cover": "src:sanya-cover",
+   "days": {
+    "8": null
+   },
+   "remove": [
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791969549/uudam-connected-trips/958721c0d771dc7250865e32d6b673870a89d34f6220205acc0cacbdc2ecc751.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791969553/uudam-connected-trips/481983aeb7d69081c3e5953bfe5534d8239fee869fd9d5dd9ee01f0e5432c13f.jpg"
+   ]
+  },
+  {
+   "n": 40,
+   "title": "Чунчин хотын 8 шөнө 9 өдрийн аялал",
+   "sourceTripId": "trip-092eb8a9-8923-4497-a83d-956cd84018af",
+   "posterId": "poster-for-trip-092eb8a9-8923-4497-a83d-956cd84018af",
+   "reviewed": [
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793960999/uudam-travel-trips/nrkming69xh0nkpbscuf.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793960999/uudam-travel-trips/plhji8jv47fyxdsk6myy.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793960999/uudam-travel-trips/emoa03jgmtzgh6e3kiup.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793961000/uudam-travel-trips/klpxup5vjiljxtdtwrli.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793961000/uudam-travel-trips/vfuol9gacvxo9puyhbvk.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793961000/uudam-travel-trips/mlhttyvz7dstbiowcr6u.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793961000/uudam-travel-trips/gmusxmaeizwrpagi9nnm.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793961000/uudam-travel-trips/jckcv4qxojtbzi5rioaz.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765528/uudam-travel-trips/a2s0lmszkhwwam2szvtw.jpg"
+   ],
+   "cover": "src:chongqing-cover",
+   "remove": [
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793960999/uudam-travel-trips/nrkming69xh0nkpbscuf.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765528/uudam-travel-trips/a2s0lmszkhwwam2szvtw.jpg"
+   ]
+  },
+  {
+   "n": 41,
+   "title": "Чүнчин хотын аялал-2-р маршрут",
+   "sourceTripId": "trip-b6e33efe-ed03-44f3-a91c-d99ce31b8e03",
+   "posterId": "poster-for-trip-b6e33efe-ed03-44f3-a91c-d99ce31b8e03",
+   "reviewed": [
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794646946/uudam-travel-trips/kd8dgncka9hwqoyqttkk.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794646946/uudam-travel-trips/xplc9i3jl4eia9zmaf13.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794646948/uudam-travel-trips/qpgf19az3mr8lirhqj7k.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794646946/uudam-travel-trips/wpx6ml159oibl4zchbcm.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765528/uudam-travel-trips/a2s0lmszkhwwam2szvtw.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794646948/uudam-travel-trips/jqdbrzekptqjlx5e4ax9.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794646951/uudam-travel-trips/m4dgv4yxhvz1i5jkxfco.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794646951/uudam-travel-trips/xcde9fvhavlw9vqt8ieh.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794646951/uudam-travel-trips/rknhjnay5by2bm4srevb.jpg"
+   ],
+   "days": {
+    "5": "src:chongqing-cruise"
+   },
+   "remove": [
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794646946/uudam-travel-trips/wpx6ml159oibl4zchbcm.jpg"
+   ]
+  },
+  {
+   "n": 42,
+   "title": "Шанхай + Тэнгэрийн хаалга шууд нислэгтэй аялал ( Жанжиажэ - Аватар )",
+   "sourceTripId": "trip-55a57a64-b163-4c3e-adb8-a61f2638c98c",
+   "posterId": "55a57a64-b163-4c3e-adb8-a61f2638c98c",
+   "reviewed": [
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789034100/uudam-travel-trips/afrvzx5eonn0zyts5cqx.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789034094/uudam-travel-trips/mtjjvfb6xvwoil3pb7kt.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789034098/uudam-travel-trips/uy3jengze5qdvf1tlwef.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789034102/uudam-travel-trips/udeqjxzlg7odq8ofdydz.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789034105/uudam-travel-trips/kmxsfpcjsbvwew3eoyzy.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793411364/uudam-connected-trips/646db1fd60148571695b4a835b05b98e20aad194d859e75148a577c415d316cb.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789034108/uudam-travel-trips/fayj5tdytmcaqln09mcc.jpg"
+   ],
+   "days": {
+    "5": null
+   },
+   "remove": [
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789034105/uudam-travel-trips/kmxsfpcjsbvwew3eoyzy.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789034108/uudam-travel-trips/fayj5tdytmcaqln09mcc.jpg"
+   ],
+   "add": [
+    "src:zjj-bailong",
+    "src:zjj-glass-bridge"
+   ]
+  },
+  {
+   "n": 45,
+   "title": "Шэнжинь-Хонгконг-Макао аялал",
+   "sourceTripId": "trip-d7e47254-f1fd-478a-873e-c2e6fdfd9c3d",
+   "posterId": "poster-for-trip-d7e47254-f1fd-478a-873e-c2e6fdfd9c3d",
+   "reviewed": [
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794906190/uudam-travel-trips/x1b1regasrgeapewixej.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794906226/uudam-travel-trips/x0owyfwfnykmimkuruff.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794906228/uudam-travel-trips/gd8zotkqqsrv8gd2xt5i.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794906228/uudam-travel-trips/zdgvpxmpd5rxa8mtrfws.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794906226/uudam-travel-trips/pvot2ni1vvcva1lgnhyv.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794906226/uudam-travel-trips/hqvbzzbwchmlkivongzu.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794906190/uudam-travel-trips/ggp29chne1lvfctoxlie.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794906190/uudam-travel-trips/ofoggcncib7m6oppgy8a.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794906190/uudam-travel-trips/ccdzvp867odzvi0icydh.jpg"
+   ],
+   "remove": [
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794906190/uudam-travel-trips/ccdzvp867odzvi0icydh.jpg"
+   ]
+  },
+  {
+   "n": 46,
+   "title": "ЭРЭЭН – ЖАНЖИАКӨҮ – ТЯНЬЖИН – БЭЭЖИН (ХУДАЛДАА)",
+   "sourceTripId": "trip-poster-erenhot-zhangjiakou-tianjin-beijing-2026",
+   "posterId": "poster-erenhot-zhangjiakou-tianjin-beijing-2026",
+   "reviewed": [
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1792727825/uudam-connected-trips/ae82c71bae26fab6e7d297d178c9bf06a492ad9cc4045b44694a9fd349932467.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1792727826/uudam-connected-trips/86800ea1df1fb4e25eebf9a4b94786067d0581e9bcceea9513825e252b6a302a.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1792727827/uudam-connected-trips/e5e6e197a90c214dc317be21e2dda6b85530f753cf643a6b963b4b9aeab803eb.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1792727826/uudam-connected-trips/d1d628199567436c1d05202878d8c715f3f63bab90c92c93998d79c5ed5e774d.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789033488/uudam-travel-trips/twscrv2vxb1xmaodlpfr.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765486/uudam-travel-trips/dq4sdgs4kpvwrzgxegvh.jpg"
+   ],
+   "cover": "src:beijing-cover",
+   "remove": [
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1792727825/uudam-connected-trips/ae82c71bae26fab6e7d297d178c9bf06a492ad9cc4045b44694a9fd349932467.jpg"
+   ]
+  },
+  {
+   "n": 48,
+   "title": "Эрээн - Хөх хот - Үүхан - Жанжиажэ аялал",
+   "sourceTripId": "trip-5e238e0a-649c-4baf-acb3-2e24ccf54a45",
+   "posterId": "poster-for-trip-5e238e0a-649c-4baf-acb3-2e24ccf54a45",
+   "reviewed": [
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1788919883/uudam-connected-trips/5f14bf786ccf7c6295088f8da2aff3c494dab8962d60d6adf6836b4c55bb327c.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791614495/uudam-travel-trips/wzvngbqbeonxxuf2rh41.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765521/uudam-travel-trips/h7jxctpyxbss2qhop9ns.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789034102/uudam-travel-trips/udeqjxzlg7odq8ofdydz.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789034098/uudam-travel-trips/uy3jengze5qdvf1tlwef.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789034100/uudam-travel-trips/afrvzx5eonn0zyts5cqx.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1790920518/uudam-travel-trips/gyqsq1g4vtvmrjja7qvq.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1788918231/uudam-connected-trips/08da45868fc0f3c0149803a89451679b7c54067196a31044952d57db9ec42957.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1795341544/uudam-travel-trips/tpsweagnyt7chp7gerk3.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793411369/uudam-connected-trips/032992054bc61e130d04f800e5098ab6138ddfb1c58c7e3206bd36aa07868666.jpg"
+   ],
+   "days": {
+    "9": null
+   },
+   "remove": [
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1795341544/uudam-travel-trips/tpsweagnyt7chp7gerk3.jpg"
+   ]
+  },
+  {
+   "n": 49,
+   "title": "Япон Токио, Фүжи аялал",
+   "sourceTripId": "trip-poster-dfe956a4-8db6-4e4f-8078-7dbeb3f8b88b",
+   "posterId": "poster-dfe956a4-8db6-4e4f-8078-7dbeb3f8b88b",
+   "reviewed": [
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789034145/uudam-travel-trips/dqmjqosudcaxscbtpfht.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793411365/uudam-connected-trips/e16ec1ed0f6e66fb3eb19e58fc1ca9a14613e1c19a46d4cd4f4ef48b47e0b2c5.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789034149/uudam-travel-trips/xeq6hvuaznj8xebs3ivx.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793411366/uudam-connected-trips/0ccf17931eaf0d901552687865d898dc12e91854dc3ca41e5adfe0244a70fef6.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793411366/uudam-connected-trips/5fd39c79f14e44566615720260567882fb3c2a19d0fe6b96ef060e0c968f5b02.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789034160/uudam-travel-trips/kdrsjdzbcewh7ay1yahm.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789034152/uudam-travel-trips/fonmkk9zae4m8autxr3e.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789034155/uudam-travel-trips/qjj8tfgqvmx4qsq8zy5l.jpg"
+   ],
+   "days": {
+    "3": "src:hakone-ashi",
+    "6": null
+   },
+   "remove": [
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789034149/uudam-travel-trips/xeq6hvuaznj8xebs3ivx.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789034160/uudam-travel-trips/kdrsjdzbcewh7ay1yahm.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789034152/uudam-travel-trips/fonmkk9zae4m8autxr3e.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789034155/uudam-travel-trips/qjj8tfgqvmx4qsq8zy5l.jpg"
+   ],
+   "add": [
+    "src:tokyo-tower"
+   ]
+  }
+ ]
+}

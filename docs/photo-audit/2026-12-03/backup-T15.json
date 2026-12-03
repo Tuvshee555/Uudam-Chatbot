@@ -1,0 +1,315 @@
+[
+ {
+  "n": 15,
+  "sourceTripId": "trip-1dfaa749-5c1c-4cd0-9179-244e5e4342a0",
+  "posterId": "poster-for-trip-1dfaa749-5c1c-4cd0-9179-244e5e4342a0",
+  "version": "2026-11-11 07:30:09.194159+00",
+  "photo_urls": [
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791534167/uudam-connected-trips/83359d993ae31f83360280976ec6f0437d4a4a8553e720155539c03ffa1df486.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791534171/uudam-connected-trips/191d1b0be2bbfc459eb04484cab5a9e49895f51e2149ad1621c9198eb10f254f.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791534169/uudam-connected-trips/7bce085ed17ae49a62572269d3b1f31865fa640edd5a4fd42b95921cc6dd2b84.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791534170/uudam-connected-trips/3f045500dd3fbd6d4ac14775b53cb0a58c66b5648567266513ba883d6c5433f8.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791534173/uudam-connected-trips/2410caac07f75b44be3f507b72b58ce846515ba59e8cb62a6cddeb7a026121f4.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791534174/uudam-connected-trips/3addd2a56f58fbf7a498f20447808558a9cd95355606981cffa6091138484fcb.jpg"
+  ],
+  "photo_credits": null,
+  "photo_audit": null,
+  "itinerary_day_photos": [
+   null,
+   null,
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791534171/uudam-connected-trips/191d1b0be2bbfc459eb04484cab5a9e49895f51e2149ad1621c9198eb10f254f.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791534169/uudam-connected-trips/7bce085ed17ae49a62572269d3b1f31865fa640edd5a4fd42b95921cc6dd2b84.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791534170/uudam-connected-trips/3f045500dd3fbd6d4ac14775b53cb0a58c66b5648567266513ba883d6c5433f8.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791534173/uudam-connected-trips/2410caac07f75b44be3f507b72b58ce846515ba59e8cb62a6cddeb7a026121f4.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791534174/uudam-connected-trips/3addd2a56f58fbf7a498f20447808558a9cd95355606981cffa6091138484fcb.jpg",
+   null,
+   null,
+   null
+  ],
+  "poster": {
+   "days": [
+    {
+     "day": 1,
+     "bonus": [],
+     "hotel": null,
+     "meals": {
+      "lunch": false,
+      "dinner": false,
+      "breakfast": false
+     },
+     "photo": null,
+     "route": "УЛААНБААТАР – ЗАМЫН ҮҮД",
+     "flight": null,
+     "summary": "УБ - Замын Үүд чиглэлийн галт тэрэг 16:40-д хөдлөх бөгөөд 1 цагийн өмнө галт тэрэгний буудал дээр цуглана.",
+     "activities": [
+      "Улаанбаатар төмөр замын буудал дээр 15:30 цагт цугларна",
+      "276-р галт тэргээр Замын Үүд рүү — галт тэргэнд хонох"
+     ],
+     "show_meals": true,
+     "distance_km": 0,
+     "photo_caption": null
+    },
+    {
+     "day": 2,
+     "bonus": [],
+     "hotel": "Хөх хотын Датиан зочид буудал",
+     "meals": {
+      "lunch": false,
+      "dinner": true,
+      "breakfast": false
+     },
+     "photo": null,
+     "route": "ЗАМЫН ҮҮД – ЭРЭЭН – ХӨХ ХОТ",
+     "flight": null,
+     "summary": "Өглөө 07:20 цагт Замын Үүдэд буугаад автобусанд сууж хил гаалиар нэвтэрнэ. Эрээн хотод ирж «Сувд» хоолны газраар зочилно; өдрийн хоолоо аялагчид өөрсдөө иднэ (буфет хоол ойролцоогоор 40 юань). Эрээн хотоос аяллын автобусаар Хөх хот руу (ойролцоогоор 380 км, 4-5 цаг) явна. Хөх хотод ирээд оройн хоолоо идэж, Датиан зочид буудалд байрлан амарна.",
+     "activities": [
+      "Замын Үүдээс Эрээн хүртэл автобус, хил гаалиар нэвтэрнэ",
+      "Эрээн хотод «Сувд» хоолны газар — өдрийн хоол өөрсдөө",
+      "Эрээнээс Хөх хот руу автобус (ойролцоогоор 380 км)",
+      "Хөх хотод оройн хоол, Датиан зочид буудалд байрлана"
+     ],
+     "show_meals": true,
+     "distance_km": 0,
+     "photo_caption": null
+    },
+    {
+     "day": 3,
+     "bonus": [],
+     "hotel": "Жухайн далайн эргийн хотын төвийн зочид буудал",
+     "meals": {
+      "lunch": false,
+      "dinner": false,
+      "breakfast": true
+     },
+     "photo": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791534171/uudam-connected-trips/191d1b0be2bbfc459eb04484cab5a9e49895f51e2149ad1621c9198eb10f254f.jpg",
+     "route": "ХӨХ ХОТ – ГУАНЖОУ – ЖУХАЙ",
+     "flight": null,
+     "summary": "Өглөөний цайны дараа Хөх хотын нисэх онгоцны буудал руу явна. 09:40 цагт Хөх хотоос нисээд 13:05 цагт Гуанжоу хотод хүрнэ. Гуанжоугаас автобусаар Жухай руу (150 км) явж, далайн эргийн хотын төвийн зочид буудалд байрлана. Лусын дагина хөшөө, Хясаа хөшөө болон хотын далайн эрэгт зочилж, чөлөөт цагтай.",
+     "activities": [
+      "Хөх хотын нисэх буудлаас 09:40–13:05 Гуанжоу нислэг",
+      "Гуанжоугаас Жухай руу автобус (150 км)",
+      "Лусын дагина хөшөө",
+      "Хясаа хөшөө",
+      "Хотын далайн эрэг"
+     ],
+     "show_meals": true,
+     "distance_km": 0,
+     "photo_caption": null
+    },
+    {
+     "day": 4,
+     "bonus": [],
+     "hotel": "Жухайн далайн эргийн хотын төвийн зочид буудал",
+     "meals": {
+      "lunch": false,
+      "dinner": false,
+      "breakfast": true
+     },
+     "photo": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791534169/uudam-connected-trips/7bce085ed17ae49a62572269d3b1f31865fa640edd5a4fd42b95921cc6dd2b84.jpg",
+     "route": "ЖУХАЙ – МАКАО – ЖУХАЙ",
+     "flight": null,
+     "summary": "Өглөөний цайны дараа Макао руу хилээр гарна (хил гаалиар гарах тул паспорт заавал хэрэгтэй). Wynn ордон, Londoner, Paris цамхаг, Venetian цогцолборыг үзэж зугаална. Хүсвэл Chimelong Paradise / Жухайн аквариумд өөрөө төлбөрөө төлж орж болох бөгөөд хөтөчдөө урьдчилан хэлнэ. Орой чөлөөт цагтай, Жухайдаа буцаж хонож амарна.",
+     "activities": [
+      "Макао руу хил гаалиар гарна — паспорт заавал хэрэгтэй",
+      "Wynn ордон",
+      "Londoner",
+      "Paris цамхаг",
+      "Venetian цогцолбор",
+      "Chimelong Paradise / Жухайн аквариум — хүсвэл өөрөө төлж орно"
+     ],
+     "show_meals": true,
+     "distance_km": 0,
+     "photo_caption": null
+    },
+    {
+     "day": 5,
+     "bonus": [],
+     "hotel": "Хайлин арлын далайн эргийн зочид буудал",
+     "meals": {
+      "lunch": false,
+      "dinner": false,
+      "breakfast": true
+     },
+     "photo": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791534170/uudam-connected-trips/3f045500dd3fbd6d4ac14775b53cb0a58c66b5648567266513ba883d6c5433f8.jpg",
+     "route": "ЖУХАЙ – ХАЙЛИН АРАЛ",
+     "flight": null,
+     "summary": "Өглөөний цай уусны дараа 08:00 цагт Жухайгаас хөдөлж, ойролцоогоор 200 км замын дараа Хятадын хамгийн цэнгэг устай арал болох Хайлин аралд хүрнэ. Далайн эргийн хажуугийн зочид буудалд байрлана. Хавцлын ирмэг дагасан гадаа усан бассейн, халуун рашаан, далайн эрэгт чөлөөтэй амарна.",
+     "activities": [
+      "08:00 Жухайгаас хөдөлнө",
+      "Хайлин арал руу (ойролцоогоор 200 км)",
+      "Хавцлын ирмэг дагасан гадаа усан бассейн",
+      "Халуун рашаан",
+      "Далайн эрэг"
+     ],
+     "show_meals": true,
+     "distance_km": 0,
+     "photo_caption": null
+    },
+    {
+     "day": 6,
+     "bonus": [],
+     "hotel": "Хайлин арлын далайн эргийн зочид буудал",
+     "meals": {
+      "lunch": false,
+      "dinner": false,
+      "breakfast": true
+     },
+     "photo": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791534173/uudam-connected-trips/2410caac07f75b44be3f507b72b58ce846515ba59e8cb62a6cddeb7a026121f4.jpg",
+     "route": "ХАЙЛИН АРАЛ",
+     "flight": null,
+     "summary": "Өглөөний цайны дараа чөлөөт цагтай. Далайн эрэг, халуун рашаан, усан бассейнд амарна.",
+     "activities": [
+      "Чөлөөт цаг (далай, амралт)",
+      "Халуун рашаан, усан бассейн, далайн эрэг"
+     ],
+     "show_meals": true,
+     "distance_km": 0,
+     "photo_caption": null
+    },
+    {
+     "day": 7,
+     "bonus": [],
+     "hotel": "Гуанжоугийн нисэх буудлын орчмын зочид буудал",
+     "meals": {
+      "lunch": false,
+      "dinner": false,
+      "breakfast": true
+     },
+     "photo": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791534174/uudam-connected-trips/3addd2a56f58fbf7a498f20447808558a9cd95355606981cffa6091138484fcb.jpg",
+     "route": "ХАЙЛИН АРАЛ – ГУАНЖОУ",
+     "flight": null,
+     "summary": "Өглөөний цайны дараа Гуанжоу хот руу (ойролцоогоор 3 цаг) явна. Гуанжоу цамхагийн дэргэд зургаа авахуулна; цамхагт орохыг хүсвэл аялагч өөрөө төлбөрөө төлнө. Шоппингийн чөлөөт цагийн дараа нисэх буудлын орчмын зочид буудалд байрлан амарна.",
+     "activities": [
+      "Гуанжоу руу ойролцоогоор 3 цаг",
+      "Гуанжоу цамхагийн дэргэд зураг авахуулна (цамхагт орохыг хүсвэл өөрөө төлнө)",
+      "Шоппингийн чөлөөт цаг",
+      "Нисэх буудлын орчмын зочид буудалд байрлана"
+     ],
+     "show_meals": true,
+     "distance_km": 0,
+     "photo_caption": null
+    },
+    {
+     "day": 8,
+     "bonus": [],
+     "hotel": "Эрээн хотын зочид буудал",
+     "meals": {
+      "lunch": false,
+      "dinner": true,
+      "breakfast": false
+     },
+     "photo": null,
+     "route": "ГУАНЖОУ – ХӨХ ХОТ – ЭРЭЭН",
+     "flight": null,
+     "summary": "Өглөө 05:00 цагт хөдөлж нисэх онгоцны буудал руу явна. 07:55 цагт Гуанжоугоос нисээд 11:10 цагт Хөх хотод бууна. Хөх хотоос Эрээн рүү (ойролцоогоор 400 км) автобусаар явж, Эрээн хотод ирээд зочид буудалдаа байрлан, оройн хоолоо идэж амарна.",
+     "activities": [
+      "05:00 хөдөлнө",
+      "07:55–11:10 Гуанжоу – Хөх хот нислэг",
+      "Хөх хотоос Эрээн рүү автобус (ойролцоогоор 400 км)",
+      "Эрээн хотын зочид буудалд байрлана"
+     ],
+     "show_meals": true,
+     "distance_km": 0,
+     "photo_caption": null
+    },
+    {
+     "day": 9,
+     "bonus": [],
+     "hotel": null,
+     "meals": {
+      "lunch": false,
+      "dinner": false,
+      "breakfast": true
+     },
+     "photo": null,
+     "route": "ЭРЭЭН – ЗАМЫН ҮҮД",
+     "flight": null,
+     "summary": "Өглөөний цайны дараа Эрээн хотод чөлөөт цагтай. Өдөр Эрээнээс автобусаар Замын Үүд рүү явж, хил гаалиар нэвтэрнэ. Замын Үүдээс 18:05 цагт 275-р галт тэргээр Улаанбаатар хотыг зорино. Энэ шөнө галт тэргэнд хононо.",
+     "activities": [
+      "Өглөөний цай",
+      "Эрээн хотод чөлөөт цаг",
+      "Автобусаар Замын Үүд рүү явж, хил гаалиар нэвтэрнэ",
+      "18:05 Замын Үүд – Улаанбаатар 275-р галт тэрэг, галт тэргэнд хонох"
+     ],
+     "show_meals": true,
+     "distance_km": 0,
+     "photo_caption": null
+    },
+    {
+     "day": 10,
+     "bonus": [],
+     "hotel": null,
+     "meals": {
+      "lunch": false,
+      "dinner": false,
+      "breakfast": false
+     },
+     "photo": null,
+     "route": "УЛААНБААТАР ХОТ",
+     "flight": null,
+     "summary": "Өглөө 09:20 цагт Улаанбаатар хотод ирснээр бидний баялаг аялал баяртайгаар өндөрлөнө.",
+     "activities": [
+      "09:20 цагт Улаанбаатар хотод ирнэ"
+     ],
+     "show_meals": true,
+     "distance_km": 0,
+     "photo_caption": null
+    }
+   ],
+   "title": "Макао – Жухай – Хайлин арал - ХАМТ ОЛНЫ ЗАХИАЛГА - 2026-12-15-с өмнөх өдрүүдэд хамт олны захиалга авна",
+   "agency": "UUDAM TRAVEL AGENCY",
+   "excludes": [
+    "Хувийн хэрэглээний зардал",
+    "Хөтөлбөрт багтаагүй хоол",
+    "Хөтөлбөрт багтаагүй үзвэр",
+    "Эрээн дэх өдрийн хоол (буфет хоол ойролцоогоор 40 юань)",
+    "Гуанжоу цамхагт орох төлбөр",
+    "Chimelong Paradise / Жухайн аквариумд орох төлбөр"
+   ],
+   "includes": [
+    "Тээврийн зардал",
+    "Зочид буудал",
+    "Аяллын даатгал",
+    "Хөтөч",
+    "Хөтөлбөрт багтсан үзвэр",
+    "Хөтөлбөрт багтсан хоол"
+   ],
+   "subtitle": "Хүүхдийн амралтад зориулсан Макао – Жухай – Хайлин-Гуанжоу-Хөххот 5 хотын аялал.",
+   "departures": [
+    {
+     "date": "12/15-аас өмнөх өдрүүдэд хамт олны захиалгаар"
+    }
+   ],
+   "hero_image": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791534167/uudam-connected-trips/83359d993ae31f83360280976ec6f0437d4a4a8553e720155539c03ffa1df486.jpg",
+   "price_desc": "Хүүхдийн амралтад зориулсан Макао – Жухай – Хайлин арал – Гуанжоу – Хөх хотын 5 хотын аялал.",
+   "price_table": {
+    "rows": [
+     {
+      "cells": [
+       "2,690,000₮",
+       "2,290,000₮",
+       "1,390,000₮"
+      ],
+      "dates": "12/15-аас өмнөх өдрүүдэд хамт олны захиалгаар"
+     }
+    ],
+    "columns": [
+     "Том хүн",
+     "Хүүхэд 3-10 нас",
+     "Нярай 1-2 нас"
+    ]
+   },
+   "destinations": [
+    "Эрээн",
+    "Хөх хот",
+    "Гуанжоу",
+    "Жухай",
+    "Макао",
+    "Хайлин арал"
+   ],
+   "duration_days": 10,
+   "transport_type": "land_flight",
+   "duration_nights": 9
+  }
+ }
+]
