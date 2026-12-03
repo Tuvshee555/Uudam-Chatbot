@@ -988,7 +988,7 @@ export async function flushWebsiteSync(tripId?: string, limit = 5) {
   // A trip changed: the corporate catalogue PDF is rebuilt now, not hours later on GitHub's schedule (catalogue/send.ts).
   if (processed > 0) await (await import("./catalogue/send")).requestCatalogueRefreshSoon().catch(() => undefined);
   // Its pictures for customers are drawn now, not while the first customer waits (tripCards/warm.ts).
-  if (processed > 0) await (await import("./tripCards/warm")).warmTripCards([...visited]).catch(() => undefined);
+  if (processed > 0) (await import("./tripCards/warm")).warmTripCardsSoon([...visited]);
   return { processed };
 }
 

@@ -42,7 +42,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     // the admin. Runs once a day regardless of traffic so a quiet trip doesn't
     // stay live past its last date just because nobody asked about it.
     // The same list: any trip whose pictures are a week old or lost a passed date is redrawn before customers wake up.
-    waitUntil(listTrips({ limit: 5000 }).then((trips) => warmTripCards(trips.filter((trip) => trip.status === "active").map((trip) => trip.id), 30_000)).catch(() => {}));
+    waitUntil(listTrips({ limit: 5000 }).then((trips) => warmTripCards(trips.filter((trip) => trip.status === "active").map((trip) => trip.id), 30_000, 200_000)).catch(() => {}));
     waitUntil(runDailyHealthCheck());
     waitUntil(retryDueCustomerImages(12).then(() => {}).catch(() => {}));
   }

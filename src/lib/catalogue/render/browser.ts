@@ -4,7 +4,9 @@
  * on Vercel. The page can load data: URLs only, runs no document script of its own, and every
  * measurement happens through page.evaluate.
  */
+import { chromiumHostState, tidyChromiumLeftovers } from "../../chromiumHost";
 import { launchWithRetry, sharedExecutablePath } from "../../chromiumLaunch";
+import { logInfo, logWarn } from "../../observability";
 import { existsSync } from "node:fs";
 import { chromium as playwright, type Browser, type Page } from "playwright-core";
 import chromium from "@sparticuz/chromium";
@@ -31,6 +33,7 @@ export function localBrowserPath(): string | undefined {
 
 async function launch(): Promise<Browser> {
   const local = localBrowserPath();
+  if (!local) await tidyChromiumLeftovers();
   try {
     const browser = await launchWithRetry(async () => playwright.launch({
       executablePath: local || (await sharedExecutablePath(() => chromium.executablePath())),
@@ -114,13 +117,24 @@ function serialised<T>(job: () => Promise<T>): Promise<T> {
 
 /** One page in a fresh browser, under the same one-at-a-time rule (trip cards, src/lib/tripCards). */
 export function withRenderPage<T>(opts: { width: number; height: number; scale: number }, job: (page: Page) => Promise<T>): Promise<T> {
-  return serialised(async () => {
+  const once = async () => {
     const browser = await launch();
     try {
       const context = await browser.newContext({ viewport: { width: opts.width, height: opts.height }, deviceScaleFactor: opts.scale });
       return await job(await context.newPage());
     } finally {
       await closeQuietly(browser);
+    }
+  };
+  return serialised(async () => {
+    try {
+      const result = await once();
+      logInfo("render.page_done", await chromiumHostState());
+      return result;
+    } catch (error) {
+      // A browser that died is started once more; the numbers say whether the server ran out of disk or memory.
+      logWarn("render.page_failed", { message: (error instanceof Error ? error.message : String(error)).slice(0, 200), ...await chromiumHostState() });
+      return once();
     }
   });
 }
