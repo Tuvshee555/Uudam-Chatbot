@@ -1,18 +1,24 @@
 /**
  * "Both" (owner, 2026-12-02): when a reply gives the customer ONE trip's website page, that trip's pictures follow it.
  *
+ * Since 2026-12-03 (owner: "send the link and images the first time they ask") an answer about one trip that carries no
+ * link is followed by the link and the pictures too, once per customer and trip. The answer's own text never changes:
+ * the link is a message of its own after it.
+ *
  * The text is already delivered when this runs, and nothing here may fail the turn: a drawing that is late or broken
  * only means no pictures this time. The pictures are recorded ON the reply's own row, never as a row of their own:
  * the next short answer ("2", "за") is read against the bot's last message, which must stay the reply's text.
  */
-import { tripsForWebsiteReference, websiteTripLinksInText } from "../bookingWebsite";
+import { publishedTripWebsiteLink, tripsForWebsiteReference, websiteTripLinksInText } from "../bookingWebsite";
 import { getBrand } from "../brand";
-import { sendImageMessage } from "../messenger";
+import { sendImageMessage, sendTextMessage } from "../messenger";
 import { isMetaOutboundDisabled } from "../metaOutboundKillSwitch";
 import { queryNeon } from "../neonDb";
+import { FOLLOW_UP_TRIP_WEB_LINE } from "../nextQuestionText";
 import { classifyError, hashIdentifier, logInfo, logWarn, recordCounter } from "../observability";
 import { recordReplyMediaDelivery } from "../replyMediaPolicy";
 import { isStaffTakeoverSendBlocked } from "../takeoverGuard";
+import { tripsNamedIn } from "../tripGrounding";
 import type { TravelTrip } from "../travelTypes";
 import type { TripCardSet } from "./store";
 
@@ -34,16 +40,34 @@ export function tripLinkedInReply(reply: string, trips: TravelTrip[]): TravelTri
   return found.length === 1 ? found[0] : null;
 }
 
+/** Answers about a trip's own facts (the webhook's failTag). Lists, hand-offs, bookings, payments and notices are never here. */
+const FIRST_ASK_TAGS: ReadonlySet<string> = new Set(["answer_plan", "structured_trip_fast_path", "program_fast_path", "date_availability_reply",
+  "seats_fast_path", "discount_fast_path", "bare_price_fast_path", "price_lookup_fast_path", "shared_post", "model_reply"]);
+
+/** The one open, published trip an answer without a link is about: the plan's trip, else the only trip it names. */
+export function tripAnsweredAbout(reply: string, failTag: string, planTripId: string | null | undefined, trips: TravelTrip[]): TravelTrip | null {
+  if (!FIRST_ASK_TAGS.has(failTag) || websiteTripLinksInText(reply).slugs.length) return null;
+  const named = tripsNamedIn(reply, trips);
+  // The model's free text counts only when it quotes the trip's price.
+  if (failTag === "model_reply" && !reply.includes("₮")) return null;
+  const trip = planTripId ? trips.find((entry) => entry.id === planTripId) : named.length === 1 ? named[0] : undefined;
+  if (!trip || named.some((entry) => entry.id !== trip.id)) return null;
+  return trip.status === "active" && publishedTripWebsiteLink(trip) ? trip : null;
+}
+
 export function tripCardUrl(tripId: string, version: string, n: number): string {
   return `${getBrand().botUrl}/api/trip-cards?id=${encodeURIComponent(tripId)}&v=${version}&n=${n}`;
 }
 
-async function sentRecently(senderId: string, tripId: string): Promise<boolean> {
+/** Were this trip's pictures (or its link, as a message of ours) sent to the customer: within a day, or ever. */
+async function sentBefore(senderId: string, trip: TravelTrip, ever: boolean): Promise<boolean> {
   const result = await queryNeon<{ one: number }>(
     `SELECT 1 AS one FROM travel_conversations WHERE sender_id = $1 AND role = 'assistant'
-       AND created_at > NOW() - INTERVAL '${REPEAT_HOURS} hours' AND strpos(attachments::text, $2) > 0 LIMIT 1`,
-    [senderId, `/api/trip-cards?id=${encodeURIComponent(tripId)}&`]);
-  return Boolean(result?.rows.length);
+       ${ever ? "" : `AND created_at > NOW() - INTERVAL '${REPEAT_HOURS} hours'`}
+       AND (strpos(attachments::text, $2) > 0 OR ($3::text IS NOT NULL AND strpos(attachments::text, $3) > 0)) LIMIT 1`,
+    [senderId, `/api/trip-cards?id=${encodeURIComponent(trip.id)}&`, ever ? `"${publishedTripWebsiteLink(trip)}"` : null]);
+  // An unreadable history is not proof that nothing was sent.
+  return ever && !result ? true : Boolean(result?.rows.length);
 }
 
 export async function sendTripCardsForReply(input: {
@@ -56,18 +80,32 @@ export async function sendTripCardsForReply(input: {
   replyRowId: number | null;
   /** The customer asked for pictures or the programme in so many words. */
   asked: boolean;
+  /** Lets an answer without a link bring the link and the pictures, the first time (see the top of this file). */
+  firstAsk?: { failTag: string; planTripId?: string | null; staffOwned?: boolean; isExistingCustomer: () => Promise<boolean> };
   buttons?: string[];
   trace?: { requestId: string; correlationId: string };
 }): Promise<number> {
   const { senderId, token } = input;
   if (input.platform !== "facebook" || !token || !tripCardsEnabled() || isMetaOutboundDisabled()) return 0;
-  if (websiteTripLinksInText(input.reply).slugs.length !== 1) return 0;
+  const links = websiteTripLinksInText(input.reply).slugs.length;
+  const first = links === 0 && input.firstAsk && !input.firstAsk.staffOwned && FIRST_ASK_TAGS.has(input.firstAsk.failTag) ? input.firstAsk : null;
+  if (links !== 1 && !first) return 0;
   const trace = { requestId: input.trace?.requestId, correlationId: input.trace?.correlationId };
   const sent: string[] = [];
+  let linkSent: string | null = null;
   let planned = 0;
   try {
-    const trip = tripLinkedInReply(input.reply, await input.trips());
-    if (!trip || (!input.asked && await sentRecently(senderId, trip.id))) return 0;
+    const trips = await input.trips();
+    const trip = first ? tripAnsweredAbout(input.reply, first.failTag, first.planTripId, trips) : tripLinkedInReply(input.reply, trips);
+    if (!trip) return 0;
+    if (first) {
+      // A customer a consultant is already talking to gets nothing unasked; an unreadable history counts as one.
+      if (await sentBefore(senderId, trip, true) || await first.isExistingCustomer().catch(() => true)) return 0;
+      const link = publishedTripWebsiteLink(trip)!;
+      await sendTextMessage(senderId, `${FOLLOW_UP_TRIP_WEB_LINE} ${link}`, token, { ...trace, source: "api.webhook.trip_first_link" });
+      linkSent = link;
+      recordCounter("webhook.trip_first_link_sent_total", 1, { path: first.failTag });
+    } else if (!input.asked && await sentBefore(senderId, trip, false)) return 0;
     const response = await fetch(`${getBrand().botUrl}/api/trip-cards?id=${encodeURIComponent(trip.id)}`,
       { signal: AbortSignal.timeout(PREPARE_TIMEOUT_MS) });
     if (!response.ok) throw new Error(`trip_cards_status_${response.status}`);
@@ -90,9 +128,9 @@ export async function sendTripCardsForReply(input: {
   }
   recordReplyMediaDelivery("photo", "sent", sent.length);
   recordReplyMediaDelivery("photo", "failed", planned - sent.length);
-  if (sent.length && input.replyRowId !== null) {
+  if ((sent.length || linkSent) && input.replyRowId !== null) {
     await queryNeon(`UPDATE travel_conversations SET attachments = COALESCE(attachments, '[]'::jsonb) || $2::jsonb WHERE id = $1`,
-      [input.replyRowId, JSON.stringify(sent.map((url) => ({ type: "image", url })))]).catch(() => null);
+      [input.replyRowId, JSON.stringify([...(linkSent ? [{ type: "file", url: linkSent }] : []), ...sent.map((url) => ({ type: "image", url }))])]).catch(() => null);
   }
   return sent.length;
 }

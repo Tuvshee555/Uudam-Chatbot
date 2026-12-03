@@ -43,6 +43,8 @@ export async function conversationGateHarness(context: TestContext, options: {
   let liveCalls = 0;
   context.mock.timers.enable({ apis: ["Date"], now: new Date("2098-02-01T04:00:00Z") });
   const history: HistoryRow[] = [], leads: LeadRow[] = [], sends: Array<{ senderId: string; text: string }> = [];
+  // Pictures sent by URL (tripCards/send.ts), kept apart from the text sends every journey reads.
+  const images: Array<{ senderId: string; url: string; quickReplies: number }> = [];
   const pauses = new Map<string, { paused: boolean; expires_at: string | null; pause_reason: string }>();
   const logs: Array<{ level: string; event: string; senderHash: string; fields: Record<string, unknown> }> = [];
   const failingRecipients = new Set<string>();
@@ -220,6 +222,16 @@ export async function conversationGateHarness(context: TestContext, options: {
       }
       return result();
     }
+    if (/UPDATE travel_conversations SET attachments/i.test(sql)) {
+      const row = history.find((entry) => entry.id === Number(params[0]));
+      if (row) row.attachments = [...row.attachments, ...JSON.parse(String(params[1]))];
+      return result();
+    }
+    if (/SELECT 1 AS one FROM travel_conversations/i.test(sql)) {
+      const found = history.some((entry) => entry.sender_id === params[0] && entry.role === "assistant"
+        && params.slice(1).some((part) => typeof part === "string" && JSON.stringify(entry.attachments).includes(part)));
+      return result(found ? [{ one: 1 }] : []);
+    }
     if (/SELECT[\s\S]*FROM travel_conversations/i.test(sql)) {
       const rows = history.filter(row => row.sender_id === sender);
       return /id > \$2/.test(sql) ? result(rows.filter(row => row.id > Number(params[1])))
@@ -342,9 +354,13 @@ export async function conversationGateHarness(context: TestContext, options: {
       }));
       return Response.json(script ? { data: [{ messages: { data: messages } }] } : { data: [] });
     }
+    if (url.includes("/api/trip-cards?id=")) return Response.json({ version: "fixture-1", count: 2 });
     if (/^https:\/\/graph\.(?:facebook|instagram)\.com\//.test(url)) {
       if (failingRecipients.has(String(body.recipient?.id || ""))) {
         return new Response(JSON.stringify({ error: { message: "(#100) Length of param message[text] must be less than or equal to 2000", code: 100 } }), { status: 400 });
+      }
+      if (body.message?.attachment?.type === "image") {
+        images.push({ senderId: String(body.recipient?.id || ""), url: String(body.message.attachment.payload?.url || ""), quickReplies: body.message.quick_replies?.length ?? 0 });
       }
       if (body.message?.text) {
         sends.push({ senderId: String(body.recipient?.id || ""), text: body.message.text });
@@ -414,7 +430,7 @@ export async function conversationGateHarness(context: TestContext, options: {
     await followUpCron.default(req as never, res as never);
     return { status, body, sends: sends.slice(beforeSend) };
   };
-  return { turn, demoTurn, history, leads, models, blockedNetwork, logs, runFollowUpCron,
+  return { turn, demoTurn, history, leads, models, blockedNetwork, logs, runFollowUpCron, images,
     /** The follow-up columns of travel_senders for this customer (followUp.ts). */
     followUpState(senderId: string) { return followUps.get(senderId) ?? null; },
     getStartedState(senderId: string) { return getStarted.get(senderId) ?? null; },

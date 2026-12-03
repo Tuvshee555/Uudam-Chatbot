@@ -617,7 +617,8 @@ async function handleMessageTurn(
     await settleFollowUp(senderId, asked);
     const linkSent = input.afterDeliver ? await input.afterDeliver() : undefined;
     await sendTripCardsForReply({ platform, senderId, reply: linkSent ? `${reply}\n${linkSent}` : reply, token, trips: getGroundingTrips, replyRowId, buttons, trace,
-      asked: getReplyMediaPolicy(text, reply).allowed });
+      asked: getReplyMediaPolicy(text, reply).allowed,
+      firstAsk: { ...questionContext(), failTag: input.failTag, planTripId: input.decision?.plan.tripId } });
     await rememberTurn(noDataReply ? `${input.rememberSource}_handoff` : input.rememberSource);
     if (pauseAfterContactCapture) await pauseBookedCustomer(senderId);
     if (input.counter) recordCounter(input.counter, 1, { platform });
@@ -2406,7 +2407,7 @@ async function handleMessageTurn(
     trace,
   );
   await sendTripCardsForReply({ platform, senderId, reply: linkSent ? `${safeReply}\n${linkSent}` : safeReply, token, trips: getTrips, replyRowId, buttons: replyButtons, trace,
-    asked: getReplyMediaPolicy(text, safeReply).allowed });
+    asked: getReplyMediaPolicy(text, safeReply).allowed, firstAsk: { ...questionContext(), failTag: "model_reply" } });
   if (pauseAfterContactCapture) await pauseBookedCustomer(senderId);
 }
 /** One persisted record of what happened to a customer message (inboundTrace.ts). */

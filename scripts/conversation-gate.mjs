@@ -34,7 +34,9 @@ const result = spawnSync(process.execPath, ["--import", "tsx", "--test", "--test
   // real departures when none matches, "the date doesn't suit me", and the ended-trip notice staying in its lane.
   "tests/destination-alternatives-journeys.test.ts", "tests/archived-notice-journeys.test.ts", "tests/customer-number-formats.test.ts", "tests/review-fixes-journeys.test.ts",
   "tests/get-started-nudge-journeys.test.ts", "tests/more-options-journeys.test.ts", "tests/traffic-sweep-journeys.test.ts",
-  "tests/review-1118-journeys.test.ts"],
+  "tests/review-1118-journeys.test.ts",
+  // The trip's link and pictures after the first answer about it (owner, 2026-12-03).
+  "tests/trip-cards-journeys.test.ts"],
 { cwd: process.cwd(), env, stdio: "inherit" });
 if (result.error) console.error(result.error.message);
 process.exit(result.status ?? 1);

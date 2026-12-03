@@ -107,3 +107,29 @@ test("sending: in order, buttons on the last picture only, and a failed drawing 
     delete process.env.TRIP_CARDS;
   }
 });
+
+test("first ask: an answer about one trip without a link brings the link and the pictures; lists and other replies never do", async (context) => {
+  const { sendTripCardsForReply, tripAnsweredAbout } = await import("../src/lib/tripCards/send");
+  const other = trip({ id: "norvel-1", route_name: "Норвел хотын аялал", extra: { website_slug: "norvel", website_published: true } });
+  const trips = [trip(), other];
+  const card = "Вэлмор – Кардан аялал\n• Том хүн: 1,100,000₮";
+  assert.equal(tripAnsweredAbout(card, "price_lookup_fast_path", null, trips)?.id, "velmor-1");
+  assert.equal(tripAnsweredAbout("• Том хүн: 1,100,000₮", "answer_plan", "velmor-1", trips)?.id, "velmor-1", "a compact answer names no trip: the plan does");
+  assert.equal(tripAnsweredAbout(`${card}\nНорвел хотын аялал`, "price_lookup_fast_path", null, trips), null, "a list");
+  assert.equal(tripAnsweredAbout(card, "catalog_listing", null, trips), null);
+  assert.equal(tripAnsweredAbout(card, "booked_followup", null, trips), null);
+  assert.equal(tripAnsweredAbout("Вэлмор – Кардан аялал сайхан", "model_reply", null, trips), null);
+  assert.equal(tripAnsweredAbout(card, "price_lookup_fast_path", null, [trip({ extra: {} })]), null, "no website page");
+
+  // Without a database nobody can say whether it was sent before: nothing goes out unasked. Real sends: trip-cards-journeys.test.ts.
+  process.env.TRIP_CARDS = "on";
+  const calls: string[] = [];
+  context.mock.method(globalThis, "fetch", async (input: unknown) => { calls.push(String(input)); return new Response("{}", { status: 200 }); });
+  try {
+    assert.equal(await sendTripCardsForReply({ platform: "facebook", senderId: "first-ask", reply: card, token: "test-token", trips: async () => trips, replyRowId: 7,
+      asked: false, firstAsk: { failTag: "price_lookup_fast_path", isExistingCustomer: async () => false } }), 0);
+    assert.deepEqual(calls, []);
+  } finally {
+    delete process.env.TRIP_CARDS;
+  }
+});

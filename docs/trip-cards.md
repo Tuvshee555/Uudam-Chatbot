@@ -12,7 +12,12 @@ per picture. Usually 5-8 pictures. Prices and dates are the bot's own lines (`bu
 with no fare prints no price. A long day keeps its first sentences; nothing is rewritten by a model.
 
 **When.** Facebook only, after a reply (or the bot's separate link message) that links exactly ONE open trip. The same
-trip is not repeated within 24 hours unless the customer asks for photos or the programme. The last picture carries the
+trip is not repeated within 24 hours unless the customer asks for photos or the programme.
+
+**First ask without a link** (owner, 2026-12-03). An answer about one open, published trip that carries no link (a price,
+dates, seats) is followed by one link message and the pictures, once ever per customer and trip. Never after a list of
+trips, a hand-off, a booking or a payment reply, and never for a customer a consultant wrote to in the last 30 days. The
+answer's own text does not change; the link is kept on the reply's row as a file attachment. The last picture carries the
 reply's buttons again. A drawing that fails or takes over 25 s means no pictures; the text and link have already gone.
 
 | File | Does |
