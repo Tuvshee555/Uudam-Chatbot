@@ -308,9 +308,10 @@ export function detectCatalogueIntent(text: string): CatalogueIntent {
   if (s.quick && (s.travel || s.list || s.options) && !s.demonstrative && s.words <= 6 && (s.sendVerb || s.list || s.options)) {
     return { kind: "catalogue", edition: "quick", resend, matched: "quick" };
   }
-  // 6. A broad ask for the trips themselves: "аяллуудаа явуул", "аяллын мэдээлэл", "trip info". Few words, a trip
-  //    word with a send word or "information", nothing pointing at one trip. Owner decision 2026-11-07: Complete.
-  if (s.travel && !s.demonstrative && !s.otherObject && s.words <= 3 && (s.sendVerb || s.info)) {
+  // 6. The trips themselves sent: "аяллуудаа явуул". "Аяллын мэдээлэл" / "trip info" is an ordinary customer asking what
+  //    trips there are, not a company: it got the company catalogue until 2026-12-03 (owner's own test), and the trip flow
+  //    answers it now.
+  if (s.travel && !s.demonstrative && !s.otherObject && !s.info && s.words <= 3 && s.sendVerb) {
     return { kind: "catalogue", edition: "complete", resend, matched: "travel+broad" };
   }
   return { kind: "none" };

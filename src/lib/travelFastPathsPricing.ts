@@ -1698,12 +1698,12 @@ export function buildAmbiguousTripReply(
       full || asksAdult || (!asksChild && !asksInfant) ? fareLine("adult", "Том хүн", adultText) : "",
       full || asksChild || (asksPrice && !asksAdult && !asksInfant) ? fareLine("child", "Хүүхэд", childText) : "",
       full || asksInfant ? fareLine("infant", "Нярай", infantText || (adultText || childText ? INFANT_FARE_ASK : null)) : "",
-      ...((adultText || childText || infantText) ? listed.qualifications || [] : []),
+      ...((adultText || childText || infantText) ? (listed.qualifications || []).filter((value) => asksAdult || asksChild || asksInfant || !isOnlyOffer(trip, value)) : []),
     ].filter(Boolean).join(" · ");
     // Next departures: customers pick by date, and a "none that month" re-ask
     // is useless without them.
     const dates = listed.dates.slice(0, scope?.kind === "dates" ? scope.dates.length : full ? 3 : 2);
-    const card = formatTripListCard(index + 1, trip, { duration: trip.duration_text, fare, dates, note: listed.soldOut ? "Суудал дүүрсэн" : "" }, now);
+    const card = formatTripListCard(index + 1, trip, { duration: full || ASKS_LENGTH.test(askedTime) ? trip.duration_text : null, fare, dates, note: listed.soldOut ? "Суудал дүүрсэн" : "" }, now);
     // A card the checker would reject is cut back to the trip's name: a name-only
     // row is always true, and a rejected list meant silence for the customer.
     return card.includes("\n") && verifyTripReply({ reply: card, trips: [trip], now }) !== card ? `${index + 1}. ${trip.route_name}` : card;
@@ -1718,10 +1718,19 @@ export function buildAmbiguousTripReply(
   ].join("\n");
 }
 
+/** The customer asks how long: only then (or in a full list) does a list row carry the trip's length. */
+const ASKS_LENGTH = /хоног|өдөр|шөнө|хугацаа|honog|honogiin|udur|odor|shono|hugatsaa/iu;
+
+/** The hotel or package that every price row of the trip shares: it distinguishes nothing in a list. */
+function isOnlyOffer(trip: TravelTrip, value: string): boolean {
+  const rows = Array.isArray(trip.extra?.price_groups) ? trip.extra.price_groups as Array<Record<string, unknown>> : [];
+  return rows.length > 0 && rows.every((row) => row && row.hotel === value);
+}
+
 /**
- * One trip of a "which trip?" list as a small card the eye can scan: numbered
- * name, then length, fare and dates on their own lines (owner, 2026-10-30:
- * the one-line "• name — length · fare · dates" rows were a wall of text).
+ * One trip of a "which trip?" list as a small card: the numbered name, then fare and dates on their own lines
+ * (owner, 2026-10-30: one-line rows were a wall of text). The list itself gives no length unless the customer asks
+ * (owner, 2026-12-03: "too much to read").
  */
 export function formatTripListCard(
   number: number,

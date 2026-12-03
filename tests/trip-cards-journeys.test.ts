@@ -45,13 +45,13 @@ test("the first answer about a trip brings its link and pictures", async (contex
       for (const sender of ["first-kaldor", "first-list"]) assert.deepEqual(picturesOf(sender), []);
       assert.ok([...unpublished.sends, ...list.sends].every((send) => !/\/trips\//.test(send.text)));
     });
-    await context.test("a customer a consultant wrote to this month gets the answer alone", async () => {
+    await context.test("an old consultant (or automatic Page) message does not hold the link and pictures back (owner's own test, 2026-12-03)", async () => {
       harness.history.push({ id: (harness.history.at(-1)?.id || 0) + 1, sender_id: "first-staff", role: "staff", text: "Сайн байна уу", attachments: [],
         created_at: new Date(Date.now() - 20 * 86_400_000).toISOString() });
       const known = await say("first-staff", "ВЭЛМОР ДАЛАЙН ЭРГИЙН АЯЛАЛ үнэ хэд вэ", { certainty: "one", tripId: "T1", topics: ["price"] });
       assert.match(known.sends[0].text, /1,391,000₮/, "the bot still answers");
-      assert.ok(known.sends.every((send) => !LINK.test(send.text)));
-      assert.deepEqual(picturesOf("first-staff"), []);
+      assert.match(known.sends.at(-1)!.text, LINK);
+      assert.equal(picturesOf("first-staff").length, 2);
     });
     await context.test("Instagram gets the answer alone", async () => {
       const instagram = await say("first-ig", "ВЭЛМОР ДАЛАЙН ЭРГИЙН АЯЛАЛ үнэ хэд вэ", { certainty: "one", tripId: "T1", topics: ["price"] }, "instagram");

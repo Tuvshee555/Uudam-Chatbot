@@ -127,7 +127,7 @@ test("first ask: an answer about one trip without a link brings the link and the
   context.mock.method(globalThis, "fetch", async (input: unknown) => { calls.push(String(input)); return new Response("{}", { status: 200 }); });
   try {
     assert.equal(await sendTripCardsForReply({ platform: "facebook", senderId: "first-ask", reply: card, token: "test-token", trips: async () => trips, replyRowId: 7,
-      asked: false, firstAsk: { failTag: "price_lookup_fast_path", isExistingCustomer: async () => false } }), 0);
+      asked: false, firstAsk: { failTag: "price_lookup_fast_path" } }), 0);
     assert.deepEqual(calls, []);
   } finally {
     delete process.env.TRIP_CARDS;

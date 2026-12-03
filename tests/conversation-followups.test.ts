@@ -85,9 +85,10 @@ test("a trip list is numbered cards, and the picked trip gets the full card with
     const catalogAsk = { certainty: "several", trips: ["T1", "T2", "T3"], intent: "catalog" };
     const list = (await harness.turn("cards", "Нислэг газар хосолсон", catalogAsk)).sends[0]?.text || "";
     assert.match(list, /^✈️ Газар \+ нислэг хосолсон аяллууд\n\n1\. /);
-    // Each trip keeps its own length line, even when two trips share it.
-    assert.equal((list.match(/^⏳ 10 өдөр 9 шөнө$/gm) || []).length, 2);
-    assert.match(list, /\n\n3\. ЛУМАРА-ГАЗАР НИСЛЭГ ХОСОЛСОН\n⏳ 9 өдөр 8 шөнө\n💰 Том хүн \(12\+ нас\) 2,291,000₮\n📅 3\/11, 3\/18\n/);
+    // No length line unless the customer asks how long (owner, 2026-12-03); every trip keeps its own fare and dates.
+    assert.doesNotMatch(list, /⏳/);
+    assert.equal((list.match(/^📅 /gm) || []).length, 3);
+    assert.match(list, /\n\n3\. ЛУМАРА-ГАЗАР НИСЛЭГ ХОСОЛСОН\n💰 Том хүн \(12\+ нас\) 2,291,000₮\n📅 3\/11, 3\/18\n/);
     assert.match(list, /1, 2 эсвэл 3 гэж бичээрэй/);
 
     const card = (await harness.turn("cards", "3. ЛУМАРА-ГАЗАР НИС…")).sends[0]?.text || "";

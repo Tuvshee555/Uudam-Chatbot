@@ -1,6 +1,8 @@
 import type { TravelTrip } from "./travelTypes";
 import { parseDepartureDateText } from "./travelDates";
 import { withoutHolidaySpans } from "./holidayCalendar";
+import { BOOKING_WEBSITE_URL } from "./bookingWebsite";
+import { FOLLOW_UP_ALL_TRIPS_WEB_LINE, NEXT_QUESTION_DESTINATION } from "./nextQuestionText";
 import { mentionedOfferHotel, quotablePrices, tripBookingFacts, tripSupportsDate } from "./tripFacts";
 
 const WEBSITE_URL = "";
@@ -45,7 +47,16 @@ export const WHICH_TRIP_CLARIFY_REPLY =
 export const WHICH_TRIP_CLARIFY_REPLY_EN =
   "Which trip?";
 
+const TRIP_WORD = /аял|ayal|ayl/iu;
+const INFO_WORD = /мэдээлэл|medeelel|medelel/iu;
+/**
+ * "Аяллын мэдээлэл авъя" wants to know what trips there are: a bare "Аль аялал вэ?" left the customer talking to a wall
+ * (owner, 2026-12-03). The website, then the one question that moves it on; the question stays last (nextQuestionText.ts).
+ */
+export const TRIP_INFO_REPLY = `${FOLLOW_UP_ALL_TRIPS_WEB_LINE} ${BOOKING_WEBSITE_URL}\n${NEXT_QUESTION_DESTINATION}`;
+
 export function whichTripClarifyReply(text: string): string {
+  if (TRIP_WORD.test(text) && INFO_WORD.test(text)) return TRIP_INFO_REPLY;
   const english = !/[\u0400-\u04FF]/.test(text) && /\b(?:you|your|the|about|can|could|tell|ad|ads|please|info|information|details|hello|hi|how|much|price|tour|trip|travel)\b/i.test(text);
   return english ? WHICH_TRIP_CLARIFY_REPLY_EN : WHICH_TRIP_CLARIFY_REPLY;
 }

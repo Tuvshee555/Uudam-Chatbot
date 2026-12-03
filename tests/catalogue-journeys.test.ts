@@ -288,7 +288,7 @@ test("corporate catalogue journeys", async (context) => {
     });
 
     await context.test("owner decision 2026-11-07: every broad ask gets the COMPLETE catalogue; the Quick one only when asked for in words", async () => {
-      const broad = ["аяллын мэдээлэл", "аяллуудаа явуул", "baigulgin aylal haruul", "baiguulgiin aylal hari", "корпорат аяллын каталог", "хамт олны аялал", "corporate trip", "company trip", "all trips", "бүх аялал", "каталог"];
+      const broad = ["аяллуудаа явуул", "baigulgin aylal haruul", "baiguulgiin aylal hari", "корпорат аяллын каталог", "хамт олны аялал", "corporate trip", "company trip", "all trips", "бүх аялал", "каталог"];
       for (const [index, text] of broad.entries()) {
         const turn = await say(`broad-${index}`, text);
         assert.deepEqual(texts(turn.sends), [sentCaption("complete")], text);

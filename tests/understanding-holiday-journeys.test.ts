@@ -193,7 +193,7 @@ test("holiday / calendar journeys (invented catalogue)", async (context) => {
       const card = fresh();
       await say(card, opening);
       const cards = await say(card, "хүүхдийн үнэ хэд вэ");
-      assert.match(cards.text, /ВЕЛМОРА — ДОРНАН АЯЛАЛ\n[^\n]*\n[^\n]*\n📅 12\/29\n/u, `the departure listed, not the earliest of the window: ${cards.text}`);
+      assert.match(cards.text, /ВЕЛМОРА — ДОРНАН АЯЛАЛ\n[^\n]*\n📅 12\/29\n/u, `the departure listed, not the earliest of the window: ${cards.text}`);
       assert.doesNotMatch(cards.text, /12\/12/u);
     });
 

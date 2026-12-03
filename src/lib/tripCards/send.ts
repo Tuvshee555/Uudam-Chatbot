@@ -81,7 +81,7 @@ export async function sendTripCardsForReply(input: {
   /** The customer asked for pictures or the programme in so many words. */
   asked: boolean;
   /** Lets an answer without a link bring the link and the pictures, the first time (see the top of this file). */
-  firstAsk?: { failTag: string; planTripId?: string | null; staffOwned?: boolean; isExistingCustomer: () => Promise<boolean> };
+  firstAsk?: { failTag: string; planTripId?: string | null; staffOwned?: boolean };
   buttons?: string[];
   trace?: { requestId: string; correlationId: string };
 }): Promise<number> {
@@ -99,8 +99,9 @@ export async function sendTripCardsForReply(input: {
     const trip = first ? tripAnsweredAbout(input.reply, first.failTag, first.planTripId, trips) : tripLinkedInReply(input.reply, trips);
     if (!trip) return 0;
     if (first) {
-      // A customer a consultant is already talking to gets nothing unasked; an unreadable history counts as one.
-      if (await sentBefore(senderId, trip, true) || await first.isExistingCustomer().catch(() => true)) return 0;
+      // Not held back by an old consultant message (owner's own test, 2026-12-03: the Page's automatic greeting counted as
+      // one). While a consultant really has the conversation the bot is paused, and every send passes the takeover guard.
+      if (await sentBefore(senderId, trip, true)) return 0;
       const link = publishedTripWebsiteLink(trip)!;
       await sendTextMessage(senderId, `${FOLLOW_UP_TRIP_WEB_LINE} ${link}`, token, { ...trace, source: "api.webhook.trip_first_link" });
       linkSent = link;

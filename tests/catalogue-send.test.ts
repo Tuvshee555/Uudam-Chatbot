@@ -595,7 +595,9 @@ test("tester dry run: exactly one text and one file attachment, nobody is addres
 });
 
 test("owner decision 2026-11-07: the Complete caption fits the broad request; a name-identified reply is acknowledged without a code", () => {
-  assert.ok(catalogueCaption("complete").startsWith("Сайн байна уу! Манай байгууллага, хамт олны аяллын бүх сонголтуудыг нэг каталогт багтаалаа. 📖"));
+  // Owner, 2026-12-03: two short lines. The old long caption is still recognised in a conversation's history.
+  assert.ok(catalogueCaption("complete").length <= 110 && catalogueCaption("complete").startsWith("Манай бүх аяллын каталог"));
+  assert.equal(catalogueEditionOfCaption("Манай байгууллага, хамт олны аяллын бүх сонголтуудыг нэг каталогт багтаалаа. 📖\n\nДоорх PDF файлыг утсандаа татаж аваад интернэтгүй үед ч үзэж, хамт олонтойгоо хуваалцах боломжтой.\n\nСонирхсон аяллын код, аялах хүний тоо, хүссэн сараа бичвэл манай ажилтан танд тохирсон үнийн санал гаргаж өгнө."), "complete");
   assert.equal(catalogueEditionOfCaption(catalogueCaption("complete")), "complete");
   assert.equal(catalogueEditionOfCaption(catalogueCaption("quick")), "quick");
   assert.equal(tripCodeAckText({ code: null, title: "ТЕСТ-АЯЛАЛ", groupSize: 25, month: 1 }), "ТЕСТ-АЯЛАЛ (25 хүн, 1-р сар) гэж бүртгэлээ. Манай ажилтан үнийн санал бэлтгэж, тантай холбогдоно.");

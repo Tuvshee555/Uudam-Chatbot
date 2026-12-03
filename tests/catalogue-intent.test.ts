@@ -49,11 +49,14 @@ test("an explicit ask for the short selection gets the Quick catalogue (Cyrillic
 
 test("a broad ask spelled any way gets the Complete edition; a resend repeats the edition last sent", () => {
   for (const text of [
-    "аяллын мэдээлэл", "аяллуудаа явуулаач", "аяллуудаа явуул", "ayaluudaa yavuul", "trip info", "байгууллагын аялал", "baigulgin aylal haruul",
+    "аяллуудаа явуулаач", "аяллуудаа явуул", "ayaluudaa yavuul", "байгууллагын аялал", "baigulgin aylal haruul",
     "baiguulgiin aylal hari", "baigulgin aylal", "корпорат аялал", "all trips", "бүх аялал", "хамт олны аялал", "company trip", "corporate trip", "каталог",
   ]) complete(text);
   // Pointing at one trip keeps the existing flow: never the catalogue.
   none("энэ аяллын мэдээлэл");
+  // Owner, 2026-12-03: "аяллын мэдээлэл" names no company, so it is not the company catalogue; with one it still is.
+  for (const text of ["аяллын мэдээлэл", "aylaliin medeelel awya", "аяллын мэдээлэл авъя", "trip info"]) none(text);
+  complete("baiguulgin aylalin medeelel awya");
   none("тэр аяллуудыг явуул");
 });
 

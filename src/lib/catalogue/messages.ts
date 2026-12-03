@@ -16,10 +16,17 @@ const CAPTION_BODY =
   "Доорх PDF файлыг утсандаа татаж аваад интернэтгүй үед ч үзэж, хамт олонтойгоо хуваалцах боломжтой.\n\n"
   + "Сонирхсон аяллын код, аялах хүний тоо, хүссэн сараа бичвэл манай ажилтан танд тохирсон үнийн санал гаргаж өгнө.";
 
-const CAPTION: Record<"quick" | "complete", string> = {
+/** The captions until 2026-12-03: conversations still hold them, and a "дахин явуул" after one must find its edition. */
+const OLD_CAPTION: Record<"quick" | "complete", string> = {
   quick: "Сайн байна уу! Манай байгууллага, хамт олны аяллын сонголтуудыг нэг каталогт багтаалаа. 📖\n\n" + CAPTION_BODY,
   // Owner decision 2026-11-07: the Complete edition answers every broad ask ("байгууллагын аялал", "каталог").
   complete: "Сайн байна уу! Манай байгууллага, хамт олны аяллын бүх сонголтуудыг нэг каталогт багтаалаа. 📖\n\n" + CAPTION_BODY,
+};
+
+/** Short (owner, 2026-12-03: "it is sending me a book to read"): what it is, and what to write back. */
+const CAPTION: Record<"quick" | "complete", string> = {
+  quick: "Манай шилдэг аяллуудын каталог (PDF) 📖\nСонирхсон аяллын код, хүний тоо, сараа бичээрэй.",
+  complete: "Манай бүх аяллын каталог (PDF) 📖\nСонирхсон аяллын код, хүний тоо, сараа бичээрэй.",
 };
 
 /** The one short text that comes with the PDF. The preview edition (a sample) reads as the quick one. */
@@ -33,8 +40,10 @@ export function catalogueEditionOfCaption(text: string): "quick" | "complete" | 
   // history line may lack it: compare without the greeting.
   const bare = (value: string) => value.trim().replace(/^Сайн байна уу!\s*/, "");
   const value = bare(String(text || ""));
-  if (value === bare(CAPTION.quick)) return "quick";
-  if (value === bare(CAPTION.complete)) return "complete";
+  for (const captions of [CAPTION, OLD_CAPTION]) {
+    if (value === bare(captions.quick)) return "quick";
+    if (value === bare(captions.complete)) return "complete";
+  }
   return null;
 }
 
