@@ -46,6 +46,10 @@ async function setup() {
       poster_id TEXT PRIMARY KEY, hash TEXT NOT NULL, pdf BYTEA NOT NULL,
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
+    CREATE TABLE IF NOT EXISTS poster_pdf_files (
+      poster_id TEXT PRIMARY KEY, hash TEXT NOT NULL, media_key TEXT NOT NULL, bytes INTEGER NOT NULL,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
     CREATE OR REPLACE FUNCTION queue_trip_website_sync() RETURNS trigger AS $$
     BEGIN
       INSERT INTO trip_website_sync (trip_id) VALUES (COALESCE(NEW.id, OLD.id))

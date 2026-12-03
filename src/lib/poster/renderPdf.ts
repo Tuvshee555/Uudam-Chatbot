@@ -14,6 +14,7 @@ import { ensureConnectedTripSchema } from "../connectedTripStore";
 import type { PosterPdfRow } from "./pdf";
 import { isAllowedPosterPdfImageUrl } from "./pdfImagePolicy";
 import { posterPdfHeight } from "./pdfLayout";
+import { readCachedPdf, storeCachedPdf } from "./pdfCache";
 import { isResizableUrl, mediaUrlsIn } from "../mediaHost";
 import { brandText, getBrand } from "../brand";
 import { applyBrandFaresToPoster, posterFareMap, tripFareMap, type FareMap } from "../brandFares";
@@ -75,8 +76,8 @@ export async function renderPosterPdf(poster: PosterPdfRow) {
   // The brand is part of the key: one brand's PDF is never served for the other (a secondary
   // deployment cannot write this cache at all — brandWriteGuard.ts — so it renders every time).
   const hash = createHash("sha256").update(`poster-render-v3:${brand.isPrimary ? "" : `${brand.key}:${brand.fareDiscountMnt}:`}${JSON.stringify(trip)}`).digest("hex");
-  const cached = await queryNeon<{ pdf: Buffer }>("SELECT pdf FROM poster_pdf_cache WHERE poster_id=$1 AND hash=$2", [poster.id, hash]);
-  if (cached?.rows[0]) return cached.rows[0].pdf;
+  const cached = await readCachedPdf(poster.id, hash);
+  if (cached) return cached;
   const root = process.cwd();
   const [css, logo, regular, bold] = await Promise.all([
     readFile(path.join(root,"src/styles/poster.css"),"utf8"),
@@ -174,8 +175,7 @@ export async function renderPosterPdf(poster: PosterPdfRow) {
     await page.close();
     // The cache holds the primary's PDF per poster; a secondary brand renders its own every time.
     if (brand.isPrimary) {
-      await queryNeon(`INSERT INTO poster_pdf_cache(poster_id,hash,pdf) VALUES ($1,$2,$3)
-        ON CONFLICT(poster_id) DO UPDATE SET hash=EXCLUDED.hash,pdf=EXCLUDED.pdf,updated_at=NOW()`, [poster.id,hash,pdf]);
+      await storeCachedPdf(poster.id, hash, pdf);
     }
     return pdf;
   } finally { await browser.close(); }
