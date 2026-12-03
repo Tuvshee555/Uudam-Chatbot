@@ -1,0 +1,436 @@
+{
+ "version": "2026-12-03-2",
+ "sources": {
+  "bali-rafting": {
+   "subject": "bali-rafting",
+   "title": "Rafting, Ayung Valley River, Ubud (15194218561).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Rafting,_Ayung_Valley_River,_Ubud_(15194218561).jpg",
+   "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Rafting%2C%20Ayung%20Valley%20River%2C%20Ubud%20(15194218561).jpg?width=1920",
+   "license": "CC BY 2.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+   "author": "Fabio Achilli",
+   "provider": "Wikimedia Commons"
+  },
+  "hainan-li-village": {
+   "subject": "hainan-li-village",
+   "title": "Binglanggu 01.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Binglanggu_01.jpg",
+   "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Binglanggu%2001.jpg?width=1920",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "author": "STW932",
+   "provider": "Wikimedia Commons"
+  },
+  "zjj-tianmen": {
+   "subject": "zjj-tianmen",
+   "title": "Tianmen 38184-Zhangjiajie (49047309251).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Tianmen_38184-Zhangjiajie_(49047309251).jpg",
+   "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Tianmen%2038184-Zhangjiajie%20(49047309251).jpg?width=1920",
+   "license": "CC BY 2.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+   "author": "xiquinhosilva",
+   "provider": "Wikimedia Commons"
+  },
+  "jeju-seongsan": {
+   "subject": "jeju-seongsan",
+   "title": "Seongsan Ilchulbong from the air.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Seongsan_Ilchulbong_from_the_air.jpg",
+   "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Seongsan%20Ilchulbong%20from%20the%20air.jpg?width=1920",
+   "license": "CC BY-SA 2.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "author": "Korea.net / Korean Culture and Information Service",
+   "provider": "Wikimedia Commons"
+  },
+  "jeju-osulloc": {
+   "subject": "jeju-osulloc",
+   "title": "Jejuolle-route-14-1(5).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Jejuolle-route-14-1(5).jpg",
+   "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Jejuolle-route-14-1(5).jpg?width=1920",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "author": "Jeju Olle Foundation",
+   "provider": "Wikimedia Commons"
+  },
+  "jeju-coast": {
+   "subject": "jeju-coast",
+   "title": "Daepo Jusangjeolli Cliff 07.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Daepo_Jusangjeolli_Cliff_07.jpg",
+   "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Daepo%20Jusangjeolli%20Cliff%2007.jpg?width=1920",
+   "license": "CC0",
+   "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+   "author": "Bernard Gagnon",
+   "provider": "Wikimedia Commons"
+  },
+  "incheon-wolmido": {
+   "subject": "incheon-wolmido",
+   "title": "Walmido promenade.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Walmido_promenade.jpg",
+   "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Walmido%20promenade.jpg?width=1920",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "author": "Goodwillgames",
+   "provider": "Wikimedia Commons"
+  },
+  "halong": {
+   "subject": "halong",
+   "title": "Ha Long Bay, Vietnam3.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Ha_Long_Bay,_Vietnam3.jpg",
+   "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Ha%20Long%20Bay%2C%20Vietnam3.jpg?width=1920",
+   "license": "CC0",
+   "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+   "author": "Mustang Joe",
+   "provider": "Wikimedia Commons"
+  },
+  "wutai": {
+   "subject": "wutai",
+   "title": "Wutai 2009 378.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Wutai_2009_378.jpg",
+   "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Wutai%202009%20378.jpg?width=1920",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "author": "G41rn8",
+   "provider": "Wikimedia Commons"
+  },
+  "hailar-steppe": {
+   "subject": "hailar-steppe",
+   "title": "新巴尔虎右旗 天山 - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%E6%96%B0%E5%B7%B4%E5%B0%94%E8%99%8E%E5%8F%B3%E6%97%97_%E5%A4%A9%E5%B1%B1_-_panoramio.jpg",
+   "url": "https://commons.wikimedia.org/wiki/Special:FilePath/%E6%96%B0%E5%B7%B4%E5%B0%94%E8%99%8E%E5%8F%B3%E6%97%97%20%E5%A4%A9%E5%B1%B1%20-%20panoramio.jpg?width=1920",
+   "license": "CC BY-SA 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "author": "mayanming",
+   "provider": "Wikimedia Commons"
+  },
+  "bangkok-palace": {
+   "subject": "bangkok-palace",
+   "title": "Wat Phra Kaew by Ninara TSP edit crop.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Wat_Phra_Kaew_by_Ninara_TSP_edit_crop.jpg",
+   "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Wat%20Phra%20Kaew%20by%20Ninara%20TSP%20edit%20crop.jpg?width=1920",
+   "license": "CC BY 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+   "author": "Ninara",
+   "provider": "Wikimedia Commons"
+  },
+  "pattaya-kolarn": {
+   "subject": "pattaya-kolarn",
+   "title": "Ile de Koh Larn (Ile de corail).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Ile_de_Koh_Larn_(Ile_de_corail).jpg",
+   "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Ile%20de%20Koh%20Larn%20(Ile%20de%20corail).jpg?width=1920",
+   "license": "CC BY 2.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+   "author": "Jérôme Bon",
+   "provider": "Wikimedia Commons"
+  },
+  "bangkok-iconsiam": {
+   "subject": "bangkok-iconsiam",
+   "title": "Approaching Iconsiam from Chao Phraya River, Bangkok.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Approaching_Iconsiam_from_Chao_Phraya_River,_Bangkok.jpg",
+   "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Approaching%20Iconsiam%20from%20Chao%20Phraya%20River%2C%20Bangkok.jpg?width=1920",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "author": "Slyronit",
+   "provider": "Wikimedia Commons"
+  },
+  "jeju-stone-men": {
+   "subject": "jeju-stone-men",
+   "title": "Dol Hareubangs at Daepo Jusangjeolli Cliff 02.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Dol_Hareubangs_at_Daepo_Jusangjeolli_Cliff_02.jpg",
+   "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Dol%20Hareubangs%20at%20Daepo%20Jusangjeolli%20Cliff%2002.jpg?width=1920",
+   "license": "CC0",
+   "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+   "author": "Bernard Gagnon",
+   "provider": "Wikimedia Commons"
+  },
+  "shanghai-disney": {
+   "subject": "shanghai-disney",
+   "title": "Shanghai disneyland castle.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Shanghai_disneyland_castle.jpg",
+   "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Shanghai%20disneyland%20castle.jpg?width=1920",
+   "license": "CC BY 2.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+   "author": "Jeremy Thompson",
+   "provider": "Wikimedia Commons"
+  },
+  "pattaya-street": {
+   "subject": "pattaya-street",
+   "title": "Walking Street Night view 2018.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Walking_Street_Night_view_2018.jpg",
+   "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Walking%20Street%20Night%20view%202018.jpg?width=1920",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "author": "Wpcpey",
+   "provider": "Wikimedia Commons"
+  },
+  "sanya-cover": {
+   "subject": "sanya-cover",
+   "title": "Yalong bay from Aegean Conifer Suites Resort - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Yalong_bay_from_Aegean_Conifer_Suites_Resort_-_panoramio.jpg",
+   "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Yalong%20bay%20from%20Aegean%20Conifer%20Suites%20Resort%20-%20panoramio.jpg?width=1920",
+   "license": "CC BY 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
+   "author": "Tanya Dedyukhina",
+   "provider": "Wikimedia Commons"
+  }
+ },
+ "trips": [
+  {
+   "n": 101,
+   "title": "БАЛИ АРЛЫН АЯЛАЛ",
+   "sourceTripId": "trip-poster-bali-shenzhen-guangzhou-2026-2027",
+   "posterId": "poster-bali-shenzhen-guangzhou-2026-2027",
+   "reviewed": [
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793427456/uudam-travel-trips/brbvla8emyys5sn8qqkw.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765430/uudam-travel-trips/u1waie3xdnulugzj03gf.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765432/uudam-travel-trips/kq1fzqb4novar3ts5rzf.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793427455/uudam-travel-trips/yy4vlvlxev8b42nt4l3o.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793427457/uudam-travel-trips/ylbuk7xfptotczfrizjs.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793781047/uudam-travel-trips/l4rfd68jheek0ieoahou.jpg"
+   ],
+   "days": {
+    "5": "src:bali-rafting"
+   },
+   "remove": [
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793781047/uudam-travel-trips/l4rfd68jheek0ieoahou.jpg"
+   ]
+  },
+  {
+   "n": 132,
+   "title": "ХАЙНАН АРЛЫН АЯЛАЛ – УЛААНБААТАРААС ШУУД НИСЛЭГТЭЙ",
+   "sourceTripId": "trip-poster-hainan-ub-direct-flight-pdf-2026",
+   "posterId": "poster-hainan-ub-direct-flight-pdf-2026",
+   "reviewed": [
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791614490/uudam-travel-trips/vbs3ovgknc1jvlcaspkr.webp",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765367/uudam-travel-trips/rmhircdegol5pyhmp8hs.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791974926/uudam-travel-trips/partner-wuzhizhou.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765372/uudam-travel-trips/uvbqtmyhltutk2qhvqwd.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765376/uudam-travel-trips/jnxdjkwav31b0xwohn7r.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765519/uudam-travel-trips/jvsie4x5nqbmv7ykicpm.jpg"
+   ],
+   "days": {
+    "4": "src:hainan-li-village"
+   },
+   "remove": [
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765372/uudam-travel-trips/uvbqtmyhltutk2qhvqwd.jpg"
+   ]
+  },
+  {
+   "n": 124,
+   "title": "ТЭНГЭРИЙН ХААЛГАНЫ ГАЗАР НИСЛЭГ ХОСОЛСОН АЯЛАЛ ( Жанжиажэ - Аватар )",
+   "sourceTripId": "trip-8388d0a8-cc2c-4333-b5da-0195f4ca0062",
+   "posterId": "8388d0a8-cc2c-4333-b5da-0195f4ca0062",
+   "reviewed": [
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789033619/uudam-travel-trips/a8cypu91crqtdpbd3oo2.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789033624/uudam-travel-trips/p6ntdvv0xuhirzm6jsv7.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793411233/uudam-connected-trips/6259d54704e8154a3ab092e050881c52dbce63d11e90ae687dfadb7c2248764a.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789033631/uudam-travel-trips/i9odbjujn9k5zqfwqhap.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789033635/uudam-travel-trips/vzuukx6gk8veotnptx6q.jpg",
+    "https://media-service.tuvshee894.workers.dev/dbzydfkhc/image/upload/v1796270509/uudam-travel-trips/hobwmm94wzptd925pm3f.jpg"
+   ],
+   "days": {
+    "6": null
+   },
+   "remove": [
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789033635/uudam-travel-trips/vzuukx6gk8veotnptx6q.jpg"
+   ],
+   "add": [
+    "src:zjj-tianmen"
+   ]
+  },
+  {
+   "n": 201,
+   "title": "Жэжү арлын аялал 2026",
+   "sourceTripId": "trip-5da00bd3-f70b-4c84-a3f8-5fff38e606e7",
+   "posterId": "5da00bd3-f70b-4c84-a3f8-5fff38e606e7",
+   "reviewed": [
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1788920283/uudam-connected-trips/857cb3ede9ee59ca54dc5ec440242cb3a68e90980c6efebff2a8f81a60dfd12e.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1788769363/uudam-connected-trips/9e53be66de92d23e44c962dfa40079f4ca98184583b7eebe89b43a3cec54e85a.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1788920285/uudam-connected-trips/d9ba797f10a0b51d72e8a5bbcdd61e6fe4a754804076a33c5939edb440187b13.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1788920288/uudam-connected-trips/777a7bdbcfa47f785d2eee0f5b697b5936fcb7453834e1253714ab5d15020fc8.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1788920330/uudam-connected-trips/568efeb904847dc6d07c316f93363ccaf89dd74ad12cad46cf0358848b1dcc5b.jpg"
+   ],
+   "cover": "src:jeju-seongsan",
+   "days": {
+    "1": null,
+    "3": "src:jeju-osulloc",
+    "4": "src:jeju-stone-men",
+    "5": "src:jeju-coast"
+   },
+   "remove": [
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1788920283/uudam-connected-trips/857cb3ede9ee59ca54dc5ec440242cb3a68e90980c6efebff2a8f81a60dfd12e.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1788920285/uudam-connected-trips/d9ba797f10a0b51d72e8a5bbcdd61e6fe4a754804076a33c5939edb440187b13.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1788920288/uudam-connected-trips/777a7bdbcfa47f785d2eee0f5b697b5936fcb7453834e1253714ab5d15020fc8.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1788920330/uudam-connected-trips/568efeb904847dc6d07c316f93363ccaf89dd74ad12cad46cf0358848b1dcc5b.jpg"
+   ]
+  },
+  {
+   "n": 202,
+   "title": "Вьетнамын аялал",
+   "sourceTripId": "f347fd9f-7b48-4ee5-9867-9f57064d15f7",
+   "posterId": "poster-for-f347fd9f-7b48-4ee5-9867-9f57064d15f7",
+   "reviewed": [
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1790247547/uudam-travel-trips/ewzxo6f2rqdgpimuqnf4.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1790247547/uudam-travel-trips/okf36wm1mrfpglgonxvc.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1790247547/uudam-travel-trips/zycc1g81fvmmo1fukdfb.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1790247547/uudam-travel-trips/anvu2atll5ivxgvjsphr.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793781078/uudam-travel-trips/cin02zldbo5b9xj4rr7a.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793781083/uudam-travel-trips/egexmgnxrhmrtwmq8kst.jpg"
+   ],
+   "cover": "src:halong",
+   "remove": [
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1790247547/uudam-travel-trips/ewzxo6f2rqdgpimuqnf4.jpg"
+   ]
+  },
+  {
+   "n": 203,
+   "title": "ТЯНЬЖИН – ИНЧОН – ЧЭЖҮ – БЭЭЖИН УСАН ОНГОЦНЫ АЯЛАЛ",
+   "sourceTripId": "trip-poster-partner-incheon-cruise-2026",
+   "posterId": "poster-partner-incheon-cruise-2026",
+   "reviewed": [
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791974930/uudam-travel-trips/partner-seongsan.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791974929/uudam-travel-trips/partner-wolmido.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791955070/uudam-travel-trips/jinin-beejin-greatwall.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793781106/uudam-travel-trips/mufevjsvxx0dwx47ropq.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793781111/uudam-travel-trips/ozomvcc28mhebwazm173.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793781113/uudam-travel-trips/viuzsialnced7aiomikc.jpg"
+   ],
+   "cover": "src:jeju-seongsan",
+   "days": {
+    "5": "src:incheon-wolmido",
+    "6": "src:jeju-seongsan"
+   },
+   "remove": [
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791974930/uudam-travel-trips/partner-seongsan.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791974929/uudam-travel-trips/partner-wolmido.jpg"
+   ]
+  },
+  {
+   "n": 204,
+   "title": "ЖИНИН – УТАЙ – ХӨХ ХОТ ШИНЖИЛГЭЭТЭЙ АЯЛАЛ",
+   "sourceTripId": "trip-poster-partner-utai-hohhot-checkup-2026",
+   "posterId": "poster-partner-utai-hohhot-checkup-2026",
+   "reviewed": [
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791972718/uudam-travel-trips/partner-pusading.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791962148/uudam-connected-trips/5450347122f3c1eb1884eeafd4afffa80db3fd69b75c8eee9ab8df0f068f92e0.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765466/uudam-travel-trips/ccu8aqyb5fnxhecjj5al.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791972717/uudam-travel-trips/partner-whitestupa.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791972721/uudam-travel-trips/partner-hohhotstreet.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793781093/uudam-travel-trips/cvqflcwggv04liqqus95.jpg"
+   ],
+   "cover": "src:wutai",
+   "remove": [
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791972718/uudam-travel-trips/partner-pusading.jpg"
+   ]
+  },
+  {
+   "n": 205,
+   "title": "ХАЙЛААР МАНЖУУРЫН АЯЛАЛ",
+   "sourceTripId": "trip-88f22ce6-28f9-4b6f-8325-832461fda602",
+   "posterId": "88f22ce6-28f9-4b6f-8325-832461fda602",
+   "reviewed": [
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789034501/uudam-travel-trips/ys0mhtw0flo7ibntxuhy.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789034503/uudam-travel-trips/vwv2fwirdgnusk1qp6sc.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789034505/uudam-travel-trips/jlbaczncpy8szpvtqili.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789034507/uudam-travel-trips/oltkzkuofvy9njtjwa1w.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789034509/uudam-travel-trips/l0zwbiqmmqa8jxmrkqbe.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789034512/uudam-travel-trips/dfo4nh8gktmjigxb0g9x.jpg"
+   ],
+   "remove": [
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789034512/uudam-travel-trips/dfo4nh8gktmjigxb0g9x.jpg"
+   ],
+   "add": [
+    "src:hailar-steppe"
+   ]
+  },
+  {
+   "n": 206,
+   "title": "ХАЙЛААР ЧИЧИХАРЫН АЯЛАЛ",
+   "sourceTripId": "trip-f9384357-d4b3-42a0-989f-3cb88327e4a2",
+   "posterId": "f9384357-d4b3-42a0-989f-3cb88327e4a2",
+   "reviewed": [
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789033903/uudam-travel-trips/e6caifunv8oeiwjrbblw.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789033910/uudam-travel-trips/qq9p1thy8b7ffqz4ex3y.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789033912/uudam-travel-trips/wa8vvsfqtwnknhrjscq7.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789033917/uudam-travel-trips/jh6pzjojukpypp7gt4e6.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789033919/uudam-travel-trips/ojcvjeijkqificrzaq2t.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789033921/uudam-travel-trips/odru9flnuih9jsarofj3.jpg"
+   ],
+   "remove": [
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789033921/uudam-travel-trips/odru9flnuih9jsarofj3.jpg"
+   ]
+  },
+  {
+   "n": 207,
+   "title": "ШАНХАЙ - -ДИСНЕЙЛЭНД -сурагчдын амралт -11/3",
+   "sourceTripId": "trip-poster-f866ca12-cd8b-4f07-bf59-976c9bfa09db",
+   "posterId": "poster-f866ca12-cd8b-4f07-bf59-976c9bfa09db",
+   "reviewed": [
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789034000/uudam-travel-trips/oph8ujowbowv6nz1u1i4.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793411236/uudam-connected-trips/c8f38541cba4aa038d8795aa245e9cb13146f2a8169a29de5cee7afba783450e.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793411364/uudam-connected-trips/646db1fd60148571695b4a835b05b98e20aad194d859e75148a577c415d316cb.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789034011/uudam-travel-trips/gdhrt8rwvaseyexgarnu.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789034004/uudam-travel-trips/anj4r3tlh1zyqxgnn3ji.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789034019/uudam-travel-trips/imbk8gxkcmwkk98diuoi.jpg"
+   ],
+   "remove": [
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789034019/uudam-travel-trips/imbk8gxkcmwkk98diuoi.jpg"
+   ],
+   "add": [
+    "src:shanghai-disney"
+   ]
+  },
+  {
+   "n": 208,
+   "title": "ХАЙНАН Саняа аялал",
+   "sourceTripId": "trip-poster-global-hainan-sanya-2026",
+   "posterId": "poster-global-hainan-sanya-2026",
+   "reviewed": [
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793165767/uudam-connected-trips/5a18fb13667f7e5ee1a5a53c6280eead5d04795e2db98eba524fe41a654288da.webp"
+   ],
+   "cover": "src:sanya-cover",
+   "remove": [
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793165767/uudam-connected-trips/5a18fb13667f7e5ee1a5a53c6280eead5d04795e2db98eba524fe41a654288da.webp"
+   ]
+  },
+  {
+   "n": 209,
+   "title": "ХӨХ ХОТ – НАНЖИН – БАНГКОК – ПАТТАЙЯ",
+   "sourceTripId": "trip-0bc834d1-15b7-4871-8021-7831d15d8597",
+   "posterId": "poster-for-trip-0bc834d1-15b7-4871-8021-7831d15d8597",
+   "reviewed": [
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794831930/uudam-travel-trips/nphku8fhvndn5s9yoxvb.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794831930/uudam-travel-trips/hhkc9qfzqyscenrye01y.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794831930/uudam-travel-trips/kfnvvybxroi3qflczce5.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794831930/uudam-travel-trips/wr9l5xkzxaiccayg5wh9.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794831930/uudam-travel-trips/di8nbxwzfysehmorgpzq.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794831930/uudam-travel-trips/j2wyfu5oabs2e5g0dg71.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794831930/uudam-travel-trips/ccqu26zvltlmdattlfbl.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794831930/uudam-travel-trips/wyiikoc1mf2yxzlakvbk.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794831930/uudam-travel-trips/rhl95jhr2lvqysbcbqrr.png",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794831930/uudam-travel-trips/rtannm5qynafb8saye0n.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794831930/uudam-travel-trips/fciwiosxowskgn2wptrc.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794831930/uudam-travel-trips/xdree7pshb0z2hiotoer.jpg"
+   ],
+   "cover": "src:bangkok-palace",
+   "days": {
+    "5": "src:bangkok-palace",
+    "6": "src:pattaya-street",
+    "7": "src:pattaya-kolarn",
+    "9": "src:bangkok-iconsiam"
+   },
+   "remove": [
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794831930/uudam-travel-trips/nphku8fhvndn5s9yoxvb.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794831930/uudam-travel-trips/hhkc9qfzqyscenrye01y.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794831930/uudam-travel-trips/kfnvvybxroi3qflczce5.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794831930/uudam-travel-trips/wr9l5xkzxaiccayg5wh9.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794831930/uudam-travel-trips/di8nbxwzfysehmorgpzq.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794831930/uudam-travel-trips/j2wyfu5oabs2e5g0dg71.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794831930/uudam-travel-trips/ccqu26zvltlmdattlfbl.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794831930/uudam-travel-trips/wyiikoc1mf2yxzlakvbk.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794831930/uudam-travel-trips/rhl95jhr2lvqysbcbqrr.png",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794831930/uudam-travel-trips/rtannm5qynafb8saye0n.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794831930/uudam-travel-trips/fciwiosxowskgn2wptrc.jpg",
+    "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794831930/uudam-travel-trips/xdree7pshb0z2hiotoer.jpg"
+   ]
+  }
+ ]
+}

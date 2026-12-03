@@ -1,0 +1,106 @@
+[
+ {
+  "id": "trip-1efa224e-bd69-4d50-b195-7fe42948dc8c",
+  "hotel_profiles": [
+   {
+    "url": "",
+    "name": "Бангкок: The Twin Towers Hotel; Паттайя: Bay Beach Resort hotel",
+    "media": [],
+    "description": ""
+   },
+   {
+    "url": "",
+    "name": "Бангкок: The Twin Towers Hotel, The emerald hotel, The bazaar hotel; Паттайя: Bay Beach Resort hotel, Coco Beach Resort hotel, D varee jomtien beach",
+    "media": [],
+    "description": ""
+   },
+   {
+    "url": "",
+    "name": "Bay Beach Resort hotel",
+    "media": [
+     {
+      "url": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1795603971/uudam-travel-trips/amrvicmoen61yxtitwgi.jpg",
+      "caption": ""
+     },
+     {
+      "url": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1795603972/uudam-travel-trips/sr5gipu1bak0ccdglhr4.jpg",
+      "caption": ""
+     },
+     {
+      "url": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1795603973/uudam-travel-trips/mf96wouioywieu5o4pbh.jpg",
+      "caption": ""
+     },
+     {
+      "url": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1795603974/uudam-travel-trips/uyqvgix4bmtntxor62uc.jpg",
+      "caption": ""
+     },
+     {
+      "url": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1795603975/uudam-travel-trips/ikmlitxmrj9tajus3htl.jpg",
+      "caption": ""
+     }
+    ],
+    "description": ""
+   },
+   {
+    "url": "",
+    "name": "The Twin Tower",
+    "media": [
+     {
+      "url": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1795604575/uudam-travel-trips/osj9naq4ymetkrkvn76z.jpg",
+      "caption": ""
+     },
+     {
+      "url": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1795604576/uudam-travel-trips/ll9niljerdew4nvd7zjg.jpg",
+      "caption": ""
+     },
+     {
+      "url": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1795604576/uudam-travel-trips/tedeyufmy4lmzfmxzeee.jpg",
+      "caption": ""
+     },
+     {
+      "url": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1795604577/uudam-travel-trips/qbuxehaloyrtraapblty.jpg",
+      "caption": ""
+     },
+     {
+      "url": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1795604578/uudam-travel-trips/nucm51dn1a3absej69uz.jpg",
+      "caption": ""
+     }
+    ],
+    "description": ""
+   }
+  ],
+  "hotelMedia": null
+ },
+ {
+  "id": "trip-poster-gazarchin-thailand-bangkok-pattaya-2026-2027",
+  "hotel_profiles": [
+   {
+    "url": "https://www.jomtien-palmbeach.com/",
+    "name": "Jomtien Palm Beach Hotel & Resort",
+    "media": [
+     {
+      "url": "https://www.jomtien-palmbeach.com/images/2165.jpg",
+      "caption": "Jomtien Wing Pool"
+     }
+    ],
+    "description": "Паттаяа хотын Жомтьен далайн эрэгт байрлах зочид буудал."
+   },
+   {
+    "url": "https://www.pullmanbangkokhotelg.com/",
+    "name": "Pullman Bangkok Hotel G",
+    "media": [],
+    "description": "Бангкок хотын Силом дүүрэгт байрлах зочид буудал."
+   }
+  ],
+  "hotelMedia": [
+   {
+    "url": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791623989/uudam/trips/n2drp3x8ljvsrhgg1b9o.webp",
+    "caption": ""
+   },
+   {
+    "url": "https://www.trip.com/hotels/pattaya-hotel-detail-2197340/jomtien-palm-beach-hotel-and-resort?allianceid=742331&sid=90893902&ppcid=adid-805696786023_akid-kwd-2487678003290_adgid-201266962488&utm_source=google&utm_medium=cpc&utm_campaign=23768344318&matchtype=e&gad_source=1&gad_campaignid=23768344318&gbraid=0AAAAABn2eFKSFmd99n99uEsdNqcxFRfjC&gclid=Cj0KCQjwxKfWBhDkARIsAMKwkNZpK46tqyd04MkWVIc-0rLj2xIMpZnFRgvoWEwneWw4kNhzEz8kqYgaAr06EALw_wcB",
+    "caption": ""
+   }
+  ]
+ }
+]

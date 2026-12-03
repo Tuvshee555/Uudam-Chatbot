@@ -30,3 +30,12 @@ photo), `backup-T15.json` and `backup-before-plan.json` (the exact previous stat
 trip; restore from its entry, or from the `poster_trip_versions` row each write left).
 
 Applied with `scripts/apply-photo-plan.ts`: dry run, one trip, then the rest. All 28 saved, none skipped.
+
+## Second round, same day
+
+- `photo-plan-2.json` (12 trips, applied the same way, previous state in `backup-before-plan-2.json`): three more
+  live trips whose pictures looked alike (Bali, Hainan direct flight, Zhangjiajie) and nine hidden trips that still
+  had lost photos. Some hidden trips now have fewer than six photos; look at them before publishing.
+- 11 hotel photo links in two Thailand trips pointed to files that no longer exist anywhere and were removed
+  (`backup-hotel-photos.json`). The hotels stay listed. Staff should upload new photos of The Twin Towers Hotel and
+  Bay Beach Resort: pictures of another hotel must never stand in for them.

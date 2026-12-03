@@ -1,0 +1,5552 @@
+[
+ {
+  "n": 101,
+  "sourceTripId": "trip-poster-bali-shenzhen-guangzhou-2026-2027",
+  "posterId": "poster-bali-shenzhen-guangzhou-2026-2027",
+  "version": "2026-11-15 17:58:57.086101+00",
+  "photo_urls": [
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793427456/uudam-travel-trips/brbvla8emyys5sn8qqkw.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765430/uudam-travel-trips/u1waie3xdnulugzj03gf.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765432/uudam-travel-trips/kq1fzqb4novar3ts5rzf.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793427455/uudam-travel-trips/yy4vlvlxev8b42nt4l3o.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793427457/uudam-travel-trips/ylbuk7xfptotczfrizjs.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793781047/uudam-travel-trips/l4rfd68jheek0ieoahou.jpg"
+  ],
+  "photo_credits": {
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793781047/uudam-travel-trips/l4rfd68jheek0ieoahou.jpg": {
+    "page": "https://commons.wikimedia.org/wiki/File:Sunset,_Kuta,_Bali,_Indonesia,_20220825_1802_0893.jpg",
+    "title": "Sunset, Kuta, Bali, Indonesia, 20220825 1802 0893",
+    "author": "Jakub Hałun",
+    "license": "CC BY-SA 4.0",
+    "provider": "Wikimedia Commons"
+   },
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765430/uudam-travel-trips/u1waie3xdnulugzj03gf.jpg": {
+    "page": "https://commons.wikimedia.org/wiki/File:Canton_Tower_at_Night_20230722.jpg",
+    "title": "Canton Tower at Night 20230722.jpg",
+    "author": "Tim Wu",
+    "license": "CC BY-SA 4.0",
+    "subject": "Canton Tower night",
+    "provider": "Wikimedia Commons",
+    "sourceUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/76/Canton_Tower_at_Night_20230722.jpg/1920px-Canton_Tower_at_Night_20230722.jpg",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+   },
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765432/uudam-travel-trips/kq1fzqb4novar3ts5rzf.jpg": {
+    "page": "https://commons.wikimedia.org/wiki/File:Pandawa_Beach,_Nusa_Dua,_Bali,_Indonesia.jpg",
+    "title": "Pandawa Beach, Nusa Dua, Bali, Indonesia.jpg",
+    "author": "Michellewinardi",
+    "license": "CC BY-SA 4.0",
+    "subject": "Pandawa Beach",
+    "provider": "Wikimedia Commons",
+    "sourceUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/eb/Pandawa_Beach%2C_Nusa_Dua%2C_Bali%2C_Indonesia.jpg/1920px-Pandawa_Beach%2C_Nusa_Dua%2C_Bali%2C_Indonesia.jpg",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+   }
+  },
+  "photo_audit": [
+   {
+    "at": "2026-11-15T17:58:55.841Z",
+    "step": "plan",
+    "changes": [
+     "day 3",
+     "day 4"
+    ],
+    "version": "2026-11-16"
+   }
+  ],
+  "itinerary_day_photos": [
+   null,
+   null,
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765430/uudam-travel-trips/u1waie3xdnulugzj03gf.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765432/uudam-travel-trips/kq1fzqb4novar3ts5rzf.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793427455/uudam-travel-trips/yy4vlvlxev8b42nt4l3o.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793427456/uudam-travel-trips/brbvla8emyys5sn8qqkw.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793427457/uudam-travel-trips/ylbuk7xfptotczfrizjs.jpg",
+   null,
+   null
+  ],
+  "poster": {
+   "days": [
+    {
+     "day": 1,
+     "hotel": "",
+     "meals": {
+      "lunch": false,
+      "dinner": false,
+      "breakfast": false
+     },
+     "photo": null,
+     "route": "УЛААНБААТАР – ШЭНЖИНЬ",
+     "summary": "Аялагчид Чингис Хаан олон улсын нисэх буудалд цуглаж, шөнийн 23:05 цагт Улаанбаатараас хөөрнө. Үүрийн 03:05 цагт Шэнжинь хотод газардана."
+    },
+    {
+     "day": 2,
+     "hotel": "Шэнжинь хотын 5* эсвэл адил зэрэглэлийн зочид буудал",
+     "meals": {
+      "lunch": false,
+      "dinner": false,
+      "breakfast": true
+     },
+     "photo": null,
+     "route": "ШЭНЖИНЬ ХОТ",
+     "summary": "Шэнжинь хотод хил гааль нэвтэрсний дараа аяллын хөтөчтэйгөө уулзаж, зочид буудалдаа очиж өрөөгөө хүлээн авна. Замын ядаргаагаа тайлж амарна."
+    },
+    {
+     "day": 3,
+     "hotel": "",
+     "meals": {
+      "lunch": false,
+      "dinner": true,
+      "breakfast": true
+     },
+     "photo": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765430/uudam-travel-trips/u1waie3xdnulugzj03gf.jpg",
+     "route": "ШЭНЖИНЬ – ГУАНЖОУ – БАЛИ",
+     "summary": "Өглөөний цайны дараа буудлын өрөөгөө хүлээлгэн өгч, орчин үеийн технологийн төв болсон Шэнжинь хоттой танилцана. Дэлхийн хамгийн том электроникийн худалдааны бүс болох Хуацянбэйгээр аялж, гар утас, компьютерийн хэрэгсэл, ухаалаг төхөөрөмж, дрон, камер зэрэг электрон бүтээгдэхүүнтэй танилцан худалдан авалт хийх боломжтой. Товлосон цагтаа уулзаж оройн хоол идээд аяллын автобусаар Гуанжоу хотын нисэх буудал руу хөдөлнө (ойролцоогоор 1.5 цаг). Шөнийн 02:35 цагт Гуанжоугаас хөөрч, өглөөний 07:35 цагт Бали арлад газардана."
+    },
+    {
+     "day": 4,
+     "hotel": "Бали арлын 5* зочид буудал",
+     "meals": {
+      "lunch": true,
+      "dinner": false,
+      "breakfast": true
+     },
+     "photo": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765432/uudam-travel-trips/kq1fzqb4novar3ts5rzf.jpg",
+     "route": "БАЛИ АРАЛ – ПАНДАВА ДАЛАЙН ЭРЭГ",
+     "summary": "Бали арлын Нгура Рай олон улсын нисэх буудалд газардаж, хил гаалийн шалгалтаа дуусгаад нислэгийн ядаргаагаа тайлах нэг цагийн SPA үйлчилгээнд орж, Балигийн уламжлалт массажийг мэдэрнэ. Өдрийн хоолны дараа цагаан шохойн чулуун хадан дундуур гаргасан Пандавагийн үзэсгэлэнт уулын замаар аялж далайн эрэгт хүрнэ. Далайн эрэгт зураг авах, алхах, амрах чөлөөт цагтай. Орой зочид буудалдаа ирж өрөөгөө хүлээн авч амарна."
+    },
+    {
+     "day": 5,
+     "hotel": "Бали арлын 5* зочид буудал",
+     "meals": {
+      "lunch": true,
+      "dinner": false,
+      "breakfast": true
+     },
+     "photo": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793427455/uudam-travel-trips/yy4vlvlxev8b42nt4l3o.jpg",
+     "route": "БАЛИ АРАЛ – АЮУН ГОЛ",
+     "summary": "Өглөөний цайны дараа Балигийн байгаль, түүх соёлтой танилцах аялалаа эхлүүлнэ. Аюун голын орчимд хийлдэг завиар аялж, халуун орны өтгөн ногоон байгаль, уул усны гайхамшгийг мэдэрнэ. Дараа нь Балигийн түүх соёлын өвийг илтгэсэн эртний Хааны ордноор зочилж, өвөрмөц архитектур болон нутгийн соёлтой танилцана. Шаталсан хэлбэртэй, байгалийн өвөрмөц тогтоц бүхий үзэсгэлэнт уул толгодоор аялж дурсгалын зураг авхуулах боломжтой."
+    },
+    {
+     "day": 6,
+     "hotel": "Бали арлын 5* зочид буудал",
+     "meals": {
+      "lunch": true,
+      "dinner": false,
+      "breakfast": true
+     },
+     "photo": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793427456/uudam-travel-trips/brbvla8emyys5sn8qqkw.jpg",
+     "route": "НУСА ПЕНИДА АРАЛ",
+     "summary": "Өглөөний цайны дараа хамгийн үзэсгэлэнт арлуудын нэг Нуса Пенида арал руу явна. Өдрийн турш арлын үзэсгэлэнт байгаль, өндөр хад асга, номин цэнхэр далайн гайхамшигт төрхийг тольдон амарна. Өдрийн хоол: доширак."
+    },
+    {
+     "day": 7,
+     "hotel": "Гуанжоу хотын 4* зочид буудал",
+     "meals": {
+      "lunch": false,
+      "dinner": false,
+      "breakfast": true
+     },
+     "photo": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793427457/uudam-travel-trips/ylbuk7xfptotczfrizjs.jpg",
+     "route": "БАЛИ – ГУАНЖОУ",
+     "summary": "Өглөөний цайны дараа бүтэн өдрийн чөлөөт хөтөлбөртэй. Далайн эрэгт амрах, худалдааны төвөөр зочлох, кафе ресторанд орох зэргээр өдрийг чөлөөтэй өнгөрүүлнэ. Орой товлосон цагтаа уулзаж нисэх буудал руу хөдөлнө. Шөнийн 00:40 цагт хөөрч, өглөөний 05:55 цагт Гуанжоу хотод газардаад зочид буудалдаа очиж байрлана."
+    },
+    {
+     "day": 8,
+     "hotel": "",
+     "meals": {
+      "lunch": false,
+      "dinner": false,
+      "breakfast": true
+     },
+     "photo": null,
+     "route": "ГУАНЖОУ – ШЭНЖИНЬ",
+     "summary": "Өдрийг чөлөөтэй өнгөрүүлнэ. 22:00 цагт буудлаа хүлээлгэн өгч, Гуанжоугаас Шэнжинь хотын нисэх буудал руу явна. Шэнжинь хотоос шөнийн нислэгээр Улаанбаатарын зүг хөдөлнө."
+    },
+    {
+     "day": 9,
+     "hotel": "",
+     "meals": {
+      "lunch": false,
+      "dinner": false,
+      "breakfast": false
+     },
+     "photo": null,
+     "route": "ШЭНЖИНЬ – УЛААНБААТАР",
+     "summary": "Шэнжинь хотоос үүрийн 04:05 цагт хөөрч, өглөөний 08:05 цагт Улаанбаатар хотод газардсанаар манай аялал өндөрлөнө."
+    },
+    {
+     "day": 10,
+     "photo": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793781047/uudam-travel-trips/l4rfd68jheek0ieoahou.jpg",
+     "route": "",
+     "summary": ""
+    }
+   ],
+   "title": "БАЛИ АРЛЫН АЯЛАЛ",
+   "agency": "UUDAM TRAVEL AGENCY",
+   "excludes": [
+    "Хөтөлбөрт заагдаагүй хоол",
+    "Хувийн хэрэглээний зардал",
+    "Чөлөөт өдрийн унаа тээврийн зардал"
+   ],
+   "includes": [
+    "УБ – Шэнжинь – УБ, Гуанжоу – Бали – Гуанжоу хоёр талын нислэгийн тийз",
+    "Аяллын турш байрлах зочид буудал",
+    "Хөтөлбөрт заагдсан үзвэр үйлчилгээний зардал",
+    "Хөтөлбөрт заагдсан хоол",
+    "Аяллын даатгал",
+    "Аяллын хөтөч"
+   ],
+   "subtitle": "Шэнжинь – Гуанжоу – Бали арал – Нуса Пенида",
+   "departures": [
+    {
+     "date": "2026-11-04"
+    },
+    {
+     "date": "2026-11-18"
+    },
+    {
+     "date": "2026-12-02"
+    },
+    {
+     "date": "2026-12-16"
+    },
+    {
+     "date": "2026-12-23"
+    },
+    {
+     "date": "2026-12-30"
+    },
+    {
+     "date": "2027-01-06"
+    },
+    {
+     "date": "2027-01-13"
+    },
+    {
+     "date": "2027-01-20"
+    },
+    {
+     "date": "2027-01-27"
+    },
+    {
+     "date": "2027-02-03"
+    },
+    {
+     "date": "2027-02-07"
+    },
+    {
+     "date": "2027-02-10"
+    },
+    {
+     "date": "2027-02-17"
+    },
+    {
+     "date": "2027-02-28"
+    },
+    {
+     "date": "2027-03-10"
+    }
+   ],
+   "hero_image": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793427456/uudam-travel-trips/brbvla8emyys5sn8qqkw.jpg",
+   "price_table": {
+    "note": "",
+    "rows": [
+     {
+      "cells": [
+       "5,390,000₮",
+       "4,990,000₮",
+       "3,590,000₮",
+       "850,000₮"
+      ],
+      "dates": "2026-11-04"
+     },
+     {
+      "cells": [
+       "5,390,000₮",
+       "4,990,000₮",
+       "3,590,000₮",
+       "850,000₮"
+      ],
+      "dates": "2026-11-18"
+     },
+     {
+      "cells": [
+       "5,390,000₮",
+       "4,990,000₮",
+       "3,590,000₮",
+       "850,000₮"
+      ],
+      "dates": "2026-12-02"
+     },
+     {
+      "cells": [
+       "5,390,000₮",
+       "4,990,000₮",
+       "3,590,000₮",
+       "850,000₮"
+      ],
+      "dates": "2026-12-16"
+     },
+     {
+      "cells": [
+       "5,590,000₮",
+       "4,990,000₮",
+       "3,590,000₮",
+       "850,000₮"
+      ],
+      "dates": "2026-12-23"
+     },
+     {
+      "cells": [
+       "5,790,000₮",
+       "4,990,000₮",
+       "3,590,000₮",
+       "850,000₮"
+      ],
+      "dates": "2026-12-30"
+     },
+     {
+      "cells": [
+       "5,490,000₮",
+       "4,990,000₮",
+       "3,590,000₮",
+       "850,000₮"
+      ],
+      "dates": "2027-01-06"
+     },
+     {
+      "cells": [
+       "5,490,000₮",
+       "4,990,000₮",
+       "3,590,000₮",
+       "850,000₮"
+      ],
+      "dates": "2027-01-13"
+     },
+     {
+      "cells": [
+       "5,490,000₮",
+       "4,990,000₮",
+       "3,590,000₮",
+       "850,000₮"
+      ],
+      "dates": "2027-01-20"
+     },
+     {
+      "cells": [
+       "5,490,000₮",
+       "4,990,000₮",
+       "3,590,000₮",
+       "850,000₮"
+      ],
+      "dates": "2027-01-27"
+     },
+     {
+      "cells": [
+       "5,790,000₮",
+       "4,990,000₮",
+       "3,590,000₮",
+       "850,000₮"
+      ],
+      "dates": "2027-02-03"
+     },
+     {
+      "cells": [
+       "5,790,000₮",
+       "4,990,000₮",
+       "3,590,000₮",
+       "850,000₮"
+      ],
+      "dates": "2027-02-07"
+     },
+     {
+      "cells": [
+       "5,790,000₮",
+       "4,990,000₮",
+       "3,590,000₮",
+       "850,000₮"
+      ],
+      "dates": "2027-02-10"
+     },
+     {
+      "cells": [
+       "5,490,000₮",
+       "4,990,000₮",
+       "3,590,000₮",
+       "850,000₮"
+      ],
+      "dates": "2027-02-17"
+     },
+     {
+      "cells": [
+       "5,290,000₮",
+       "4,790,000₮",
+       "3,590,000₮",
+       "850,000₮"
+      ],
+      "dates": "2027-02-28"
+     },
+     {
+      "cells": [
+       "5,090,000₮",
+       "4,590,000₮",
+       "3,590,000₮",
+       "850,000₮"
+      ],
+      "dates": "2027-03-10"
+     }
+    ],
+    "columns": [
+     "Том хүн 14+ нас",
+     "Хүүхэд 7-13 нас",
+     "Хүүхэд 3-6 нас",
+     "Нярай 0-2 нас"
+    ]
+   },
+   "destinations": [
+    "Индонез",
+    "Бали арал",
+    "Нуса Пенида",
+    "Шэнжинь",
+    "Гуанжоу"
+   ],
+   "duration_days": 9,
+   "transport_type": "direct_flight",
+   "duration_nights": 8
+  }
+ },
+ {
+  "n": 132,
+  "sourceTripId": "trip-poster-hainan-ub-direct-flight-pdf-2026",
+  "posterId": "poster-hainan-ub-direct-flight-pdf-2026",
+  "version": "2026-11-15 18:02:03.300531+00",
+  "photo_urls": [
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791614490/uudam-travel-trips/vbs3ovgknc1jvlcaspkr.webp",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765367/uudam-travel-trips/rmhircdegol5pyhmp8hs.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791974926/uudam-travel-trips/partner-wuzhizhou.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765372/uudam-travel-trips/uvbqtmyhltutk2qhvqwd.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765376/uudam-travel-trips/jnxdjkwav31b0xwohn7r.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765519/uudam-travel-trips/jvsie4x5nqbmv7ykicpm.jpg"
+  ],
+  "photo_credits": {
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765367/uudam-travel-trips/rmhircdegol5pyhmp8hs.jpg": {
+    "page": "https://commons.wikimedia.org/wiki/File:%E4%B8%89%E4%BA%9A%E5%A4%AA%E9%98%B3%E6%B9%BE%E5%85%AC%E8%B7%AF%E6%97%81%E6%B5%B7%E6%BB%A9_20260115.jpg",
+    "title": "三亚太阳湾公路旁海滩 20260115.jpg",
+    "author": "Steven Sun",
+    "license": "CC BY-SA 4.0",
+    "subject": "Yalong Bay",
+    "provider": "Wikimedia Commons",
+    "sourceUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d3/%E4%B8%89%E4%BA%9A%E5%A4%AA%E9%98%B3%E6%B9%BE%E5%85%AC%E8%B7%AF%E6%97%81%E6%B5%B7%E6%BB%A9_20260115.jpg/1920px-%E4%B8%89%E4%BA%9A%E5%A4%AA%E9%98%B3%E6%B9%BE%E5%85%AC%E8%B7%AF%E6%97%81%E6%B5%B7%E6%BB%A9_20260115.jpg",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+   },
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765372/uudam-travel-trips/uvbqtmyhltutk2qhvqwd.jpg": {
+    "page": "https://commons.wikimedia.org/wiki/File:Beach_of_Tianya-Haijiao_near_Tianya_Rock_(20230325134441).jpg",
+    "title": "Beach of Tianya-Haijiao near Tianya Rock (20230325134441).jpg",
+    "author": "N509FZ",
+    "license": "CC BY-SA 4.0",
+    "subject": "Tianya Haijiao",
+    "provider": "Wikimedia Commons",
+    "sourceUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6e/Beach_of_Tianya-Haijiao_near_Tianya_Rock_%2820230325134441%29.jpg/1920px-Beach_of_Tianya-Haijiao_near_Tianya_Rock_%2820230325134441%29.jpg",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+   },
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765376/uudam-travel-trips/jnxdjkwav31b0xwohn7r.jpg": {
+    "page": "https://commons.wikimedia.org/wiki/File:%E4%B8%89%E4%BA%9E%E7%81%A3%E6%97%A5%E8%90%BD4.jpg",
+    "title": "三亞灣日落4.jpg",
+    "author": "Kitabc12345",
+    "license": "CC0",
+    "subject": "Sanya Bay sunset",
+    "provider": "Wikimedia Commons",
+    "sourceUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2f/%E4%B8%89%E4%BA%9E%E7%81%A3%E6%97%A5%E8%90%BD4.jpg/1920px-%E4%B8%89%E4%BA%9E%E7%81%A3%E6%97%A5%E8%90%BD4.jpg",
+    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+   },
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765519/uudam-travel-trips/jvsie4x5nqbmv7ykicpm.jpg": {
+    "page": "https://commons.wikimedia.org/wiki/File:Nantian_Yizhu_Rock_at_Tianya-Haijiao_(20230325135141).jpg",
+    "title": "Nantian Yizhu Rock at Tianya-Haijiao (20230325135141).jpg",
+    "author": "N509FZ",
+    "license": "CC BY-SA 4.0",
+    "subject": "Tianya Haijiao",
+    "provider": "Wikimedia Commons",
+    "sourceUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cc/Nantian_Yizhu_Rock_at_Tianya-Haijiao_%2820230325135141%29.jpg/1920px-Nantian_Yizhu_Rock_at_Tianya-Haijiao_%2820230325135141%29.jpg",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+   }
+  },
+  "photo_audit": [
+   {
+    "at": "2026-11-15T18:02:02.268Z",
+    "step": "plan",
+    "changes": [
+     "day 2"
+    ],
+    "version": "2026-11-16"
+   }
+  ],
+  "itinerary_day_photos": [
+   null,
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765367/uudam-travel-trips/rmhircdegol5pyhmp8hs.jpg",
+   null,
+   null,
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791974926/uudam-travel-trips/partner-wuzhizhou.jpg",
+   null,
+   null,
+   null
+  ],
+  "poster": {
+   "days": [
+    {
+     "day": 1,
+     "hotel": "5 одтой зочид буудал",
+     "photo": null,
+     "route": "УЛААНБААТАР – САНЬЯА",
+     "summary": "Чингис хаан олон улсын нисэх буудлаас аялал эхэлнэ. 22:00 цагт Хайнан арлын Саньяа хот руу шууд нислэгээр нисэж, буудалдаа байрлана."
+    },
+    {
+     "day": 2,
+     "hotel": "5 одтой зочид буудал",
+     "meals": {
+      "breakfast": true
+     },
+     "photo": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765367/uudam-travel-trips/rmhircdegol5pyhmp8hs.jpg",
+     "route": "САНЬЯА – ЧӨЛӨӨТ ӨДӨР",
+     "summary": "Өглөөний цай ууна. Чөлөөт өдрөөр Саньяагийн дэлгүүрүүдээр зочилж, буудалдаа амарна."
+    },
+    {
+     "day": 3,
+     "hotel": "5 одтой зочид буудал",
+     "meals": {
+      "dinner": true,
+      "breakfast": true
+     },
+     "photo": null,
+     "route": "САНЬЯА – СУВД, УСАН ОНГОЦНЫ АЯЛАЛ",
+     "summary": "Өглөөний цайны дараа Өмнөд далайн сувдын дэлгүүр, Гоо сайхны титэм ордонд зочилж, тансаг зэрэглэлийн усан онгоцоор аялна. Оройн хоолны дараа буудалдаа амарна."
+    },
+    {
+     "day": 4,
+     "hotel": "5 одтой зочид буудал",
+     "meals": {
+      "lunch": true,
+      "breakfast": true
+     },
+     "photo": null,
+     "route": "САНЬЯА – ЛИ ҮНДЭСТНИЙ ТОСГОН",
+     "summary": "Өглөөний цайны дараа Загасны тосны музей, Ли үндэстний тосгонд зочилно. Өдрийн хоол идэж, Бинглан гү цэцэрлэгт хүрээлэн болон экстрим тоглоомуудаар аялсны дараа буудалдаа амарна."
+    },
+    {
+     "day": 5,
+     "hotel": "5 одтой зочид буудал",
+     "meals": {
+      "breakfast": true
+     },
+     "photo": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791974926/uudam-travel-trips/partner-wuzhizhou.jpg",
+     "route": "САНЬЯА – ЧӨЛӨӨТ ӨДӨР",
+     "summary": "Өглөөний цай ууна. Чөлөөт өдрөөр далайн эргийн дурсгалт газруудаар аялж, буудалдаа амарна."
+    },
+    {
+     "day": 6,
+     "hotel": "5 одтой зочид буудал",
+     "meals": {
+      "lunch": true,
+      "breakfast": true
+     },
+     "photo": null,
+     "route": "САНЬЯА – АТЛАНТИС УСАН ПАРК",
+     "summary": "Өглөөний цайны дараа Атлантис усан паркт өдрийн турш тоглоно. Өдрийн хоол идэж, Хятадын эртний романс шоу тоглолт үзээд буудалдаа амарна."
+    },
+    {
+     "day": 7,
+     "hotel": "5 одтой зочид буудал",
+     "meals": {
+      "breakfast": true
+     },
+     "photo": null,
+     "route": "САНЬЯА – ЧӨЛӨӨТ ӨДӨР",
+     "summary": "Өглөөний цай ууна. Чөлөөт өдрөөр хөтөлбөрт багтаагүй нэмэлт үзвэр сонгон үзэж болно. Буудалдаа амарна."
+    },
+    {
+     "day": 8,
+     "meals": {
+      "breakfast": true
+     },
+     "photo": null,
+     "route": "САНЬЯА – УЛААНБААТАР",
+     "summary": "Өглөөний цайны дараа Саньяагаас нисэж, Улаанбаатар хот руу буцна."
+    },
+    {
+     "day": 9,
+     "photo": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765372/uudam-travel-trips/uvbqtmyhltutk2qhvqwd.jpg",
+     "route": "",
+     "summary": ""
+    },
+    {
+     "day": 10,
+     "photo": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765376/uudam-travel-trips/jnxdjkwav31b0xwohn7r.jpg",
+     "route": "",
+     "summary": ""
+    },
+    {
+     "day": 11,
+     "photo": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765519/uudam-travel-trips/jvsie4x5nqbmv7ykicpm.jpg",
+     "route": "",
+     "summary": ""
+    }
+   ],
+   "title": "ХАЙНАН АРЛЫН АЯЛАЛ – УЛААНБААТАРААС ШУУД НИСЛЭГТЭЙ",
+   "agency": "UUDAM TRAVEL AGENCY",
+   "excludes": [
+    "Хөтөлбөрт багтаагүй, чөлөөт өдөр сонгон үзэх нэмэлт үзвэр"
+   ],
+   "includes": [
+    "Улаанбаатар–Саньяа хоёр талын шууд нислэгийн тийз",
+    "5 одтой зочид буудлын байр (нэрийг ажилтнаас лавлана)",
+    "Хөтөлбөрт дурдсан хоол",
+    "Хөтөч",
+    "Хөтөлбөрт дурдсан үзвэр, үйлчилгээ",
+    "Даатгал"
+   ],
+   "subtitle": "Улаанбаатар – Саньяа шууд нислэгтэй аялал",
+   "departures": [
+    {
+     "date": "2027-01-09"
+    }
+   ],
+   "hero_image": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791614490/uudam-travel-trips/vbs3ovgknc1jvlcaspkr.webp",
+   "price_desc": "2027-01-09-нд Улаанбаатараас Саньяа руу шууд ниснэ. Том хүний үнэ 3,980,000₮. Хүүхдийн үнэ 680,000₮–3,680,000₮; яг аль үнэ үйлчлэхийг нас, нөхцөлөөр нь ажилтан тодруулна. 0-2 насны хүүхэд зөвхөн амь даатгал төлнө; даатгалын дүнг ажилтан баталгаажуулна. Зочид буудлын нэрийг ажилтнаас тодруулна.",
+   "price_table": {
+    "rows": [
+     {
+      "cells": [
+       "3,980,000₮"
+      ],
+      "dates": "2027-01-09"
+     }
+    ],
+    "columns": [
+     "Том хүн"
+    ]
+   },
+   "destinations": [
+    "Саньяа",
+    "Хайнан"
+   ],
+   "duration_days": 8,
+   "transport_type": "direct_flight"
+  }
+ },
+ {
+  "n": 124,
+  "sourceTripId": "trip-8388d0a8-cc2c-4333-b5da-0195f4ca0062",
+  "posterId": "8388d0a8-cc2c-4333-b5da-0195f4ca0062",
+  "version": "2026-12-03 04:04:57.596357+00",
+  "photo_urls": [
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789033619/uudam-travel-trips/a8cypu91crqtdpbd3oo2.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789033624/uudam-travel-trips/p6ntdvv0xuhirzm6jsv7.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793411233/uudam-connected-trips/6259d54704e8154a3ab092e050881c52dbce63d11e90ae687dfadb7c2248764a.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789033631/uudam-travel-trips/i9odbjujn9k5zqfwqhap.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789033635/uudam-travel-trips/vzuukx6gk8veotnptx6q.jpg",
+   "https://media-service.tuvshee894.workers.dev/dbzydfkhc/image/upload/v1796270509/uudam-travel-trips/hobwmm94wzptd925pm3f.jpg"
+  ],
+  "photo_credits": {
+   "https://media-service.tuvshee894.workers.dev/dbzydfkhc/image/upload/v1796270509/uudam-travel-trips/hobwmm94wzptd925pm3f.jpg": {
+    "page": "https://commons.wikimedia.org/wiki/File:Zhangjiajie_Glass_Bridge_07.jpg",
+    "title": "Zhangjiajie Glass Bridge 07.jpg",
+    "author": "Codas",
+    "license": "CC BY-SA 4.0",
+    "subject": "zjj-glass-bridge",
+    "provider": "Wikimedia Commons",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/Zhangjiajie%20Glass%20Bridge%2007.jpg?width=1920",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+   },
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793411233/uudam-connected-trips/6259d54704e8154a3ab092e050881c52dbce63d11e90ae687dfadb7c2248764a.jpg": {
+    "page": "https://commons.wikimedia.org/wiki/File:Tianmen_38295-Zhangjiajie_(49046807793).jpg",
+    "title": "Tianmen 38295-Zhangjiajie (49046807793).jpg",
+    "author": "xiquinhosilva",
+    "license": "CC BY 2.0",
+    "subject": "Tianmen Mountain, Heaven's Gate cave and stairway",
+    "provider": "Wikimedia Commons",
+    "sourceUrl": "https://upload.wikimedia.org/wikipedia/commons/9/9b/Tianmen_38295-Zhangjiajie_%2849046807793%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0"
+   }
+  },
+  "photo_audit": [
+   {
+    "at": "2026-10-31T01:30:36.870Z",
+    "step": "apply",
+    "changes": [
+     "day:2",
+     "day:4"
+    ],
+    "version": "2026-10-31"
+   },
+   {
+    "at": "2026-10-31T01:46:09.815Z",
+    "step": "apply",
+    "changes": [
+     "day:4"
+    ],
+    "version": "2026-10-31-fix1"
+   },
+   {
+    "at": "2026-10-31T01:56:20.378Z",
+    "step": "rehost",
+    "changes": [
+     "day:4 rehosted"
+    ],
+    "version": "2026-10-31"
+   },
+   {
+    "at": "2026-11-15T18:01:21.631Z",
+    "step": "plan",
+    "changes": [],
+    "version": "2026-11-16"
+   },
+   {
+    "at": "2026-12-03T04:04:56.611Z",
+    "step": "plan",
+    "changes": [],
+    "version": "2026-12-03"
+   }
+  ],
+  "itinerary_day_photos": [
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789033619/uudam-travel-trips/a8cypu91crqtdpbd3oo2.jpg",
+   null,
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789033624/uudam-travel-trips/p6ntdvv0xuhirzm6jsv7.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793411233/uudam-connected-trips/6259d54704e8154a3ab092e050881c52dbce63d11e90ae687dfadb7c2248764a.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789033631/uudam-travel-trips/i9odbjujn9k5zqfwqhap.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789033635/uudam-travel-trips/vzuukx6gk8veotnptx6q.jpg",
+   null,
+   null,
+   null,
+   null
+  ],
+  "poster": {
+   "days": [
+    {
+     "day": 1,
+     "bonus": [],
+     "hotel": null,
+     "meals": {
+      "lunch": false,
+      "dinner": false,
+      "breakfast": false
+     },
+     "photo": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789033619/uudam-travel-trips/a8cypu91crqtdpbd3oo2.jpg",
+     "route": "УЛААНБААТАР – ЗАМЫН ҮҮД",
+     "flight": null,
+     "summary": "УБ - Замын Үүд чиглэлийн галт тэрэг 16:40-д хөдлөх бөгөөд 1 цагийн өмнө галт тэрэгний буудал дээр цуглана.",
+     "activities": [],
+     "show_meals": true,
+     "distance_km": 0,
+     "photo_caption": ""
+    },
+    {
+     "day": 2,
+     "bonus": [],
+     "hotel": "Эрээн хотын Жингтай зочид буудалд бууна.",
+     "meals": {
+      "lunch": false,
+      "dinner": false,
+      "breakfast": true
+     },
+     "photo": null,
+     "route": "ЗАМЫН ҮҮД–ЭРЭЭН",
+     "flight": null,
+     "summary": "Өглөө 07:20 цагт Замын Үүдэд буугаад шууд автобусанд сууж хөдөлнө. Эрээн хотод орж ирнэ. Эрээн хотод ирээд буудалдаа байрлана. Үүний дараа чөлөөт цагтай.",
+     "activities": [],
+     "show_meals": true,
+     "distance_km": 0,
+     "photo_caption": ""
+    },
+    {
+     "day": 3,
+     "bonus": [],
+     "hotel": null,
+     "meals": {
+      "lunch": false,
+      "dinner": false,
+      "breakfast": true
+     },
+     "photo": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789033624/uudam-travel-trips/p6ntdvv0xuhirzm6jsv7.jpg",
+     "route": "ЭРЭЭН ХОТ-ХӨХ ХОТ-ЧАНГША НИСЛЭГ",
+     "flight": null,
+     "summary": "Өглөө эрт цугларч автобусанд суун Эрээн хотын нисэх буудал руу явна. Эрээн хотоос нисч Хөх хотод ирнэ. Үүний дараа чөлөөт цагтай. Өдөр цугларч Хөх хотын нисэх онгоцны буудал руу явна. 18:40 цагт Хөх хотоос нисээд, 21:20 цагт Чангша хотод хүрэлцэн ирж, буудал руугаа явж амарна.",
+     "activities": [],
+     "show_meals": true,
+     "distance_km": 0,
+     "photo_caption": ""
+    },
+    {
+     "day": 4,
+     "bonus": [
+      "Аяллын дараа нэмэлт төлбөртэй Тузиа үндэсний туурь үзэх боломжтой. 120 юань"
+     ],
+     "hotel": null,
+     "meals": {
+      "lunch": true,
+      "dinner": false,
+      "breakfast": true
+     },
+     "photo": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793411233/uudam-connected-trips/6259d54704e8154a3ab092e050881c52dbce63d11e90ae687dfadb7c2248764a.jpg",
+     "route": "ЖАНЖИАЖИЕ-ТЭНГЭРИЙН ХААЛГА",
+     "flight": null,
+     "summary": "Өглөөөний цайны дараа Жан жиа жиерүү хөдлөх ба замдаа 5цаг орчим явна. Өдрийн хоолондоо ороод \"Жанжиажэгийн сүнс\" гэгддэг Тэнгэрийн хаалга уул буюу Тиан Мэн Шань-руу ирж аяллаа үргэлжлүүлнэ. Тэнгэрийн хаалга уул нь 5А зэрэглэлтэй жуулчлалын газар. Энэхүү хаалга нь д.т.д 1300м-т орших, 131м өндөр, 57м өргөн, 60м гүнтэй уулыг нэвт гарсан агуй юм. Эртний хятадууд тус агуйг “диваажинд хүрэх гарц” хэмээн шүтэж ирсэн тул ийнхүү Тэнгэрийн хаалга хэмээн нэрлэгджээ. Энэ бүсэд та Дэлхийд өөр хаана ч байхгүй уулс дамжсан урт агаарын утсан замаар байгалийн гайхамшигт үзэсгэлэн төгс байдлыг харах, уулын 99 нугачаат замыг туулах, Сүнсний Хөндий хэмээн нэрлэгддэг хаданд бэхэлсэн шилэн гүүрээр алхах, уулын бэлээс дээш өгсөж хүрдэг 999 шатаар авирах зэрэг ганц алхаад л сүмбэр уулын оройд гарах баатарлаг мэдрэмжийг мэдрэн, хөгжил хөөртэй аялах болно. /3,5 цаг/ Дараа нь орон нутгийн 4 одтой буудалдаа ирж амрах болно. /аялагчид өөсрдийн зардлаар оройн хоолоо иднэ/. Аяллын дараа нэмэлт төлбөртэй Тузиа үндэсний туурь үзэх боломжтой. 120 юань \n\n(Хэрвээ шилэн замыг хааж, аялал хийхийг хориглосон үе таарвал аялах боломжгүй).\n\nАнхаарах зүйл: Тяньмэнь уул (Шилэн зам) нь жуулчдын сонирхлыг хамгийн ихээр татдаг газар тул жинхэнэ нэрээр захиалахын тулд группын тасалбарыг урьдчилж төлсөн байх ёстой. Төлбөрийг гарын үсэг зурсан бол буцаан олгохгүй тул бүх эрсдлийг өөрөө хариуцах ёстой. Мөн байгалийн үзэсгэлэнт газрын маршрутыг А, В, С гэж хуваадаг бөгөөд тухайн чиглэлийг голчлон байгалийн үзэсгэлэнт газарийн компьютерийн диспетчерээр илгээдэг. Аялал жуулчлалын агентлаг жуулчдаас ирсэн байгалийн үзэсгэлэнт газрын талаарх оочир дараалал маршрутын гомдлыг хүлээж авдаггүй.",
+     "activities": [],
+     "show_meals": true,
+     "distance_km": 0,
+     "photo_caption": "Өглөөөний цайны дараа Жан жиа жиерүү хөдлөх ба замдаа 5цаг орчим явна. Өдрийн хоолондоо ороод \"Жанжиажэгийн сүнс\" гэгддэг Тэнгэрийн хаалга уул буюу Тиан Мэн Шань-руу ирж аяллаа үргэлжлүүлнэ. Тэнгэрийн хаалга уул нь 5А зэрэглэлтэй жуулчлалын газар. Энэхүү хаалга нь д.т.д 1300м-т орших, 131м өндөр, 57м өргөн, 60м гүнтэй уулыг нэвт гарсан агуй юм. Эртний хятадууд тус агуйг “диваажинд хүрэх гарц” хэмээн шүтэж ирсэн тул ийнхүү Тэнгэрийн хаалга хэмээн нэрлэгджээ. Энэ бүсэд та Дэлхийд өөр хаана ч байхгүй уулс дамжсан урт агаарын утсан замаар байгалийн гайхамшигт үзэсгэлэн төгс байдлыг харах, уулын 99 нугачаат замыг туулах, Сүнсний Хөндий хэмээн нэрлэгддэг хаданд бэхэлсэн шилэн гүүрээр алхах, уулын бэлээс дээш өгсөж хүрдэг 999 шатаар авирах зэрэг ганц алхаад л сүмбэр уулын оройд гарах баатарлаг мэдрэмжийг мэдрэн, хөгжил хөөртэй аялах болно. /3,5 цаг/ Дараа нь орон нутгийн 4 одтой буудалдаа ирж амрах болно. /аялагчид өөсрдийн зардлаар оройн хоолоо иднэ/. Аяллын дараа нэмэлт төлбөртэй Тузиа үндэсний туурь үзэх боломжтой. 120 юань \n\n(Хэрвээ шилэн замыг хааж, аялал хийхийг хориглосон үе таарвал аялах боломжгүй).\n\nАнхаарах зүйл: Тяньмэнь уул (Шилэн зам) нь жуулчдын сонирхлыг хамгийн ихээр татдаг газар тул жинхэнэ нэрээр захиалахын тулд группын тасалбарыг урьдчилж төлсөн байх ёстой. Төлбөрийг гарын үсэг зурсан бол буцаан олгохгүй тул бүх эрсдлийг өөрөө хариуцах ёстой. Мөн байгалийн үзэсгэлэнт газрын маршрутыг А, В, С гэж хуваадаг бөгөөд тухайн чиглэлийг голчлон байгалийн үзэсгэлэнт газарийн компьютерийн диспетчерээр илгээдэг. Аялал жуулчлалын агентлаг жуулчдаас ирсэн байгалийн үзэсгэлэнт газрын талаарх оочир дараалал маршрутын гомдлыг хүлээж авдаггүй."
+    },
+    {
+     "day": 5,
+     "bonus": [],
+     "hotel": null,
+     "meals": {
+      "lunch": true,
+      "dinner": false,
+      "breakfast": true
+     },
+     "photo": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789033631/uudam-travel-trips/i9odbjujn9k5zqfwqhap.jpg",
+     "route": "ЖАНЖИАЖИЕ- ЮАНЖИАЖЭ ОЙН ЦЭЦЭРЛЭГТ ХҮРЭЭЛЭН",
+     "flight": null,
+     "summary": "Энэ өдөр бид өглөөний цайгаа уугаад Ойн цэцэрлэгт хүрээлэн- Юанжиажэд ирж аяллаа үргэлжлүүлнэ.\n\nЮанжиажэ: BaiLong шилэн лифтээр уулруу гарна. Энэхүү үзэсгэлэнт газар аватар киноны гадна талбайн зураг авалт хийсэн газар бөгөөд энд та нууцлагдмал Халалүяа уул, гайхамшигт экстази, тэнгэр дэх анхны гүүр , гинжин хэлхээ гэх мэт газрыг үзэж сонирхох болно. Аяллын дараа оройн хоолоо идээд буудалдаа орж амарна. /аялагчид өөрсдийн зардлаар оройн хоолоо иднэ.",
+     "activities": [],
+     "show_meals": true,
+     "distance_km": 0,
+     "photo_caption": "Энэ өдөр бид өглөөний цайгаа уугаад Ойн цэцэрлэгт хүрээлэн- Юанжиажэд ирж аяллаа үргэлжлүүлнэ.\n\nЮанжиажэ: BaiLong шилэн лифтээр уулруу гарна. Энэхүү үзэсгэлэнт газар аватар киноны гадна талбайн зураг авалт хийсэн газар бөгөөд энд та нууцлагдмал Халалүяа уул, гайхамшигт экстази, тэнгэр дэх анхны гүүр , гинжин хэлхээ гэх мэт газрыг үзэж сонирхох болно. Аяллын дараа оройн хоолоо идээд буудалдаа орж амарна. /аялагчид өөрсдийн зардлаар оройн хоолоо иднэ."
+    },
+    {
+     "day": 6,
+     "bonus": [
+      "Дараа нь хүсвэл нэмэлт төлбөртэйгээр АРВАН МИЛЬ ГАЛАРЕЙ-76 юань зочлох боломжтой."
+     ],
+     "hotel": null,
+     "meals": {
+      "lunch": true,
+      "dinner": false,
+      "breakfast": true
+     },
+     "photo": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789033635/uudam-travel-trips/vzuukx6gk8veotnptx6q.jpg",
+     "route": "ЖАНЖИАЖИЕ- ТИАНЗИ УУЛ-АЛТАН ТАШУУР ГОРХИ",
+     "flight": null,
+     "summary": "Тианзи уул: “Уулын оройн хаан” гэж хэлэгддэг энэхүү газар та гайхалтай амар амгалан мэдрэмжийг авах болно. Үзэсгэлэнт сайхан Xihai Fenglin болон олон мянган жилийн түүхтэй сэлэм шиг харагдах чулуун хадад, анхилам үнэртэй агаар энэ бүгд нийлээд тус газрыг \"өргөн уудам үзэсгэлэнт талбай, багасгасан байгалийн гайхалтай газар, байгаль эхийн бүтээсэн төөрдөг байшин \" гэх тодотголыг өгсөн байна. Дараа нь хүсвэл нэмэлт төлбөртэйгээр АРВАН МИЛЬ ГАЛАРЕЙ-76 юань зочлох боломжтой. Үзвэрээ дуусгаад оройн хоолоо зооглоод буудалдаа орж амарна. /оройн хоолоо аялагчид өөрсдийн зардлаар иднэ. /",
+     "activities": [],
+     "show_meals": true,
+     "distance_km": 0,
+     "photo_caption": "Тианзи уул: “Уулын оройн хаан” гэж хэлэгддэг энэхүү газар та гайхалтай амар амгалан мэдрэмжийг авах болно. Үзэсгэлэнт сайхан Xihai Fenglin болон олон мянган жилийн түүхтэй сэлэм шиг харагдах чулуун хадад, анхилам үнэртэй агаар энэ бүгд нийлээд тус газрыг \"өргөн уудам үзэсгэлэнт талбай, багасгасан байгалийн гайхалтай газар, байгаль эхийн бүтээсэн төөрдөг байшин \" гэх тодотголыг өгсөн байна. Дараа нь хүсвэл нэмэлт төлбөртэйгээр АРВАН МИЛЬ ГАЛАРЕЙ-76 юань зочлох боломжтой. Үзвэрээ дуусгаад оройн хоолоо зооглоод буудалдаа орж амарна. /оройн хоолоо аялагчид өөрсдийн зардлаар иднэ. /"
+    },
+    {
+     "day": 7,
+     "bonus": [
+      "Дараа нь хүсвэл нэмэлт төлбөртэйгээр БАОФЕНГ НУУР-198 юань болон ШАР ЛУУГИЙН АГУЙ-228 юань төлж зочлох боломжтой."
+     ],
+     "hotel": null,
+     "meals": {
+      "lunch": true,
+      "dinner": false,
+      "breakfast": true
+     },
+     "photo": null,
+     "route": "ХЯТАД ГРАНД КАНЬОН-ШИЛЭН ГҮҮР – ЧАНГША",
+     "flight": null,
+     "summary": "Бид өглөөний цайгаа уугаад ачаа тээшээ зэхэн гарч Хятад үндэсний нутгийн цайны дэлгүүрээр зочилно. \n\nДараа нь бид автобусандаа суун Шилэн гүүрыг зорих болно. Хятад улсын дэсийн 4А зэрэглэлтэй, 430 метр урт буюу дэлхийн хамгийн урт, 300 метр буюу хамгийн өндөрт баригдсан 6 метр өргөн 99 ширхэг дөрвөлжин шилэн хавтангаар хийгдсэн бөгөөд нэг дор 800 хүн зогсох боломжтой юм. Тус гүүрийг алдарт архитекторч Haim Dotan бүтээсэн ба аялагчид “Эр зоригийн гүүр” хэмээн нэрлэдэг. Энэхүү гүүрийг үзэх аялагчид очихоосоо 6 хоногийн өмнө бүртгүүлэн тасалбарын үнийг төлдөг ба тасалбараа буцаах боломжгүй. Эндээс та цэлмэг хөх тэнгэр, цагаан үүл, уулс , жижиг гүүр, урсгал гол гэх мэт байгалийн гайхамшигт үзэсгэлэнт цэцэрлэгт хүрээлэнг харж болно. /30 минут/ \n\nГүүрээр аялах хугацаа 20-30 минут, тасалбарыг 6 хоногийн өмнө олгодог, гарын үсэг зурж захиалаад нэг хоногийн өмнө цуцлах бол мөнгийг нь буцаан олгохгүй. 1.Цаг агаар муутай үед шилэн гүүр хаагдаж болзошгүй; 2. Гүүрэн дээр түрийвч, гар утасны гэртэй гар утаснаас бусад зүйл авч орохыг хориглоно 3. Зүрхний өвчтэй, цусны даралт ихсэх, өндрөөс айдаг, согтуу болон бусад бие бялдрын өвчтэй хүмүүс тус газрыг үзэхэд тохиромжгүй 4. Өндөр өсгийтэй гутал өмссөн жуулчид Гүүрэн дээр гарахыг хориглоно 5. Гүүрэн дээр хөөцөлдөх, тоглох, эд зүйл шидэх, гүүрэн дээрх хашлагад тулах, биеийг бөхийлгөх, осолд орохгүй байх 6. Жуулчдыг гүүрэн дээр гарахыг хориглоно. Үзэсгэлэнт газрын ажилтнуудыг үйл ажиллагааны явцад дүрэм журамыг дагаж мөрдөнө үү) \n\nДараа нь хүсвэл нэмэлт төлбөртэйгээр БАОФЕНГ НУУР-198 юань болон ШАР ЛУУГИЙН АГУЙ-228 юань төлж зочлох боломжтой.\n\nӨдрийн зооглосны дарааЧанша хотруу буцаж зочид буудалдаа байрлана. /Оройн хоолоо аялагчид өөрсдийн зардлаар иднэ. /",
+     "activities": [],
+     "show_meals": true,
+     "distance_km": 0,
+     "photo_caption": "Бид өглөөний цайгаа уугаад ачаа тээшээ зэхэн гарч Хятад үндэсний нутгийн цайны дэлгүүрээр зочилно. \n\nДараа нь бид автобусандаа суун Шилэн гүүрыг зорих болно. Хятад улсын дэсийн 4А зэрэглэлтэй, 430 метр урт буюу дэлхийн хамгийн урт, 300 метр буюу хамгийн өндөрт баригдсан 6 метр өргөн 99 ширхэг дөрвөлжин шилэн хавтангаар хийгдсэн бөгөөд нэг дор 800 хүн зогсох боломжтой юм. Тус гүүрийг алдарт архитекторч Haim Dotan бүтээсэн ба аялагчид “Эр зоригийн гүүр” хэмээн нэрлэдэг. Энэхүү гүүрийг үзэх аялагчид очихоосоо 6 хоногийн өмнө бүртгүүлэн тасалбарын үнийг төлдөг ба тасалбараа буцаах боломжгүй. Эндээс та цэлмэг хөх тэнгэр, цагаан үүл, уулс , жижиг гүүр, урсгал гол гэх мэт байгалийн гайхамшигт үзэсгэлэнт цэцэрлэгт хүрээлэнг харж болно. /30 минут/ \n\nГүүрээр аялах хугацаа 20-30 минут, тасалбарыг 6 хоногийн өмнө олгодог, гарын үсэг зурж захиалаад нэг хоногийн өмнө цуцлах бол мөнгийг нь буцаан олгохгүй. 1.Цаг агаар муутай үед шилэн гүүр хаагдаж болзошгүй; 2. Гүүрэн дээр түрийвч, гар утасны гэртэй гар утаснаас бусад зүйл авч орохыг хориглоно 3. Зүрхний өвчтэй, цусны даралт ихсэх, өндрөөс айдаг, согтуу болон бусад бие бялдрын өвчтэй хүмүүс тус газрыг үзэхэд тохиромжгүй 4. Өндөр өсгийтэй гутал өмссөн жуулчид Гүүрэн дээр гарахыг хориглоно 5. Гүүрэн дээр хөөцөлдөх, тоглох, эд зүйл шидэх, гүүрэн дээрх хашлагад тулах, биеийг бөхийлгөх, осолд орохгүй байх 6. Жуулчдыг гүүрэн дээр гарахыг хориглоно. Үзэсгэлэнт газрын ажилтнуудыг үйл ажиллагааны явцад дүрэм журамыг дагаж мөрдөнө үү) \n\nДараа нь хүсвэл нэмэлт төлбөртэйгээр БАОФЕНГ НУУР-198 юань болон ШАР ЛУУГИЙН АГУЙ-228 юань төлж зочлох боломжтой.\n\nӨдрийн зооглосны дарааЧанша хотруу буцаж зочид буудалдаа байрлана. /Оройн хоолоо аялагчид өөрсдийн зардлаар иднэ. /"
+    },
+    {
+     "day": 8,
+     "bonus": [],
+     "hotel": null,
+     "meals": {
+      "lunch": true,
+      "dinner": false,
+      "breakfast": true
+     },
+     "photo": null,
+     "route": "ЧАНГША- ХӨХ ХОТ",
+     "flight": null,
+     "summary": "Өглөөний цайгаа уусны дараа чөлөөт цагтай. Үүний дараа өдрийн хоолоо идээд 14:55 цагт Чангша хотоос нисээд 17:35 цагт Хөх хотод ирнэ. Хөх хотод ирээд транзит зочид буудалд байрлаж амарна.",
+     "activities": [],
+     "show_meals": true,
+     "distance_km": 0,
+     "photo_caption": "Өглөөний цайгаа уусны дараа чөлөөт цагтай. Үүний дараа өдрийн хоолоо идээд 14:55 цагт Чангша хотоос нисээд 17:35 цагт Хөх хотод ирнэ. Хөх хотод ирээд транзит зочид буудалд байрлаж амарна."
+    },
+    {
+     "day": 9,
+     "bonus": [],
+     "hotel": null,
+     "meals": {
+      "lunch": false,
+      "dinner": false,
+      "breakfast": true
+     },
+     "photo": null,
+     "route": "ХӨХ ХОТ-эрээн хот– ЗАМЫН ҮҮД -УБ",
+     "flight": null,
+     "summary": "Өглөө 05:00 цагт цугларч автобусаар нисэх онгоцны буудал руу явна. 07:00 цагт нисээд 07:55 цагт Эрээн хотод ирнэ. Эрээн хотод ирээд Зээл дэлгүүрээр орж худалдаа хийх зэрэг чөлөөт цагтай. Үүний дараа 13:00 цагт Эрээнээс автобусаар Замын үүдрүү хил гаалиар нэвтэрч Замын үүдэд орно. Бид Замын үүдээс 18:05цагт Улаанбаатар хотын зүг 275-р гал тэрэгээр Нийслэл хотыг зорьсноор бидний баялаг аялал баяртайгаар өндөрлөх болно.",
+     "activities": [],
+     "show_meals": true,
+     "distance_km": 0,
+     "photo_caption": "Өглөө 05:00 цагт цугларч автобусаар нисэх онгоцны буудал руу явна. 07:00 цагт нисээд 07:55 цагт Эрээн хотод ирнэ. Эрээн хотод ирээд Зээл дэлгүүрээр орж худалдаа хийх зэрэг чөлөөт цагтай. Үүний дараа 13:00 цагт Эрээнээс автобусаар Замын үүдрүү хил гаалиар нэвтэрч Замын үүдэд орно. Бид Замын үүдээс 18:05цагт Улаанбаатар хотын зүг 275-р гал тэрэгээр Нийслэл хотыг зорьсноор бидний баялаг аялал баяртайгаар өндөрлөх болно."
+    },
+    {
+     "day": 10,
+     "bonus": [],
+     "hotel": null,
+     "meals": {
+      "lunch": false,
+      "dinner": false,
+      "breakfast": true
+     },
+     "photo": null,
+     "route": "Улаанбаатар хот",
+     "flight": null,
+     "summary": "Өглөө 09:20 цагт Улаанбаатар хотод ирснээр аялал өндөрлөнө.",
+     "activities": [],
+     "show_meals": true,
+     "distance_km": 0,
+     "photo_caption": "Өглөө 09:20 цагт Улаанбаатар хотод ирснээр аялал өндөрлөнө."
+    },
+    {
+     "day": 11,
+     "photo": "https://media-service.tuvshee894.workers.dev/dbzydfkhc/image/upload/v1796270509/uudam-travel-trips/hobwmm94wzptd925pm3f.jpg",
+     "route": "",
+     "summary": ""
+    }
+   ],
+   "title": "ТЭНГЭРИЙН ХААЛГАНЫ ГАЗАР НИСЛЭГ ХОСОЛСОН АЯЛАЛ ( Жанжиажэ - Аватар )",
+   "agency": "UUDAM TRAVEL AGENCY",
+   "flights": null,
+   "contacts": {
+    "email": "uudamtravel6@gmail.com",
+    "phones": [
+     "7713 6633",
+     "8913 6633",
+     "9117 2769",
+     "9924 8000"
+    ],
+    "address": "Чингэлтэй дүүрэг, 4-р хороо, Анхарагийн гудамж-23, \"Todtower\" офис, 701 тоот"
+   },
+   "excludes": [
+    "Хувийн хэрэглээний зардлууд",
+    "Хөтөлбөрт заагдаагүй хоол",
+    "Нэмэлт төлбөртэй болон чөлөөт цагийн үзвэр үйлчилгээний зардал",
+    "Аяллын үнэд багтсан зүйлсээс бусад зардал",
+    "Буудлын өрөөнд ганцаараа орох төлбөр",
+    "Оройн хоол"
+   ],
+   "includes": [
+    "УБ-Замын үүд-Эрээн замын зардал-плацкарт унтлагын суудал",
+    "Эрээн-Хөх хот-Чангша 1талын нислэг",
+    "Чангша – Хөх хот - Эрээн 1талын нислэг",
+    "Чангшад 2 шөнө зочид буудалд хонох зардал / нэг өрөөнд 2 хүн орох зардал/",
+    "Жан Жиа Жие хотод 3шөнө орон нутгийн , 5*одтой зочид буудалд хонох зардал",
+    "Автобусны үйлчилгээ",
+    "Хөтөлбөрийн үнэд багтсан хоол",
+    "Хөтөлбөрт дурдагдсан үзвэр, үйлчилгээний зардал",
+    "Монгол хэлтэй хөтөч",
+    "Аяллын даатгал"
+   ],
+   "subtitle": "",
+   "departures": [
+    {
+     "date": "2026-09-15"
+    },
+    {
+     "date": "2026-10-08"
+    },
+    {
+     "date": "2026-10-13"
+    },
+    {
+     "date": "2026-10-20"
+    },
+    {
+     "date": "2026-11-03"
+    },
+    {
+     "date": "2026-11-10"
+    },
+    {
+     "date": "2026-11-17"
+    },
+    {
+     "date": "2026-12-01"
+    },
+    {
+     "date": "2026-12-15"
+    },
+    {
+     "date": "2026-12-22"
+    }
+   ],
+   "hero_image": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789033619/uudam-travel-trips/a8cypu91crqtdpbd3oo2.jpg",
+   "price_desc": "10 өдөр 9 шөнө",
+   "price_note": "",
+   "text_scale": 1.41,
+   "price_table": {
+    "rows": [
+     {
+      "cells": [
+       "2,750,000₮",
+       "2,450,000₮"
+      ],
+      "dates": "2026 оны 12 сарын 15, 22"
+     }
+    ],
+    "columns": [
+     "Том хүн",
+     "Хүүхэд"
+    ]
+   },
+   "destinations": [
+    "Чанша",
+    "Жанжиажэ"
+   ],
+   "duration_days": 10,
+   "transport_type": "land_flight",
+   "duration_nights": 9
+  }
+ },
+ {
+  "n": 201,
+  "sourceTripId": "trip-5da00bd3-f70b-4c84-a3f8-5fff38e606e7",
+  "posterId": "5da00bd3-f70b-4c84-a3f8-5fff38e606e7",
+  "version": "2026-09-16 13:16:27.001303+00",
+  "photo_urls": [
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1788920283/uudam-connected-trips/857cb3ede9ee59ca54dc5ec440242cb3a68e90980c6efebff2a8f81a60dfd12e.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1788769363/uudam-connected-trips/9e53be66de92d23e44c962dfa40079f4ca98184583b7eebe89b43a3cec54e85a.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1788920285/uudam-connected-trips/d9ba797f10a0b51d72e8a5bbcdd61e6fe4a754804076a33c5939edb440187b13.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1788920288/uudam-connected-trips/777a7bdbcfa47f785d2eee0f5b697b5936fcb7453834e1253714ab5d15020fc8.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1788920330/uudam-connected-trips/568efeb904847dc6d07c316f93363ccaf89dd74ad12cad46cf0358848b1dcc5b.jpg"
+  ],
+  "photo_credits": null,
+  "photo_audit": null,
+  "itinerary_day_photos": [
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "poster": {
+   "days": [
+    {
+     "day": 1,
+     "bonus": [],
+     "hotel": "Солонгос, Жэжү - Ориентал зочид буудал",
+     "meals": {
+      "lunch": false,
+      "dinner": true,
+      "breakfast": false
+     },
+     "photo": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1788920283/uudam-connected-trips/857cb3ede9ee59ca54dc5ec440242cb3a68e90980c6efebff2a8f81a60dfd12e.jpg",
+     "route": "УБ - ЖЭЖҮ",
+     "flight": "ХҮННҮ ЭЙР авиа компанийн шууд нислэгээр өдөр 12:00 цагт хөдөлж Өмнөд Солонгосын үзэсгэлэнт Жэжү арлыг зорино. Жэжү ОУ-н нисэх онгоцны буудалд 15:50-д бууна.",
+     "summary": "\"Нислэгээс 2 цагийн өмнө Чингис Хаан олон улсын нисэх буудалд очиж ХҮННҮ ЭЙР авиа компанийн шууд нислэгээр өдөр 12:00 цагт хөдөлж Өмнөд Солонгосын үзэсгэлэнт Жэжү арлыг зорино. Жэжү ОУ- н нисэх онгоцны буудалд 15:50-д буугаад заавал энгэрийн тэмдгээ зүүн хил, гаалиар нэвтрэн хөтөч, зохион байгуулагчтай уулзана. Дараа нь Nohyeong Supermarket Media Art эсвэл Sumokwon Theme Park-аар зочилно. Медиа арт (дижитал гэрэл, видео, дуу ашигласан урлаг) үзүүлдэг том үзэсгэлэнгийн газар /Байгаль болон орчин үеийн үзвэрийг хослуулсан сонирхолтой аялал жуулчлалын газар. Дараа нь оройн хоол зооглоод зочид буудалдаа бүртгэл хийлгэн амарна. Буух буудлын нэр: Jeju Shinhwa World Resort Хоол: Орой хоол: Шарсан амар загас, Гахайн чанасан мах\" Зочид буудал: Солонгос, Жэжү - Ориентал зочид буудал",
+     "activities": [
+      "Nohyeong Supermarket Media Art эсвэл Sumokwon Theme Park-aaр зочилно"
+     ],
+     "show_meals": true,
+     "distance_km": 0,
+     "photo_caption": ""
+    },
+    {
+     "day": 2,
+     "bonus": [],
+     "hotel": "Jeju Shinhwa World Resort",
+     "meals": {
+      "lunch": false,
+      "dinner": false,
+      "breakfast": true
+     },
+     "photo": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1788769363/uudam-connected-trips/9e53be66de92d23e44c962dfa40079f4ca98184583b7eebe89b43a3cec54e85a.jpg",
+     "route": "ЖЭЖҮ-ЧӨЛӨӨТ ӨДӨР",
+     "flight": null,
+     "summary": "\"Өглөөний цай 07:00-09:00 хүртэл 3 сонголтоор гарах тул та урд өдөр нь хөтөчдөө сонголтоо өгөөрэй. Таны байрлах зочид буудал нь Шинва усан парк, Sky Pool болон Theme Park-д тоглон дуртай зүйлээ тааваараа хийж өнгөрөөхөөс гадна казино тоглох боломжтой. Усан паркаар үйлчлүүлэхдээ 11:00-18:00 цагийн хооронд зочид буудлын өрөөний түлхүүрээ үзүүлнэ. Theme паркийн 3 тоглоом дээр тоглох үнэгүй билет авч, 10:00-20:00 цагийн хооронд тоглох боломжтой. Энэ өдөр чөлөөт өдөр тул аялагчид өдөр болон оройн хоолоо өөрсдөө хариуцах ба хөтөч, унаа үйлчлэхгүй гэдгийг анхаараарай. Зочид буудлын ойролцоо сүлжээ дэлгүүр, ресторан, зоогийн газрууд олон байдаг. Буух буудлын нэр: Jeju Shinhwa World Resort Хоол: Өглөө зочид буудалаас\"",
+     "activities": [
+      "Шинва усан парк, Sky Pool болон Theme Park-д тоглон дуртай зүйлээ тааваараа хийх",
+      "казино тоглох",
+      "Усан паркаар үйлчлүүлэх",
+      "Theme паркийн 3 тоглоом дээр тоглох үнэгүй билет авах"
+     ],
+     "show_meals": true,
+     "distance_km": 0,
+     "photo_caption": ""
+    },
+    {
+     "day": 3,
+     "bonus": [],
+     "hotel": "Oriental Hotel",
+     "meals": {
+      "lunch": true,
+      "dinner": true,
+      "breakfast": true
+     },
+     "photo": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1788920285/uudam-connected-trips/d9ba797f10a0b51d72e8a5bbcdd61e6fe4a754804076a33c5939edb440187b13.jpg",
+     "route": "ЖЭЖҮ",
+     "flight": null,
+     "summary": "Өглөөний цайны дараа өрөөгөө хүлээлгэн өгөөд, ачаагаа аваад аялалдаа гарна. Солонгосын алдарт ногоон цайны музей кафе (Osulloc green Tea Museum)-аар зочилно. \"The Ma Park\"-д Монгол морин циркийн тоглолт үзэж сонирхоно. Энэ циркт Монгол авьяаслаг хүүхдүүд тоглодог тул бахархах сэтгэл өөрийн эрхгүй төрдөг. Өдрийн хоолны дараа Geumneung далайн эрэгт очиж үзэсгэлэнт байгальд чөлөөтэй амарч цагийг зугаатай өнгөрүүлнэ. Aewol Handam Cafe Street нь далайн эргийн дагуу үргэлжилсэн кафе, аялал жуулчлалын гудамж юм. Энд нэг талдаа далай, нөгөө талдаа модтой зам, жижиг хадан хясаанууд байдаг тул маш үзэсгэлэнтэй. Оройн хоол идээд дараа нь зочид буудалдаа бүртгэл хийлгэн амарна. Буух буудлын нэр:Oriental Hotel Зочид буудлын дүрмээр 1 өрөөнд 2 том хүн + 2 хүүхэд (12-с доош насны ор эзлэхгүй) байрлана. Өрөөний сонголт: Standard double /өргөн/ эсвэл 2 twin /2 нарийн/ ортой. Хоол: Өглөө, Өдөр Үхрийн махтай шөл, Орой BBQ буфет",
+     "activities": [
+      "Солонгосын алдарт ногоон цайны музей кафе (Osulloc green Tea Museum)-аар зочилно",
+      "\"The Ma Park\"-д Монгол морин циркийн тоглолт үзэж сонирхоно",
+      "Geumneung далайн эрэгт очиж үзэсгэлэнт байгальд чөлөөтэй амарч цагийг зугаатай өнгөрүүлнэ",
+      "Aewol Handam Cafe Street-ээр зугаалах"
+     ],
+     "show_meals": true,
+     "distance_km": 0,
+     "photo_caption": ""
+    },
+    {
+     "day": 4,
+     "bonus": [],
+     "hotel": "Oriental Hotel",
+     "meals": {
+      "lunch": true,
+      "dinner": true,
+      "breakfast": true
+     },
+     "photo": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1788920288/uudam-connected-trips/777a7bdbcfa47f785d2eee0f5b697b5936fcb7453834e1253714ab5d15020fc8.jpg",
+     "route": "ЖЭЖҮ-ЧӨЛӨӨТ ӨДӨР",
+     "flight": null,
+     "summary": "\"Зочид буудлын буфет өглөөний цай маш амттай тул хүссэнээрээ enjoy хийгээрэй. Гоо сайхны дэлгүүр (K-Beauty Shopping) орно. Жэжү арлын уугуул оршин суугчдын амьдрал ахуй, зан заншлыг харуулсан “Seongeup Folk Village” эртний тосгонтой танилцана. Дараа нь өдрийн хоол иднэ. Солонгосын хамгийн том аквариум болох “Aqua Planet”-аар аялж, далайн гүн дэх гайхамшгийг мэдэрч, олон төрлийн ховор сонин амьтдыг сонирхон үзнэ. Gwangchigi далайн эрэг эсвэл Seopjikoji явна. Эргэн тойрны уул, мод, тэнгэрийн байрлал харааны чиг баримжааг төөрөгдүүлэм Mysterious Road руу явна. Оройн хоол иднэ. Зочид буудалдаа амарна. Буух буудлын нэр: Oriental Hotel Хоол: Өглөө, Өдөр шарсан гахайн мах, Орой Жэжүгийн алдарт ядаргаа тайлах тахианы шөл\"",
+     "activities": [
+      "Гоо сайхны дэлгүүр (K-Beauty Shopping) орно",
+      "“Seongeup Folk Village” эртний тосгонтой танилцана",
+      "Солонгосын хамгийн том аквариум болох “Aqua Planet\"-аар аялж, далайн гүн дэх гайхамшгийг мэдэрч, олон төрлийн ховор сонин амьтдыг сонирхон үзнэ",
+      "Gwangchigi далайн эрэг эсвэл Seopjikoji явна",
+      "Эргэн тойрны уул, мод, тэнгэрийн байрлал харааны чиг баримжааг төөрөгдүүлэм Mysterious Road руу явна"
+     ],
+     "show_meals": true,
+     "distance_km": 0,
+     "photo_caption": ""
+    },
+    {
+     "day": 5,
+     "bonus": [],
+     "hotel": null,
+     "meals": {
+      "lunch": true,
+      "dinner": false,
+      "breakfast": true
+     },
+     "photo": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1788920330/uudam-connected-trips/568efeb904847dc6d07c316f93363ccaf89dd74ad12cad46cf0358848b1dcc5b.jpg",
+     "route": "ЖЭЖҮ - УБ",
+     "flight": "Жэжүгээс 16:50 цагийн шууд нислэгээр нисэн Улаанбаатарт 20:50 цагт бууснаар бидний аялал өндөрлөнө.",
+     "summary": "\"Өглөөний цайгаа ууж, өрөөгөө хүлээлгэнэ. Жэжүгийн татваргүй барааны дэлгүүр эсвэл бэлэг дурсгалын дэлгүүрээр орно. Өдрийн хоол хоол иднэ. Далайн эргийн алдарт “Солонгон зам”-д хүрч, өнгөлөг орчинд дурсамжит зураг авхуулна. Далайн эргийн гэрэлт цамхагт очно. /Iho Tewoo Horse Lighthouses/ Цааш Жэжү олон улсын нисэх буудал явна. Жэжүгээс 16:50 цагийн шууд нислэгээр нисэн Улаанбаатарт 20:50 цагт бууснаар бидний аялал өндөрлөнө. Хоол: Өглөө, Өдөр Солонгос маягийн буфет\" Жич: Зочид буудалд ганцаараа орвол нэмэлт төлбөр төлнө. Тухайн үеийн болзошгүй хүчин зүйлээс шалтгаалж хөтөлбөрт өөрчлөлт орж болно. БНСУ-д хууль бусаар оршин сууж байсан бол Жэжүгийн хилээр нэвтрүүлэхгүй болно. Гадаад паспортын хүчинтэй хугацаа аялал эхлэх өдрөөс хойш 6 сараас доошгүй хүчинтэй байна. Shinhwa усан парк /гадаа талбайг ашиглах бол аврах хантааз өмсөх ёстой. Хувь хүн 9000вон Алчуураа бэлдэж авч явах, худалдан авах бол 4000вон байдаг. 5,6,9 саруудад далайн эрэг дээр усанд сэлэх хориотой /Далайн эргийн хамгаалалтын ажилтнууд байхгүй тул далайн эрэгт усанд орохыг хориглосон хугацаа болно/ Аялалд хамрагдаж болохгүй: Өмнө нь БНСУ-н визний хугацаа хэтрүүлэн ажиллаж, амьдарч байсан БНСУ-д байх хугацаанд цагдаагийн газар бүртгэгдсэн БНСУ-н элчингээс виз олгохоос татгалзсан хариу авч байсан Хил дээрээс буцаагдаж байсан Эцэг эх, ойр дотны хүн нь БНСУ-д хууль бусаар оршин сууж байгаа АЯЛАГЧИД АНХААРАХ ЗҮЙЛС.",
+     "activities": [
+      "Жэжүгийн татваргүй барааны дэлгүүр эсвэл бэлэг дурсгалын дэлгүүрээр орно",
+      "Далайн эргийн алдарт “Солонгон зам”-д хүрч, өнгөлөг орчинд дурсамжит зураг авхуулна",
+      "Далайн эргийн гэрэлт цамхагт очно. /Iho Tewoo Horse Lighthouses/"
+     ],
+     "show_meals": true,
+     "distance_km": 0,
+     "photo_caption": ""
+    }
+   ],
+   "title": "Жэжү арлын аялал 2026",
+   "agency": "UUDAM TRAVEL AGENCY",
+   "flights": {
+    "return": "Жэжү-УБ",
+    "outbound": "УБ – Жэжү"
+   },
+   "contacts": {
+    "email": "uudamtravel6@gmail.com",
+    "phones": [
+     "7713 6633",
+     "8913 6633",
+     "9117 2769",
+     "9924 8000"
+    ],
+    "address": "Чингэлтэй дүүрэг, 4-р хороо, Анхарагийн гудамж-23, \"Todtower\" офис, 701 тоот"
+   },
+   "excludes": [
+    "Хувийн хэрэглээний зардал",
+    "Хөтөлбөрт багтаагүй хоол",
+    "Хөтөлбөрт багтаагүй үзвэр",
+    "Нутгийн хөтөч болон жолоочид өгөх гарын мөнгө (өдрийн 3 ам.доллар)",
+    "Өрөөнд ганцаараа байрлах бол нэмэлт төлбөртэй"
+   ],
+   "includes": [
+    "Тээврийн зардал",
+    "Зочид буудлын нэг өрөөнд 2-оор байрлах зардал.",
+    "Аяллын даатгал",
+    "Монгол хэлтэй хөтөч",
+    "Хөтөлбөрт багтсан үзвэр",
+    "Хөтөлбөрт багтсан хоол",
+    "2 талын тийз"
+   ],
+   "subtitle": "АЯЛАЛ ТОЙМ",
+   "departures": [],
+   "price_note": "Жич: Аяллын оргил улирал эхэлж байгаа тул аялагч та явахаар төлөвлөж байгаа өдрөөсөө дор хаяж 14 хоногийн өмнө захиалгаа хийхийг зөвлөж байна.",
+   "price_table": {
+    "note": "Өрөөндөө ганцаараа орох нэмэгдэл – 900,000៛",
+    "rows": [
+     {
+      "cells": [
+       "4,290,000төг",
+       "4,090,000төг / 02-11 нас, буудал ороогүй /",
+       "Үнэгүй. / 0-23 сар /"
+      ],
+      "dates": "06 сарын 17-21, 07 сарын 10-14, 07 сарын 15-19, 08 сарын 5-9, 08 сарын 13-17, 09 сарын 23-27"
+     }
+    ],
+    "columns": [
+     "Том хүн",
+     "Хүүхэд",
+     "Нярай"
+    ]
+   },
+   "duration_days": 5,
+   "duration_nights": 4
+  }
+ },
+ {
+  "n": 202,
+  "sourceTripId": "f347fd9f-7b48-4ee5-9867-9f57064d15f7",
+  "posterId": "poster-for-f347fd9f-7b48-4ee5-9867-9f57064d15f7",
+  "version": "2026-11-04 08:31:24.269242+00",
+  "photo_urls": [
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1790247547/uudam-travel-trips/ewzxo6f2rqdgpimuqnf4.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1790247547/uudam-travel-trips/okf36wm1mrfpglgonxvc.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1790247547/uudam-travel-trips/zycc1g81fvmmo1fukdfb.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1790247547/uudam-travel-trips/anvu2atll5ivxgvjsphr.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793781078/uudam-travel-trips/cin02zldbo5b9xj4rr7a.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793781083/uudam-travel-trips/egexmgnxrhmrtwmq8kst.jpg"
+  ],
+  "photo_credits": {
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793781078/uudam-travel-trips/cin02zldbo5b9xj4rr7a.jpg": {
+    "page": "https://commons.wikimedia.org/wiki/File:View_of_sea_from_Titov_Island,_Ha_Long_Bay,_Vietnam,_20240128_1337_3732.jpg",
+    "title": "View of sea from Titov Island, Ha Long Bay, Vietnam, 20240128 1337 3732",
+    "author": "Jakub Hałun",
+    "license": "CC BY 4.0",
+    "provider": "Wikimedia Commons"
+   },
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793781083/uudam-travel-trips/egexmgnxrhmrtwmq8kst.jpg": {
+    "page": "https://commons.wikimedia.org/wiki/File:Purple_haze_of_Hanoi_Skyline_(22507027147).jpg",
+    "title": "Purple haze of Hanoi Skyline (22507027147)",
+    "author": "cloud.shepherd",
+    "license": "CC BY 2.0",
+    "provider": "Wikimedia Commons"
+   }
+  },
+  "photo_audit": null,
+  "itinerary_day_photos": [
+   null,
+   null,
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1790247547/uudam-travel-trips/okf36wm1mrfpglgonxvc.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1790247547/uudam-travel-trips/zycc1g81fvmmo1fukdfb.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1790247547/uudam-travel-trips/anvu2atll5ivxgvjsphr.jpg",
+   null,
+   null,
+   null
+  ],
+  "poster": {
+   "days": [
+    {
+     "day": 1,
+     "hotel": "Хөх хот",
+     "meals": {
+      "lunch": false,
+      "dinner": false,
+      "breakfast": false
+     },
+     "photo": null,
+     "route": "Улаанбаатар → Замын-Үүд → Эрээн → Хөх хот",
+     "photos": [],
+     "summary": "Улаанбаатараас хөдөлж, Замын-Үүдээр дамжин хил гаалиар нэвтэрч Эрээн хотод хүрнэ. Автобусаар Хөх хот руу аялна. Хөх хотод ирээд зочид буудалдаа бүртгүүлэн амарна."
+    },
+    {
+     "day": 2,
+     "hotel": "Ханой",
+     "meals": {
+      "lunch": false,
+      "dinner": false,
+      "breakfast": false
+     },
+     "photo": null,
+     "route": "Хөх хот - Гуанжоу - Ханой",
+     "photos": [],
+     "summary": "Онгоцны буудал руу явж, Гуанжоугаар дамжин Вьетнамын нийслэл Ханой хот руу ниснэ.\nХөх хот - Гуанжоу: CZ3198 / 10:55-14:35.\nГуанжоу - Ханой: CZ371 / 22:10-23:15.\nХанойд хүрсний дараа тосож авч, зочид буудалд байрлуулна."
+    },
+    {
+     "day": 3,
+     "hotel": "Ханой",
+     "meals": {
+      "lunch": true,
+      "dinner": false,
+      "breakfast": true
+     },
+     "photo": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1790247547/uudam-travel-trips/okf36wm1mrfpglgonxvc.jpg",
+     "route": "Ханой хотын аялал",
+     "photos": [
+      "https://res.cloudinary.com/dbzydfkhc/image/upload/v1790247547/uudam-travel-trips/okf36wm1mrfpglgonxvc.jpg",
+      "https://res.cloudinary.com/dbzydfkhc/image/upload/v1790247547/uudam-travel-trips/j8lta1ktgviir3rlyzvu.jpg",
+      "https://res.cloudinary.com/dbzydfkhc/image/upload/v1790247548/uudam-travel-trips/f5x1ymr2uztodbukcxxg.jpg",
+      "https://res.cloudinary.com/dbzydfkhc/image/upload/v1790247547/uudam-travel-trips/v7ttyycnm7h2w2yrqdzl.jpg"
+     ],
+     "summary": "Өглөөний цайны дараа Ба Дин талбай болон Ханой хотын эртний гудамжаар аялна.\nГурван дугуйт унаагаар зугаалж, алдарт Галт тэрэгний гудамжийг үзнэ.\nОрой Ханой хотын зочид буудалдаа амарна."
+    },
+    {
+     "day": 4,
+     "hotel": "Кат Ба арал",
+     "meals": {
+      "lunch": true,
+      "dinner": false,
+      "breakfast": true
+     },
+     "photo": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1790247547/uudam-travel-trips/zycc1g81fvmmo1fukdfb.jpg",
+     "route": "Ханой - Кат Ба арал",
+     "photos": [
+      "https://res.cloudinary.com/dbzydfkhc/image/upload/v1790247547/uudam-travel-trips/zycc1g81fvmmo1fukdfb.jpg",
+      "https://res.cloudinary.com/dbzydfkhc/image/upload/v1790247547/uudam-travel-trips/ewzxo6f2rqdgpimuqnf4.jpg"
+     ],
+     "summary": "Өглөөний цайны дараа Кат Ба арал руу явна.\nАрал дээр чөлөөт цагаа өнгөрүүлж, далайн эргийн байгалийн үзэсгэлэнг мэдэрнэ.\nОрой Кат Ба арлын зочид буудалдаа амарна."
+    },
+    {
+     "day": 5,
+     "hotel": "Халонг",
+     "meals": {
+      "lunch": true,
+      "dinner": false,
+      "breakfast": true
+     },
+     "photo": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1790247547/uudam-travel-trips/anvu2atll5ivxgvjsphr.jpg",
+     "route": "Кат Ба арал - Халонг булан",
+     "photos": [
+      "https://res.cloudinary.com/dbzydfkhc/image/upload/v1790247547/uudam-travel-trips/anvu2atll5ivxgvjsphr.jpg",
+      "https://res.cloudinary.com/dbzydfkhc/image/upload/v1790247547/uudam-travel-trips/olqdczkes7cda7gzkogx.jpg"
+     ],
+     "summary": "Өглөөний цайны дараа Халонг булан руу явна.\nСаран нуур (Moon Lake)-ийг үзэж, хурдны завиар аялна.\nОрой Халонгийн зочид буудалдаа амарна."
+    },
+    {
+     "day": 6,
+     "hotel": "Ханой",
+     "meals": {
+      "lunch": false,
+      "dinner": true,
+      "breakfast": true
+     },
+     "photo": null,
+     "route": "Халонг булан - Ханой",
+     "photos": [],
+     "summary": "Өглөөний цайны дараа Халонг буланд чөлөөт цагаа өнгөрүүлнэ.\nҮдээс хойш Ханой хот руу буцна. Оройн хоолны дараа зочид буудалдаа амарна."
+    },
+    {
+     "day": 7,
+     "hotel": "Хөх хот",
+     "meals": {
+      "lunch": false,
+      "dinner": false,
+      "breakfast": true
+     },
+     "photo": null,
+     "route": "Ханой - Гуанжоу - Хөх хот",
+     "photos": [],
+     "summary": "Өглөөний цайны дараа онгоцны буудал руу явж, Гуанжоугаар дамжин Хөх хот руу ниснэ.\nХаной - Гуанжоу: CZ372 / 08:15-10:55.\nГуанжоу - Хөх хот: CZ3181 / 20:20-23:35.\nХөх хотод хүрээд зочид буудалдаа байрлан амарна."
+    },
+    {
+     "day": 8,
+     "hotel": null,
+     "meals": {
+      "lunch": false,
+      "dinner": false,
+      "breakfast": true
+     },
+     "photo": null,
+     "route": "Хөх хот → Эрээн → Замын-Үүд → Улаанбаатар",
+     "photos": [],
+     "summary": "Өглөөний цайны дараа автобусаар Эрээн хот руу буцаж, хил гаалиар нэвтрэн Замын-Үүдээр дамжина. Улаанбаатар хотод ирснээр аялал өндөрлөнө."
+    }
+   ],
+   "title": "Вьетнамын аялал",
+   "agency": "UUDAM TRAVEL AGENCY",
+   "excludes": [],
+   "includes": [],
+   "departures": [],
+   "hero_image": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1790247547/uudam-travel-trips/ewzxo6f2rqdgpimuqnf4.jpg",
+   "price_desc": "",
+   "price_note": "",
+   "price_table": {
+    "rows": [
+     {
+      "cells": [
+       "3,690,000₮",
+       "3,390,000₮"
+      ],
+      "dates": ""
+     }
+    ],
+    "columns": [
+     "Том хүн",
+     "Хүүхэд"
+    ]
+   },
+   "duration_days": 8,
+   "duration_nights": 7
+  }
+ },
+ {
+  "n": 203,
+  "sourceTripId": "trip-poster-partner-incheon-cruise-2026",
+  "posterId": "poster-partner-incheon-cruise-2026",
+  "version": "2026-11-04 08:31:54.22114+00",
+  "photo_urls": [
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791974930/uudam-travel-trips/partner-seongsan.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791974929/uudam-travel-trips/partner-wolmido.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791955070/uudam-travel-trips/jinin-beejin-greatwall.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793781106/uudam-travel-trips/mufevjsvxx0dwx47ropq.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793781111/uudam-travel-trips/ozomvcc28mhebwazm173.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793781113/uudam-travel-trips/viuzsialnced7aiomikc.jpg"
+  ],
+  "photo_credits": {
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793781106/uudam-travel-trips/mufevjsvxx0dwx47ropq.jpg": {
+    "page": "https://commons.wikimedia.org/wiki/File:Badaling_China_Great-Wall-of-China-07.jpg",
+    "title": "Badaling China Great-Wall-of-China-07",
+    "author": "CEphoto, Uwe Aranas",
+    "license": "CC BY-SA 3.0",
+    "provider": "Wikimedia Commons"
+   },
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793781111/uudam-travel-trips/ozomvcc28mhebwazm173.jpg": {
+    "page": "https://commons.wikimedia.org/wiki/File:%E5%A4%A9%E6%B4%A5%E5%A4%A9%E9%99%85%E7%BA%BF202507.jpg",
+    "title": "天津天际线202507",
+    "author": "Tyngrwey",
+    "license": "CC BY 4.0",
+    "provider": "Wikimedia Commons"
+   },
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793781113/uudam-travel-trips/viuzsialnced7aiomikc.jpg": {
+    "page": "https://commons.wikimedia.org/wiki/File:Songdo_Central_Park_at_night.jpg",
+    "title": "Songdo Central Park at night",
+    "author": "Raccoon Dog",
+    "license": "CC BY-SA 4.0",
+    "provider": "Wikimedia Commons"
+   }
+  },
+  "photo_audit": [
+   {
+    "at": "2026-10-31T01:31:22.192Z",
+    "step": "apply",
+    "changes": [
+     "day:8 (cleared)"
+    ],
+    "version": "2026-10-31"
+   }
+  ],
+  "itinerary_day_photos": [
+   null,
+   null,
+   null,
+   null,
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791974929/uudam-travel-trips/partner-wolmido.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791974930/uudam-travel-trips/partner-seongsan.jpg",
+   null,
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791974931/uudam-travel-trips/partner-worldpark.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791955070/uudam-travel-trips/jinin-beejin-greatwall.jpg",
+   null,
+   null
+  ],
+  "poster": {
+   "days": [
+    {
+     "day": 1,
+     "bonus": [],
+     "hotel": null,
+     "meals": {
+      "lunch": false,
+      "dinner": false,
+      "breakfast": false
+     },
+     "photo": null,
+     "route": "УЛААНБААТАР – ЗАМЫН ҮҮД",
+     "flight": null,
+     "summary": "УБ - Замын Үүд чиглэлийн галт тэрэг 16:40-д хөдлөх бөгөөд 1 цагийн өмнө галт тэрэгний буудал дээр цуглана.",
+     "activities": [],
+     "show_meals": true,
+     "distance_km": 0,
+     "photo_caption": ""
+    },
+    {
+     "day": 2,
+     "bonus": [],
+     "hotel": "Бээжин",
+     "meals": {
+      "lunch": false,
+      "dinner": true,
+      "breakfast": false
+     },
+     "photo": null,
+     "route": "ЗАМЫН ҮҮД – ЭРЭЭН – БЭЭЖИН",
+     "flight": null,
+     "summary": "Өглөө 07:20 цагт Замын Үүдэд буугаад автобусанд сууж хил гаалиар нэвтэрнэ. Эрээнд аяллын компанийн хөтөч тосч авч, автобусаар Бээжин хотыг зорино. Замдаа оройн хоолоо иднэ. Бээжинд хүрэлцэн ирж буудалдаа амарна.",
+     "activities": [],
+     "show_meals": true,
+     "distance_km": 0,
+     "photo_caption": ""
+    },
+    {
+     "day": 3,
+     "bonus": [],
+     "hotel": "Усан онгоц",
+     "meals": {
+      "lunch": true,
+      "dinner": true,
+      "breakfast": true
+     },
+     "photo": null,
+     "route": "БЭЭЖИН – ТЯНЬЖИН – УСАН ОНГОЦ",
+     "flight": null,
+     "summary": "Өглөөний цайны дараа автобусаар Тяньжин хотыг зорино. 12:00 цагт усан онгоцны бүртгэлээ хийлгэж, онгоцон дээрх өрөөндөө байрлана. 14:30 цагт усан онгоц аялалдаа гарна. Оройн хоолоо онгоцон дээр идэж, круизийн арга хэмжээнүүдэд оролцон зугаатай өнгөрүүлнэ.",
+     "activities": [],
+     "show_meals": true,
+     "distance_km": 0,
+     "photo_caption": ""
+    },
+    {
+     "day": 4,
+     "bonus": [],
+     "hotel": "Усан онгоц",
+     "meals": {
+      "lunch": true,
+      "dinner": true,
+      "breakfast": true
+     },
+     "photo": null,
+     "route": "ДАЛАЙН АЯЛАЛ",
+     "flight": null,
+     "summary": "Энэ өдөр чөлөөт өдөр. Усан онгоцон дээрээ далайн аялал хийж, өглөө, өдөр, оройн хоолоо онгоцон дээр иднэ.",
+     "activities": [],
+     "show_meals": true,
+     "distance_km": 0,
+     "photo_caption": ""
+    },
+    {
+     "day": 5,
+     "bonus": [],
+     "hotel": "Усан онгоц",
+     "meals": {
+      "lunch": false,
+      "dinner": true,
+      "breakfast": true
+     },
+     "photo": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791974929/uudam-travel-trips/partner-wolmido.jpg",
+     "route": "ИНЧОН, ӨМНӨД СОЛОНГОС",
+     "flight": null,
+     "summary": "07:00 цагт өглөөний цайны дараа Инчон хотод эрэгт гарч аялна. Ордон, Вольми уулын цэцэрлэгт хүрээлэн, явган хүний гудамж, музей үзэж, татваргүй барааны дэлгүүрээр орно. 17:00 цагт усан онгоц Чэжү арлыг зорин хөдөлнө.",
+     "activities": [],
+     "show_meals": true,
+     "distance_km": 0,
+     "photo_caption": ""
+    },
+    {
+     "day": 6,
+     "bonus": [],
+     "hotel": "Усан онгоц",
+     "meals": {
+      "lunch": false,
+      "dinner": true,
+      "breakfast": true
+     },
+     "photo": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791974930/uudam-travel-trips/partner-seongsan.jpg",
+     "route": "ЧЭЖҮ, ӨМНӨД СОЛОНГОС",
+     "flight": null,
+     "summary": "Өглөөний цайны дараа Чэжү арлын эрэгт гарч, галт уул үзэж, дэлгүүр хэсэх зэргээр чөлөөт аялал хийнэ. 15:00 цагт усан онгоцондоо буцаж, оройн хоолоо онгоцон дээр иднэ.",
+     "activities": [],
+     "show_meals": true,
+     "distance_km": 0,
+     "photo_caption": ""
+    },
+    {
+     "day": 7,
+     "bonus": [],
+     "hotel": "Усан онгоц",
+     "meals": {
+      "lunch": true,
+      "dinner": true,
+      "breakfast": true
+     },
+     "photo": null,
+     "route": "ДАЛАЙН АЯЛАЛ",
+     "flight": null,
+     "summary": "Усан онгоцон дээрээ далайн аялал хийнэ. Чөлөөт цагтай. Өглөө, өдөр, оройн хоолоо онгоцон дээр иднэ.",
+     "activities": [],
+     "show_meals": true,
+     "distance_km": 0,
+     "photo_caption": ""
+    },
+    {
+     "day": 8,
+     "bonus": [],
+     "hotel": "Бээжин",
+     "meals": {
+      "lunch": false,
+      "dinner": true,
+      "breakfast": true
+     },
+     "route": "ТЯНЬЖИН – БЭЭЖИН",
+     "flight": null,
+     "summary": "08:30 цагт усан онгоц Тяньжин боомтод ирж, далайн аялал өндөрлөнө. Автобусаар Бээжин хотыг зорьж, буудалдаа байрласны дараа Эйфелийн цамхаг зэрэг дэлхийн алдартай барилгуудын жижигрүүлсэн хувилбартай Дэлхийн паркийг үзнэ. Дэлгүүр хэсэх боломжтой. Оройн хоолоо буудалдаа идээд амарна.",
+     "activities": [],
+     "show_meals": true,
+     "distance_km": 0,
+     "photo_caption": ""
+    },
+    {
+     "day": 9,
+     "bonus": [],
+     "hotel": "Эрээн",
+     "meals": {
+      "lunch": false,
+      "dinner": true,
+      "breakfast": true
+     },
+     "photo": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791955070/uudam-travel-trips/jinin-beejin-greatwall.jpg",
+     "route": "БЭЭЖИН – ЭРЭЭН",
+     "flight": null,
+     "summary": "Өглөөний цайны дараа Цагаан хэрмийг үзээд автобусаар Эрээн хотыг зорино. Орой Эрээнд үдэлтийн арга хэмжээнд оролцоод амарна.",
+     "activities": [],
+     "show_meals": true,
+     "distance_km": 0,
+     "photo_caption": ""
+    },
+    {
+     "day": 10,
+     "bonus": [],
+     "hotel": null,
+     "meals": {
+      "lunch": false,
+      "dinner": false,
+      "breakfast": true
+     },
+     "photo": null,
+     "route": "ЭРЭЭН – ЗАМЫН ҮҮД",
+     "flight": null,
+     "summary": "Өглөөний цайны дараа чөлөөт цагтай. 13:30 цагт Эрээнээс хил гаалиар нэвтэрнэ. Замын Үүдээс 18:05 цагт 275-р галт тэргээр Улаанбаатар хотыг зорино. Энэ шөнө галт тэргэнд хононо.",
+     "activities": [],
+     "show_meals": true,
+     "distance_km": 0,
+     "photo_caption": ""
+    },
+    {
+     "day": 11,
+     "bonus": [],
+     "hotel": null,
+     "meals": {
+      "lunch": false,
+      "dinner": false,
+      "breakfast": false
+     },
+     "photo": null,
+     "route": "УЛААНБААТАР ХОТ",
+     "flight": null,
+     "summary": "Өглөө 09:20 цагт Улаанбаатар хотод ирснээр бидний баялаг аялал баяртайгаар өндөрлөнө.",
+     "activities": [],
+     "show_meals": true,
+     "distance_km": 0,
+     "photo_caption": ""
+    }
+   ],
+   "style": {
+    "infoScale": 1,
+    "photoScale": 0.72,
+    "dayTextScale": 1.12,
+    "dayTitleScale": 1,
+    "headlineScale": 1
+   },
+   "title": "ТЯНЬЖИН – ИНЧОН – ЧЭЖҮ – БЭЭЖИН УСАН ОНГОЦНЫ АЯЛАЛ",
+   "agency": "UUDAM TRAVEL AGENCY",
+   "flights": null,
+   "contacts": {
+    "email": "uudamtravel6@gmail.com",
+    "phones": [
+     "7713 6633",
+     "8913 6633",
+     "9117 2769",
+     "9924 8000"
+    ],
+    "address": "Чингэлтэй дүүрэг, 4-р хороо, Анхарагийн гудамж-23, \"Todtower\" офис, 701 тоот"
+   },
+   "excludes": [
+    "Круизийн үйлчилгээний төлбөр: нэг аялагчаас 700 юань"
+   ],
+   "includes": [
+    "Аяллын хөтөлбөр дээрх үзвэр үйлчилгээ",
+    "БНХАУ-д аялах хугацааны бүх даатгал",
+    "Бээжин хотын 4 одтой буудал",
+    "Beijing Universal үзэх",
+    "Бээжин хотын Дэлхийн паркийн тасалбар",
+    "Цагаан хэрэм",
+    "Улаанбаатар – Замын Үүд – Улаанбаатар галт тэрэг",
+    "Хоёр талын хил гарах",
+    "Хөтөлбөрт заасан хоол",
+    "Тяньжин – Инчон – Чэжү круизийн онгоцны төлбөр",
+    "БНХАУ доторх жуулчны тээвэр",
+    "Хөтөч орчуулагч"
+   ],
+   "subtitle": "УБ-аас 10 шөнө 11 өдөр · «Дорнын Круиз – Идеал» хөлөг онгоц",
+   "departures": [],
+   "hero_image": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791974930/uudam-travel-trips/partner-seongsan.jpg",
+   "price_note": "",
+   "price_table": null,
+   "destinations": [
+    "Эрээн",
+    "Бээжин",
+    "Тяньжин",
+    "Инчон",
+    "Чэжү"
+   ],
+   "duration_days": 11,
+   "transport_type": "cruise",
+   "duration_nights": 10
+  }
+ },
+ {
+  "n": 204,
+  "sourceTripId": "trip-poster-partner-utai-hohhot-checkup-2026",
+  "posterId": "poster-partner-utai-hohhot-checkup-2026",
+  "version": "2026-11-15 17:59:52.090249+00",
+  "photo_urls": [
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791972718/uudam-travel-trips/partner-pusading.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791962148/uudam-connected-trips/5450347122f3c1eb1884eeafd4afffa80db3fd69b75c8eee9ab8df0f068f92e0.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765466/uudam-travel-trips/ccu8aqyb5fnxhecjj5al.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791972717/uudam-travel-trips/partner-whitestupa.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791972721/uudam-travel-trips/partner-hohhotstreet.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793781093/uudam-travel-trips/cvqflcwggv04liqqus95.jpg"
+  ],
+  "photo_credits": {
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793781093/uudam-travel-trips/cvqflcwggv04liqqus95.jpg": {
+    "page": "https://commons.wikimedia.org/wiki/File:Wutai_Shan_Main_Hall_3.jpg",
+    "title": "Wutai Shan Main Hall 3",
+    "author": "Anh Thai",
+    "license": "CC BY-SA 4.0",
+    "provider": "Wikimedia Commons"
+   },
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765466/uudam-travel-trips/ccu8aqyb5fnxhecjj5al.jpg": {
+    "page": "https://commons.wikimedia.org/wiki/File:Entrance_Paifang_of_Xiantong_Temple,_Wutaishan_(20240608090712).jpg",
+    "title": "Entrance Paifang of Xiantong Temple, Wutaishan (20240608090712).jpg",
+    "author": "N509FZ",
+    "license": "CC BY-SA 4.0",
+    "subject": "Xiantong Temple",
+    "provider": "Wikimedia Commons",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+   }
+  },
+  "photo_audit": [
+   {
+    "at": "2026-11-15T17:59:51.060Z",
+    "step": "plan",
+    "changes": [
+     "day 2",
+     "day 3"
+    ],
+    "version": "2026-11-16"
+   }
+  ],
+  "itinerary_day_photos": [
+   null,
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791962148/uudam-connected-trips/5450347122f3c1eb1884eeafd4afffa80db3fd69b75c8eee9ab8df0f068f92e0.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765466/uudam-travel-trips/ccu8aqyb5fnxhecjj5al.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791972717/uudam-travel-trips/partner-whitestupa.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791972721/uudam-travel-trips/partner-hohhotstreet.jpg",
+   null,
+   null,
+   null,
+   null
+  ],
+  "poster": {
+   "days": [
+    {
+     "day": 1,
+     "bonus": [],
+     "hotel": null,
+     "meals": {
+      "lunch": false,
+      "dinner": false,
+      "breakfast": false
+     },
+     "photo": null,
+     "route": "УЛААНБААТАР – ЗАМЫН ҮҮД",
+     "flight": null,
+     "summary": "УБ - Замын Үүд чиглэлийн галт тэрэг 16:40-д хөдлөх бөгөөд 1 цагийн өмнө галт тэрэгний буудал дээр цуглана.",
+     "activities": [],
+     "show_meals": true,
+     "distance_km": 0,
+     "photo_caption": ""
+    },
+    {
+     "day": 2,
+     "bonus": [],
+     "hotel": "Жинин – «Water World» халуун рашаан",
+     "meals": {
+      "lunch": true,
+      "dinner": true,
+      "breakfast": false
+     },
+     "photo": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791962148/uudam-connected-trips/5450347122f3c1eb1884eeafd4afffa80db3fd69b75c8eee9ab8df0f068f92e0.jpg",
+     "route": "ЗАМЫН ҮҮД – ЭРЭЭН – ЖИНИН",
+     "flight": null,
+     "summary": "Өглөө 07:20 цагт Замын Үүдэд буугаад автобусанд сууж хил гаалиар нэвтэрнэ. Хилийн ачааллаас шалтгаалж хил нэвтрэх хугацаа удаан үргэлжлэх магадлалтай. Дараа нь автобусаар Жинин хотыг зорьж, 5 одтой, олон төрлийн рашаан, саунтай «Water World» тансаг зэрэглэлийн амралтын цогцолборт байрлана.",
+     "activities": [],
+     "show_meals": true,
+     "distance_km": 0,
+     "photo_caption": ""
+    },
+    {
+     "day": 3,
+     "bonus": [],
+     "hotel": "Утай",
+     "meals": {
+      "lunch": false,
+      "dinner": true,
+      "breakfast": true
+     },
+     "photo": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794765466/uudam-travel-trips/ccu8aqyb5fnxhecjj5al.jpg",
+     "route": "ЖИНИН – УТАЙ",
+     "flight": null,
+     "summary": "Өглөөний цайны дараа автобусаар Утай уулыг зорино. Хүрэлцэн ирээд 1080 шаттай Хар лаваатын оргил руу авирна. Оройн хоолны дараа буудалдаа амарна.",
+     "activities": [],
+     "show_meals": true,
+     "distance_km": 0,
+     "photo_caption": ""
+    },
+    {
+     "day": 4,
+     "bonus": [],
+     "hotel": "Утай",
+     "meals": {
+      "lunch": false,
+      "dinner": true,
+      "breakfast": true
+     },
+     "photo": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791972717/uudam-travel-trips/partner-whitestupa.jpg",
+     "route": "УТАЙ",
+     "flight": null,
+     "summary": "Өглөөний цайны дараа Хятад төдийгүй дэлхийд нэр нь түгсэн бурхан шашны сүрлэг сүм хийдүүдээр аялна. Эхийн умай агуй, Мянган бурханы сүм, Бурхан багшийн Цагаан суврга, 108 шаттай Бодьсадвын оргилыг үзнэ. Оройн хоолны дараа буудалдаа амарна.",
+     "activities": [],
+     "show_meals": true,
+     "distance_km": 0,
+     "photo_caption": ""
+    },
+    {
+     "day": 5,
+     "bonus": [],
+     "hotel": "Хөх хот",
+     "meals": {
+      "lunch": false,
+      "dinner": true,
+      "breakfast": true
+     },
+     "photo": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791972721/uudam-travel-trips/partner-hohhotstreet.jpg",
+     "route": "УТАЙ – ХӨХ ХОТ",
+     "flight": null,
+     "summary": "Өглөөний цайны дараа автобусаар Хөх хотыг зорино. Хүрэлцэн ирээд Хөх хотын худалдааны гудамжаар зугаалах чөлөөт цагтай. Оройн хоолны дараа буудалдаа амарна.",
+     "activities": [],
+     "show_meals": true,
+     "distance_km": 0,
+     "photo_caption": ""
+    },
+    {
+     "day": 6,
+     "bonus": [],
+     "hotel": "Хөх хот",
+     "meals": {
+      "lunch": true,
+      "dinner": false,
+      "breakfast": false
+     },
+     "photo": null,
+     "route": "ХӨХ ХОТ",
+     "flight": null,
+     "summary": "Өглөө эрт Хөх хотын эмнэлэгт очиж биеийн бүрэн шинжилгээ өгнө. Шинжилгээ өгөх тул өглөөний цай уухгүй. Шинжилгээний дараа хөнгөн хоол иднэ. Дараа нь Наобао тосгоноор зугаалж, бэлгэнд эргэх дугуйд сууна. Орой буудалдаа амарна.",
+     "activities": [],
+     "show_meals": true,
+     "distance_km": 0,
+     "photo_caption": ""
+    },
+    {
+     "day": 7,
+     "bonus": [],
+     "hotel": "Эрээн",
+     "meals": {
+      "lunch": false,
+      "dinner": false,
+      "breakfast": true
+     },
+     "photo": null,
+     "route": "ХӨХ ХОТ – ЭРЭЭН",
+     "flight": null,
+     "summary": "Өглөөний цайны дараа шинжилгээний хариугаа авна. Дараа нь автобусаар Эрээн хотыг зорино (450 км). Хүрэлцэн ирээд чөлөөт цагтай, буудалдаа амарна.",
+     "activities": [],
+     "show_meals": true,
+     "distance_km": 0,
+     "photo_caption": ""
+    },
+    {
+     "day": 8,
+     "bonus": [],
+     "hotel": null,
+     "meals": {
+      "lunch": false,
+      "dinner": false,
+      "breakfast": true
+     },
+     "photo": null,
+     "route": "ЭРЭЭН – ЗАМЫН ҮҮД",
+     "flight": null,
+     "summary": "Өглөөний цайны дараа чөлөөт цагтай. 12:00 цагт буудлын өрөөгөө хүлээлгэн өгч, ачаа тээшээ бэлдээд автобусаар хил гаалиар нэвтэрнэ. Замын Үүдээс 18:05 цагт 275-р галт тэргээр Улаанбаатар хотыг зорино. Энэ шөнө галт тэргэнд хононо.",
+     "activities": [],
+     "show_meals": true,
+     "distance_km": 0,
+     "photo_caption": ""
+    },
+    {
+     "day": 9,
+     "bonus": [],
+     "hotel": null,
+     "meals": {
+      "lunch": false,
+      "dinner": false,
+      "breakfast": false
+     },
+     "photo": null,
+     "route": "УЛААНБААТАР ХОТ",
+     "flight": null,
+     "summary": "Өглөө 09:20 цагт Улаанбаатар хотод ирснээр бидний баялаг аялал баяртайгаар өндөрлөнө.",
+     "activities": [],
+     "show_meals": true,
+     "distance_km": 0,
+     "photo_caption": ""
+    },
+    {
+     "day": 10,
+     "photo": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793781093/uudam-travel-trips/cvqflcwggv04liqqus95.jpg",
+     "route": "",
+     "summary": ""
+    }
+   ],
+   "style": {
+    "infoScale": 1,
+    "photoScale": 0.72,
+    "dayTextScale": 1.12,
+    "dayTitleScale": 1,
+    "headlineScale": 1
+   },
+   "title": "ЖИНИН – УТАЙ – ХӨХ ХОТ ШИНЖИЛГЭЭТЭЙ АЯЛАЛ",
+   "agency": "UUDAM TRAVEL AGENCY",
+   "flights": null,
+   "contacts": {
+    "email": "uudamtravel6@gmail.com",
+    "phones": [
+     "7713 6633",
+     "8913 6633",
+     "9117 2769",
+     "9924 8000"
+    ],
+    "address": "Чингэлтэй дүүрэг, 4-р хороо, Анхарагийн гудамж-23, \"Todtower\" офис, 701 тоот"
+   },
+   "excludes": [
+    "Улаанбаатар – Замын Үүд хооронд ирж очих галт тэрэгний тасалбар"
+   ],
+   "includes": [
+    "Хөх хотын эмнэлгийн 598.88 юанийн биеийн бүрэн шинжилгээний багц",
+    "Зочид буудал: Жинин 1, Утай 2, Хөх хот 2, Эрээн 1 шөнө",
+    "Хоол: өглөөний цай 5 удаа, хоол 6 удаа",
+    "Аяллын автобус, Эрээн – Замын Үүд буцах автобусны тасалбар",
+    "Мэргэжлийн аяллын хөтөч",
+    "Хөтөлбөрт багтсан бүх үзвэрийн тасалбар",
+    "Гэнэтийн ослын даатгал"
+   ],
+   "subtitle": "УБ-аас 8 шөнө 9 өдөр · Эрээнээс 6 шөнө 7 өдөр · Биеийн бүрэн шинжилгээтэй",
+   "departures": [
+    {
+     "date": "2026 оны 10 сарын 26"
+    },
+    {
+     "date": "2026 оны 11 сарын 11"
+    },
+    {
+     "date": "2026 оны 11 сарын 25"
+    }
+   ],
+   "hero_image": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1791972718/uudam-travel-trips/partner-pusading.jpg",
+   "price_note": "",
+   "price_table": {
+    "note": "",
+    "rows": [
+     {
+      "cells": [
+       "1,397,000₮",
+       "1,176,000₮"
+      ],
+      "dates": "2026 оны 10 сарын 26, 11 сарын 11, 25"
+     }
+    ],
+    "columns": [
+     "Том хүн 12+ нас",
+     "Хүүхэд 3-11 нас (ор эзлэхгүй)"
+    ]
+   },
+   "destinations": [
+    "Эрээн",
+    "Жинин",
+    "Утай",
+    "Хөх хот"
+   ],
+   "duration_days": 9,
+   "transport_type": "land",
+   "duration_nights": 8
+  }
+ },
+ {
+  "n": 205,
+  "sourceTripId": "trip-88f22ce6-28f9-4b6f-8325-832461fda602",
+  "posterId": "88f22ce6-28f9-4b6f-8325-832461fda602",
+  "version": "2026-10-09 08:57:33.187499+00",
+  "photo_urls": [
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789034501/uudam-travel-trips/ys0mhtw0flo7ibntxuhy.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789034503/uudam-travel-trips/vwv2fwirdgnusk1qp6sc.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789034505/uudam-travel-trips/jlbaczncpy8szpvtqili.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789034507/uudam-travel-trips/oltkzkuofvy9njtjwa1w.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789034509/uudam-travel-trips/l0zwbiqmmqa8jxmrkqbe.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789034512/uudam-travel-trips/dfo4nh8gktmjigxb0g9x.jpg"
+  ],
+  "photo_credits": null,
+  "photo_audit": null,
+  "itinerary_day_photos": [
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789034501/uudam-travel-trips/ys0mhtw0flo7ibntxuhy.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789034503/uudam-travel-trips/vwv2fwirdgnusk1qp6sc.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789034505/uudam-travel-trips/jlbaczncpy8szpvtqili.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789034507/uudam-travel-trips/oltkzkuofvy9njtjwa1w.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789034509/uudam-travel-trips/l0zwbiqmmqa8jxmrkqbe.jpg"
+  ],
+  "poster": {
+   "days": [
+    {
+     "day": 1,
+     "bonus": [],
+     "hotel": null,
+     "meals": {
+      "lunch": true,
+      "dinner": true,
+      "breakfast": false
+     },
+     "photo": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789034501/uudam-travel-trips/ys0mhtw0flo7ibntxuhy.jpg",
+     "route": "УБ - ХАЙЛААР - МАНЖУУР",
+     "flight": null,
+     "summary": "05:00 цагт Хөшигтийн хөндийн нисэх буудал дээр ирж бүртгэлээ хийлгэнэ.\n07:20 Улаанбаатар Хайлаар чиглэлд хөөрч 09:00т Хайлаарын онгоцны буудалд бууна.\nӨдрийн хоолоо идээд Манжуур чиглэлд аяллын автобусаар 3 цаг орчим явна. /200км/.\nБуудлын өрөөгөө хүлээж аваад оройн хоолоо Интертаймент үзүүлбэр үзэнгээ зооглоно.",
+     "activities": [
+      "05:00 цагт Хөшигтийн хөндийн нисэх буудал дээр ирж бүртгэлээ хийлгэнэ.",
+      "07:20 Улаанбаатар Хайлаар чиглэлд хөөрч 09:00т Хайлаарын онгоцны буудалд бууна.",
+      "Өдрийн хоолоо идээд Манжуур чиглэлд аяллын автобусаар 3 цаг орчим явна. /200км/.",
+      "Буудлын өрөөгөө хүлээж аваад оройн хоолоо Интертаймент үзүүлбэр үзэнгээ зооглоно."
+     ],
+     "show_meals": true,
+     "distance_km": 200,
+     "photo_caption": ""
+    },
+    {
+     "day": 2,
+     "bonus": [],
+     "hotel": null,
+     "meals": {
+      "lunch": true,
+      "dinner": false,
+      "breakfast": true
+     },
+     "photo": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789034503/uudam-travel-trips/vwv2fwirdgnusk1qp6sc.jpg",
+     "route": "МАНЖУУР",
+     "flight": null,
+     "summary": "07:00-09:00 цагийн хооронд зочид буудалдаа өглөөний цайгаа ууна.\n09:30 цагт зочид буудлын 1 давхарт цуглан аялалдаа гарна.\nМанжуур хотын гудамж / Хуримын ордон, Музей,Мишка￾Клубника цэцэрлэгт хүрээлэн, Матрешканы талбай (гаднаас нь харах)\n13:00 цагт үзвэрийн тавцан бүхий цамхагт зочлох, Цамхагийн ресторанд тансаг өдрийн хоол зоог барина.Эндээс ОРОС-ХЯТАД￾ын хилийн хаалга харах болно.\nВанда их дэлгүүрээр шоппинг хийнэ.Чөлөөт цаг",
+     "activities": [
+      "07:00-09:00 цагийн хооронд зочид буудалдаа өглөөний цайгаа ууна.",
+      "09:30 цагт зочид буудлын 1 давхарт цуглан аялалдаа гарна.",
+      "Манжуур хотын гудамж / Хуримын ордон, Музей,Мишка￾Клубника цэцэрлэгт хүрээлэн, Матрешканы талбай (гаднаас нь харах)",
+      "13:00 цагт үзвэрийн тавцан бүхий цамхагт зочлох, Цамхагийн ресторанд тансаг өдрийн хоол зоог барина.Эндээс ОРОС-ХЯТАД￾ын хилийн хаалга харах болно.",
+      "Ванда их дэлгүүрээр шоппинг хийнэ.Чөлөөт цаг"
+     ],
+     "show_meals": true,
+     "distance_km": 0,
+     "photo_caption": ""
+    },
+    {
+     "day": 3,
+     "bonus": [],
+     "hotel": null,
+     "meals": {
+      "lunch": false,
+      "dinner": false,
+      "breakfast": true
+     },
+     "photo": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789034505/uudam-travel-trips/jlbaczncpy8szpvtqili.jpg",
+     "route": "МАНЖУУР",
+     "flight": null,
+     "summary": "07:00-09:00 цагийн хооронд зочид буудалдаа өглөөний цайгаа ууна.\nЭнэ өдөр чөлөөт өдөр байна.\nШоппинг хийх боломжтой.",
+     "activities": [
+      "07:00-09:00 цагийн хооронд зочид буудалдаа өглөөний цайгаа ууна.",
+      "Энэ өдөр чөлөөт өдөр байна.",
+      "Шоппинг хийх боломжтой."
+     ],
+     "show_meals": true,
+     "distance_km": 0,
+     "photo_caption": ""
+    },
+    {
+     "day": 4,
+     "bonus": [],
+     "hotel": null,
+     "meals": {
+      "lunch": true,
+      "dinner": false,
+      "breakfast": true
+     },
+     "photo": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789034507/uudam-travel-trips/oltkzkuofvy9njtjwa1w.jpg",
+     "route": "МАНЖУУР - ХАЙЛААР",
+     "flight": null,
+     "summary": "07:00-09:00 цагийн хооронд өглөөний цайгаа ууна.\nЗочид буудлын өрөөг өглөөний цайны дараа хүлээлгэн өгнө.\nМанжуур Хайлаар чиглэлд аяллын автобусаар 3цаг явж хүрнэ.\nӨдрийн хоолоо барбекю буфет ресторанд зооглоно.\nЗочид буудлын өрөөгөө хүлээж аваад чөлөөт цаг тул шоппинг хийх боломжтой.\nОрой тогтсон цагтаа цуглаад МУФУ саунд орж алжаал ядаргаагаа тайлна.",
+     "activities": [
+      "07:00-09:00 цагийн хооронд өглөөний цайгаа ууна.",
+      "Зочид буудлын өрөөг өглөөний цайны дараа хүлээлгэн өгнө.",
+      "Манжуур Хайлаар чиглэлд аяллын автобусаар 3цаг явж хүрнэ.",
+      "Өдрийн хоолоо барбекю буфет ресторанд зооглоно.",
+      "Зочид буудлын өрөөгөө хүлээж аваад чөлөөт цаг тул шоппинг хийх боломжтой.",
+      "Орой тогтсон цагтаа цуглаад МУФУ саунд орж алжаал ядаргаагаа тайлна."
+     ],
+     "show_meals": true,
+     "distance_km": 0,
+     "photo_caption": "07:00-09:00 цагийн хооронд өглөөний цайгаа ууна.\nЗочид буудлын өрөөг өглөөний цайны дараа хүлээлгэн өгнө.\nМанжуур Хайлаар чиглэлд аяллын автобусаар 3цаг явж хүрнэ.\nӨдрийн хоолоо барбекю буфет ресторанд зооглоно.\nЗочид буудлын өрөөгөө хүлээж аваад чөлөөт цаг тул шоппинг хийх боломжтой.\nОрой тогтсон цагтаа цуглаад МУФУ саунд орж алжаал ядаргаагаа тайлна."
+    },
+    {
+     "day": 5,
+     "bonus": [],
+     "hotel": null,
+     "meals": {
+      "lunch": false,
+      "dinner": false,
+      "breakfast": true
+     },
+     "photo": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789034509/uudam-travel-trips/l0zwbiqmmqa8jxmrkqbe.jpg",
+     "route": "ХАЙЛААР - УБ",
+     "flight": null,
+     "summary": "Өглөөний цайны дараа буудлын өрөөгөө хүлээлгэн өгөөд онгоцны буудал руу хөдөлнө.\n10:00 цагт Хайлаар Улаанбаатар чиглэлд хөөрч 11:40 цагт Улаанбаатарт бууж аялал өндөрлөнө.",
+     "activities": [
+      "Өглөөний цайны дараа буудлын өрөөгөө хүлээлгэн өгөөд онгоцны буудал руу хөдөлнө.",
+      "10:00 цагт Хайлаар Улаанбаатар чиглэлд хөөрч 11:40 цагт Улаанбаатарт бууж аялал өндөрлөнө."
+     ],
+     "show_meals": true,
+     "distance_km": 0,
+     "photo_caption": "Өглөөний цайны дараа буудлын өрөөгөө хүлээлгэн өгөөд онгоцны буудал руу хөдөлнө.\n10:00 цагт Хайлаар Улаанбаатар чиглэлд хөөрч 11:40 цагт Улаанбаатарт бууж аялал өндөрлөнө."
+    }
+   ],
+   "title": "ХАЙЛААР МАНЖУУРЫН АЯЛАЛ",
+   "agency": "UUDAM TRAVEL AGENCY",
+   "flights": {
+    "return": "УБ-Хайлаар Улаанбаатар 2 талын нислэгийн тийз",
+    "outbound": "Нислэгээр - УБ - Хайлаар"
+   },
+   "contacts": {
+    "email": "uudamtravel6@gmail.com",
+    "phones": [
+     "7713 6633",
+     "8913 6633",
+     "9117 2769",
+     "9924 8000"
+    ],
+    "address": "Чингэлтэй дүүрэг, 4-р хороо, Анхарагийн гудамж-23, \"Todtower\" офис, 701 тоот"
+   },
+   "excludes": [],
+   "includes": [],
+   "subtitle": "",
+   "departures": [
+    {
+     "date": "2026-09-14"
+    },
+    {
+     "date": "2026-10-05"
+    },
+    {
+     "date": "2026-10-12"
+    },
+    {
+     "date": "2026-10-19"
+    },
+    {
+     "date": "2026-10-26"
+    }
+   ],
+   "hero_image": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789034501/uudam-travel-trips/ys0mhtw0flo7ibntxuhy.jpg",
+   "price_desc": "АЯЛАГЧИДЫН АНХААРАХ ЗҮЙЛС",
+   "price_note": "",
+   "price_table": {
+    "note": "Өрөөнд ганцаараа орох нэмэгдэл 250,000₮",
+    "rows": [
+     {
+      "cells": [
+       "990.000₮",
+       "890.000₮",
+       "390.000₮"
+      ],
+      "dates": "7 сарын 06, 13,20,27\n8 сарын 03,10,17нд"
+     },
+     {
+      "cells": [
+       "1,190.000₮",
+       "990.000₮",
+       "390.000₮"
+      ],
+      "dates": "8 сарын 24,31нд"
+     }
+    ],
+    "columns": [
+     "Том хүн",
+     "2-8 насны хүүхэд",
+     "0-2 насны хүүхэд"
+    ]
+   },
+   "destinations": [
+    "Хайлаар",
+    "Манжуур"
+   ],
+   "duration_days": 5,
+   "transport_type": "land_flight",
+   "duration_nights": 4
+  }
+ },
+ {
+  "n": 206,
+  "sourceTripId": "trip-f9384357-d4b3-42a0-989f-3cb88327e4a2",
+  "posterId": "f9384357-d4b3-42a0-989f-3cb88327e4a2",
+  "version": "2026-10-09 08:57:46.043205+00",
+  "photo_urls": [
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789033903/uudam-travel-trips/e6caifunv8oeiwjrbblw.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789033910/uudam-travel-trips/qq9p1thy8b7ffqz4ex3y.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789033912/uudam-travel-trips/wa8vvsfqtwnknhrjscq7.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789033917/uudam-travel-trips/jh6pzjojukpypp7gt4e6.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789033919/uudam-travel-trips/ojcvjeijkqificrzaq2t.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789033921/uudam-travel-trips/odru9flnuih9jsarofj3.jpg"
+  ],
+  "photo_credits": null,
+  "photo_audit": null,
+  "itinerary_day_photos": [
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789033903/uudam-travel-trips/e6caifunv8oeiwjrbblw.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789033910/uudam-travel-trips/qq9p1thy8b7ffqz4ex3y.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789033912/uudam-travel-trips/wa8vvsfqtwnknhrjscq7.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789033917/uudam-travel-trips/jh6pzjojukpypp7gt4e6.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789033919/uudam-travel-trips/ojcvjeijkqificrzaq2t.jpg"
+  ],
+  "poster": {
+   "days": [
+    {
+     "day": 1,
+     "bonus": [],
+     "hotel": null,
+     "meals": {
+      "lunch": true,
+      "dinner": false,
+      "breakfast": true
+     },
+     "photo": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789033903/uudam-travel-trips/e6caifunv8oeiwjrbblw.jpg",
+     "route": "УБ - Улаанбаатар - Хайлаар - Чичихар",
+     "flight": null,
+     "summary": "05:00 Хөшигтийн хөндий нисэх буудал дээр ирж бүртгэлдээ орно.\n07:20 Улаанбаатар Хайлаар чиглэлд хөөрч 09:00 цагт Хайлаарын онгоцны буудалд буугаад хөтөчтэйгөө уулзана. Өдрийн хоолоо идээд Чичихар руу 500км автобусаар явна./15аас доош хүнд суудлын вагоноар явна/\nЗочид буудалдаа очоод өрөөнөө хүлээж аваад амарна.",
+     "activities": [
+      "05:00 Хөшигтийн хөндий нисэх буудал дээр ирж бүртгэлдээ орно.",
+      "07:20 Улаанбаатар Хайлаар чиглэлд хөөрч 09:00 цагт Хайлаарын онгоцны буудалд буугаад хөтөчтэйгөө уулзана. Өдрийн хоолоо идээд Чичихар руу 500км автобусаар явна./15аас доош хүнд суудлын вагоноар явна/",
+      "Зочид буудалдаа очоод өрөөнөө хүлээж аваад амарна."
+     ],
+     "show_meals": true,
+     "distance_km": 500,
+     "photo_caption": ""
+    },
+    {
+     "day": 2,
+     "bonus": [],
+     "hotel": null,
+     "meals": {
+      "lunch": true,
+      "dinner": true,
+      "breakfast": true
+     },
+     "photo": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789033910/uudam-travel-trips/qq9p1thy8b7ffqz4ex3y.jpg",
+     "route": "ШУЙШИ Амралтын цогцолбор",
+     "flight": null,
+     "summary": "07:00-09:00 цагийн хооронд өглөөний цайгаа ууна.\nХалуун рашаантай сувиллын газраа хүссэнээрээ өдрийг зугаатай өнгөрөөнө.\nӨдөр болон орой буфет хоолонд орно.",
+     "activities": [
+      "07:00-09:00 цагийн хооронд өглөөний цайгаа ууна.",
+      "Халуун рашаантай сувиллын газраа хүссэнээрээ өдрийг зугаатай өнгөрөөнө.",
+      "Өдөр болон орой буфет хоолонд орно."
+     ],
+     "show_meals": true,
+     "distance_km": 0,
+     "photo_caption": ""
+    },
+    {
+     "day": 3,
+     "bonus": [],
+     "hotel": null,
+     "meals": {
+      "lunch": true,
+      "dinner": true,
+      "breakfast": true
+     },
+     "photo": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789033912/uudam-travel-trips/wa8vvsfqtwnknhrjscq7.jpg",
+     "route": "ШУЙШИ Амралтын цогцолбор",
+     "flight": null,
+     "summary": "07:00-09:00 цагийн хооронд өглөөний цайгаа ууна.\nЭнэ өдөр халуун рашаандаа амрах эсвэл нэмэлт төлбөртэй аялалд хамрагдах боломжтой.\nӨдрийн хоолны дараа нь хотын төв рүү шоппинг хийхээр хөдөлнө.\nОрой Буфет хоолонд орно.",
+     "activities": [
+      "07:00-09:00 цагийн хооронд өглөөний цайгаа ууна.",
+      "Энэ өдөр халуун рашаандаа амрах эсвэл нэмэлт төлбөртэй аялалд хамрагдах боломжтой.",
+      "Өдрийн хоолны дараа нь хотын төв рүү шоппинг хийхээр хөдөлнө.",
+      "Орой Буфет хоолонд орно."
+     ],
+     "show_meals": true,
+     "distance_km": 0,
+     "photo_caption": ""
+    },
+    {
+     "day": 4,
+     "bonus": [],
+     "hotel": null,
+     "meals": {
+      "lunch": true,
+      "dinner": false,
+      "breakfast": true
+     },
+     "photo": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789033917/uudam-travel-trips/jh6pzjojukpypp7gt4e6.jpg",
+     "route": "Чичихар - Хайлаар",
+     "flight": null,
+     "summary": "07:00-09:00 цагийн хооронд өглөөний цайгаа ууна.\nЗочид буудлын өрөөгөө хүлээлгэн өгөөд, Хайлаар хотын зүг хөдөлнө.\nХайлаарт оройн хоол Барбекю ресторанд (буфет). Зочид буудлын өрөөгөө хүлээж аваад амарна.",
+     "activities": [
+      "07:00-09:00 цагийн хооронд өглөөний цайгаа ууна.",
+      "Зочид буудлын өрөөгөө хүлээлгэн өгөөд, Хайлаар хотын зүг хөдөлнө.",
+      "Хайлаарт оройн хоол Барбекю ресторанд (буфет). Зочид буудлын өрөөгөө хүлээж аваад амарна."
+     ],
+     "show_meals": true,
+     "distance_km": 0,
+     "photo_caption": ""
+    },
+    {
+     "day": 5,
+     "bonus": [],
+     "hotel": null,
+     "meals": {
+      "lunch": false,
+      "dinner": false,
+      "breakfast": true
+     },
+     "photo": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789033919/uudam-travel-trips/ojcvjeijkqificrzaq2t.jpg",
+     "route": "Хайлаар - УБ",
+     "flight": null,
+     "summary": "07:00-09:00цагийн хооронд өглөөний цайгаа уугаад, буудлын өрөөгөө хүлээлгэн өгөөд онгоцны буудал руу явна.Онгоцны буудал дээр дэлгүүр байдаггүй тул замын хүнсээ авч явна уу.\n10:00 цагт Хайлаар Улаанбаатар чиглэлд хөөрч 11:40 цагт Улаанбаатарт бууж аялал өндөрлөнө.",
+     "activities": [
+      "07:00-09:00цагийн хооронд өглөөний цайгаа уугаад, буудлын өрөөгөө хүлээлгэн өгөөд онгоцны буудал руу явна.",
+      "Онгоцны буудал дээр дэлгүүр байдаггүй тул замын хүнсээ авч явна уу.",
+      "10:00 цагт Хайлаар Улаанбаатар чиглэлд хөөрч 11:40 цагт Улаанбаатарт бууж аялал өндөрлөнө."
+     ],
+     "show_meals": true,
+     "distance_km": 0,
+     "photo_caption": ""
+    }
+   ],
+   "title": "ХАЙЛААР ЧИЧИХАРЫН АЯЛАЛ",
+   "agency": "UUDAM TRAVEL AGENCY",
+   "flights": {
+    "return": "",
+    "outbound": "УБ - Хайлаар"
+   },
+   "contacts": {
+    "email": "uudamtravel6@gmail.com",
+    "phones": [
+     "7713 6633",
+     "8913 6633",
+     "9117 2769",
+     "9924 8000"
+    ],
+    "address": "Чингэлтэй дүүрэг, 4-р хороо, Анхарагийн гудамж-23, \"Todtower\" офис, 701 тоот"
+   },
+   "excludes": [],
+   "includes": [],
+   "subtitle": "",
+   "departures": [
+    {
+     "date": "2026-09-14"
+    },
+    {
+     "date": "2026-10-05"
+    },
+    {
+     "date": "2026-10-12"
+    },
+    {
+     "date": "2026-10-19"
+    },
+    {
+     "date": "2026-10-26"
+    }
+   ],
+   "hero_image": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789033903/uudam-travel-trips/e6caifunv8oeiwjrbblw.jpg",
+   "price_desc": "UUDAM TRAVEL AGENCY",
+   "price_note": "Жич : Аяллын оргил улирал эхэлж байгаа тул аялагч та явахаар төлөвлөж байгаа өдрөөсөө дор хаяж 14 хоногийн өмнө захиалгаа хийхийг зөвлөж байна.",
+   "price_table": {
+    "rows": [
+     {
+      "cells": [
+       "1,390,000₮",
+       "1,090,000₮"
+      ],
+      "dates": "9 сарын 14, 10 сарын 5, 10 сарын 12, 10 сарын 19, 10 сарын 26"
+     }
+    ],
+    "columns": [
+     "Том хүн",
+     "Хүүхэд"
+    ]
+   },
+   "destinations": [
+    "Хайлаар",
+    "Чичихар",
+    "Шуйши"
+   ],
+   "duration_days": 5,
+   "transport_type": "land_flight",
+   "duration_nights": 4
+  }
+ },
+ {
+  "n": 207,
+  "sourceTripId": "trip-poster-f866ca12-cd8b-4f07-bf59-976c9bfa09db",
+  "posterId": "poster-f866ca12-cd8b-4f07-bf59-976c9bfa09db",
+  "version": "2026-10-31 07:29:19.984853+00",
+  "photo_urls": [
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789034000/uudam-travel-trips/oph8ujowbowv6nz1u1i4.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793411236/uudam-connected-trips/c8f38541cba4aa038d8795aa245e9cb13146f2a8169a29de5cee7afba783450e.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793411364/uudam-connected-trips/646db1fd60148571695b4a835b05b98e20aad194d859e75148a577c415d316cb.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789034011/uudam-travel-trips/gdhrt8rwvaseyexgarnu.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789034004/uudam-travel-trips/anj4r3tlh1zyqxgnn3ji.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789034019/uudam-travel-trips/imbk8gxkcmwkk98diuoi.jpg"
+  ],
+  "photo_credits": {
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793411236/uudam-connected-trips/c8f38541cba4aa038d8795aa245e9cb13146f2a8169a29de5cee7afba783450e.jpg": {
+    "page": "https://commons.wikimedia.org/wiki/File:Shanghai_Wild_Animal_Park_Main_Entrance.jpg",
+    "title": "Shanghai Wild Animal Park Main Entrance.jpg",
+    "author": "周一楠",
+    "license": "CC BY-SA 3.0",
+    "subject": "Shanghai Wild Animal Park main entrance",
+    "provider": "Wikimedia Commons",
+    "sourceUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b0/Shanghai_Wild_Animal_Park_Main_Entrance.jpg/1920px-Shanghai_Wild_Animal_Park_Main_Entrance.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+   },
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793411364/uudam-connected-trips/646db1fd60148571695b4a835b05b98e20aad194d859e75148a577c415d316cb.jpg": {
+    "page": "https://commons.wikimedia.org/wiki/File:Shanghai_Oriental_Pearl_Tower-20150516-RM-123453.jpg",
+    "title": "Shanghai Oriental Pearl Tower-20150516-RM-123453.jpg",
+    "author": "Ermell",
+    "license": "CC BY-SA 4.0",
+    "subject": "Oriental Pearl Tower and Pudong skyline, Shanghai",
+    "provider": "Wikimedia Commons",
+    "sourceUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/72/Shanghai_Oriental_Pearl_Tower-20150516-RM-123453.jpg/3840px-Shanghai_Oriental_Pearl_Tower-20150516-RM-123453.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+   },
+   "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b0/Shanghai_Wild_Animal_Park_Main_Entrance.jpg/2400px-Shanghai_Wild_Animal_Park_Main_Entrance.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail": {
+    "page": "https://commons.wikimedia.org/wiki/File:Shanghai_Wild_Animal_Park_Main_Entrance.jpg",
+    "title": "Shanghai Wild Animal Park Main Entrance.jpg",
+    "author": "周一楠",
+    "license": "CC BY-SA 3.0",
+    "subject": "Shanghai Wild Animal Park main entrance",
+    "provider": "Wikimedia Commons",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+   },
+   "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/72/Shanghai_Oriental_Pearl_Tower-20150516-RM-123453.jpg/2400px-Shanghai_Oriental_Pearl_Tower-20150516-RM-123453.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail": {
+    "page": "https://commons.wikimedia.org/wiki/File:Shanghai_Oriental_Pearl_Tower-20150516-RM-123453.jpg",
+    "title": "Shanghai Oriental Pearl Tower-20150516-RM-123453.jpg",
+    "author": "Ermell",
+    "license": "CC BY-SA 4.0",
+    "subject": "Oriental Pearl Tower and Pudong skyline, Shanghai",
+    "provider": "Wikimedia Commons",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+   }
+  },
+  "photo_audit": [
+   {
+    "at": "2026-10-31T01:30:58.825Z",
+    "step": "apply",
+    "changes": [
+     "day:2",
+     "day:3",
+     "day:4"
+    ],
+    "version": "2026-10-31"
+   },
+   {
+    "at": "2026-10-31T01:46:26.796Z",
+    "step": "apply",
+    "changes": [
+     "day:2",
+     "day:3"
+    ],
+    "version": "2026-10-31-fix1"
+   },
+   {
+    "at": "2026-10-31T01:56:38.583Z",
+    "step": "rehost",
+    "changes": [
+     "day:2 rehosted",
+     "day:3 rehosted"
+    ],
+    "version": "2026-10-31"
+   }
+  ],
+  "itinerary_day_photos": [
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789034000/uudam-travel-trips/oph8ujowbowv6nz1u1i4.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789034004/uudam-travel-trips/anj4r3tlh1zyqxgnn3ji.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789034008/uudam-travel-trips/vfthagz7rozxlbzhmqv1.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789034010/uudam-travel-trips/co9chokrvlueb7gwhkkx.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789034011/uudam-travel-trips/gdhrt8rwvaseyexgarnu.jpg"
+  ],
+  "poster": {
+   "days": [
+    {
+     "day": 1,
+     "bonus": [],
+     "hotel": null,
+     "meals": {
+      "lunch": false,
+      "dinner": true,
+      "breakfast": false
+     },
+     "photo": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789034000/uudam-travel-trips/oph8ujowbowv6nz1u1i4.jpg",
+     "route": "Улаанбаатар - Шанхай",
+     "flight": null,
+     "summary": "Энэ өдөр нисэх онгоцны буудал руу явж Улаанбаатар хотоос Шанхай хот руу ниснэ. \n\nУБ хотос 13:00 цагт нисээд 16:45 цагт Шанхай хотод бууна.\n\nАялалдчид тосч аваад халуун рашаан цогцолбор луу явна.\n\nТэнд оройн хоолоо идээд амарна.",
+     "activities": [
+      "Энэ өдөр нисэх онгоцны буудал руу явж Улаанбаатар хотоос Шанхай хот руу ниснэ.",
+      "УБ хотос 13:00 цагт нисээд 16:45 цагт Шанхай хотод бууна.",
+      "Аялалдчид тосч аваад халуун рашаан цогцолбор луу явна.",
+      "Тэнд оройн хоолоо идээд амарна."
+     ],
+     "show_meals": true,
+     "distance_km": 0,
+     "photo_caption": "Энэ өдөр нисэх онгоцны буудал руу явж Улаанбаатар хотоос Шанхай хот руу ниснэ. \n\nУБ хотос 13:00 цагт нисээд 16:45 цагт Шанхай хотод бууна.\n\nАялалдчид тосч аваад халуун рашаан цогцолбор луу явна.\n\nТэнд оройн хоолоо идээд амарна."
+    },
+    {
+     "day": 2,
+     "bonus": [],
+     "hotel": null,
+     "meals": {
+      "lunch": true,
+      "dinner": false,
+      "breakfast": true
+     },
+     "photo": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793411236/uudam-connected-trips/c8f38541cba4aa038d8795aa245e9cb13146f2a8169a29de5cee7afba783450e.jpg",
+     "route": "Шанхай",
+     "flight": null,
+     "summary": "Энэ өдөр өглөөний цайгаа уусны дараа Шанхайн зэрлэг амьтдын хүрээлэнд зочилно.",
+     "activities": [
+      "Энэ өдөр өглөөний цайгаа уусны дараа Шанхайн зэрлэг амьтдын хүрээлэнд зочилно."
+     ],
+     "show_meals": true,
+     "distance_km": 0,
+     "photo_caption": "Энэ өдөр өглөөний цайгаа уусны дараа Шанхайн зэрлэг амьтдын хүрээлэнд зочилно."
+    },
+    {
+     "day": 3,
+     "bonus": [],
+     "hotel": null,
+     "meals": {
+      "lunch": true,
+      "dinner": true,
+      "breakfast": true
+     },
+     "photo": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793411364/uudam-connected-trips/646db1fd60148571695b4a835b05b98e20aad194d859e75148a577c415d316cb.jpg",
+     "route": "Шанхай",
+     "flight": null,
+     "summary": "Өглөөний цайгаа уугаад Шанхай хотын аялалдаа гарна.\n\nТөв цамхагийг гаднаас нь үзнэ. Дорно дахины сувдан цамхагт дотогоч орж үзнэ. Хуанпу мөрнөөр завиар аялаж цамхгийг өнгөрөөнө. Дараа нь Шанхай хамгийн алдартай шашны газар болох Чэнхуан 城隍庙 сүмийг үзнэ. Юйюань цэцэрлэгт хүрээлэнг гаднаас нь үзэж байгалийн сайхныг мэдэрнэ. Үүний дараа алдарт Нанжин гудамжаар зугаалж цагийг өнгөрөөнө. “Хятадын хамгийн анхны худалдааны гудамж” гэжэх энэхүү газарт бүх төрлийн бараа бүтээгдэхүүнээс сонгон худалдаан авалт хийх боломжтой.\n\nОройн хоолоо идсний дараа Хуанпу мөрний эрэг дээрх Shanghai Bund хэсгээр зугаалж, өвөрмөц үзэмж бүхий газрууд үзэж сонирхоно. Орой нь буудал руугаа явж амарна. Нанжин гудамжинд байх буудалд хонож амарна.",
+     "activities": [
+      "Өглөөний цайгаа уугаад Шанхай хотын аялалдаа гарна.",
+      "Төв цамхагийг гаднаас нь үзнэ. Дорно дахины сувдан цамхагт дотогоч орж үзнэ. Хуанпу мөрнөөр завиар аялаж цамхгийг өнгөрөөнө. Дараа нь Шанхай хамгийн алдартай шашны газар болох Чэнхуан 城隍庙 сүмийг үзнэ. Юйюань цэцэрлэгт хүрээлэнг гаднаас нь үзэж байгалийн сайхныг мэдэрнэ. Үүний дараа алдарт Нанжин гудамжаар зугаалж цагийг өнгөрөөнө. “Хятадын хамгийн анхны худалдааны гудамж” гэжэх энэхүү газарт бүх төрлийн бараа бүтээгдэхүүнээс сонгон худалдаан авалт хийх боломжтой.",
+      "Оройн хоолоо идсний дараа Хуанпу мөрний эрэг дээрх Shanghai Bund хэсгээр зугаалж, өвөрмөц үзэмж бүхий газрууд үзэж сонирхоно. Орой нь буудал руугаа явж амарна. Нанжин гудамжинд байх буудалд хонож амарна."
+     ],
+     "show_meals": true,
+     "distance_km": 0,
+     "photo_caption": "Өглөөний цайгаа уугаад Шанхай хотын аялалдаа гарна.\n\nТөв цамхагийг гаднаас нь үзнэ. Дорно дахины сувдан цамхагт дотогоч орж үзнэ. Хуанпу мөрнөөр завиар аялаж цамхгийг өнгөрөөнө. Дараа нь Шанхай хамгийн алдартай шашны газар болох Чэнхуан 城隍庙 сүмийг үзнэ. Юйюань цэцэрлэгт хүрээлэнг гаднаас нь үзэж байгалийн сайхныг мэдэрнэ. Үүний дараа алдарт Нанжин гудамжаар зугаалж цагийг өнгөрөөнө. “Хятадын хамгийн анхны худалдааны гудамж” гэжэх энэхүү газарт бүх төрлийн бараа бүтээгдэхүүнээс сонгон худалдаан авалт хийх боломжтой.\n\nОройн хоолоо идсний дараа Хуанпу мөрний эрэг дээрх Shanghai Bund хэсгээр зугаалж, өвөрмөц үзэмж бүхий газрууд үзэж сонирхоно. Орой нь буудал руугаа явж амарна. Нанжин гудамжинд байх буудалд хонож амарна."
+    },
+    {
+     "day": 4,
+     "bonus": [],
+     "hotel": null,
+     "meals": {
+      "lunch": false,
+      "dinner": false,
+      "breakfast": true
+     },
+     "photo": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789034000/uudam-travel-trips/oph8ujowbowv6nz1u1i4.jpg",
+     "route": "Шанхай - Диснейлэнд",
+     "flight": null,
+     "summary": "Энэ өдөр өглөөний цайгаа уугаад алдарт Диснейлэндэд цагийг хөгжилтэй өнгөрүүлнэ.",
+     "activities": [
+      "Энэ өдөр өглөөний цайгаа уугаад алдарт Диснейлэндэд цагийг хөгжилтэй өнгөрүүлнэ."
+     ],
+     "show_meals": true,
+     "distance_km": 0,
+     "photo_caption": "Энэ өдөр өглөөний цайгаа уугаад алдарт Диснейлэндэд цагийг хөгжилтэй өнгөрүүлнэ."
+    },
+    {
+     "day": 5,
+     "bonus": [],
+     "hotel": null,
+     "meals": {
+      "lunch": false,
+      "dinner": false,
+      "breakfast": true
+     },
+     "photo": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789034011/uudam-travel-trips/gdhrt8rwvaseyexgarnu.jpg",
+     "route": "Шанхай - Улаанбаатар",
+     "flight": null,
+     "summary": "Энэ өдөр эртлэн босож Шанхай хотын нисэх онгоцны буудал руу явна.\n\n07:50 цагт Шанхай хотоос нисээд 12:00 цагт Улаанбаатар хотод ирснээр бидний дурсамж дүүрэн аялал өндөрлөнө.",
+     "activities": [
+      "Энэ өдөр эртлэн босож Шанхай хотын нисэх онгоцны буудал руу явна.",
+      "07:50 цагт Шанхай хотоос нисээд 12:00 цагт Улаанбаатар хотод ирснээр бидний дурсамж дүүрэн аялал өндөрлөнө."
+     ],
+     "show_meals": true,
+     "distance_km": 0,
+     "photo_caption": "Энэ өдөр эртлэн босож Шанхай хотын нисэх онгоцны буудал руу явна.\n\n07:50 цагт Шанхай хотоос нисээд 12:00 цагт Улаанбаатар хотод ирснээр бидний дурсамж дүүрэн аялал өндөрлөнө."
+    }
+   ],
+   "style": {
+    "infoScale": 1,
+    "photoScale": 0.72,
+    "dayTextScale": 1.12,
+    "dayTitleScale": 1,
+    "headlineScale": 1
+   },
+   "title": "ШАНХАЙ - -ДИСНЕЙЛЭНД -сурагчдын амралт -11/3",
+   "agency": "UUDAM TRAVEL AGENCY",
+   "flights": null,
+   "contacts": {
+    "email": "uudamtravel6@gmail.com",
+    "phones": [
+     "7713 6633",
+     "8913 6633",
+     "9117 2769",
+     "9924 8000"
+    ],
+    "address": "Чингэлтэй дүүрэг, 4-р хороо, Анхарагийн гудамж-23, \"Todtower\" офис, 701 тоот"
+   },
+   "excludes": [],
+   "includes": [],
+   "subtitle": "",
+   "departures": [
+    {
+     "date": "2026-11-03"
+    }
+   ],
+   "hero_image": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1789034000/uudam-travel-trips/oph8ujowbowv6nz1u1i4.jpg",
+   "price_desc": "ШАНХАЙ - -ДИСНЕЙЛЭНД -сурагчдын амралт -11/3",
+   "price_note": "",
+   "price_table": {
+    "note": "",
+    "rows": [
+     {
+      "cells": [
+       "3590000₮",
+       "3150000₮",
+       "590000₮"
+      ],
+      "dates": "11 сарын 3"
+     }
+    ],
+    "columns": [
+     "Том хүн",
+     "Хүүхэд",
+     "Нярай"
+    ]
+   },
+   "destinations": [
+    "Шанхай",
+    "Диснейлэнд"
+   ],
+   "duration_days": 5,
+   "duration_nights": 4
+  }
+ },
+ {
+  "n": 208,
+  "sourceTripId": "trip-poster-global-hainan-sanya-2026",
+  "posterId": "poster-global-hainan-sanya-2026",
+  "version": "2026-10-28 06:51:40.484695+00",
+  "photo_urls": [
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793165767/uudam-connected-trips/5a18fb13667f7e5ee1a5a53c6280eead5d04795e2db98eba524fe41a654288da.webp"
+  ],
+  "photo_credits": null,
+  "photo_audit": null,
+  "itinerary_day_photos": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "poster": {
+   "faq": [
+    {
+     "answer": "Том хүний үнэ ₮2,990,000-с эхэлнэ. Үнэ нь явах огноо, буудал, хөтөлбөрөөс хамаарч өөр байна.",
+     "question": "ХАЙНАН Саняа аялал аяллын үнэ хэд вэ?"
+    },
+    {
+     "answer": "9 өдөр, 8 шөнө.",
+     "question": "Аялал хэдэн өдөр үргэлжлэх вэ?"
+    },
+    {
+     "answer": "Ойрын явах огноо: 2026-11-11, 2026-11-18, 2026-11-25, 2026-12-02, 2026-12-09.",
+     "question": "Дараагийн явах огноо хэзээ вэ?"
+    },
+    {
+     "answer": "Sanya.",
+     "question": "Аяллаар ямар хотуудаар явах вэ?"
+    },
+    {
+     "answer": "Hunnu airline.",
+     "question": "Ямар агаарын тээврийн компаниар нисэх вэ?"
+    },
+    {
+     "answer": "5 одтой тансаг зэрэглэлийн Phoenix Island болон 4 одтой Gentle Crown зочид буудал сонголтоор; Бүх өдрийн Буфет өглөөний цай; Хөтөлбөртэй өдрийн 5 хоол; Дэлхийд алдартай Атлантис усан парк; Yacht Усан онгоцны аялал; Саняа Яалонг Бэй ойн хүрээлэн; Fenghuangling Sea Oath Mountain үзэсгэлэнт байгалийн цогцолборт газар; Аварга загасны музей болон Могойн фирм Могойн хорны анагаах ухаантай танилцах; Сувд болон цайны соёлтой танилцаж үзнэ; Нөхөрсөг орон нутгийн хөтөч болон бусад 3 зүйл.",
+     "question": "Аяллын үнэд юу багтсан бэ?"
+    },
+    {
+     "answer": "Хөтөлбөрт багтаагүй үзвэр үйлчилгээ, хоол; Хувийн хэрэглээний зардал; Ор эзлэхгүй хүүхдийн өглөөний цай:; Өрөөндөө ганцаараа байрлах бол заагдсан нэмэлт төлбөртэй.",
+     "question": "Аяллын үнэд юу багтаагүй вэ?"
+    },
+    {
+     "answer": "Аяллын хуудаснаас явах огноогоо сонгоод онлайнаар захиалж, гэрээгээ цахимаар баталгаажуулна. Лавлах утас: 7606-0606.",
+     "question": "Аяллыг хэрхэн захиалах вэ?"
+    },
+    {
+     "answer": "Болно. Голомт банкны урьдчилгаагүй аяллын зээл болон хамтрагч зээлийн аппуудаар төлөх боломжтой. Дэлгэрэнгүйг global-travel.mn/zeel хуудаснаас харна уу.",
+     "question": "Аяллын төлбөрийг зээлээр төлж болох уу?"
+    }
+   ],
+   "days": [
+    {
+     "day": 1,
+     "lines": [
+      "21:30 цагт “Чингис хаан” олон улсын нисэх онгоцны буудал дээр цугларч үдэгчээс мэдээлэл авна.",
+      "21:50 цагт Бүртгэл эхлэхээр суудлаа бичүүлнэ.",
+      "23:50 цагт УБ-Саняа хотруу (5-н цаг) Хүннү эйрлайн шууд нислэг",
+      "04:50 цагт Саняа хотын Финикс олон улсын нисэх онгоцны буудалд буугаад хөтөч тосож буудалдаа хүргүүлж амарна."
+     ],
+     "photo": null,
+     "route": "Улаанбаатар - Саняа",
+     "title": "Улаанбаатар - Саняа",
+     "summary": "21:30 цагт “Чингис хаан” олон улсын нисэх онгоцны буудал дээр цугларч үдэгчээс мэдээлэл авна.\n21:50 цагт Бүртгэл эхлэхээр суудлаа бичүүлнэ.\n23:50 цагт УБ-Саняа хотруу (5-н цаг) Хүннү эйрлайн шууд нислэг\n04:50 цагт Саняа хотын Финикс олон улсын нисэх онгоцны буудалд буугаад хөтөч тосож буудалдаа хүргүүлж амарна."
+    },
+    {
+     "day": 2,
+     "lines": [
+      "Чөлөөт өдрүүдээр далайн эрэг орж цагийг өнгөрөөх, буудалдаа амрах, дэлгүүр хэсэх, нэмэлт сонирхолтой хөтөлбөр авах зэрэг бусад хүссэн зүйлсээ хийх боломжтой."
+     ],
+     "photo": null,
+     "route": "Чөлөөт өдөр",
+     "title": "Чөлөөт өдөр",
+     "summary": "Чөлөөт өдрүүдээр далайн эрэг орж цагийг өнгөрөөх, буудалдаа амрах, дэлгүүр хэсэх, нэмэлт сонирхолтой хөтөлбөр авах зэрэг бусад хүссэн зүйлсээ хийх боломжтой."
+    },
+    {
+     "day": 3,
+     "lines": [
+      "Товлосон цагт цугларч автобусандаа сууж аялалдаа гарна.",
+      "Хятадын цайны соёлтой танилцаж Кунг Фу цай амтлана.",
+      "Яанода ойн паркийн аялал. (нэмэлт төлбөртэй: шилэн гүүр (98юань), 12 төрлийн экстрэм тоглоомууд болон уулнаас завьтай гулгаж буух боломжтой (нэмэлт төлбөртэй: 90-398юань хооронд)."
+     ],
+     "photo": null,
+     "route": "Яанода ойн паркийн аялал",
+     "title": "Яанода ойн паркийн аялал",
+     "summary": "Товлосон цагт цугларч автобусандаа сууж аялалдаа гарна.\nХятадын цайны соёлтой танилцаж Кунг Фу цай амтлана.\nЯанода ойн паркийн аялал. (нэмэлт төлбөртэй: шилэн гүүр (98юань), 12 төрлийн экстрэм тоглоомууд болон уулнаас завьтай гулгаж буух боломжтой (нэмэлт төлбөртэй: 90-398юань хооронд)."
+    },
+    {
+     "day": 4,
+     "lines": [
+      "Товлосон цагт цугларч автобусандаа сууж аялалдаа гарна.",
+      "Аварга загасны аж ахуйтай танилцана.",
+      "3-н давхар тансаг зэрэглэлийн усан онгоцоор Номхон далайд 3-н цаг аялна. Үүнд Kараоке, загасчлал, жимс, уух зүйлс, (хязгаартай) туршлагатай усан онгоцны баг зэрэг багтсан. Энэ аялалдаа та нэмэлтээр далайд шумбах, моторт завь, шүхэр, fly boarding зэрэг олон тоглоомууд тоглох боломжтой. (260-800 ЮАНЬ)"
+     ],
+     "photo": null,
+     "route": "Усан онгоцны аялал",
+     "title": "Усан онгоцны аялал",
+     "summary": "Товлосон цагт цугларч автобусандаа сууж аялалдаа гарна.\nАварга загасны аж ахуйтай танилцана.\n3-н давхар тансаг зэрэглэлийн усан онгоцоор Номхон далайд 3-н цаг аялна. Үүнд Kараоке, загасчлал, жимс, уух зүйлс, (хязгаартай) туршлагатай усан онгоцны баг зэрэг багтсан. Энэ аялалдаа та нэмэлтээр далайд шумбах, моторт завь, шүхэр, fly boarding зэрэг олон тоглоомууд тоглох боломжтой. (260-800 ЮАНЬ)"
+    },
+    {
+     "day": 5,
+     "lines": [
+      "Чөлөөт өдрүүдээр далайн эрэг орж цагийг өнгөрөөх, буудалдаа амрах, дэлгүүр хэсэх, нэмэлт сонирхолтой хөтөлбөр авах зэрэг бусад хүссэн зүйлсээ хийх боломжтой."
+     ],
+     "photo": null,
+     "route": "Чөлөөт өдөр.",
+     "title": "Чөлөөт өдөр.",
+     "summary": "Чөлөөт өдрүүдээр далайн эрэг орж цагийг өнгөрөөх, буудалдаа амрах, дэлгүүр хэсэх, нэмэлт сонирхолтой хөтөлбөр авах зэрэг бусад хүссэн зүйлсээ хийх боломжтой."
+    },
+    {
+     "day": 6,
+     "lines": [
+      "Товлосон цагт цугларч автобусандаа сууж аялалдаа гарна.",
+      "Хүр хорхойн торгоны дэлгүүрээр орно",
+      "Нэмэлтээр нисдэг тэрэгт сууж үзэх боломжтой (нэмэлт төлбөр: 110 юань/45 секунд, 240 юань/1 минут 20 секунд).",
+      "Дубайд салбартай ATLANTIS усан паркт очиж өдөржин хүссэнээрээ тоглоно. (Шүүгээ түрээслэх бол 60юань, үүнээс 20юань барьцааг гарахдаа буцааж авна)"
+     ],
+     "photo": null,
+     "route": "АТЛАНТИС УСАН ПАРК",
+     "title": "АТЛАНТИС УСАН ПАРК",
+     "summary": "Товлосон цагт цугларч автобусандаа сууж аялалдаа гарна.\nХүр хорхойн торгоны дэлгүүрээр орно\nНэмэлтээр нисдэг тэрэгт сууж үзэх боломжтой (нэмэлт төлбөр: 110 юань/45 секунд, 240 юань/1 минут 20 секунд).\nДубайд салбартай ATLANTIS усан паркт очиж өдөржин хүссэнээрээ тоглоно. (Шүүгээ түрээслэх бол 60юань, үүнээс 20юань барьцааг гарахдаа буцааж авна)"
+    },
+    {
+     "day": 7,
+     "lines": [
+      "Чөлөөт өдрүүдээр далайн эрэг орж цагийг өнгөрөөх, буудалдаа амрах, дэлгүүр хэсэх, нэмэлт сонирхолтой хөтөлбөр авах зэрэг бусад хүссэн зүйлсээ хийх боломжтой."
+     ],
+     "photo": null,
+     "route": "Чөлөөт өдөр.",
+     "title": "Чөлөөт өдөр.",
+     "summary": "Чөлөөт өдрүүдээр далайн эрэг орж цагийг өнгөрөөх, буудалдаа амрах, дэлгүүр хэсэх, нэмэлт сонирхолтой хөтөлбөр авах зэрэг бусад хүссэн зүйлсээ хийх боломжтой."
+    },
+    {
+     "day": 8,
+     "lines": [
+      "Чөлөөт өдрүүдээр далайн эрэг орж цагийг өнгөрөөх, буудалдаа амрах, дэлгүүр хэсэх, нэмэлт сонирхолтой хөтөлбөр авах зэрэг бусад хүссэн зүйлсээ хийх боломжтой."
+     ],
+     "photo": null,
+     "route": "Чөлөөт өдөр",
+     "title": "Чөлөөт өдөр",
+     "summary": "Чөлөөт өдрүүдээр далайн эрэг орж цагийг өнгөрөөх, буудалдаа амрах, дэлгүүр хэсэх, нэмэлт сонирхолтой хөтөлбөр авах зэрэг бусад хүссэн зүйлсээ хийх боломжтой."
+    },
+    {
+     "day": 9,
+     "lines": [
+      "ШЭНЬЖЭНЬ,ХОНКОНГ,МАКАО 3 ХОТЫН АЯЛАЛ",
+      "Canton Fair 2026",
+      "Canton Fair + Macao 2026"
+     ],
+     "photo": null,
+     "route": "Сүүлийн өдөр",
+     "title": "Сүүлийн өдөр",
+     "summary": "ШЭНЬЖЭНЬ,ХОНКОНГ,МАКАО 3 ХОТЫН АЯЛАЛ\nCanton Fair 2026\nCanton Fair + Macao 2026"
+    }
+   ],
+   "hotel": "Phoenix Island Resort Sanya, Grand Metropark Bay Hotel Sanya, Gentl Grown",
+   "title": "ХАЙНАН Саняа аялал",
+   "agency": "Global Travel Corporation",
+   "hotels": [
+    "Phoenix Island Resort Sanya",
+    "Grand Metropark Bay Hotel Sanya",
+    "Gentl Grown"
+   ],
+   "currency": "MNT",
+   "excludes": [
+    "Хөтөлбөрт багтаагүй үзвэр үйлчилгээ, хоол",
+    "Хувийн хэрэглээний зардал",
+    "Ор эзлэхгүй хүүхдийн өглөөний цай:",
+    "Өрөөндөө ганцаараа байрлах бол заагдсан нэмэлт төлбөртэй"
+   ],
+   "includes": [
+    "5 одтой тансаг зэрэглэлийн Phoenix Island болон 4 одтой Gentle Crown зочид буудал сонголтоор",
+    "Бүх өдрийн Буфет өглөөний цай",
+    "Хөтөлбөртэй өдрийн 5 хоол",
+    "Дэлхийд алдартай Атлантис усан парк",
+    "Yacht Усан онгоцны аялал",
+    "Саняа Яалонг Бэй ойн хүрээлэн",
+    "Fenghuangling Sea Oath Mountain үзэсгэлэнт байгалийн цогцолборт газар",
+    "Аварга загасны музей болон Могойн фирм Могойн хорны анагаах ухаантай танилцах",
+    "Сувд болон цайны соёлтой танилцаж үзнэ",
+    "Нөхөрсөг орон нутгийн хөтөч",
+    "Нисэх буудлаас тосох үдэх үйлчилгээ",
+    "Аяллын даатгал",
+    "Аяллын автобус"
+   ],
+   "operator": "Global Travel Corporation",
+   "subtitle": "Хятад",
+   "departures": [
+    {
+     "date": "2026-11-11"
+    },
+    {
+     "date": "2026-11-18"
+    },
+    {
+     "date": "2026-11-25"
+    },
+    {
+     "date": "2026-12-02"
+    },
+    {
+     "date": "2026-12-09"
+    },
+    {
+     "date": "2026-12-16"
+    },
+    {
+     "date": "2026-12-23"
+    },
+    {
+     "date": "2026-12-30"
+    },
+    {
+     "date": "2027-01-06"
+    },
+    {
+     "date": "2027-01-13"
+    },
+    {
+     "date": "2027-01-20"
+    },
+    {
+     "date": "2027-01-27"
+    },
+    {
+     "date": "2027-02-03"
+    },
+    {
+     "date": "2027-02-10"
+    },
+    {
+     "date": "2027-02-17"
+    },
+    {
+     "date": "2027-02-24"
+    }
+   ],
+   "hero_image": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1793165767/uudam-connected-trips/5a18fb13667f7e5ee1a5a53c6280eead5d04795e2db98eba524fe41a654288da.webp",
+   "price_desc": "GTC-тэй хамт Хайрын диваажин Хайнан арал руу шууд нислэгээр, тансаг зэрэглэлийн хөтөлбөртэй аялаарай. Өвлийн хүйтнийг мартаж, Дорнын Хавай гэгддэг Хайнан арлын алтан шарг",
+   "price_note": "Эх сурвалж: https://global-travel.mn/tours/hainan-aylal",
+   "source_url": "https://global-travel.mn/tours/hainan-aylal",
+   "adult_price": 2990000,
+   "price_table": {
+    "note": "Үнэ, огноо, буудлыг global-travel.mn-аас автоматаар авсан. Том хүний үнэ.",
+    "rows": [
+     {
+      "cells": [
+       "Phoenix · Хөтөлбөртэй аялал",
+       "3,790,000₮"
+      ],
+      "dates": "2026-11-11"
+     },
+     {
+      "cells": [
+       "Phoenix+Paxton · Хөтөлбөртэй аялал",
+       "3,290,000₮"
+      ],
+      "dates": "2026-11-11"
+     },
+     {
+      "cells": [
+       "Phoenix · Чөлөөт аялал",
+       "3,490,000₮"
+      ],
+      "dates": "2026-11-11"
+     },
+     {
+      "cells": [
+       "Phoenix+Paxton · Чөлөөт аялал",
+       "2,990,000₮"
+      ],
+      "dates": "2026-11-11"
+     },
+     {
+      "cells": [
+       "Phoenix · Хөтөлбөртэй аялал",
+       "3,790,000₮"
+      ],
+      "dates": "2026-11-18"
+     },
+     {
+      "cells": [
+       "Phoenix+Paxton · Хөтөлбөртэй аялал",
+       "3,290,000₮"
+      ],
+      "dates": "2026-11-18"
+     },
+     {
+      "cells": [
+       "Phoenix · Чөлөөт аялал",
+       "3,490,000₮"
+      ],
+      "dates": "2026-11-18"
+     },
+     {
+      "cells": [
+       "Phoenix+Paxton · Чөлөөт аялал",
+       "2,990,000₮"
+      ],
+      "dates": "2026-11-18"
+     },
+     {
+      "cells": [
+       "Phoenix · Хөтөлбөртэй аялал",
+       "3,790,000₮"
+      ],
+      "dates": "2026-11-25"
+     },
+     {
+      "cells": [
+       "Phoenix+Paxton · Хөтөлбөртэй аялал",
+       "3,290,000₮"
+      ],
+      "dates": "2026-11-25"
+     },
+     {
+      "cells": [
+       "Phoenix · Чөлөөт аялал",
+       "3,490,000₮"
+      ],
+      "dates": "2026-11-25"
+     },
+     {
+      "cells": [
+       "Phoenix+Paxton · Чөлөөт аялал",
+       "2,990,000₮"
+      ],
+      "dates": "2026-11-25"
+     },
+     {
+      "cells": [
+       "Phoenix · Хөтөлбөртэй аялал",
+       "3,790,000₮"
+      ],
+      "dates": "2026-12-02"
+     },
+     {
+      "cells": [
+       "Phoenix+Paxton · Хөтөлбөртэй аялал",
+       "3,290,000₮"
+      ],
+      "dates": "2026-12-02"
+     },
+     {
+      "cells": [
+       "Phoenix · Чөлөөт аялал",
+       "3,490,000₮"
+      ],
+      "dates": "2026-12-02"
+     },
+     {
+      "cells": [
+       "Phoenix+Paxton · Чөлөөт аялал",
+       "2,990,000₮"
+      ],
+      "dates": "2026-12-02"
+     },
+     {
+      "cells": [
+       "Phoenix · Хөтөлбөртэй аялал",
+       "3,790,000₮"
+      ],
+      "dates": "2026-12-09"
+     },
+     {
+      "cells": [
+       "Phoenix+Paxton · Хөтөлбөртэй аялал",
+       "3,290,000₮"
+      ],
+      "dates": "2026-12-09"
+     },
+     {
+      "cells": [
+       "Phoenix · Чөлөөт аялал",
+       "3,490,000₮"
+      ],
+      "dates": "2026-12-09"
+     },
+     {
+      "cells": [
+       "Phoenix+Paxton · Чөлөөт аялал",
+       "2,990,000₮"
+      ],
+      "dates": "2026-12-09"
+     },
+     {
+      "cells": [
+       "Phoenix · Хөтөлбөртэй аялал",
+       "3,990,000₮"
+      ],
+      "dates": "2026-12-16"
+     },
+     {
+      "cells": [
+       "Phoenix+Paxton · Хөтөлбөртэй аялал",
+       "3,790,000₮"
+      ],
+      "dates": "2026-12-16"
+     },
+     {
+      "cells": [
+       "Phoenix · Чөлөөт аялал",
+       "3,690,000₮"
+      ],
+      "dates": "2026-12-16"
+     },
+     {
+      "cells": [
+       "Phoenix+Paxton · Чөлөөт аялал",
+       "3,490,000₮"
+      ],
+      "dates": "2026-12-16"
+     },
+     {
+      "cells": [
+       "Phoenix · Хөтөлбөртэй аялал",
+       "3,990,000₮"
+      ],
+      "dates": "2026-12-23"
+     },
+     {
+      "cells": [
+       "Phoenix+Paxton · Хөтөлбөртэй аялал",
+       "3,790,000₮"
+      ],
+      "dates": "2026-12-23"
+     },
+     {
+      "cells": [
+       "Phoenix · Чөлөөт аялал",
+       "3,690,000₮"
+      ],
+      "dates": "2026-12-23"
+     },
+     {
+      "cells": [
+       "Phoenix+Paxton · Чөлөөт аялал",
+       "3,490,000₮"
+      ],
+      "dates": "2026-12-23"
+     },
+     {
+      "cells": [
+       "Phoenix · Хөтөлбөртэй аялал",
+       "4,690,000₮"
+      ],
+      "dates": "2026-12-30"
+     },
+     {
+      "cells": [
+       "Phoenix+Paxton · Хөтөлбөртэй аялал",
+       "3,990,000₮"
+      ],
+      "dates": "2026-12-30"
+     },
+     {
+      "cells": [
+       "Phoenix · Чөлөөт аялал",
+       "4,390,000₮"
+      ],
+      "dates": "2026-12-30"
+     },
+     {
+      "cells": [
+       "Phoenix+Paxton · Чөлөөт аялал",
+       "3,990,000₮"
+      ],
+      "dates": "2026-12-30"
+     },
+     {
+      "cells": [
+       "Phoenix · Хөтөлбөртэй аялал",
+       "4,690,000₮"
+      ],
+      "dates": "2027-01-06"
+     },
+     {
+      "cells": [
+       "Phoenix+Paxton · Хөтөлбөртэй аялал",
+       "3,990,000₮"
+      ],
+      "dates": "2027-01-06"
+     },
+     {
+      "cells": [
+       "Phoenix · Чөлөөт аялал",
+       "4,390,000₮"
+      ],
+      "dates": "2027-01-06"
+     },
+     {
+      "cells": [
+       "Phoenix+Paxton · Чөлөөт аялал",
+       "3,690,000₮"
+      ],
+      "dates": "2027-01-06"
+     },
+     {
+      "cells": [
+       "Phoenix · Хөтөлбөртэй аялал",
+       "3,990,000₮"
+      ],
+      "dates": "2027-01-13"
+     },
+     {
+      "cells": [
+       "Phoenix+Paxton · Хөтөлбөртэй аялал",
+       "3,790,000₮"
+      ],
+      "dates": "2027-01-13"
+     },
+     {
+      "cells": [
+       "Phoenix · Чөлөөт аялал",
+       "3,690,000₮"
+      ],
+      "dates": "2027-01-13"
+     },
+     {
+      "cells": [
+       "Phoenix+Paxton · Чөлөөт аялал",
+       "3,490,000₮"
+      ],
+      "dates": "2027-01-13"
+     },
+     {
+      "cells": [
+       "Phoenix · Хөтөлбөртэй аялал",
+       "3,790,000₮"
+      ],
+      "dates": "2027-01-20"
+     },
+     {
+      "cells": [
+       "Phoenix+Paxton · Хөтөлбөртэй аялал",
+       "3,290,000₮"
+      ],
+      "dates": "2027-01-20"
+     },
+     {
+      "cells": [
+       "Phoenix · Чөлөөт аялал",
+       "3,490,000₮"
+      ],
+      "dates": "2027-01-20"
+     },
+     {
+      "cells": [
+       "Phoenix+Paxton · Чөлөөт аялал",
+       "2,990,000₮"
+      ],
+      "dates": "2027-01-20"
+     },
+     {
+      "cells": [
+       "Phoenix · Хөтөлбөртэй аялал",
+       "3,790,000₮"
+      ],
+      "dates": "2027-01-27"
+     },
+     {
+      "cells": [
+       "Phoenix+Paxton · Хөтөлбөртэй аялал",
+       "3,290,000₮"
+      ],
+      "dates": "2027-01-27"
+     },
+     {
+      "cells": [
+       "Phoenix · Чөлөөт аялал",
+       "3,490,000₮"
+      ],
+      "dates": "2027-01-27"
+     },
+     {
+      "cells": [
+       "Phoenix+Paxton · Чөлөөт аялал",
+       "2,990,000₮"
+      ],
+      "dates": "2027-01-27"
+     },
+     {
+      "cells": [
+       "Phoenix · Хөтөлбөртэй аялал",
+       "4,690,000₮"
+      ],
+      "dates": "2027-02-03"
+     },
+     {
+      "cells": [
+       "Phoenix+Paxton · Хөтөлбөртэй аялал",
+       "3,990,000₮"
+      ],
+      "dates": "2027-02-03"
+     },
+     {
+      "cells": [
+       "Phoenix · Чөлөөт аялал",
+       "4,390,000₮"
+      ],
+      "dates": "2027-02-03"
+     },
+     {
+      "cells": [
+       "Phoenix+Paxton · Чөлөөт аялал",
+       "3,690,000₮"
+      ],
+      "dates": "2027-02-03"
+     },
+     {
+      "cells": [
+       "Phoenix · Хөтөлбөртэй аялал",
+       "4,690,000₮"
+      ],
+      "dates": "2027-02-10"
+     },
+     {
+      "cells": [
+       "Phoenix+Paxton · Хөтөлбөртэй аялал",
+       "3,990,000₮"
+      ],
+      "dates": "2027-02-10"
+     },
+     {
+      "cells": [
+       "Phoenix · Чөлөөт аялал",
+       "4,390,000₮"
+      ],
+      "dates": "2027-02-10"
+     },
+     {
+      "cells": [
+       "Phoenix+Paxton · Чөлөөт аялал",
+       "3,690,000₮"
+      ],
+      "dates": "2027-02-10"
+     },
+     {
+      "cells": [
+       "Phoenix · Хөтөлбөртэй аялал",
+       "3,790,000₮"
+      ],
+      "dates": "2027-02-17"
+     },
+     {
+      "cells": [
+       "Phoenix+Paxton · Хөтөлбөртэй аялал",
+       "3,290,000₮"
+      ],
+      "dates": "2027-02-17"
+     },
+     {
+      "cells": [
+       "Phoenix · Чөлөөт аялал",
+       "3,490,000₮"
+      ],
+      "dates": "2027-02-17"
+     },
+     {
+      "cells": [
+       "Phoenix+Paxton · Чөлөөт аялал",
+       "2,990,000₮"
+      ],
+      "dates": "2027-02-17"
+     },
+     {
+      "cells": [
+       "Phoenix · Хөтөлбөртэй аялал",
+       "3,790,000₮"
+      ],
+      "dates": "2027-02-24"
+     },
+     {
+      "cells": [
+       "Phoenix+Paxton · Хөтөлбөртэй аялал",
+       "3,290,000₮"
+      ],
+      "dates": "2027-02-24"
+     },
+     {
+      "cells": [
+       "Phoenix · Чөлөөт аялал",
+       "3,490,000₮"
+      ],
+      "dates": "2027-02-24"
+     },
+     {
+      "cells": [
+       "Phoenix+Paxton · Чөлөөт аялал",
+       "2,990,000₮"
+      ],
+      "dates": "2027-02-24"
+     }
+    ],
+    "columns": [
+     "Буудал",
+     "Том хүний үнэ"
+    ]
+   },
+   "destinations": [
+    "Хятад"
+   ],
+   "partner_sync": {
+    "synced_at": "2026-10-28T05:41:47.120Z",
+    "source_url": "https://global-travel.mn/tours/hainan-aylal",
+    "content_hash": "2798650fe541291ec63bc630ae591cf083e369aa17bd30e0c5564dac132223fa",
+    "partner_updated": "2026-10-23"
+   },
+   "price_groups": [
+    {
+     "id": "https://global-travel.mn/tours/hainan-aylal#2026-11-11|Хөтөлбөртэй аялал|Phoenix",
+     "note": "",
+     "dates": [
+      "2026-11-11"
+     ],
+     "hotel": "Phoenix · Хөтөлбөртэй аялал",
+     "label": "2026-11-11",
+     "currency": "MNT",
+     "sold_out": false,
+     "date_keys": [
+      "2026-11-11"
+     ],
+     "package_id": "Хөтөлбөртэй аялал",
+     "adult_price": 3790000,
+     "display_dates": [
+      "2026-11-11"
+     ]
+    },
+    {
+     "id": "https://global-travel.mn/tours/hainan-aylal#2026-11-11|Хөтөлбөртэй аялал|Phoenix+Paxton",
+     "note": "",
+     "dates": [
+      "2026-11-11"
+     ],
+     "hotel": "Phoenix+Paxton · Хөтөлбөртэй аялал",
+     "label": "2026-11-11",
+     "currency": "MNT",
+     "sold_out": false,
+     "date_keys": [
+      "2026-11-11"
+     ],
+     "package_id": "Хөтөлбөртэй аялал",
+     "adult_price": 3290000,
+     "display_dates": [
+      "2026-11-11"
+     ]
+    },
+    {
+     "id": "https://global-travel.mn/tours/hainan-aylal#2026-11-11|Чөлөөт аялал|Phoenix",
+     "note": "",
+     "dates": [
+      "2026-11-11"
+     ],
+     "hotel": "Phoenix · Чөлөөт аялал",
+     "label": "2026-11-11",
+     "currency": "MNT",
+     "sold_out": false,
+     "date_keys": [
+      "2026-11-11"
+     ],
+     "package_id": "Чөлөөт аялал",
+     "adult_price": 3490000,
+     "display_dates": [
+      "2026-11-11"
+     ]
+    },
+    {
+     "id": "https://global-travel.mn/tours/hainan-aylal#2026-11-11|Чөлөөт аялал|Phoenix+Paxton",
+     "note": "",
+     "dates": [
+      "2026-11-11"
+     ],
+     "hotel": "Phoenix+Paxton · Чөлөөт аялал",
+     "label": "2026-11-11",
+     "currency": "MNT",
+     "sold_out": false,
+     "date_keys": [
+      "2026-11-11"
+     ],
+     "package_id": "Чөлөөт аялал",
+     "adult_price": 2990000,
+     "display_dates": [
+      "2026-11-11"
+     ]
+    },
+    {
+     "id": "https://global-travel.mn/tours/hainan-aylal#2026-11-18|Хөтөлбөртэй аялал|Phoenix",
+     "note": "",
+     "dates": [
+      "2026-11-18"
+     ],
+     "hotel": "Phoenix · Хөтөлбөртэй аялал",
+     "label": "2026-11-18",
+     "currency": "MNT",
+     "sold_out": false,
+     "date_keys": [
+      "2026-11-18"
+     ],
+     "package_id": "Хөтөлбөртэй аялал",
+     "adult_price": 3790000,
+     "display_dates": [
+      "2026-11-18"
+     ]
+    },
+    {
+     "id": "https://global-travel.mn/tours/hainan-aylal#2026-11-18|Хөтөлбөртэй аялал|Phoenix+Paxton",
+     "note": "",
+     "dates": [
+      "2026-11-18"
+     ],
+     "hotel": "Phoenix+Paxton · Хөтөлбөртэй аялал",
+     "label": "2026-11-18",
+     "currency": "MNT",
+     "sold_out": false,
+     "date_keys": [
+      "2026-11-18"
+     ],
+     "package_id": "Хөтөлбөртэй аялал",
+     "adult_price": 3290000,
+     "display_dates": [
+      "2026-11-18"
+     ]
+    },
+    {
+     "id": "https://global-travel.mn/tours/hainan-aylal#2026-11-18|Чөлөөт аялал|Phoenix",
+     "note": "",
+     "dates": [
+      "2026-11-18"
+     ],
+     "hotel": "Phoenix · Чөлөөт аялал",
+     "label": "2026-11-18",
+     "currency": "MNT",
+     "sold_out": false,
+     "date_keys": [
+      "2026-11-18"
+     ],
+     "package_id": "Чөлөөт аялал",
+     "adult_price": 3490000,
+     "display_dates": [
+      "2026-11-18"
+     ]
+    },
+    {
+     "id": "https://global-travel.mn/tours/hainan-aylal#2026-11-18|Чөлөөт аялал|Phoenix+Paxton",
+     "note": "",
+     "dates": [
+      "2026-11-18"
+     ],
+     "hotel": "Phoenix+Paxton · Чөлөөт аялал",
+     "label": "2026-11-18",
+     "currency": "MNT",
+     "sold_out": false,
+     "date_keys": [
+      "2026-11-18"
+     ],
+     "package_id": "Чөлөөт аялал",
+     "adult_price": 2990000,
+     "display_dates": [
+      "2026-11-18"
+     ]
+    },
+    {
+     "id": "https://global-travel.mn/tours/hainan-aylal#2026-11-25|Хөтөлбөртэй аялал|Phoenix",
+     "note": "",
+     "dates": [
+      "2026-11-25"
+     ],
+     "hotel": "Phoenix · Хөтөлбөртэй аялал",
+     "label": "2026-11-25",
+     "currency": "MNT",
+     "sold_out": false,
+     "date_keys": [
+      "2026-11-25"
+     ],
+     "package_id": "Хөтөлбөртэй аялал",
+     "adult_price": 3790000,
+     "display_dates": [
+      "2026-11-25"
+     ]
+    },
+    {
+     "id": "https://global-travel.mn/tours/hainan-aylal#2026-11-25|Хөтөлбөртэй аялал|Phoenix+Paxton",
+     "note": "",
+     "dates": [
+      "2026-11-25"
+     ],
+     "hotel": "Phoenix+Paxton · Хөтөлбөртэй аялал",
+     "label": "2026-11-25",
+     "currency": "MNT",
+     "sold_out": false,
+     "date_keys": [
+      "2026-11-25"
+     ],
+     "package_id": "Хөтөлбөртэй аялал",
+     "adult_price": 3290000,
+     "display_dates": [
+      "2026-11-25"
+     ]
+    },
+    {
+     "id": "https://global-travel.mn/tours/hainan-aylal#2026-11-25|Чөлөөт аялал|Phoenix",
+     "note": "",
+     "dates": [
+      "2026-11-25"
+     ],
+     "hotel": "Phoenix · Чөлөөт аялал",
+     "label": "2026-11-25",
+     "currency": "MNT",
+     "sold_out": false,
+     "date_keys": [
+      "2026-11-25"
+     ],
+     "package_id": "Чөлөөт аялал",
+     "adult_price": 3490000,
+     "display_dates": [
+      "2026-11-25"
+     ]
+    },
+    {
+     "id": "https://global-travel.mn/tours/hainan-aylal#2026-11-25|Чөлөөт аялал|Phoenix+Paxton",
+     "note": "",
+     "dates": [
+      "2026-11-25"
+     ],
+     "hotel": "Phoenix+Paxton · Чөлөөт аялал",
+     "label": "2026-11-25",
+     "currency": "MNT",
+     "sold_out": false,
+     "date_keys": [
+      "2026-11-25"
+     ],
+     "package_id": "Чөлөөт аялал",
+     "adult_price": 2990000,
+     "display_dates": [
+      "2026-11-25"
+     ]
+    },
+    {
+     "id": "https://global-travel.mn/tours/hainan-aylal#2026-12-02|Хөтөлбөртэй аялал|Phoenix",
+     "note": "",
+     "dates": [
+      "2026-12-02"
+     ],
+     "hotel": "Phoenix · Хөтөлбөртэй аялал",
+     "label": "2026-12-02",
+     "currency": "MNT",
+     "sold_out": false,
+     "date_keys": [
+      "2026-12-02"
+     ],
+     "package_id": "Хөтөлбөртэй аялал",
+     "adult_price": 3790000,
+     "display_dates": [
+      "2026-12-02"
+     ]
+    },
+    {
+     "id": "https://global-travel.mn/tours/hainan-aylal#2026-12-02|Хөтөлбөртэй аялал|Phoenix+Paxton",
+     "note": "",
+     "dates": [
+      "2026-12-02"
+     ],
+     "hotel": "Phoenix+Paxton · Хөтөлбөртэй аялал",
+     "label": "2026-12-02",
+     "currency": "MNT",
+     "sold_out": false,
+     "date_keys": [
+      "2026-12-02"
+     ],
+     "package_id": "Хөтөлбөртэй аялал",
+     "adult_price": 3290000,
+     "display_dates": [
+      "2026-12-02"
+     ]
+    },
+    {
+     "id": "https://global-travel.mn/tours/hainan-aylal#2026-12-02|Чөлөөт аялал|Phoenix",
+     "note": "",
+     "dates": [
+      "2026-12-02"
+     ],
+     "hotel": "Phoenix · Чөлөөт аялал",
+     "label": "2026-12-02",
+     "currency": "MNT",
+     "sold_out": false,
+     "date_keys": [
+      "2026-12-02"
+     ],
+     "package_id": "Чөлөөт аялал",
+     "adult_price": 3490000,
+     "display_dates": [
+      "2026-12-02"
+     ]
+    },
+    {
+     "id": "https://global-travel.mn/tours/hainan-aylal#2026-12-02|Чөлөөт аялал|Phoenix+Paxton",
+     "note": "",
+     "dates": [
+      "2026-12-02"
+     ],
+     "hotel": "Phoenix+Paxton · Чөлөөт аялал",
+     "label": "2026-12-02",
+     "currency": "MNT",
+     "sold_out": false,
+     "date_keys": [
+      "2026-12-02"
+     ],
+     "package_id": "Чөлөөт аялал",
+     "adult_price": 2990000,
+     "display_dates": [
+      "2026-12-02"
+     ]
+    },
+    {
+     "id": "https://global-travel.mn/tours/hainan-aylal#2026-12-09|Хөтөлбөртэй аялал|Phoenix",
+     "note": "",
+     "dates": [
+      "2026-12-09"
+     ],
+     "hotel": "Phoenix · Хөтөлбөртэй аялал",
+     "label": "2026-12-09",
+     "currency": "MNT",
+     "sold_out": false,
+     "date_keys": [
+      "2026-12-09"
+     ],
+     "package_id": "Хөтөлбөртэй аялал",
+     "adult_price": 3790000,
+     "display_dates": [
+      "2026-12-09"
+     ]
+    },
+    {
+     "id": "https://global-travel.mn/tours/hainan-aylal#2026-12-09|Хөтөлбөртэй аялал|Phoenix+Paxton",
+     "note": "",
+     "dates": [
+      "2026-12-09"
+     ],
+     "hotel": "Phoenix+Paxton · Хөтөлбөртэй аялал",
+     "label": "2026-12-09",
+     "currency": "MNT",
+     "sold_out": false,
+     "date_keys": [
+      "2026-12-09"
+     ],
+     "package_id": "Хөтөлбөртэй аялал",
+     "adult_price": 3290000,
+     "display_dates": [
+      "2026-12-09"
+     ]
+    },
+    {
+     "id": "https://global-travel.mn/tours/hainan-aylal#2026-12-09|Чөлөөт аялал|Phoenix",
+     "note": "",
+     "dates": [
+      "2026-12-09"
+     ],
+     "hotel": "Phoenix · Чөлөөт аялал",
+     "label": "2026-12-09",
+     "currency": "MNT",
+     "sold_out": false,
+     "date_keys": [
+      "2026-12-09"
+     ],
+     "package_id": "Чөлөөт аялал",
+     "adult_price": 3490000,
+     "display_dates": [
+      "2026-12-09"
+     ]
+    },
+    {
+     "id": "https://global-travel.mn/tours/hainan-aylal#2026-12-09|Чөлөөт аялал|Phoenix+Paxton",
+     "note": "",
+     "dates": [
+      "2026-12-09"
+     ],
+     "hotel": "Phoenix+Paxton · Чөлөөт аялал",
+     "label": "2026-12-09",
+     "currency": "MNT",
+     "sold_out": false,
+     "date_keys": [
+      "2026-12-09"
+     ],
+     "package_id": "Чөлөөт аялал",
+     "adult_price": 2990000,
+     "display_dates": [
+      "2026-12-09"
+     ]
+    },
+    {
+     "id": "https://global-travel.mn/tours/hainan-aylal#2026-12-16|Хөтөлбөртэй аялал|Phoenix",
+     "note": "",
+     "dates": [
+      "2026-12-16"
+     ],
+     "hotel": "Phoenix · Хөтөлбөртэй аялал",
+     "label": "2026-12-16",
+     "currency": "MNT",
+     "sold_out": false,
+     "date_keys": [
+      "2026-12-16"
+     ],
+     "package_id": "Хөтөлбөртэй аялал",
+     "adult_price": 3990000,
+     "display_dates": [
+      "2026-12-16"
+     ]
+    },
+    {
+     "id": "https://global-travel.mn/tours/hainan-aylal#2026-12-16|Хөтөлбөртэй аялал|Phoenix+Paxton",
+     "note": "",
+     "dates": [
+      "2026-12-16"
+     ],
+     "hotel": "Phoenix+Paxton · Хөтөлбөртэй аялал",
+     "label": "2026-12-16",
+     "currency": "MNT",
+     "sold_out": false,
+     "date_keys": [
+      "2026-12-16"
+     ],
+     "package_id": "Хөтөлбөртэй аялал",
+     "adult_price": 3790000,
+     "display_dates": [
+      "2026-12-16"
+     ]
+    },
+    {
+     "id": "https://global-travel.mn/tours/hainan-aylal#2026-12-16|Чөлөөт аялал|Phoenix",
+     "note": "",
+     "dates": [
+      "2026-12-16"
+     ],
+     "hotel": "Phoenix · Чөлөөт аялал",
+     "label": "2026-12-16",
+     "currency": "MNT",
+     "sold_out": false,
+     "date_keys": [
+      "2026-12-16"
+     ],
+     "package_id": "Чөлөөт аялал",
+     "adult_price": 3690000,
+     "display_dates": [
+      "2026-12-16"
+     ]
+    },
+    {
+     "id": "https://global-travel.mn/tours/hainan-aylal#2026-12-16|Чөлөөт аялал|Phoenix+Paxton",
+     "note": "",
+     "dates": [
+      "2026-12-16"
+     ],
+     "hotel": "Phoenix+Paxton · Чөлөөт аялал",
+     "label": "2026-12-16",
+     "currency": "MNT",
+     "sold_out": false,
+     "date_keys": [
+      "2026-12-16"
+     ],
+     "package_id": "Чөлөөт аялал",
+     "adult_price": 3490000,
+     "display_dates": [
+      "2026-12-16"
+     ]
+    },
+    {
+     "id": "https://global-travel.mn/tours/hainan-aylal#2026-12-23|Хөтөлбөртэй аялал|Phoenix",
+     "note": "",
+     "dates": [
+      "2026-12-23"
+     ],
+     "hotel": "Phoenix · Хөтөлбөртэй аялал",
+     "label": "2026-12-23",
+     "currency": "MNT",
+     "sold_out": false,
+     "date_keys": [
+      "2026-12-23"
+     ],
+     "package_id": "Хөтөлбөртэй аялал",
+     "adult_price": 3990000,
+     "display_dates": [
+      "2026-12-23"
+     ]
+    },
+    {
+     "id": "https://global-travel.mn/tours/hainan-aylal#2026-12-23|Хөтөлбөртэй аялал|Phoenix+Paxton",
+     "note": "",
+     "dates": [
+      "2026-12-23"
+     ],
+     "hotel": "Phoenix+Paxton · Хөтөлбөртэй аялал",
+     "label": "2026-12-23",
+     "currency": "MNT",
+     "sold_out": false,
+     "date_keys": [
+      "2026-12-23"
+     ],
+     "package_id": "Хөтөлбөртэй аялал",
+     "adult_price": 3790000,
+     "display_dates": [
+      "2026-12-23"
+     ]
+    },
+    {
+     "id": "https://global-travel.mn/tours/hainan-aylal#2026-12-23|Чөлөөт аялал|Phoenix",
+     "note": "",
+     "dates": [
+      "2026-12-23"
+     ],
+     "hotel": "Phoenix · Чөлөөт аялал",
+     "label": "2026-12-23",
+     "currency": "MNT",
+     "sold_out": false,
+     "date_keys": [
+      "2026-12-23"
+     ],
+     "package_id": "Чөлөөт аялал",
+     "adult_price": 3690000,
+     "display_dates": [
+      "2026-12-23"
+     ]
+    },
+    {
+     "id": "https://global-travel.mn/tours/hainan-aylal#2026-12-23|Чөлөөт аялал|Phoenix+Paxton",
+     "note": "",
+     "dates": [
+      "2026-12-23"
+     ],
+     "hotel": "Phoenix+Paxton · Чөлөөт аялал",
+     "label": "2026-12-23",
+     "currency": "MNT",
+     "sold_out": false,
+     "date_keys": [
+      "2026-12-23"
+     ],
+     "package_id": "Чөлөөт аялал",
+     "adult_price": 3490000,
+     "display_dates": [
+      "2026-12-23"
+     ]
+    },
+    {
+     "id": "https://global-travel.mn/tours/hainan-aylal#2026-12-30|Хөтөлбөртэй аялал|Phoenix",
+     "note": "",
+     "dates": [
+      "2026-12-30"
+     ],
+     "hotel": "Phoenix · Хөтөлбөртэй аялал",
+     "label": "2026-12-30",
+     "currency": "MNT",
+     "sold_out": false,
+     "date_keys": [
+      "2026-12-30"
+     ],
+     "package_id": "Хөтөлбөртэй аялал",
+     "adult_price": 4690000,
+     "display_dates": [
+      "2026-12-30"
+     ]
+    },
+    {
+     "id": "https://global-travel.mn/tours/hainan-aylal#2026-12-30|Хөтөлбөртэй аялал|Phoenix+Paxton",
+     "note": "",
+     "dates": [
+      "2026-12-30"
+     ],
+     "hotel": "Phoenix+Paxton · Хөтөлбөртэй аялал",
+     "label": "2026-12-30",
+     "currency": "MNT",
+     "sold_out": false,
+     "date_keys": [
+      "2026-12-30"
+     ],
+     "package_id": "Хөтөлбөртэй аялал",
+     "adult_price": 3990000,
+     "display_dates": [
+      "2026-12-30"
+     ]
+    },
+    {
+     "id": "https://global-travel.mn/tours/hainan-aylal#2026-12-30|Чөлөөт аялал|Phoenix",
+     "note": "",
+     "dates": [
+      "2026-12-30"
+     ],
+     "hotel": "Phoenix · Чөлөөт аялал",
+     "label": "2026-12-30",
+     "currency": "MNT",
+     "sold_out": false,
+     "date_keys": [
+      "2026-12-30"
+     ],
+     "package_id": "Чөлөөт аялал",
+     "adult_price": 4390000,
+     "display_dates": [
+      "2026-12-30"
+     ]
+    },
+    {
+     "id": "https://global-travel.mn/tours/hainan-aylal#2026-12-30|Чөлөөт аялал|Phoenix+Paxton",
+     "note": "",
+     "dates": [
+      "2026-12-30"
+     ],
+     "hotel": "Phoenix+Paxton · Чөлөөт аялал",
+     "label": "2026-12-30",
+     "currency": "MNT",
+     "sold_out": false,
+     "date_keys": [
+      "2026-12-30"
+     ],
+     "package_id": "Чөлөөт аялал",
+     "adult_price": 3990000,
+     "display_dates": [
+      "2026-12-30"
+     ]
+    },
+    {
+     "id": "https://global-travel.mn/tours/hainan-aylal#2027-01-06|Хөтөлбөртэй аялал|Phoenix",
+     "note": "",
+     "dates": [
+      "2027-01-06"
+     ],
+     "hotel": "Phoenix · Хөтөлбөртэй аялал",
+     "label": "2027-01-06",
+     "currency": "MNT",
+     "sold_out": false,
+     "date_keys": [
+      "2027-01-06"
+     ],
+     "package_id": "Хөтөлбөртэй аялал",
+     "adult_price": 4690000,
+     "display_dates": [
+      "2027-01-06"
+     ]
+    },
+    {
+     "id": "https://global-travel.mn/tours/hainan-aylal#2027-01-06|Хөтөлбөртэй аялал|Phoenix+Paxton",
+     "note": "",
+     "dates": [
+      "2027-01-06"
+     ],
+     "hotel": "Phoenix+Paxton · Хөтөлбөртэй аялал",
+     "label": "2027-01-06",
+     "currency": "MNT",
+     "sold_out": false,
+     "date_keys": [
+      "2027-01-06"
+     ],
+     "package_id": "Хөтөлбөртэй аялал",
+     "adult_price": 3990000,
+     "display_dates": [
+      "2027-01-06"
+     ]
+    },
+    {
+     "id": "https://global-travel.mn/tours/hainan-aylal#2027-01-06|Чөлөөт аялал|Phoenix",
+     "note": "",
+     "dates": [
+      "2027-01-06"
+     ],
+     "hotel": "Phoenix · Чөлөөт аялал",
+     "label": "2027-01-06",
+     "currency": "MNT",
+     "sold_out": false,
+     "date_keys": [
+      "2027-01-06"
+     ],
+     "package_id": "Чөлөөт аялал",
+     "adult_price": 4390000,
+     "display_dates": [
+      "2027-01-06"
+     ]
+    },
+    {
+     "id": "https://global-travel.mn/tours/hainan-aylal#2027-01-06|Чөлөөт аялал|Phoenix+Paxton",
+     "note": "",
+     "dates": [
+      "2027-01-06"
+     ],
+     "hotel": "Phoenix+Paxton · Чөлөөт аялал",
+     "label": "2027-01-06",
+     "currency": "MNT",
+     "sold_out": false,
+     "date_keys": [
+      "2027-01-06"
+     ],
+     "package_id": "Чөлөөт аялал",
+     "adult_price": 3690000,
+     "display_dates": [
+      "2027-01-06"
+     ]
+    },
+    {
+     "id": "https://global-travel.mn/tours/hainan-aylal#2027-01-13|Хөтөлбөртэй аялал|Phoenix",
+     "note": "",
+     "dates": [
+      "2027-01-13"
+     ],
+     "hotel": "Phoenix · Хөтөлбөртэй аялал",
+     "label": "2027-01-13",
+     "currency": "MNT",
+     "sold_out": false,
+     "date_keys": [
+      "2027-01-13"
+     ],
+     "package_id": "Хөтөлбөртэй аялал",
+     "adult_price": 3990000,
+     "display_dates": [
+      "2027-01-13"
+     ]
+    },
+    {
+     "id": "https://global-travel.mn/tours/hainan-aylal#2027-01-13|Хөтөлбөртэй аялал|Phoenix+Paxton",
+     "note": "",
+     "dates": [
+      "2027-01-13"
+     ],
+     "hotel": "Phoenix+Paxton · Хөтөлбөртэй аялал",
+     "label": "2027-01-13",
+     "currency": "MNT",
+     "sold_out": false,
+     "date_keys": [
+      "2027-01-13"
+     ],
+     "package_id": "Хөтөлбөртэй аялал",
+     "adult_price": 3790000,
+     "display_dates": [
+      "2027-01-13"
+     ]
+    },
+    {
+     "id": "https://global-travel.mn/tours/hainan-aylal#2027-01-13|Чөлөөт аялал|Phoenix",
+     "note": "",
+     "dates": [
+      "2027-01-13"
+     ],
+     "hotel": "Phoenix · Чөлөөт аялал",
+     "label": "2027-01-13",
+     "currency": "MNT",
+     "sold_out": false,
+     "date_keys": [
+      "2027-01-13"
+     ],
+     "package_id": "Чөлөөт аялал",
+     "adult_price": 3690000,
+     "display_dates": [
+      "2027-01-13"
+     ]
+    },
+    {
+     "id": "https://global-travel.mn/tours/hainan-aylal#2027-01-13|Чөлөөт аялал|Phoenix+Paxton",
+     "note": "",
+     "dates": [
+      "2027-01-13"
+     ],
+     "hotel": "Phoenix+Paxton · Чөлөөт аялал",
+     "label": "2027-01-13",
+     "currency": "MNT",
+     "sold_out": false,
+     "date_keys": [
+      "2027-01-13"
+     ],
+     "package_id": "Чөлөөт аялал",
+     "adult_price": 3490000,
+     "display_dates": [
+      "2027-01-13"
+     ]
+    },
+    {
+     "id": "https://global-travel.mn/tours/hainan-aylal#2027-01-20|Хөтөлбөртэй аялал|Phoenix",
+     "note": "",
+     "dates": [
+      "2027-01-20"
+     ],
+     "hotel": "Phoenix · Хөтөлбөртэй аялал",
+     "label": "2027-01-20",
+     "currency": "MNT",
+     "sold_out": false,
+     "date_keys": [
+      "2027-01-20"
+     ],
+     "package_id": "Хөтөлбөртэй аялал",
+     "adult_price": 3790000,
+     "display_dates": [
+      "2027-01-20"
+     ]
+    },
+    {
+     "id": "https://global-travel.mn/tours/hainan-aylal#2027-01-20|Хөтөлбөртэй аялал|Phoenix+Paxton",
+     "note": "",
+     "dates": [
+      "2027-01-20"
+     ],
+     "hotel": "Phoenix+Paxton · Хөтөлбөртэй аялал",
+     "label": "2027-01-20",
+     "currency": "MNT",
+     "sold_out": false,
+     "date_keys": [
+      "2027-01-20"
+     ],
+     "package_id": "Хөтөлбөртэй аялал",
+     "adult_price": 3290000,
+     "display_dates": [
+      "2027-01-20"
+     ]
+    },
+    {
+     "id": "https://global-travel.mn/tours/hainan-aylal#2027-01-20|Чөлөөт аялал|Phoenix",
+     "note": "",
+     "dates": [
+      "2027-01-20"
+     ],
+     "hotel": "Phoenix · Чөлөөт аялал",
+     "label": "2027-01-20",
+     "currency": "MNT",
+     "sold_out": false,
+     "date_keys": [
+      "2027-01-20"
+     ],
+     "package_id": "Чөлөөт аялал",
+     "adult_price": 3490000,
+     "display_dates": [
+      "2027-01-20"
+     ]
+    },
+    {
+     "id": "https://global-travel.mn/tours/hainan-aylal#2027-01-20|Чөлөөт аялал|Phoenix+Paxton",
+     "note": "",
+     "dates": [
+      "2027-01-20"
+     ],
+     "hotel": "Phoenix+Paxton · Чөлөөт аялал",
+     "label": "2027-01-20",
+     "currency": "MNT",
+     "sold_out": false,
+     "date_keys": [
+      "2027-01-20"
+     ],
+     "package_id": "Чөлөөт аялал",
+     "adult_price": 2990000,
+     "display_dates": [
+      "2027-01-20"
+     ]
+    },
+    {
+     "id": "https://global-travel.mn/tours/hainan-aylal#2027-01-27|Хөтөлбөртэй аялал|Phoenix",
+     "note": "",
+     "dates": [
+      "2027-01-27"
+     ],
+     "hotel": "Phoenix · Хөтөлбөртэй аялал",
+     "label": "2027-01-27",
+     "currency": "MNT",
+     "sold_out": false,
+     "date_keys": [
+      "2027-01-27"
+     ],
+     "package_id": "Хөтөлбөртэй аялал",
+     "adult_price": 3790000,
+     "display_dates": [
+      "2027-01-27"
+     ]
+    },
+    {
+     "id": "https://global-travel.mn/tours/hainan-aylal#2027-01-27|Хөтөлбөртэй аялал|Phoenix+Paxton",
+     "note": "",
+     "dates": [
+      "2027-01-27"
+     ],
+     "hotel": "Phoenix+Paxton · Хөтөлбөртэй аялал",
+     "label": "2027-01-27",
+     "currency": "MNT",
+     "sold_out": false,
+     "date_keys": [
+      "2027-01-27"
+     ],
+     "package_id": "Хөтөлбөртэй аялал",
+     "adult_price": 3290000,
+     "display_dates": [
+      "2027-01-27"
+     ]
+    },
+    {
+     "id": "https://global-travel.mn/tours/hainan-aylal#2027-01-27|Чөлөөт аялал|Phoenix",
+     "note": "",
+     "dates": [
+      "2027-01-27"
+     ],
+     "hotel": "Phoenix · Чөлөөт аялал",
+     "label": "2027-01-27",
+     "currency": "MNT",
+     "sold_out": false,
+     "date_keys": [
+      "2027-01-27"
+     ],
+     "package_id": "Чөлөөт аялал",
+     "adult_price": 3490000,
+     "display_dates": [
+      "2027-01-27"
+     ]
+    },
+    {
+     "id": "https://global-travel.mn/tours/hainan-aylal#2027-01-27|Чөлөөт аялал|Phoenix+Paxton",
+     "note": "",
+     "dates": [
+      "2027-01-27"
+     ],
+     "hotel": "Phoenix+Paxton · Чөлөөт аялал",
+     "label": "2027-01-27",
+     "currency": "MNT",
+     "sold_out": false,
+     "date_keys": [
+      "2027-01-27"
+     ],
+     "package_id": "Чөлөөт аялал",
+     "adult_price": 2990000,
+     "display_dates": [
+      "2027-01-27"
+     ]
+    },
+    {
+     "id": "https://global-travel.mn/tours/hainan-aylal#2027-02-03|Хөтөлбөртэй аялал|Phoenix",
+     "note": "",
+     "dates": [
+      "2027-02-03"
+     ],
+     "hotel": "Phoenix · Хөтөлбөртэй аялал",
+     "label": "2027-02-03",
+     "currency": "MNT",
+     "sold_out": false,
+     "date_keys": [
+      "2027-02-03"
+     ],
+     "package_id": "Хөтөлбөртэй аялал",
+     "adult_price": 4690000,
+     "display_dates": [
+      "2027-02-03"
+     ]
+    },
+    {
+     "id": "https://global-travel.mn/tours/hainan-aylal#2027-02-03|Хөтөлбөртэй аялал|Phoenix+Paxton",
+     "note": "",
+     "dates": [
+      "2027-02-03"
+     ],
+     "hotel": "Phoenix+Paxton · Хөтөлбөртэй аялал",
+     "label": "2027-02-03",
+     "currency": "MNT",
+     "sold_out": false,
+     "date_keys": [
+      "2027-02-03"
+     ],
+     "package_id": "Хөтөлбөртэй аялал",
+     "adult_price": 3990000,
+     "display_dates": [
+      "2027-02-03"
+     ]
+    },
+    {
+     "id": "https://global-travel.mn/tours/hainan-aylal#2027-02-03|Чөлөөт аялал|Phoenix",
+     "note": "",
+     "dates": [
+      "2027-02-03"
+     ],
+     "hotel": "Phoenix · Чөлөөт аялал",
+     "label": "2027-02-03",
+     "currency": "MNT",
+     "sold_out": false,
+     "date_keys": [
+      "2027-02-03"
+     ],
+     "package_id": "Чөлөөт аялал",
+     "adult_price": 4390000,
+     "display_dates": [
+      "2027-02-03"
+     ]
+    },
+    {
+     "id": "https://global-travel.mn/tours/hainan-aylal#2027-02-03|Чөлөөт аялал|Phoenix+Paxton",
+     "note": "",
+     "dates": [
+      "2027-02-03"
+     ],
+     "hotel": "Phoenix+Paxton · Чөлөөт аялал",
+     "label": "2027-02-03",
+     "currency": "MNT",
+     "sold_out": false,
+     "date_keys": [
+      "2027-02-03"
+     ],
+     "package_id": "Чөлөөт аялал",
+     "adult_price": 3690000,
+     "display_dates": [
+      "2027-02-03"
+     ]
+    },
+    {
+     "id": "https://global-travel.mn/tours/hainan-aylal#2027-02-10|Хөтөлбөртэй аялал|Phoenix",
+     "note": "",
+     "dates": [
+      "2027-02-10"
+     ],
+     "hotel": "Phoenix · Хөтөлбөртэй аялал",
+     "label": "2027-02-10",
+     "currency": "MNT",
+     "sold_out": false,
+     "date_keys": [
+      "2027-02-10"
+     ],
+     "package_id": "Хөтөлбөртэй аялал",
+     "adult_price": 4690000,
+     "display_dates": [
+      "2027-02-10"
+     ]
+    },
+    {
+     "id": "https://global-travel.mn/tours/hainan-aylal#2027-02-10|Хөтөлбөртэй аялал|Phoenix+Paxton",
+     "note": "",
+     "dates": [
+      "2027-02-10"
+     ],
+     "hotel": "Phoenix+Paxton · Хөтөлбөртэй аялал",
+     "label": "2027-02-10",
+     "currency": "MNT",
+     "sold_out": false,
+     "date_keys": [
+      "2027-02-10"
+     ],
+     "package_id": "Хөтөлбөртэй аялал",
+     "adult_price": 3990000,
+     "display_dates": [
+      "2027-02-10"
+     ]
+    },
+    {
+     "id": "https://global-travel.mn/tours/hainan-aylal#2027-02-10|Чөлөөт аялал|Phoenix",
+     "note": "",
+     "dates": [
+      "2027-02-10"
+     ],
+     "hotel": "Phoenix · Чөлөөт аялал",
+     "label": "2027-02-10",
+     "currency": "MNT",
+     "sold_out": false,
+     "date_keys": [
+      "2027-02-10"
+     ],
+     "package_id": "Чөлөөт аялал",
+     "adult_price": 4390000,
+     "display_dates": [
+      "2027-02-10"
+     ]
+    },
+    {
+     "id": "https://global-travel.mn/tours/hainan-aylal#2027-02-10|Чөлөөт аялал|Phoenix+Paxton",
+     "note": "",
+     "dates": [
+      "2027-02-10"
+     ],
+     "hotel": "Phoenix+Paxton · Чөлөөт аялал",
+     "label": "2027-02-10",
+     "currency": "MNT",
+     "sold_out": false,
+     "date_keys": [
+      "2027-02-10"
+     ],
+     "package_id": "Чөлөөт аялал",
+     "adult_price": 3690000,
+     "display_dates": [
+      "2027-02-10"
+     ]
+    },
+    {
+     "id": "https://global-travel.mn/tours/hainan-aylal#2027-02-17|Хөтөлбөртэй аялал|Phoenix",
+     "note": "",
+     "dates": [
+      "2027-02-17"
+     ],
+     "hotel": "Phoenix · Хөтөлбөртэй аялал",
+     "label": "2027-02-17",
+     "currency": "MNT",
+     "sold_out": false,
+     "date_keys": [
+      "2027-02-17"
+     ],
+     "package_id": "Хөтөлбөртэй аялал",
+     "adult_price": 3790000,
+     "display_dates": [
+      "2027-02-17"
+     ]
+    },
+    {
+     "id": "https://global-travel.mn/tours/hainan-aylal#2027-02-17|Хөтөлбөртэй аялал|Phoenix+Paxton",
+     "note": "",
+     "dates": [
+      "2027-02-17"
+     ],
+     "hotel": "Phoenix+Paxton · Хөтөлбөртэй аялал",
+     "label": "2027-02-17",
+     "currency": "MNT",
+     "sold_out": false,
+     "date_keys": [
+      "2027-02-17"
+     ],
+     "package_id": "Хөтөлбөртэй аялал",
+     "adult_price": 3290000,
+     "display_dates": [
+      "2027-02-17"
+     ]
+    },
+    {
+     "id": "https://global-travel.mn/tours/hainan-aylal#2027-02-17|Чөлөөт аялал|Phoenix",
+     "note": "",
+     "dates": [
+      "2027-02-17"
+     ],
+     "hotel": "Phoenix · Чөлөөт аялал",
+     "label": "2027-02-17",
+     "currency": "MNT",
+     "sold_out": false,
+     "date_keys": [
+      "2027-02-17"
+     ],
+     "package_id": "Чөлөөт аялал",
+     "adult_price": 3490000,
+     "display_dates": [
+      "2027-02-17"
+     ]
+    },
+    {
+     "id": "https://global-travel.mn/tours/hainan-aylal#2027-02-17|Чөлөөт аялал|Phoenix+Paxton",
+     "note": "",
+     "dates": [
+      "2027-02-17"
+     ],
+     "hotel": "Phoenix+Paxton · Чөлөөт аялал",
+     "label": "2027-02-17",
+     "currency": "MNT",
+     "sold_out": false,
+     "date_keys": [
+      "2027-02-17"
+     ],
+     "package_id": "Чөлөөт аялал",
+     "adult_price": 2990000,
+     "display_dates": [
+      "2027-02-17"
+     ]
+    },
+    {
+     "id": "https://global-travel.mn/tours/hainan-aylal#2027-02-24|Хөтөлбөртэй аялал|Phoenix",
+     "note": "",
+     "dates": [
+      "2027-02-24"
+     ],
+     "hotel": "Phoenix · Хөтөлбөртэй аялал",
+     "label": "2027-02-24",
+     "currency": "MNT",
+     "sold_out": false,
+     "date_keys": [
+      "2027-02-24"
+     ],
+     "package_id": "Хөтөлбөртэй аялал",
+     "adult_price": 3790000,
+     "display_dates": [
+      "2027-02-24"
+     ]
+    },
+    {
+     "id": "https://global-travel.mn/tours/hainan-aylal#2027-02-24|Хөтөлбөртэй аялал|Phoenix+Paxton",
+     "note": "",
+     "dates": [
+      "2027-02-24"
+     ],
+     "hotel": "Phoenix+Paxton · Хөтөлбөртэй аялал",
+     "label": "2027-02-24",
+     "currency": "MNT",
+     "sold_out": false,
+     "date_keys": [
+      "2027-02-24"
+     ],
+     "package_id": "Хөтөлбөртэй аялал",
+     "adult_price": 3290000,
+     "display_dates": [
+      "2027-02-24"
+     ]
+    },
+    {
+     "id": "https://global-travel.mn/tours/hainan-aylal#2027-02-24|Чөлөөт аялал|Phoenix",
+     "note": "",
+     "dates": [
+      "2027-02-24"
+     ],
+     "hotel": "Phoenix · Чөлөөт аялал",
+     "label": "2027-02-24",
+     "currency": "MNT",
+     "sold_out": false,
+     "date_keys": [
+      "2027-02-24"
+     ],
+     "package_id": "Чөлөөт аялал",
+     "adult_price": 3490000,
+     "display_dates": [
+      "2027-02-24"
+     ]
+    },
+    {
+     "id": "https://global-travel.mn/tours/hainan-aylal#2027-02-24|Чөлөөт аялал|Phoenix+Paxton",
+     "note": "",
+     "dates": [
+      "2027-02-24"
+     ],
+     "hotel": "Phoenix+Paxton · Чөлөөт аялал",
+     "label": "2027-02-24",
+     "currency": "MNT",
+     "sold_out": false,
+     "date_keys": [
+      "2027-02-24"
+     ],
+     "package_id": "Чөлөөт аялал",
+     "adult_price": 2990000,
+     "display_dates": [
+      "2027-02-24"
+     ]
+    }
+   ],
+   "duration_days": 9,
+   "duration_text": "9 өдөр 8 шөнө",
+   "duration_nights": 8,
+   "package_options": [
+    {
+     "id": "Хөтөлбөртэй аялал",
+     "note": "",
+     "label": "Хөтөлбөртэй аялал"
+    },
+    {
+     "id": "Чөлөөт аялал",
+     "note": "",
+     "label": "Чөлөөт аялал"
+    }
+   ],
+   "partner_snapshot": {
+    "faq": [
+     {
+      "answer": "Том хүний үнэ ₮2,990,000-с эхэлнэ. Үнэ нь явах огноо, буудал, хөтөлбөрөөс хамаарч өөр байна.",
+      "question": "ХАЙНАН Саняа аялал аяллын үнэ хэд вэ?"
+     },
+     {
+      "answer": "9 өдөр, 8 шөнө.",
+      "question": "Аялал хэдэн өдөр үргэлжлэх вэ?"
+     },
+     {
+      "answer": "Ойрын явах огноо: 2026-11-11, 2026-11-18, 2026-11-25, 2026-12-02, 2026-12-09.",
+      "question": "Дараагийн явах огноо хэзээ вэ?"
+     },
+     {
+      "answer": "Sanya.",
+      "question": "Аяллаар ямар хотуудаар явах вэ?"
+     },
+     {
+      "answer": "Hunnu airline.",
+      "question": "Ямар агаарын тээврийн компаниар нисэх вэ?"
+     },
+     {
+      "answer": "5 одтой тансаг зэрэглэлийн Phoenix Island болон 4 одтой Gentle Crown зочид буудал сонголтоор; Бүх өдрийн Буфет өглөөний цай; Хөтөлбөртэй өдрийн 5 хоол; Дэлхийд алдартай Атлантис усан парк; Yacht Усан онгоцны аялал; Саняа Яалонг Бэй ойн хүрээлэн; Fenghuangling Sea Oath Mountain үзэсгэлэнт байгалийн цогцолборт газар; Аварга загасны музей болон Могойн фирм Могойн хорны анагаах ухаантай танилцах; Сувд болон цайны соёлтой танилцаж үзнэ; Нөхөрсөг орон нутгийн хөтөч болон бусад 3 зүйл.",
+      "question": "Аяллын үнэд юу багтсан бэ?"
+     },
+     {
+      "answer": "Хөтөлбөрт багтаагүй үзвэр үйлчилгээ, хоол; Хувийн хэрэглээний зардал; Ор эзлэхгүй хүүхдийн өглөөний цай:; Өрөөндөө ганцаараа байрлах бол заагдсан нэмэлт төлбөртэй.",
+      "question": "Аяллын үнэд юу багтаагүй вэ?"
+     },
+     {
+      "answer": "Аяллын хуудаснаас явах огноогоо сонгоод онлайнаар захиалж, гэрээгээ цахимаар баталгаажуулна. Лавлах утас: 7606-0606.",
+      "question": "Аяллыг хэрхэн захиалах вэ?"
+     },
+     {
+      "answer": "Болно. Голомт банкны урьдчилгаагүй аяллын зээл болон хамтрагч зээлийн аппуудаар төлөх боломжтой. Дэлгэрэнгүйг global-travel.mn/zeel хуудаснаас харна уу.",
+      "question": "Аяллын төлбөрийг зээлээр төлж болох уу?"
+     }
+    ],
+    "days": [
+     {
+      "day": 1,
+      "lines": [
+       "21:30 цагт “Чингис хаан” олон улсын нисэх онгоцны буудал дээр цугларч үдэгчээс мэдээлэл авна.",
+       "21:50 цагт Бүртгэл эхлэхээр суудлаа бичүүлнэ.",
+       "23:50 цагт УБ-Саняа хотруу (5-н цаг) Хүннү эйрлайн шууд нислэг",
+       "04:50 цагт Саняа хотын Финикс олон улсын нисэх онгоцны буудалд буугаад хөтөч тосож буудалдаа хүргүүлж амарна."
+      ],
+      "title": "Улаанбаатар - Саняа"
+     },
+     {
+      "day": 2,
+      "lines": [
+       "Чөлөөт өдрүүдээр далайн эрэг орж цагийг өнгөрөөх, буудалдаа амрах, дэлгүүр хэсэх, нэмэлт сонирхолтой хөтөлбөр авах зэрэг бусад хүссэн зүйлсээ хийх боломжтой."
+      ],
+      "title": "Чөлөөт өдөр"
+     },
+     {
+      "day": 3,
+      "lines": [
+       "Товлосон цагт цугларч автобусандаа сууж аялалдаа гарна.",
+       "Хятадын цайны соёлтой танилцаж Кунг Фу цай амтлана.",
+       "Яанода ойн паркийн аялал. (нэмэлт төлбөртэй: шилэн гүүр (98юань), 12 төрлийн экстрэм тоглоомууд болон уулнаас завьтай гулгаж буух боломжтой (нэмэлт төлбөртэй: 90-398юань хооронд)."
+      ],
+      "title": "Яанода ойн паркийн аялал"
+     },
+     {
+      "day": 4,
+      "lines": [
+       "Товлосон цагт цугларч автобусандаа сууж аялалдаа гарна.",
+       "Аварга загасны аж ахуйтай танилцана.",
+       "3-н давхар тансаг зэрэглэлийн усан онгоцоор Номхон далайд 3-н цаг аялна. Үүнд Kараоке, загасчлал, жимс, уух зүйлс, (хязгаартай) туршлагатай усан онгоцны баг зэрэг багтсан. Энэ аялалдаа та нэмэлтээр далайд шумбах, моторт завь, шүхэр, fly boarding зэрэг олон тоглоомууд тоглох боломжтой. (260-800 ЮАНЬ)"
+      ],
+      "title": "Усан онгоцны аялал"
+     },
+     {
+      "day": 5,
+      "lines": [
+       "Чөлөөт өдрүүдээр далайн эрэг орж цагийг өнгөрөөх, буудалдаа амрах, дэлгүүр хэсэх, нэмэлт сонирхолтой хөтөлбөр авах зэрэг бусад хүссэн зүйлсээ хийх боломжтой."
+      ],
+      "title": "Чөлөөт өдөр."
+     },
+     {
+      "day": 6,
+      "lines": [
+       "Товлосон цагт цугларч автобусандаа сууж аялалдаа гарна.",
+       "Хүр хорхойн торгоны дэлгүүрээр орно",
+       "Нэмэлтээр нисдэг тэрэгт сууж үзэх боломжтой (нэмэлт төлбөр: 110 юань/45 секунд, 240 юань/1 минут 20 секунд).",
+       "Дубайд салбартай ATLANTIS усан паркт очиж өдөржин хүссэнээрээ тоглоно. (Шүүгээ түрээслэх бол 60юань, үүнээс 20юань барьцааг гарахдаа буцааж авна)"
+      ],
+      "title": "АТЛАНТИС УСАН ПАРК"
+     },
+     {
+      "day": 7,
+      "lines": [
+       "Чөлөөт өдрүүдээр далайн эрэг орж цагийг өнгөрөөх, буудалдаа амрах, дэлгүүр хэсэх, нэмэлт сонирхолтой хөтөлбөр авах зэрэг бусад хүссэн зүйлсээ хийх боломжтой."
+      ],
+      "title": "Чөлөөт өдөр."
+     },
+     {
+      "day": 8,
+      "lines": [
+       "Чөлөөт өдрүүдээр далайн эрэг орж цагийг өнгөрөөх, буудалдаа амрах, дэлгүүр хэсэх, нэмэлт сонирхолтой хөтөлбөр авах зэрэг бусад хүссэн зүйлсээ хийх боломжтой."
+      ],
+      "title": "Чөлөөт өдөр"
+     },
+     {
+      "day": 9,
+      "lines": [
+       "ШЭНЬЖЭНЬ,ХОНКОНГ,МАКАО 3 ХОТЫН АЯЛАЛ",
+       "Canton Fair 2026",
+       "Canton Fair + Macao 2026"
+      ],
+      "title": "Сүүлийн өдөр"
+     }
+    ],
+    "dates": [
+     "2026-11-11",
+     "2026-11-18",
+     "2026-11-25",
+     "2026-12-02",
+     "2026-12-09",
+     "2026-12-16",
+     "2026-12-23",
+     "2026-12-30",
+     "2027-01-06",
+     "2027-01-13",
+     "2027-01-20",
+     "2027-01-27",
+     "2027-02-03",
+     "2027-02-10",
+     "2027-02-17",
+     "2027-02-24"
+    ],
+    "title": "ХАЙНАН Саняа аялал",
+    "hotels": [
+     "Phoenix Island Resort Sanya",
+     "Grand Metropark Bay Hotel Sanya",
+     "Gentl Grown"
+    ],
+    "offers": [
+     {
+      "date": "2026-11-11",
+      "inStock": true,
+      "currency": "MNT",
+      "adultPrice": 3790000,
+      "hotelLabel": "Phoenix",
+      "packageLabel": "Хөтөлбөртэй аялал"
+     },
+     {
+      "date": "2026-11-11",
+      "inStock": true,
+      "currency": "MNT",
+      "adultPrice": 3290000,
+      "hotelLabel": "Phoenix+Paxton",
+      "packageLabel": "Хөтөлбөртэй аялал"
+     },
+     {
+      "date": "2026-11-11",
+      "inStock": true,
+      "currency": "MNT",
+      "adultPrice": 3490000,
+      "hotelLabel": "Phoenix",
+      "packageLabel": "Чөлөөт аялал"
+     },
+     {
+      "date": "2026-11-11",
+      "inStock": true,
+      "currency": "MNT",
+      "adultPrice": 2990000,
+      "hotelLabel": "Phoenix+Paxton",
+      "packageLabel": "Чөлөөт аялал"
+     },
+     {
+      "date": "2026-11-18",
+      "inStock": true,
+      "currency": "MNT",
+      "adultPrice": 3790000,
+      "hotelLabel": "Phoenix",
+      "packageLabel": "Хөтөлбөртэй аялал"
+     },
+     {
+      "date": "2026-11-18",
+      "inStock": true,
+      "currency": "MNT",
+      "adultPrice": 3290000,
+      "hotelLabel": "Phoenix+Paxton",
+      "packageLabel": "Хөтөлбөртэй аялал"
+     },
+     {
+      "date": "2026-11-18",
+      "inStock": true,
+      "currency": "MNT",
+      "adultPrice": 3490000,
+      "hotelLabel": "Phoenix",
+      "packageLabel": "Чөлөөт аялал"
+     },
+     {
+      "date": "2026-11-18",
+      "inStock": true,
+      "currency": "MNT",
+      "adultPrice": 2990000,
+      "hotelLabel": "Phoenix+Paxton",
+      "packageLabel": "Чөлөөт аялал"
+     },
+     {
+      "date": "2026-11-25",
+      "inStock": true,
+      "currency": "MNT",
+      "adultPrice": 3790000,
+      "hotelLabel": "Phoenix",
+      "packageLabel": "Хөтөлбөртэй аялал"
+     },
+     {
+      "date": "2026-11-25",
+      "inStock": true,
+      "currency": "MNT",
+      "adultPrice": 3290000,
+      "hotelLabel": "Phoenix+Paxton",
+      "packageLabel": "Хөтөлбөртэй аялал"
+     },
+     {
+      "date": "2026-11-25",
+      "inStock": true,
+      "currency": "MNT",
+      "adultPrice": 3490000,
+      "hotelLabel": "Phoenix",
+      "packageLabel": "Чөлөөт аялал"
+     },
+     {
+      "date": "2026-11-25",
+      "inStock": true,
+      "currency": "MNT",
+      "adultPrice": 2990000,
+      "hotelLabel": "Phoenix+Paxton",
+      "packageLabel": "Чөлөөт аялал"
+     },
+     {
+      "date": "2026-12-02",
+      "inStock": true,
+      "currency": "MNT",
+      "adultPrice": 3790000,
+      "hotelLabel": "Phoenix",
+      "packageLabel": "Хөтөлбөртэй аялал"
+     },
+     {
+      "date": "2026-12-02",
+      "inStock": true,
+      "currency": "MNT",
+      "adultPrice": 3290000,
+      "hotelLabel": "Phoenix+Paxton",
+      "packageLabel": "Хөтөлбөртэй аялал"
+     },
+     {
+      "date": "2026-12-02",
+      "inStock": true,
+      "currency": "MNT",
+      "adultPrice": 3490000,
+      "hotelLabel": "Phoenix",
+      "packageLabel": "Чөлөөт аялал"
+     },
+     {
+      "date": "2026-12-02",
+      "inStock": true,
+      "currency": "MNT",
+      "adultPrice": 2990000,
+      "hotelLabel": "Phoenix+Paxton",
+      "packageLabel": "Чөлөөт аялал"
+     },
+     {
+      "date": "2026-12-09",
+      "inStock": true,
+      "currency": "MNT",
+      "adultPrice": 3790000,
+      "hotelLabel": "Phoenix",
+      "packageLabel": "Хөтөлбөртэй аялал"
+     },
+     {
+      "date": "2026-12-09",
+      "inStock": true,
+      "currency": "MNT",
+      "adultPrice": 3290000,
+      "hotelLabel": "Phoenix+Paxton",
+      "packageLabel": "Хөтөлбөртэй аялал"
+     },
+     {
+      "date": "2026-12-09",
+      "inStock": true,
+      "currency": "MNT",
+      "adultPrice": 3490000,
+      "hotelLabel": "Phoenix",
+      "packageLabel": "Чөлөөт аялал"
+     },
+     {
+      "date": "2026-12-09",
+      "inStock": true,
+      "currency": "MNT",
+      "adultPrice": 2990000,
+      "hotelLabel": "Phoenix+Paxton",
+      "packageLabel": "Чөлөөт аялал"
+     },
+     {
+      "date": "2026-12-16",
+      "inStock": true,
+      "currency": "MNT",
+      "adultPrice": 3990000,
+      "hotelLabel": "Phoenix",
+      "packageLabel": "Хөтөлбөртэй аялал"
+     },
+     {
+      "date": "2026-12-16",
+      "inStock": true,
+      "currency": "MNT",
+      "adultPrice": 3790000,
+      "hotelLabel": "Phoenix+Paxton",
+      "packageLabel": "Хөтөлбөртэй аялал"
+     },
+     {
+      "date": "2026-12-16",
+      "inStock": true,
+      "currency": "MNT",
+      "adultPrice": 3690000,
+      "hotelLabel": "Phoenix",
+      "packageLabel": "Чөлөөт аялал"
+     },
+     {
+      "date": "2026-12-16",
+      "inStock": true,
+      "currency": "MNT",
+      "adultPrice": 3490000,
+      "hotelLabel": "Phoenix+Paxton",
+      "packageLabel": "Чөлөөт аялал"
+     },
+     {
+      "date": "2026-12-23",
+      "inStock": true,
+      "currency": "MNT",
+      "adultPrice": 3990000,
+      "hotelLabel": "Phoenix",
+      "packageLabel": "Хөтөлбөртэй аялал"
+     },
+     {
+      "date": "2026-12-23",
+      "inStock": true,
+      "currency": "MNT",
+      "adultPrice": 3790000,
+      "hotelLabel": "Phoenix+Paxton",
+      "packageLabel": "Хөтөлбөртэй аялал"
+     },
+     {
+      "date": "2026-12-23",
+      "inStock": true,
+      "currency": "MNT",
+      "adultPrice": 3690000,
+      "hotelLabel": "Phoenix",
+      "packageLabel": "Чөлөөт аялал"
+     },
+     {
+      "date": "2026-12-23",
+      "inStock": true,
+      "currency": "MNT",
+      "adultPrice": 3490000,
+      "hotelLabel": "Phoenix+Paxton",
+      "packageLabel": "Чөлөөт аялал"
+     },
+     {
+      "date": "2026-12-30",
+      "inStock": true,
+      "currency": "MNT",
+      "adultPrice": 4690000,
+      "hotelLabel": "Phoenix",
+      "packageLabel": "Хөтөлбөртэй аялал"
+     },
+     {
+      "date": "2026-12-30",
+      "inStock": true,
+      "currency": "MNT",
+      "adultPrice": 3990000,
+      "hotelLabel": "Phoenix+Paxton",
+      "packageLabel": "Хөтөлбөртэй аялал"
+     },
+     {
+      "date": "2026-12-30",
+      "inStock": true,
+      "currency": "MNT",
+      "adultPrice": 4390000,
+      "hotelLabel": "Phoenix",
+      "packageLabel": "Чөлөөт аялал"
+     },
+     {
+      "date": "2026-12-30",
+      "inStock": true,
+      "currency": "MNT",
+      "adultPrice": 3990000,
+      "hotelLabel": "Phoenix+Paxton",
+      "packageLabel": "Чөлөөт аялал"
+     },
+     {
+      "date": "2027-01-06",
+      "inStock": true,
+      "currency": "MNT",
+      "adultPrice": 4690000,
+      "hotelLabel": "Phoenix",
+      "packageLabel": "Хөтөлбөртэй аялал"
+     },
+     {
+      "date": "2027-01-06",
+      "inStock": true,
+      "currency": "MNT",
+      "adultPrice": 3990000,
+      "hotelLabel": "Phoenix+Paxton",
+      "packageLabel": "Хөтөлбөртэй аялал"
+     },
+     {
+      "date": "2027-01-06",
+      "inStock": true,
+      "currency": "MNT",
+      "adultPrice": 4390000,
+      "hotelLabel": "Phoenix",
+      "packageLabel": "Чөлөөт аялал"
+     },
+     {
+      "date": "2027-01-06",
+      "inStock": true,
+      "currency": "MNT",
+      "adultPrice": 3690000,
+      "hotelLabel": "Phoenix+Paxton",
+      "packageLabel": "Чөлөөт аялал"
+     },
+     {
+      "date": "2027-01-13",
+      "inStock": true,
+      "currency": "MNT",
+      "adultPrice": 3990000,
+      "hotelLabel": "Phoenix",
+      "packageLabel": "Хөтөлбөртэй аялал"
+     },
+     {
+      "date": "2027-01-13",
+      "inStock": true,
+      "currency": "MNT",
+      "adultPrice": 3790000,
+      "hotelLabel": "Phoenix+Paxton",
+      "packageLabel": "Хөтөлбөртэй аялал"
+     },
+     {
+      "date": "2027-01-13",
+      "inStock": true,
+      "currency": "MNT",
+      "adultPrice": 3690000,
+      "hotelLabel": "Phoenix",
+      "packageLabel": "Чөлөөт аялал"
+     },
+     {
+      "date": "2027-01-13",
+      "inStock": true,
+      "currency": "MNT",
+      "adultPrice": 3490000,
+      "hotelLabel": "Phoenix+Paxton",
+      "packageLabel": "Чөлөөт аялал"
+     },
+     {
+      "date": "2027-01-20",
+      "inStock": true,
+      "currency": "MNT",
+      "adultPrice": 3790000,
+      "hotelLabel": "Phoenix",
+      "packageLabel": "Хөтөлбөртэй аялал"
+     },
+     {
+      "date": "2027-01-20",
+      "inStock": true,
+      "currency": "MNT",
+      "adultPrice": 3290000,
+      "hotelLabel": "Phoenix+Paxton",
+      "packageLabel": "Хөтөлбөртэй аялал"
+     },
+     {
+      "date": "2027-01-20",
+      "inStock": true,
+      "currency": "MNT",
+      "adultPrice": 3490000,
+      "hotelLabel": "Phoenix",
+      "packageLabel": "Чөлөөт аялал"
+     },
+     {
+      "date": "2027-01-20",
+      "inStock": true,
+      "currency": "MNT",
+      "adultPrice": 2990000,
+      "hotelLabel": "Phoenix+Paxton",
+      "packageLabel": "Чөлөөт аялал"
+     },
+     {
+      "date": "2027-01-27",
+      "inStock": true,
+      "currency": "MNT",
+      "adultPrice": 3790000,
+      "hotelLabel": "Phoenix",
+      "packageLabel": "Хөтөлбөртэй аялал"
+     },
+     {
+      "date": "2027-01-27",
+      "inStock": true,
+      "currency": "MNT",
+      "adultPrice": 3290000,
+      "hotelLabel": "Phoenix+Paxton",
+      "packageLabel": "Хөтөлбөртэй аялал"
+     },
+     {
+      "date": "2027-01-27",
+      "inStock": true,
+      "currency": "MNT",
+      "adultPrice": 3490000,
+      "hotelLabel": "Phoenix",
+      "packageLabel": "Чөлөөт аялал"
+     },
+     {
+      "date": "2027-01-27",
+      "inStock": true,
+      "currency": "MNT",
+      "adultPrice": 2990000,
+      "hotelLabel": "Phoenix+Paxton",
+      "packageLabel": "Чөлөөт аялал"
+     },
+     {
+      "date": "2027-02-03",
+      "inStock": true,
+      "currency": "MNT",
+      "adultPrice": 4690000,
+      "hotelLabel": "Phoenix",
+      "packageLabel": "Хөтөлбөртэй аялал"
+     },
+     {
+      "date": "2027-02-03",
+      "inStock": true,
+      "currency": "MNT",
+      "adultPrice": 3990000,
+      "hotelLabel": "Phoenix+Paxton",
+      "packageLabel": "Хөтөлбөртэй аялал"
+     },
+     {
+      "date": "2027-02-03",
+      "inStock": true,
+      "currency": "MNT",
+      "adultPrice": 4390000,
+      "hotelLabel": "Phoenix",
+      "packageLabel": "Чөлөөт аялал"
+     },
+     {
+      "date": "2027-02-03",
+      "inStock": true,
+      "currency": "MNT",
+      "adultPrice": 3690000,
+      "hotelLabel": "Phoenix+Paxton",
+      "packageLabel": "Чөлөөт аялал"
+     },
+     {
+      "date": "2027-02-10",
+      "inStock": true,
+      "currency": "MNT",
+      "adultPrice": 4690000,
+      "hotelLabel": "Phoenix",
+      "packageLabel": "Хөтөлбөртэй аялал"
+     },
+     {
+      "date": "2027-02-10",
+      "inStock": true,
+      "currency": "MNT",
+      "adultPrice": 3990000,
+      "hotelLabel": "Phoenix+Paxton",
+      "packageLabel": "Хөтөлбөртэй аялал"
+     },
+     {
+      "date": "2027-02-10",
+      "inStock": true,
+      "currency": "MNT",
+      "adultPrice": 4390000,
+      "hotelLabel": "Phoenix",
+      "packageLabel": "Чөлөөт аялал"
+     },
+     {
+      "date": "2027-02-10",
+      "inStock": true,
+      "currency": "MNT",
+      "adultPrice": 3690000,
+      "hotelLabel": "Phoenix+Paxton",
+      "packageLabel": "Чөлөөт аялал"
+     },
+     {
+      "date": "2027-02-17",
+      "inStock": true,
+      "currency": "MNT",
+      "adultPrice": 3790000,
+      "hotelLabel": "Phoenix",
+      "packageLabel": "Хөтөлбөртэй аялал"
+     },
+     {
+      "date": "2027-02-17",
+      "inStock": true,
+      "currency": "MNT",
+      "adultPrice": 3290000,
+      "hotelLabel": "Phoenix+Paxton",
+      "packageLabel": "Хөтөлбөртэй аялал"
+     },
+     {
+      "date": "2027-02-17",
+      "inStock": true,
+      "currency": "MNT",
+      "adultPrice": 3490000,
+      "hotelLabel": "Phoenix",
+      "packageLabel": "Чөлөөт аялал"
+     },
+     {
+      "date": "2027-02-17",
+      "inStock": true,
+      "currency": "MNT",
+      "adultPrice": 2990000,
+      "hotelLabel": "Phoenix+Paxton",
+      "packageLabel": "Чөлөөт аялал"
+     },
+     {
+      "date": "2027-02-24",
+      "inStock": true,
+      "currency": "MNT",
+      "adultPrice": 3790000,
+      "hotelLabel": "Phoenix",
+      "packageLabel": "Хөтөлбөртэй аялал"
+     },
+     {
+      "date": "2027-02-24",
+      "inStock": true,
+      "currency": "MNT",
+      "adultPrice": 3290000,
+      "hotelLabel": "Phoenix+Paxton",
+      "packageLabel": "Хөтөлбөртэй аялал"
+     },
+     {
+      "date": "2027-02-24",
+      "inStock": true,
+      "currency": "MNT",
+      "adultPrice": 3490000,
+      "hotelLabel": "Phoenix",
+      "packageLabel": "Чөлөөт аялал"
+     },
+     {
+      "date": "2027-02-24",
+      "inStock": true,
+      "currency": "MNT",
+      "adultPrice": 2990000,
+      "hotelLabel": "Phoenix+Paxton",
+      "packageLabel": "Чөлөөт аялал"
+     }
+    ],
+    "excludes": [
+     "Хөтөлбөрт багтаагүй үзвэр үйлчилгээ, хоол",
+     "Хувийн хэрэглээний зардал",
+     "Ор эзлэхгүй хүүхдийн өглөөний цай:",
+     "Өрөөндөө ганцаараа байрлах бол заагдсан нэмэлт төлбөртэй"
+    ],
+    "includes": [
+     "5 одтой тансаг зэрэглэлийн Phoenix Island болон 4 одтой Gentle Crown зочид буудал сонголтоор",
+     "Бүх өдрийн Буфет өглөөний цай",
+     "Хөтөлбөртэй өдрийн 5 хоол",
+     "Дэлхийд алдартай Атлантис усан парк",
+     "Yacht Усан онгоцны аялал",
+     "Саняа Яалонг Бэй ойн хүрээлэн",
+     "Fenghuangling Sea Oath Mountain үзэсгэлэнт байгалийн цогцолборт газар",
+     "Аварга загасны музей болон Могойн фирм Могойн хорны анагаах ухаантай танилцах",
+     "Сувд болон цайны соёлтой танилцаж үзнэ",
+     "Нөхөрсөг орон нутгийн хөтөч",
+     "Нисэх буудлаас тосох үдэх үйлчилгээ",
+     "Аяллын даатгал",
+     "Аяллын автобус"
+    ],
+    "packages": [
+     "Хөтөлбөртэй аялал",
+     "Чөлөөт аялал"
+    ],
+    "heroImage": "https://global-travel.mn/api/upload/file?file_id=s3.2095e4f7-b6f2-4697-9fc8-06e479a804f5.webp&filename=Screenshot+2026-03-29+174046.webp",
+    "sourceUrl": "https://global-travel.mn/tours/hainan-aylal",
+    "contentHash": "2798650fe541291ec63bc630ae591cf083e369aa17bd30e0c5564dac132223fa",
+    "description": "GTC-тэй хамт Хайрын диваажин Хайнан арал руу шууд нислэгээр, тансаг зэрэглэлийн хөтөлбөртэй аялаарай. Өвлийн хүйтнийг мартаж, Дорнын Хавай гэгддэг Хайнан арлын алтан шарг",
+    "dateModified": "2026-10-23",
+    "destinations": [
+     "Хятад"
+    ],
+    "durationDays": 9,
+    "hotelOptions": [
+     "Phoenix",
+     "Phoenix+Paxton"
+    ],
+    "durationNights": 8
+   }
+  }
+ },
+ {
+  "n": 209,
+  "sourceTripId": "trip-0bc834d1-15b7-4871-8021-7831d15d8597",
+  "posterId": "poster-for-trip-0bc834d1-15b7-4871-8021-7831d15d8597",
+  "version": "2026-11-17 13:42:05.406201+00",
+  "photo_urls": [
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794831930/uudam-travel-trips/nphku8fhvndn5s9yoxvb.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794831930/uudam-travel-trips/hhkc9qfzqyscenrye01y.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794831930/uudam-travel-trips/kfnvvybxroi3qflczce5.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794831930/uudam-travel-trips/wr9l5xkzxaiccayg5wh9.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794831930/uudam-travel-trips/di8nbxwzfysehmorgpzq.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794831930/uudam-travel-trips/j2wyfu5oabs2e5g0dg71.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794831930/uudam-travel-trips/ccqu26zvltlmdattlfbl.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794831930/uudam-travel-trips/wyiikoc1mf2yxzlakvbk.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794831930/uudam-travel-trips/rhl95jhr2lvqysbcbqrr.png",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794831930/uudam-travel-trips/rtannm5qynafb8saye0n.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794831930/uudam-travel-trips/fciwiosxowskgn2wptrc.jpg",
+   "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794831930/uudam-travel-trips/xdree7pshb0z2hiotoer.jpg"
+  ],
+  "photo_credits": null,
+  "photo_audit": null,
+  "itinerary_day_photos": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "poster": {
+   "days": [
+    {
+     "day": 1,
+     "hotel": null,
+     "meals": {
+      "lunch": false,
+      "dinner": false,
+      "breakfast": false
+     },
+     "photo": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794831930/uudam-travel-trips/nphku8fhvndn5s9yoxvb.jpg",
+     "route": "УЛААНБААТАР – ЗАМЫН ҮҮД",
+     "summary": "УБ - Замын Үүд чиглэлийн галт тэрэг 16:40-д хөдлөх бөгөөд 1 цагийн өмнө галт тэрэгний буудал дээр цуглана."
+    },
+    {
+     "day": 2,
+     "hotel": null,
+     "meals": {
+      "lunch": null,
+      "dinner": null,
+      "breakfast": false
+     },
+     "photo": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794831930/uudam-travel-trips/hhkc9qfzqyscenrye01y.jpg",
+     "route": "УЛААНБААТАР – ЗАМЫН-ҮҮД",
+     "summary": "Өглөө 07:20 цагт Замын Үүдэд буугаад автобусанд сууж хил гаалиар нэвтэрнэ. Эрээн хотод ирнэ.\nУлаанбаатараас галт тэргээр Замын-Үүдийг зорьж, галт тэргэнд хононо."
+    },
+    {
+     "day": 3,
+     "hotel": "Хөх хот",
+     "meals": {
+      "lunch": true,
+      "dinner": null,
+      "breakfast": null
+     },
+     "photo": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794831930/uudam-travel-trips/kfnvvybxroi3qflczce5.jpg",
+     "route": "ЗАМЫН-ҮҮД – ЭРЭЭН – ХӨХ ХОТ",
+     "summary": "Өглөө Замын-Үүдэд хүрч, Хятад улсын хилээр нэвтэрнэ. Эрээн хотод түр амарч, халуун тогооны өдрийн хоол идсэний дараа Хөх хот руу автобусаар явна. Чөлөөт цаг.",
+     "meal_note": "халуун тогоо"
+    },
+    {
+     "day": 4,
+     "hotel": "Бангкок",
+     "meals": {
+      "lunch": null,
+      "dinner": null,
+      "breakfast": true
+     },
+     "photo": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794831930/uudam-travel-trips/wr9l5xkzxaiccayg5wh9.jpg",
+     "route": "ХӨХ ХОТ – НАНЖИН – БАНГКОК",
+     "summary": "Өглөөний хоолны дараа худалдааны төвөөр чөлөөтэй зугаалж болно. Үдээс хойш Шэнлэ олон улсын шинэ нисэх буудалд очиж танилцан зураг авхуулна. Хөх хотоос Нанжин руу нисэж, тэндээс Бангкок руу дамжин ниснэ."
+    },
+    {
+     "day": 5,
+     "hotel": "Бангкок",
+     "meals": {
+      "lunch": true,
+      "dinner": null,
+      "breakfast": true
+     },
+     "photo": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794831930/uudam-travel-trips/di8nbxwzfysehmorgpzq.jpg",
+     "route": "БАНГКОК",
+     "summary": "Их ордон, Маргад Буддагийн сүм, Маханакхон 76 давхарын буфет, Чао Прая завины аялал, кабаре шоу, JODD Fairs шөнийн зах.",
+     "meal_note": "буфет"
+    },
+    {
+     "day": 6,
+     "hotel": "Паттайя",
+     "meals": {
+      "lunch": true,
+      "dinner": true,
+      "breakfast": true
+     },
+     "photo": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794831930/uudam-travel-trips/j2wyfu5oabs2e5g0dg71.jpg",
+     "route": "БАНГКОК – ПАТТАЙЯ",
+     "summary": "Татваргүй худалдааны төв, могойн музей, Том Ям хоол, Паттайягийн аяллын хөлөг, Walking Street."
+    },
+    {
+     "day": 7,
+     "hotel": "Паттайя",
+     "meals": {
+      "lunch": true,
+      "dinner": null,
+      "breakfast": true
+     },
+     "photo": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794831930/uudam-travel-trips/ccqu26zvltlmdattlfbl.jpg",
+     "route": "ПАТТАЙЯ",
+     "summary": "Алтан элс ба Ко Лан арал, хөвөгч зах, Тай массаж."
+    },
+    {
+     "day": 8,
+     "hotel": "Паттайя",
+     "meals": {
+      "lunch": false,
+      "dinner": false,
+      "breakfast": true
+     },
+     "photo": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794831930/uudam-travel-trips/wyiikoc1mf2yxzlakvbk.jpg",
+     "route": "ПАТТАЙЯ",
+     "summary": "Паттайя хотод бүтэн өдрийн чөлөөт аялал."
+    },
+    {
+     "day": 9,
+     "hotel": "онгоц",
+     "meals": {
+      "lunch": true,
+      "dinner": true,
+      "breakfast": true
+     },
+     "photo": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794831930/uudam-travel-trips/rhl95jhr2lvqysbcbqrr.png",
+     "route": "ПАТТАЙЯ – БАНГКОК – НАНЖИН – ХӨХ ХОТ",
+     "summary": "Тайландын соёлын хүрээлэн, заан, усан баяр, ICONSIAM; Бангкок – Нанжин – Хөх хот."
+    },
+    {
+     "day": 10,
+     "hotel": "Хөх хот",
+     "meals": {
+      "lunch": null,
+      "dinner": null,
+      "breakfast": null
+     },
+     "photo": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794831930/uudam-travel-trips/rtannm5qynafb8saye0n.jpg",
+     "route": "ХӨХ ХОТ",
+     "summary": "15:20 цагт Хөх хотод ирж, буудалдаа амарч, чөлөөт цагтай байна."
+    },
+    {
+     "day": 11,
+     "hotel": "галт тэрэг",
+     "meals": {
+      "lunch": null,
+      "dinner": null,
+      "breakfast": true
+     },
+     "photo": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794831930/uudam-travel-trips/fciwiosxowskgn2wptrc.jpg",
+     "route": "ХӨХ ХОТ – ЭРЭЭН – ЗАМЫН-ҮҮД",
+     "summary": ""
+    },
+    {
+     "day": 12,
+     "hotel": null,
+     "meals": {
+      "lunch": null,
+      "dinner": null,
+      "breakfast": null
+     },
+     "photo": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794831930/uudam-travel-trips/xdree7pshb0z2hiotoer.jpg",
+     "route": "УЛААНБААТАР",
+     "summary": "Улаанбаатарт хүрэлцэн ирж, аялал өндөрлөнө."
+    }
+   ],
+   "title": "ХӨХ ХОТ – НАНЖИН – БАНГКОК – ПАТТАЙЯ",
+   "agency": "UUDAM TRAVEL AGENCY",
+   "excludes": [
+    "Нислэгийн даатгал, тээшний илүүдэл жин, гаалийн татвар.",
+    "Хөтөлбөрөөс гадуурх аялал, үйл ажиллагаа болон усан спортын нэмэлт үйлчилгээ."
+   ],
+   "includes": [
+    "Буудал: Хөх хотод бизнес зэрэглэлийн буудал; Бангкокт усан сантай буудал; Паттайяд зочид буудал.",
+    "Хоол: Нийт 7 өглөөний хоол, 6 үндсэн хоол (ширээний хоол, Тай хоол эсвэл буфет).",
+    "Тээвэр: Орон нутгийн агааржуулагчтай аяллын автобус.",
+    "Үзвэр: Хөтөлбөрт дурдсан үзвэрүүдийн эхний нэвтрэх тасалбар.",
+    "Аяллын бүх хугацаанд багийн ахлагч болон хөтчийн үйлчилгээ."
+   ],
+   "subtitle": "",
+   "departures": [
+    {
+     "date": "2026-12-10"
+    },
+    {
+     "date": "2026-12-20"
+    },
+    {
+     "date": "2026-12-27"
+    }
+   ],
+   "hero_image": "https://res.cloudinary.com/dbzydfkhc/image/upload/v1794831930/uudam-travel-trips/nphku8fhvndn5s9yoxvb.jpg",
+   "price_desc": "",
+   "price_table": {
+    "rows": [
+     {
+      "cells": [
+       "Хөх хотод бизнес зэрэглэлийн буудал; Бангкокт усан сантай буудал; Паттайяд зочид буудал.",
+       "-",
+       "-"
+      ],
+      "dates": "2026 оны 12 сарын 10, 20, 27"
+     }
+    ],
+    "columns": [
+     "Буудал",
+     "Том хүн",
+     "Хүүхэд оргүй 3-11 нас"
+    ]
+   },
+   "destinations": [
+    "Хөх хот",
+    "Нанжин",
+    "Бангкок",
+    "Паттайя"
+   ],
+   "duration_days": 12,
+   "transport_type": "land_flight",
+   "duration_nights": 11
+  }
+ }
+]
