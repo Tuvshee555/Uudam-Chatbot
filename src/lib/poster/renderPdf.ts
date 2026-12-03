@@ -1,5 +1,7 @@
 import { createElement } from "react";
+import { chromiumHostState, tidyChromiumLeftovers } from "../chromiumHost";
 import { launchWithRetry, sharedExecutablePath } from "../chromiumLaunch";
+import { logWarn } from "../observability";
 import { renderToStaticMarkup } from "react-dom/server";
 import { readFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
@@ -69,7 +71,23 @@ function optimizePosterImagesForPdf(trip: PosterTrip): PosterTrip {
   };
 }
 
+/** Chromium died under the page (a tired warm server, chromiumHost.ts), as opposed to a fault in the poster. */
+export function isDeadBrowserError(error: unknown): boolean {
+  return /(?:Target page, context or browser|Target|Browser|Page) (?:has been )?closed|Page crashed|TransferBuffer/iu.test(error instanceof Error ? error.message : String(error));
+}
+
+/** The poster's PDF, stored or drawn. A browser that died is started once more: the customer is waiting for this file. */
 export async function renderPosterPdf(poster: PosterPdfRow) {
+  try {
+    return await renderOnce(poster);
+  } catch (error) {
+    if (!isDeadBrowserError(error)) throw error;
+    logWarn("poster_pdf.browser_died", { message: (error as Error).message.slice(0, 200), ...await chromiumHostState() });
+    return renderOnce(poster);
+  }
+}
+
+async function renderOnce(poster: PosterPdfRow) {
   await ensureConnectedTripSchema();
   const brand = getBrand();
   const trip = optimizePosterImagesForPdf(await brandPosterData(poster));
@@ -99,6 +117,7 @@ export async function renderPosterPdf(poster: PosterPdfRow) {
     "C:/Program Files/Google/Chrome/Application/chrome.exe",
     "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
   ].find(existsSync);
+  if (!localExecutable) await tidyChromiumLeftovers();
   const browser = await launchWithRetry(async () => playwright.launch({
     executablePath: localExecutable || await sharedExecutablePath(() => chromium.executablePath()),
     args: localExecutable ? [] : chromium.args, headless: true,
@@ -178,5 +197,9 @@ export async function renderPosterPdf(poster: PosterPdfRow) {
       await storeCachedPdf(poster.id, hash, pdf);
     }
     return pdf;
-  } finally { await browser.close(); }
+  } finally {
+    await browser.close();
+    // A Chromium that crashed leaves a core dump of about 120 MB; a few of them fill /tmp for every later launch.
+    if (!localExecutable) await tidyChromiumLeftovers();
+  }
 }
