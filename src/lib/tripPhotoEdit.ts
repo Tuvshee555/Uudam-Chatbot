@@ -12,6 +12,7 @@
  * Pure: the caller reads the trip and the poster and saves the result through patchTrip.
  */
 import type { TravelTrip, TripMutationFields } from "./travelTypes";
+import { isMediaHostUrl } from "./mediaHost";
 
 /** The most photos one trip keeps (the editor, the bulk import, the write and the read caps agree). */
 export const MAX_TRIP_PHOTOS = 50;
@@ -23,11 +24,12 @@ const text = (value: unknown): string => (typeof value === "string" ? value.trim
 const isPhoto = (value: unknown): value is string => typeof value === "string" && /^(https:\/\/|data:image\/)/.test(value);
 
 /**
- * True for a photo on our own Cloudinary account (res.cloudinary.com/<CLOUDINARY_CLOUD_NAME>/
+ * True for a photo on our media service, or on our own Cloudinary account (res.cloudinary.com/<CLOUDINARY_CLOUD_NAME>/
  * image/upload/…). Without a configured cloud name any Cloudinary upload URL counts.
  */
 export function isHostedPhotoUrl(url: unknown, cloudName: string | null | undefined = process.env.CLOUDINARY_CLOUD_NAME): boolean {
   const value = typeof url === "string" ? url.trim() : "";
+  if (isMediaHostUrl(value)) return /^https:\/\/[^/]+\/[^/\s?#]+\/image\/upload\/\S+$/i.test(value);
   const match = value.match(/^https:\/\/res\.cloudinary\.com\/([^/\s?#]+)\/image\/upload\/\S+$/i);
   if (!match) return false;
   const cloud = String(cloudName || "").trim().toLowerCase();

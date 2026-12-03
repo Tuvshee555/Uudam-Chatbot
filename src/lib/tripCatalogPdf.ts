@@ -22,7 +22,7 @@
  */
 
 import type { jsPDF } from "jspdf";
-import { mediaUrl } from "./mediaHost";
+import { isResizableUrl, mediaUrl } from "./mediaHost";
 import type { TravelTrip } from "./adminTypes";
 
 /* ---------------------------------------------------------------- layout */
@@ -163,7 +163,7 @@ function photoUrlFor(url: string): string {
 }
 
 function resizedPhotoUrl(url: string): string {
-  if (!url.startsWith("https://res.cloudinary.com/")) return url;
+  if (!isResizableUrl(url)) return url;
   if (!url.includes("/image/upload/")) return url;
   if (url.includes(`/image/upload/${PHOTO_TRANSFORM}/`)) return url;
   return url.replace("/image/upload/", `/image/upload/${PHOTO_TRANSFORM}/`);

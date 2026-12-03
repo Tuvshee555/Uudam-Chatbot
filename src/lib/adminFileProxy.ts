@@ -1,6 +1,7 @@
 import type { NextApiResponse } from "next";
 import { Readable } from "node:stream";
 import { readCustomerImage } from "./customerImageStorage";
+import { isMediaHostUrl, mediaUrl } from "./mediaHost";
 
 /**
  * Streams a customer file to an admin behind a signed link: from the private Blob store, or
@@ -50,8 +51,11 @@ export async function serveAdminFile(
       await pipe(res, blob.stream as ReadableStream);
       return "served";
     }
-    if (!FETCHABLE_HOST.test(url.hostname)) return "not_found";
-    const response = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(20_000) });
+    if (!FETCHABLE_HOST.test(url.hostname) && !isMediaHostUrl(url.href)) return "not_found";
+    let response = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(20_000) });
+    // A trip photo the bot sent from the old Cloudinary account is on our own host now; customer files are not.
+    const moved = mediaUrl(url.href);
+    if (!response.ok && moved !== url.href) response = await fetch(moved, { redirect: "error", signal: AbortSignal.timeout(20_000) });
     if (!response.ok || !response.body) return "unavailable";
     setHeaders(res, response.headers.get("content-type") || input.mimeType || "");
     await pipe(res, response.body);

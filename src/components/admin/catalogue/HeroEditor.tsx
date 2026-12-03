@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { mediaUrl } from "@/lib/mediaHost";
 import { Alert, Badge, Button, Card, EmptyState, Input, cx, useToast } from "@/components/ui";
 import type { CataloguePhotosResponse } from "@/lib/catalogue/admin/types";
 import type { PhotoFocal } from "@/lib/catalogue/types";
@@ -29,7 +30,7 @@ export function CropPreview({ url, focal, zoom, label }: { url: string; focal: P
       <p className="mb-1.5 text-xs font-semibold text-ink-muted">{label}</p>
       <div className="relative overflow-hidden rounded-lg border border-line-strong bg-surface-sunken" style={{ aspectRatio: "9 / 16" }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={url} alt="Нүүр хуудсанд гарах хэсэг" referrerPolicy="no-referrer" draggable={false} style={cropStyle(focal, zoom)} />
+        <img src={mediaUrl(url)} alt="Нүүр хуудсанд гарах хэсэг" referrerPolicy="no-referrer" draggable={false} style={cropStyle(focal, zoom)} />
       </div>
     </div>
   );
@@ -62,7 +63,7 @@ export function FocalFrame({ url, focal, onChange }: { url: string; focal: Photo
         }}
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={url} alt="Сонгосон зураг, бүтнээрээ" referrerPolicy="no-referrer" draggable={false} className="block max-h-64 w-auto max-w-full" />
+        <img src={mediaUrl(url)} alt="Сонгосон зураг, бүтнээрээ" referrerPolicy="no-referrer" draggable={false} className="block max-h-64 w-auto max-w-full" />
         <span
           aria-hidden="true"
           className="pointer-events-none absolute h-6 w-6 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-brand/30 shadow-[0_0_0_1px_rgba(0,0,0,0.45)]"
@@ -129,7 +130,7 @@ export function HeroEditorForm({ tripId, data, draft, onDraft: setDraft, saving,
                     aria-label={`Зураг, ${sizeLabel(candidate)}, оноо ${Math.round(candidate.score)}`}
                   />
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={candidate.url} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-28 w-full bg-surface-sunken object-cover" />
+                  <img src={mediaUrl(candidate.url)} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-28 w-full bg-surface-sunken object-cover" />
                   <span className="block space-y-1.5 p-2.5">
                     <span className="flex flex-wrap items-center gap-1.5">
                       <Badge tone={candidate.score >= 70 ? "success" : candidate.score >= 45 ? "warning" : "danger"}>Оноо {Math.round(candidate.score)}</Badge>

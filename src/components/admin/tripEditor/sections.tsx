@@ -3,6 +3,7 @@
  * to, so the save path in admin.tsx is untouched; only the layout is new.
  */
 import React from "react";
+import { mediaUrl } from "@/lib/mediaHost";
 import { Button, Icons, Spinner, Switch, cx } from "@/components/ui";
 import { DateSeatsEditor } from "../DateSeatsEditor";
 import { DurationSteppers, shiftDuration } from "./DurationSteppers";
@@ -296,7 +297,7 @@ export function MediaSection(p: SectionProps) {
                 <div key={idx} className="group relative aspect-[4/3] overflow-hidden rounded-md border border-line bg-surface-sunken">
                   <a href={url} target="_blank" rel="noopener noreferrer" className="block h-full w-full" title="Бүтэн зураг харах">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={url} alt={`Зураг ${idx + 1}`} className="h-full w-full object-cover" onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} />
+                    <img src={mediaUrl(url)} alt={`Зураг ${idx + 1}`} className="h-full w-full object-cover" onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} />
                   </a>
                   <button type="button" onClick={() => setTripPhotoUrls((prev) => prev.filter((_, i) => i !== idx))} className="absolute right-1 top-1 flex h-7 w-7 items-center justify-center rounded-md bg-black/60 text-white opacity-0 transition-opacity focus:opacity-100 group-hover:opacity-100" aria-label={`${idx + 1}-р зургийг устгах`}>
                     <Icons.trash size={13} />

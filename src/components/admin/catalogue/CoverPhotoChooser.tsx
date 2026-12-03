@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { mediaUrl } from "@/lib/mediaHost";
 import { Alert, Badge, Button, Card, EmptyState, cx, useToast } from "@/components/ui";
 import type { CatalogueCoverCandidate, CatalogueCoverCandidatesResponse } from "@/lib/catalogue/admin/types";
 import type { CatalogueHeroChoice, PhotoFocal } from "@/lib/catalogue/types";
@@ -60,7 +61,7 @@ export function CoverPhotoForm({ data, draft, onDraft, saving, onSave, onAutomat
                     aria-label={`${candidate.code ? `${candidate.code} ` : ""}${candidate.tripTitle}: зураг, ${sizeLabel(candidate)}, оноо ${Math.round(candidate.score)}`}
                   />
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={candidate.url} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-28 w-full bg-surface-sunken object-cover" />
+                  <img src={mediaUrl(candidate.url)} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-28 w-full bg-surface-sunken object-cover" />
                   <span className="block space-y-1 p-2.5">
                     <span className="flex flex-wrap items-center gap-1.5">
                       <Badge tone={candidate.score >= 70 ? "success" : "warning"}>Оноо {Math.round(candidate.score)}</Badge>
@@ -163,7 +164,7 @@ export function CoverPhotoChooser({ admin }: { admin: CatalogueAdmin }) {
         </div>
         {stored && !data && (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={stored.url} alt="Одоогийн нүүр зураг" loading="lazy" referrerPolicy="no-referrer" className="h-24 w-[54px] rounded-md border border-line object-cover" />
+          <img src={mediaUrl(stored.url)} alt="Одоогийн нүүр зураг" loading="lazy" referrerPolicy="no-referrer" className="h-24 w-[54px] rounded-md border border-line object-cover" />
         )}
         <Button variant={data ? "secondary" : "primary"} onClick={() => void load()} loading={loading}>
           {data ? "Дахин хайх" : "Нүүр зураг сонгох"}

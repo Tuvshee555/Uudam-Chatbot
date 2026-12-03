@@ -1,5 +1,4 @@
-import { createHash } from "crypto";
-import { getEnv } from "../env";
+import { signUploadParams, uploadTarget } from "../mediaUpload";
 import { logError } from "../observability";
 
 const CLOUDINARY_FOLDER = "uudam-travel-trips";
@@ -8,25 +7,21 @@ export type CloudinarySignature = {
   signature: string;
   timestamp: number;
   cloudName: string;
+  uploadOrigin: string;
   apiKey: string;
   folder: string;
 };
 
 export function getCloudinarySignature(): CloudinarySignature | null {
-  const env = getEnv();
-  if (!env.cloudinaryCloudName || !env.cloudinaryApiKey || !env.cloudinaryApiSecret) {
-    return null;
-  }
+  const target = uploadTarget();
+  if (!target) return null;
   const timestamp = Math.round(Date.now() / 1000);
-  const paramsToSign = `folder=${CLOUDINARY_FOLDER}&timestamp=${timestamp}`;
-  const signature = createHash("sha256")
-    .update(paramsToSign + env.cloudinaryApiSecret)
-    .digest("hex");
   return {
-    signature,
+    signature: signUploadParams({ folder: CLOUDINARY_FOLDER, timestamp }, target.apiSecret),
     timestamp,
-    cloudName: env.cloudinaryCloudName,
-    apiKey: env.cloudinaryApiKey,
+    cloudName: target.cloudName,
+    uploadOrigin: target.uploadOrigin,
+    apiKey: target.apiKey,
     folder: CLOUDINARY_FOLDER,
   };
 }
@@ -50,7 +45,7 @@ export async function uploadImageToCloudinary(
   formData.append("folder", sig.folder);
 
   const res = await fetch(
-    `https://api.cloudinary.com/v1_1/${sig.cloudName}/image/upload`,
+    `${sig.uploadOrigin}/v1_1/${sig.cloudName}/image/upload`,
     { method: "POST", body: formData },
   );
 
@@ -83,7 +78,7 @@ export async function uploadFileToCloudinary(
   formData.append("folder", sig.folder);
 
   const res = await fetch(
-    `https://api.cloudinary.com/v1_1/${sig.cloudName}/auto/upload`,
+    `${sig.uploadOrigin}/v1_1/${sig.cloudName}/auto/upload`,
     { method: "POST", body: formData },
   );
 

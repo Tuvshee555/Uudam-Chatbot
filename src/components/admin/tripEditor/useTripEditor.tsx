@@ -5,6 +5,7 @@
  * changed fields back to the AI review instead of writing the trip).
  */
 import { useRef, useState } from "react";
+import { uploadEndpoint } from "@/lib/mediaHost";
 import { Button, Icons, Modal, useToast } from "@/components/ui";
 import type { TripEditModalProps } from "@/components/admin/TripEditModal";
 import type { AnswerHint, BookingTerms, DiscountGroup, ExtraFee, ItineraryDay, PriceGroup, RoomPrice, SourceProvenance, TravelTrip } from "@/lib/adminTypes";
@@ -170,14 +171,14 @@ export function useTripEditor({ apiFetch, readJsonSafe, onLocked, trips, setBusy
           const sigJson = (await sigRes.json().catch(() => ({}))) as { error?: string };
           throw new Error(sigJson?.error ?? "Зураг оруулах тохиргоо олдсонгүй.");
         }
-        const sigData = (await sigRes.json()) as { signature: string; timestamp: number; cloudName: string; apiKey: string; folder: string };
+        const sigData = (await sigRes.json()) as { signature: string; timestamp: number; cloudName: string; uploadOrigin?: string; apiKey: string; folder: string };
         const formData = new FormData();
         formData.append("file", file);
         formData.append("api_key", sigData.apiKey);
         formData.append("timestamp", String(sigData.timestamp));
         formData.append("signature", sigData.signature);
         formData.append("folder", sigData.folder);
-        const uploadRes = await fetch(`https://api.cloudinary.com/v1_1/${sigData.cloudName}/image/upload`, { method: "POST", body: formData });
+        const uploadRes = await fetch(uploadEndpoint(sigData), { method: "POST", body: formData });
         const uploadJson = (await uploadRes.json()) as { secure_url?: string; error?: { message?: string } };
         if (!uploadRes.ok || !uploadJson.secure_url) throw new Error(uploadJson?.error?.message ?? "Cloudinary upload амжилтгүй.");
         return uploadJson.secure_url;

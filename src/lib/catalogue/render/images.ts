@@ -10,7 +10,7 @@ import type { IncomingHttpHeaders } from "node:http";
 import type { Readable } from "node:stream";
 import { isAllowedPosterPdfImageUrl, isPublicIpAddress, normalizedUrlHost } from "../../poster/pdfImagePolicy";
 import type { CatalogueImageFetcher } from "./renderTypes";
-import { mediaUrl } from "../../mediaHost";
+import { isResizableUrl, mediaUrl } from "../../mediaHost";
 
 const MAX_DOWNLOAD_BYTES = 20 * 1024 * 1024;
 const FETCH_TIMEOUT_MS = 12_000;
@@ -18,7 +18,7 @@ const FETCH_TIMEOUT_MS = 12_000;
 function cloudinaryFriendly(value: string): string {
   try {
     const url = new URL(value);
-    if (url.hostname === "res.cloudinary.com" && url.pathname.includes("/image/upload/")) {
+    if (isResizableUrl(value) && url.pathname.includes("/image/upload/")) {
       // Cap the download and force a decodable format; the original stays untouched in Cloudinary.
       url.pathname = url.pathname.replace("/image/upload/", "/image/upload/f_jpg,q_90,w_2200,c_limit/");
       return url.toString();

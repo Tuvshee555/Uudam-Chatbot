@@ -1,4 +1,5 @@
 import React from "react";
+import { mediaUrl } from "@/lib/mediaHost";
 import { upload as uploadToBlob } from "@vercel/blob/client";
 import { Button, Card, Icons, Badge, Alert, cx, useToast } from "@/components/ui";
 import { TabHeader } from "./AdminShared";
@@ -525,7 +526,7 @@ export function TripPhotoImportTab({ trips, apiFetch, onComplete }: TripPhotoImp
               className="block h-16 w-16 shrink-0 overflow-hidden rounded-md border border-line bg-surface hover:ring-2 hover:ring-brand"
               title="Одоо байгаа зургийг харах"
             >
-              <img src={url} alt="" className="h-full w-full object-cover" loading="lazy" />
+              <img src={mediaUrl(url)} alt="" className="h-full w-full object-cover" loading="lazy" />
             </a>
           ))}
           {urls.length > 6 && (

@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { mediaUrl } from "@/lib/mediaHost";
 import type {
   ChangeEvent,
   CSSProperties,
@@ -676,7 +677,7 @@ export default function Poster({
             {galleryPhotoEntries.map(({ day, index, hasPhoto, photoNumber }) => {
               const backgroundStyle = hasPhoto
                 ? {
-                    backgroundImage: `linear-gradient(180deg, rgba(12, 27, 43, 0.02), rgba(12, 27, 43, 0.12)), url(${day.photo})`,
+                    backgroundImage: `linear-gradient(180deg, rgba(12, 27, 43, 0.02), rgba(12, 27, 43, 0.12)), url(${mediaUrl(String(day.photo))})`,
                   }
                 : undefined;
 

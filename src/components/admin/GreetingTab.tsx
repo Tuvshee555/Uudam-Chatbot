@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { mediaUrl, uploadEndpoint } from "@/lib/mediaHost";
 import { Button, Card, Icons, Spinner, Switch, Textarea, cx, useToast } from "@/components/ui";
 import { TabHeader } from "./AdminShared";
 import { readGreetingDraft, type GreetingDraft } from "./adminTabData";
@@ -44,6 +45,7 @@ export function GreetingTab({
           signature: string;
           timestamp: number;
           cloudName: string;
+          uploadOrigin?: string;
           apiKey: string;
           folder: string;
         };
@@ -54,7 +56,7 @@ export function GreetingTab({
         fd.append("signature", sig.signature);
         fd.append("folder", sig.folder);
         const up = await fetch(
-          `https://api.cloudinary.com/v1_1/${sig.cloudName}/image/upload`,
+          uploadEndpoint(sig),
           { method: "POST", body: fd },
         );
         const upJson = (await up.json()) as { secure_url?: string };
@@ -80,6 +82,7 @@ export function GreetingTab({
           signature: string;
           timestamp: number;
           cloudName: string;
+          uploadOrigin?: string;
           apiKey: string;
           folder: string;
         };
@@ -90,7 +93,7 @@ export function GreetingTab({
         fd.append("signature", sig.signature);
         fd.append("folder", sig.folder);
         const up = await fetch(
-          `https://api.cloudinary.com/v1_1/${sig.cloudName}/image/upload`,
+          uploadEndpoint(sig),
           { method: "POST", body: fd },
         );
         const upJson = (await up.json()) as { secure_url?: string };
@@ -269,7 +272,7 @@ export function GreetingTab({
                         className="group relative aspect-square overflow-hidden rounded-xl border border-line"
                       >
                         {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={url} alt="" className="h-full w-full object-cover" />
+                        <img src={mediaUrl(url)} alt="" className="h-full w-full object-cover" />
                         <button
                           type="button"
                           onClick={() =>
@@ -408,7 +411,7 @@ export function GreetingTab({
                             className="group relative aspect-square overflow-hidden rounded-xl border border-line"
                           >
                             {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img src={url} alt="" className="h-full w-full object-cover" />
+                            <img src={mediaUrl(url)} alt="" className="h-full w-full object-cover" />
                             <button
                               type="button"
                               onClick={() =>
@@ -471,7 +474,7 @@ export function GreetingTab({
                           className="aspect-square overflow-hidden rounded-xl border border-line"
                         >
                           {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img src={url} alt="" className="h-full w-full object-cover" />
+                          <img src={mediaUrl(url)} alt="" className="h-full w-full object-cover" />
                         </div>
                       ))}
                     </div>

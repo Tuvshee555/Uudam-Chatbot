@@ -1,7 +1,7 @@
-import { createHash, randomUUID } from "crypto";
+import { randomUUID } from "crypto";
+import { signUploadParams, uploadTarget } from "../../../lib/mediaUpload";
 import type { NextApiRequest, NextApiResponse } from "next";
 import { requireAdminAccess } from "@/lib/adminAccess";
-import { getEnv } from "@/lib/env";
 import { logError, logInfo } from "@/lib/observability";
 import { getTripById, patchTrip, upsertTrip } from "@/lib/travelDb";
 import { queryNeon } from "@/lib/neonDb";
@@ -99,16 +99,13 @@ async function uploadBase64ToCloudinary(
   dataUrl: string,
   fileName: string,
 ): Promise<string> {
-  const env = getEnv();
-  if (!env.cloudinaryCloudName || !env.cloudinaryApiKey || !env.cloudinaryApiSecret) {
+  const target = uploadTarget();
+  if (!target) {
     throw new Error("Cloudinary тохиргоо дутуу байна");
   }
 
   const timestamp = Math.round(Date.now() / 1000);
-  const paramsToSign = `folder=${CLOUDINARY_FOLDER}&timestamp=${timestamp}`;
-  const signature = createHash("sha256")
-    .update(paramsToSign + env.cloudinaryApiSecret)
-    .digest("hex");
+  const signature = signUploadParams({ folder: CLOUDINARY_FOLDER, timestamp }, target.apiSecret);
 
   // Strip the "data:image/...;base64," prefix and decode to Buffer
   const sepIdx = dataUrl.indexOf(";base64,");
@@ -121,13 +118,13 @@ async function uploadBase64ToCloudinary(
   const formData = new FormData();
   const blob = new Blob([new Uint8Array(buffer)], { type: mimePrefix });
   formData.append("file", blob, fileName);
-  formData.append("api_key", env.cloudinaryApiKey);
+  formData.append("api_key", target.apiKey);
   formData.append("timestamp", String(timestamp));
   formData.append("signature", signature);
   formData.append("folder", CLOUDINARY_FOLDER);
 
   const res = await fetch(
-    `https://api.cloudinary.com/v1_1/${env.cloudinaryCloudName}/image/upload`,
+    `${target.uploadOrigin}/v1_1/${target.cloudName}/image/upload`,
     { method: "POST", body: formData },
   );
   const json = (await res.json()) as { secure_url?: string; error?: { message?: string } };
@@ -152,8 +149,8 @@ async function resolvePosterSyncPhoto(photo: PosterSyncPhotoInput): Promise<stri
 }
 
 async function uploadPdfDataUrlToCloudinary(dataUrl: string, fileName: string): Promise<string> {
-  const env = getEnv();
-  if (!env.cloudinaryCloudName || !env.cloudinaryApiKey || !env.cloudinaryApiSecret) {
+  const target = uploadTarget();
+  if (!target) {
     throw new Error("Cloudinary тохиргоо дутуу байна");
   }
 
@@ -164,10 +161,7 @@ async function uploadPdfDataUrlToCloudinary(dataUrl: string, fileName: string): 
   if (!base64Body) throw new Error(`PDF формат буруу: ${fileName}`);
 
   const timestamp = Math.round(Date.now() / 1000);
-  const paramsToSign = `folder=${CLOUDINARY_FOLDER}&timestamp=${timestamp}`;
-  const signature = createHash("sha256")
-    .update(paramsToSign + env.cloudinaryApiSecret)
-    .digest("hex");
+  const signature = signUploadParams({ folder: CLOUDINARY_FOLDER, timestamp }, target.apiSecret);
   const buffer = Buffer.from(base64Body, "base64");
   if (buffer.length < 4 || buffer.slice(0, 4).toString("ascii") !== "%PDF") {
     throw new Error(`PDF файл буруу байна: ${fileName}`);
@@ -175,13 +169,13 @@ async function uploadPdfDataUrlToCloudinary(dataUrl: string, fileName: string): 
 
   const formData = new FormData();
   formData.append("file", new Blob([new Uint8Array(buffer)], { type: "application/pdf" }), fileName);
-  formData.append("api_key", env.cloudinaryApiKey);
+  formData.append("api_key", target.apiKey);
   formData.append("timestamp", String(timestamp));
   formData.append("signature", signature);
   formData.append("folder", CLOUDINARY_FOLDER);
 
   const res = await fetch(
-    `https://api.cloudinary.com/v1_1/${env.cloudinaryCloudName}/raw/upload`,
+    `${target.uploadOrigin}/v1_1/${target.cloudName}/raw/upload`,
     { method: "POST", body: formData },
   );
   const json = (await res.json()) as { secure_url?: string; error?: { message?: string } };

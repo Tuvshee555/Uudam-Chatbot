@@ -20,6 +20,7 @@
  * No real trip, place or photo is named here (AGENTS.md).
  */
 import type { TravelTrip } from "../travelTypes";
+import { isResizableUrl } from "../mediaHost";
 import type { CataloguePhoto, CataloguePhotoCandidate, CataloguePhotoQuality, CatalogueHeroChoice } from "./types";
 import { row, rows, text } from "./diagnostics";
 
@@ -81,7 +82,7 @@ export function photoSizeFromUrl(url: string): { width: number | null; height: n
 /** Same picture under different transformations / sizes shares one key. */
 export function photoKey(url: string): string {
   const clean = url.trim();
-  const upload = /^https:\/\/res\.cloudinary\.com\/[^/]+\/image\/upload\/([^?#]+)/i.exec(clean);
+  const upload = isResizableUrl(clean) ? /^https:\/\/[^/]+\/[^/]+\/image\/upload\/([^?#]+)/i.exec(clean) : null;
   if (upload) {
     const segments = upload[1]!.split("/");
     const version = segments.findIndex((segment) => /^v\d+$/.test(segment));

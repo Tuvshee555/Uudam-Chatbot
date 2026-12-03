@@ -19,7 +19,22 @@ export function mediaUrl(url: string, origin = MEDIA_ORIGIN): string {
   return /^(?:image|video)\/upload\//.test(path) ? `${origin}/dbzydfkhc/${path}` : url;
 }
 
-/** The same for every link inside a piece of HTML. */
+/** True for a link on our own host. */
+export function isMediaHostUrl(url: string, origin = MEDIA_ORIGIN): boolean {
+  return origin !== "" && url.startsWith(`${origin}/`);
+}
+
+/** A photo whose size and format can be asked for in its address (Cloudinary's options, which our host reads too). */
+export function isResizableUrl(url: string): boolean {
+  return url.startsWith("https://res.cloudinary.com/") || isMediaHostUrl(url);
+}
+
+/** Where the browser posts a file, from what /api/admin/upload-image answered. */
+export function uploadEndpoint(signed: { cloudName: string; uploadOrigin?: string }, kind: "image" | "video" = "image"): string {
+  return `${signed.uploadOrigin || "https://api.cloudinary.com"}/v1_1/${encodeURIComponent(signed.cloudName)}/${kind}/upload`;
+}
+
+/** mediaUrl for every link inside a piece of HTML. */
 export function mediaUrlsIn(html: string, origin = MEDIA_ORIGIN): string {
   return origin ? html.replace(/https:\/\/res\.cloudinary\.com\/dbzydfkhc\/(?=(?:image|video)\/upload\/)/g, `${origin}/dbzydfkhc/`) : html;
 }

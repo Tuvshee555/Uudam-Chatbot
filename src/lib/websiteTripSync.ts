@@ -1,4 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
+import { isMediaHostUrl } from "./mediaHost";
+import { signUploadParams, uploadTarget } from "./mediaUpload";
 import { Pool, type PoolClient } from "pg";
 import { queryNeon, withNeonClient } from "./neonDb";
 import { ensureConnectedTripSchema } from "./connectedTripStore";
@@ -151,22 +153,22 @@ export async function withWebsiteDepartureAvailability(trips: TravelTrip[]): Pro
 // Any other https photo is copied to Cloudinary first, or it shows as a broken image.
 const SITE_PHOTO_HOSTS = /^https:\/\/(res\.cloudinary\.com|images\.unsplash\.com)\//;
 export function isSitePhotoHost(photo: string): boolean {
-  return SITE_PHOTO_HOSTS.test(photo);
+  return SITE_PHOTO_HOSTS.test(photo) || isMediaHostUrl(photo);
 }
 
 const MAX_REMOTE_PHOTO_BYTES = 12 * 1024 * 1024;
 
 async function uploadToCloudinary(file: string | Blob, hash: string): Promise<string | null> {
-  const env = getEnv();
+  const target = uploadTarget();
+  if (!target) return null;
   const timestamp = Math.floor(Date.now() / 1000);
   const publicId = `uudam-connected-trips/${hash}`;
-  const signature = createHash("sha256")
-    .update(`public_id=${publicId}&timestamp=${timestamp}${env.cloudinaryApiSecret}`).digest("hex");
+  const signature = signUploadParams({ public_id: publicId, timestamp }, target.apiSecret);
   const form = new FormData();
   form.append("file", file);
-  Object.entries({ public_id: publicId, timestamp: String(timestamp), api_key: env.cloudinaryApiKey, signature })
+  Object.entries({ public_id: publicId, timestamp: String(timestamp), api_key: target.apiKey, signature })
     .forEach(([key, value]) => form.append(key, String(value)));
-  const response = await fetch(`https://api.cloudinary.com/v1_1/${env.cloudinaryCloudName}/image/upload`,
+  const response = await fetch(`${target.uploadOrigin}/v1_1/${target.cloudName}/image/upload`,
     { method: "POST", body: form, signal: AbortSignal.timeout(25000) });
   const body = await response.json().catch(() => ({}));
   return response.ok && typeof body.secure_url === "string" ? body.secure_url : null;
@@ -200,8 +202,7 @@ const DATA_IMAGE = /^data:(image\/(?:png|jpe?g|webp|gif|avif|heic|heif));base64,
 export async function hostImage(source: string): Promise<string> {
   const value = String(source || "").trim();
   if (isHostedPhotoUrl(value)) return value;
-  const env = getEnv();
-  if (!env.cloudinaryApiSecret || !env.cloudinaryCloudName || !env.cloudinaryApiKey) {
+  if (!uploadTarget()) {
     throw new Error("Зураг байршуулах (Cloudinary) тохиргоо хийгдээгүй байна.");
   }
   const hash = createHash("sha256").update(value).digest("hex");
@@ -241,8 +242,7 @@ async function hostedPhoto(photo: string): Promise<string> {
   const hash = createHash("sha256").update(photo).digest("hex");
   const cached = await queryNeon<{ url: string }>("SELECT url FROM connected_trip_assets WHERE hash=$1", [hash]);
   if (cached?.rows[0]) return cached.rows[0].url;
-  const env = getEnv();
-  if (!env.cloudinaryApiSecret || !env.cloudinaryCloudName || !env.cloudinaryApiKey) {
+  if (!uploadTarget()) {
     if (remote) return photo;
     throw new Error("Photo hosting is not configured");
   }

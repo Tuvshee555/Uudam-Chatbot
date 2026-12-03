@@ -14,7 +14,7 @@ import { ensureConnectedTripSchema } from "../connectedTripStore";
 import type { PosterPdfRow } from "./pdf";
 import { isAllowedPosterPdfImageUrl } from "./pdfImagePolicy";
 import { posterPdfHeight } from "./pdfLayout";
-import { mediaUrlsIn } from "../mediaHost";
+import { isResizableUrl, mediaUrlsIn } from "../mediaHost";
 import { brandText, getBrand } from "../brand";
 import { applyBrandFaresToPoster, posterFareMap, tripFareMap, type FareMap } from "../brandFares";
 
@@ -47,7 +47,7 @@ function renderFriendlyImageUrl(value: unknown): unknown {
   if (typeof value !== "string") return value;
   try {
     const url = new URL(value);
-    if (url.hostname === "res.cloudinary.com" && url.pathname.includes("/image/upload/")) {
+    if (isResizableUrl(value) && url.pathname.includes("/image/upload/")) {
       url.pathname = url.pathname.replace("/image/upload/", "/image/upload/f_auto,q_auto:eco,w_1400,c_limit/");
       return url.toString();
     }

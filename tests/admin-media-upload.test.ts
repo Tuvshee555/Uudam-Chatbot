@@ -34,3 +34,21 @@ test("failed upload and missing secure URL never produce a saved media URL", asy
   await assert.rejects(uploadAdminMedia(file, signed, (async () => new Response(null, { status: 400 })) as typeof fetch), /байршуулж чадсангүй/);
   await assert.rejects(uploadAdminMedia(file, signed, (async () => Response.json({ url: "http://example.com/hotel.jpg" })) as typeof fetch), /холбоос ирсэнгүй/);
 });
+
+test("with our media service: photos are posted there as a form, videos are sent as the raw body", async () => {
+  const { MEDIA_ORIGIN } = await import("../src/lib/mediaHost");
+  const ours = async () => Response.json({ cloudName: "c", uploadOrigin: MEDIA_ORIGIN, apiKey: "k", timestamp: 1, signature: "s", folder: "f" });
+  const sent: Array<{ url: string; method?: string; body: unknown }> = [];
+  const capture = (async (url, init) => {
+    sent.push({ url: String(url), method: init?.method, body: init?.body });
+    return Response.json({ secure_url: `${MEDIA_ORIGIN}/c/x` });
+  }) as typeof fetch;
+  await uploadAdminMedia(new File(["a"], "a.jpg", { type: "image/jpeg" }), ours, capture);
+  const video = new File(["b"], "b.mp4", { type: "video/mp4" });
+  await uploadAdminMedia(video, ours, capture);
+  assert.equal(sent[0].url, `${MEDIA_ORIGIN}/v1_1/c/image/upload`);
+  assert.ok(sent[0].body instanceof FormData);
+  assert.equal(sent[1].method, "PUT");
+  assert.equal(sent[1].url, `${MEDIA_ORIGIN}/v1_1/c/video/upload?api_key=k&timestamp=1&signature=s&folder=f`);
+  assert.equal(sent[1].body, video);
+});

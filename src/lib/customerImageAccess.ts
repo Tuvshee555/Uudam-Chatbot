@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { isMediaHostUrl } from "./mediaHost";
 import { getEnv } from "./env";
 import { deriveAdminKey } from "./adminSession";
 import type { CustomerDocument } from "./customerDocuments";
@@ -61,7 +62,7 @@ const PUBLIC_FILE_HOST = /(?:^|\.)(?:cloudinary\.com|fbcdn\.net|fbsbx\.com|faceb
 const URL_IN_TEXT = /https?:\/\/[^\s"'<>]+/gi;
 
 export function isPublicFileUrl(url: string): boolean {
-  try { return PUBLIC_FILE_HOST.test(new URL(url).hostname); } catch { return false; }
+  try { return isMediaHostUrl(url) || PUBLIC_FILE_HOST.test(new URL(url).hostname); } catch { return false; }
 }
 
 /** Extracted data with those URLs removed at any depth; every other value is kept as it is. */
@@ -103,7 +104,7 @@ export function adminCustomerDocument(doc: CustomerDocument): CustomerDocument {
 
 // In message text only file-CDN links go; a Facebook post a customer shares stays readable.
 const FILE_CDN_HOST = /(?:^|\.)(?:cloudinary\.com|fbcdn\.net|fbsbx\.com|cdninstagram\.com|blob\.vercel-storage\.com)$/i;
-const onFileCdn = (url: string) => { try { return FILE_CDN_HOST.test(new URL(url).hostname); } catch { return false; } };
+const onFileCdn = (url: string) => { try { return isMediaHostUrl(url) || FILE_CDN_HOST.test(new URL(url).hostname); } catch { return false; } };
 const withoutFileCdnUrls = (text: string) => text.replace(URL_IN_TEXT, (url) => (onFileCdn(url) ? "" : url));
 
 /**

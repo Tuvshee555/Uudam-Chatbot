@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import test from "node:test";
 
 import { thumb } from "../src/components/admin/tripReview/photoThumb";
-import { mediaUrl, mediaUrlsIn } from "../src/lib/mediaHost";
+import { MEDIA_ORIGIN, mediaUrl, mediaUrlsIn } from "../src/lib/mediaHost";
 import { applyTestEnv } from "./helpers/env";
 
 const HOST = "https://media.example.dev";
@@ -38,4 +39,30 @@ test("Messenger is given our host's address, still as the sharp poster JPEG", as
 
 test("admin thumbnails come from our host", () => {
   assert.doesNotMatch(thumb(OLD, 160, 120), /res\.cloudinary\.com/);
+});
+
+test("uploads go to our service only when its key is set, and the Cloudinary keys stay Cloudinary's", async () => {
+  applyTestEnv({ CLOUDINARY_CLOUD_NAME: "cloud", CLOUDINARY_API_KEY: "ck", CLOUDINARY_API_SECRET: "cs" });
+  (await import("../src/lib/env")).resetEnvCacheForTests();
+  const { signUploadParams, uploadTarget } = await import("../src/lib/mediaUpload");
+  delete process.env.MEDIA_API_KEY;
+  delete process.env.MEDIA_API_SECRET;
+  assert.deepEqual(uploadTarget(), { uploadOrigin: "https://api.cloudinary.com", cloudName: "cloud", apiKey: "ck", apiSecret: "cs" });
+  process.env.MEDIA_API_KEY = "mk";
+  process.env.MEDIA_API_SECRET = "ms";
+  assert.deepEqual(uploadTarget(), { uploadOrigin: MEDIA_ORIGIN, cloudName: "dbzydfkhc", apiKey: "mk", apiSecret: "ms" });
+  delete process.env.MEDIA_API_KEY;
+  delete process.env.MEDIA_API_SECRET;
+  assert.equal(signUploadParams({ timestamp: 5, folder: "f" }, "s"), createHash("sha256").update("folder=f&timestamp=5s").digest("hex"));
+});
+
+test("a photo on our host counts as ours everywhere a Cloudinary one did, and is hidden the same way", async () => {
+  const own = `${MEDIA_ORIGIN}/dbzydfkhc/image/upload/v2/uudam-travel-trips/b.jpg`;
+  const { isHostedPhotoUrl } = await import("../src/lib/tripPhotoEdit");
+  const { isPublicFileUrl } = await import("../src/lib/customerImageAccess");
+  const { photoKey } = await import("../src/lib/catalogue/photos");
+  assert.equal(isHostedPhotoUrl(own), true);
+  assert.equal(isHostedPhotoUrl(`${MEDIA_ORIGIN}.evil.example/dbzydfkhc/image/upload/b.jpg`), false);
+  assert.equal(isPublicFileUrl(own), true);
+  assert.equal(photoKey(own), photoKey(own.replace(MEDIA_ORIGIN, "https://res.cloudinary.com")), "the same photo under either address");
 });

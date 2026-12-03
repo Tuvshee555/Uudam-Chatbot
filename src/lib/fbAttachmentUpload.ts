@@ -5,13 +5,13 @@ import { BOT_MESSAGE_METADATA } from "./messenger";
 import { assertBotMaySend } from "./takeoverGuard";
 import { logError, logInfo } from "./observability";
 import { isPosterPdfEndpointUrl } from "./poster/pdfUrl";
-import { mediaUrl } from "./mediaHost";
+import { isResizableUrl, mediaUrl } from "./mediaHost";
 
 const GDRIVE_VIEW_RE = /drive\.google\.com\/file\/d\/([^/?#]+)/;
 const FB_API_VERSION = "v19.0";
 
 function toCloudinaryJpegUrl(url: string): string {
-  if (!url.startsWith("https://res.cloudinary.com/")) return url;
+  if (!isResizableUrl(url)) return url;
   if (!url.includes("/image/upload/")) return url;
   if (url.includes("/image/upload/f_jpg,q_100/")) return url;
   return url.replace("/image/upload/", "/image/upload/f_jpg,q_100/");
@@ -286,7 +286,7 @@ async function buildPdfFromImageUrl(
   let downloaded = await downloadImageBuffer(mediaUrl(imageUrl));
   if (
     (!downloaded || (!downloaded.contentType.includes("png") && !downloaded.contentType.includes("jpeg") && !downloaded.contentType.includes("jpg"))) &&
-    imageUrl.startsWith("https://res.cloudinary.com/")
+    isResizableUrl(imageUrl)
   ) {
     downloaded = await downloadImageBuffer(mediaUrl(toCloudinaryJpegUrl(imageUrl)));
   }

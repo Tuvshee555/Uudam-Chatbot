@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { mediaUrl, uploadEndpoint } from "@/lib/mediaHost";
 import { Badge, Button, Card, EmptyState, IconButton, Icons, Input, Spinner, Switch, Textarea, cx, useToast } from "@/components/ui";
 import type { ControlState, CustomerDocument, PageControlState, PauseRow, RecentRow, TravelBotSettings } from "@/lib/adminTypes";
 import { SectionHeading, TabHeader } from "./AdminShared";
@@ -987,6 +988,7 @@ function ReminderCard({
         signature: string;
         timestamp: number;
         cloudName: string;
+        uploadOrigin?: string;
         apiKey: string;
         folder: string;
       };
@@ -997,7 +999,7 @@ function ReminderCard({
       fd.append("signature", sig.signature);
       fd.append("folder", sig.folder);
       const up = await fetch(
-        `https://api.cloudinary.com/v1_1/${sig.cloudName}/image/upload`,
+        uploadEndpoint(sig),
         { method: "POST", body: fd },
       );
       const upJson = (await up.json()) as { secure_url?: string };
@@ -1038,7 +1040,7 @@ function ReminderCard({
           {photoUrl ? (
             <div className="flex items-center gap-3">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={photoUrl} alt="" className="h-16 w-16 shrink-0 rounded-md object-cover" />
+              <img src={mediaUrl(photoUrl)} alt="" className="h-16 w-16 shrink-0 rounded-md object-cover" />
               <div className="flex flex-col gap-1.5">
                 <button
                   type="button"
@@ -1192,5 +1194,5 @@ function InboxImage({ src, alt }: { src: string; alt: string }) {
   if (failed || !src) {
     return <span className="block px-3 py-2 text-xs text-ink-muted">Зураг нээгдэхгүй байна (Meta-гийн холбоосын хугацаа дууссан).</span>;
   }
-  return <img src={src} alt={alt} className="max-h-48 w-full object-cover" loading="lazy" onError={() => setFailed(true)} />;
+  return <img src={mediaUrl(src)} alt={alt} className="max-h-48 w-full object-cover" loading="lazy" onError={() => setFailed(true)} />;
 }

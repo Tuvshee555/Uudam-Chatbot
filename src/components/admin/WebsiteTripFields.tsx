@@ -1,4 +1,5 @@
 import React from "react";
+import { mediaUrl } from "@/lib/mediaHost";
 import { Button, Icons, Input, Select, Textarea } from "@/components/ui";
 import { websiteDetailFields } from "@/lib/websiteTripDetails";
 import type { TravelTrip } from "@/lib/adminTypes";
@@ -89,7 +90,7 @@ export function WebsiteTripFields({ trip, draft, onChange, scope = "general", ap
         {items.map((item, i) => typeof item.url === "string" && linkHost(item.url) ? <a key={`preview-${i}`} href={item.url} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex max-w-full items-center gap-2 text-xs text-brand">
           {/[.](jpg|jpeg|png|webp|gif)([?#]|$)|\/image\/upload\//i.test(item.url) ?
             /* eslint-disable-next-line @next/next/no-img-element */
-            <img src={item.url} alt={String(item.caption || field.label)} className="h-16 w-24 rounded-md object-cover" /> : <Icons.image size={16} />}
+            <img src={mediaUrl(item.url)} alt={String(item.caption || field.label)} className="h-16 w-24 rounded-md object-cover" /> : <Icons.image size={16} />}
           <span className="truncate">{String(item.caption || linkHost(item.url))}</span>
         </a> : null)}
       </section>;

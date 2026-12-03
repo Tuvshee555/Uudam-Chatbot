@@ -9,7 +9,7 @@ import { isReferReply } from "./reply";
 import { deliverMessengerText } from "./metaTextDelivery";
 import { GRAPH_API_BASE } from "./metaGraph";
 import { assertBotMaySend } from "./takeoverGuard";
-import { MEDIA_ORIGIN, mediaUrl } from "./mediaHost";
+import { isResizableUrl, mediaUrl } from "./mediaHost";
 
 const env = getEnv();
 
@@ -30,8 +30,7 @@ const MESSENGER_IMAGE_TRANSFORM = "f_jpg,q_100,c_limit,w_2160,h_8192";
 
 export function toMessengerImageUrl(savedUrl: string): string {
   const imageUrl = mediaUrl(savedUrl);
-  const resizes = imageUrl.startsWith("https://res.cloudinary.com/") || (MEDIA_ORIGIN !== "" && imageUrl.startsWith(`${MEDIA_ORIGIN}/`));
-  if (!resizes) return imageUrl;
+  if (!isResizableUrl(imageUrl)) return imageUrl;
   if (!imageUrl.includes("/image/upload/")) return imageUrl;
   const transformed = `/image/upload/${MESSENGER_IMAGE_TRANSFORM}/`;
   if (imageUrl.includes(transformed)) return imageUrl;
