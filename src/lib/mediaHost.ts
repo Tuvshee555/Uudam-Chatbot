@@ -43,7 +43,11 @@ export const PDF_PHOTO_TRANSFORM = "f_auto,q_auto:eco,w_1400,c_limit";
  * changes, never the cache key, so PDFs already stored are not drawn again.
  */
 export function pdfPhotosIn(html: string, origin = MEDIA_ORIGIN): string {
-  return origin ? mediaUrlsIn(html, origin).replaceAll(`/upload/${PDF_PHOTO_TRANSFORM}/`, "/upload/f_jpg,w_1200,c_limit/") : html;
+  if (!origin) return html;
+  return mediaUrlsIn(html, origin)
+    .replaceAll(`/upload/${PDF_PHOTO_TRANSFORM}/`, "/upload/f_jpg,w_1200,c_limit/")
+    // Unsplash answers WebP or AVIF to "auto=format".
+    .replace(/(https:\/\/images\.unsplash\.com\/[^\s"')]*[?&;])auto=format/g, "$1fm=jpg");
 }
 
 /** mediaUrl for every link inside a piece of HTML. */

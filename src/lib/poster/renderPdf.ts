@@ -17,6 +17,9 @@ import type { PosterPdfRow } from "./pdf";
 import { isAllowedPosterPdfImageUrl } from "./pdfImagePolicy";
 import { posterPdfHeight } from "./pdfLayout";
 import { readCachedPdf, storeCachedPdf } from "./pdfCache";
+import { printableMarkup, programDayCount, withCompanyContacts } from "./printText";
+import { contactSettingsOf } from "../contactReplies";
+import { getTravelBotSettings } from "../travelDb";
 import { isResizableUrl, PDF_PHOTO_TRANSFORM, pdfPhotosIn } from "../mediaHost";
 import { brandText, getBrand } from "../brand";
 import { applyBrandFaresToPoster, posterFareMap, tripFareMap, type FareMap } from "../brandFares";
@@ -97,22 +100,23 @@ async function renderOnce(poster: PosterPdfRow) {
   const cached = await readCachedPdf(poster.id, hash);
   if (cached) return cached;
   const root = process.cwd();
-  const [css, logo, regular, bold] = await Promise.all([
+  const [settings, css, logo, regular, bold] = await Promise.all([
+    getTravelBotSettings(),
     readFile(path.join(root,"src/styles/poster.css"),"utf8"),
     readFile(path.join(root, brand.posterLogoPath)),
     readFile(path.join(root,"public/fonts/NotoSans-Regular.ttf")),
     readFile(path.join(root,"public/fonts/NotoSans-Bold.ttf")),
   ]);
   // Only here, never in the cache key above: a changed key would redraw every stored PDF.
-  const markup = pdfPhotosIn(renderToStaticMarkup(createElement(Poster, {
-    trip, upd: noop, addItem: noop, removeItem: noop, insertDay: noop, reorderDay: noop,
+  const markup = printableMarkup(pdfPhotosIn(renderToStaticMarkup(createElement(Poster, {
+    trip: withCompanyContacts(trip, contactSettingsOf(settings.extra)), upd: noop, addItem: noop, removeItem: noop, insertDay: noop, reorderDay: noop,
     addPriceRow: noop, addPriceCol: noop, removePriceCol: noop, onDayPhotoFile: noop,
     dayPhotoInputRefs: { current: {} }, page1Ref: { current: null },
     logoSrc: `data:${brand.posterLogoMime};base64,${logo.toString("base64")}`,
     wordmark: { name: brand.wordmark, sub: brand.wordmarkSub },
     posterStyle: { headlineScale: 1, infoScale: 1, dayTitleScale: 1, dayTextScale: 1,
       photoScale: 0.75, ...trip.style },
-  })));
+  }))));
   const localExecutable = process.env.CHROME_EXECUTABLE_PATH || [
     "C:/Program Files/Google/Chrome/Application/chrome.exe",
     "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
@@ -138,7 +142,9 @@ async function renderOnce(poster: PosterPdfRow) {
       html,body{margin:0;background:white} .poster-root{font-family:PosterNoto,sans-serif}
       .poster-root .page{margin:0;box-shadow:none;break-after:auto}
       .dayrow,.photo-tile,.head,.hero,.sec,.foot{break-inside:avoid}
-      .photo-tile.empty,.hidden-input,.editor-only{display:none!important}
+      .photo-tile.empty,.hidden-input,.editor-only,.dur-emoji,.head-phone:has(.head-phone-num:empty),.foot span:has(b:empty){display:none!important}
+      .poster-root .page .head-phone-ic{font-size:inherit}
+      .poster-root .page .days>.dayrow:nth-child(n+${programDayCount(trip) + 1}){display:none}
       *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
     </style></head><body class="exporting"><main class="poster-root">${markup}</main></body></html>`, { waitUntil: "domcontentloaded", timeout: 15000 });
     await page.evaluate(() => document.fonts.ready);

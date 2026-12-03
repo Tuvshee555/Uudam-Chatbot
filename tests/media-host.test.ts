@@ -32,6 +32,8 @@ test("a trip PDF loads its photos as JPEG; the address in its cache key is the o
   const asked = OLD.replace("/upload/", `/upload/${PDF_PHOTO_TRANSFORM}/`);
   assert.equal(pdfPhotosIn(`url(${asked})`, HOST), `url(${HOST}/dbzydfkhc/image/upload/f_jpg,w_1200,c_limit/v1/uudam-travel-trips/a.jpg)`);
   assert.equal(pdfPhotosIn(`url(${asked})`, ""), `url(${asked})`);
+  const unsplash = "https://images.unsplash.com/photo-1";
+  assert.equal(pdfPhotosIn(`url(${unsplash}?auto=format&amp;w=1600)`, HOST), `url(${unsplash}?fm=jpg&amp;w=1600)`);
 });
 
 test("Messenger is given our host's address, still as the sharp poster JPEG", async () => {
