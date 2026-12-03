@@ -22,11 +22,12 @@
  * No place, trip or price lives here: places come from the catalogue only.
  */
 
+import { editWithin } from "./catalogue/intent";
 import { CALENDAR_FOLLOWUP_WORDS } from "./dateWords";
 import { withoutHolidayWords } from "./holidayCalendar";
 import { getTripNameHaystack } from "./travelFastPathsSearch";
 import { isAttributeWord } from "./travelModeWords";
-import { isHomeCityWord, phoneticLatinText } from "./travelTextNorm";
+import { GENERIC_ROUTE_WORDS, isHomeCityWord, phoneticLatinText } from "./travelTextNorm";
 import type { TravelTrip } from "./travelTypes";
 
 /** Whole words (exact match) that are never a place: time, party, question and filler words. */
@@ -140,6 +141,52 @@ function inCatalogue(word: string, words: ReturnType<typeof catalogueWords>): bo
   if (latin.length < 4) return false;
   const latinPrefix = stem(latin);
   return words.phonetic.some((known) => known.startsWith(latinPrefix) || latin.startsWith(stem(known)));
+}
+
+/** Case endings as customers type them ("janjajue giin", "далатаас"): set aside before comparing a place word. */
+const PLACE_CASE_ENDING = /(?:giin|iin|iig|aas|ees|oos|ruu|luu|руу|лүү|рүү|луу|гийн|ийн|ын|ийг|аас|ээс|оос|өөс)$/u;
+const MIN_MISSPELLED_PLACE = 6;
+
+/**
+ * The message with a misspelled place word replaced by the catalogue word it is closest to, or null when there is none.
+ * Live 2026-12-03: a long place name typed with two wrong letters matched nothing, so the answer came from the trip
+ * the customer had tapped hours earlier. For a long word only: one wrong letter with the first two agreeing, two from
+ * seven letters on with the first four agreeing. Case endings never count as agreement: "тэнгисийн" (sea) and
+ * "тэнгэрийн" (sky) are different words. Two different places equally close are no correction. Asked only when the
+ * message as typed names no trip of its own.
+ */
+export function respelledPlaces(text: string, trips: TravelTrip[]): string | null {
+  const known = new Map<string, { word: string; stem: string; tripIds: Set<string> }>();
+  for (const trip of trips) {
+    for (const word of getTripNameHaystack(trip).split(" ")) {
+      const latin = phoneticLatinText(word);
+      if (latin.length < MIN_MISSPELLED_PLACE || GENERIC_ROUTE_WORDS.has(word) || isVerbOrFunctionWord(word) || isAttributeWord(word) || isHomeCityWord(word)) continue;
+      const entry = known.get(latin) ?? { word, stem: phoneticLatinText(word.replace(PLACE_CASE_ENDING, "")), tripIds: new Set<string>() };
+      entry.tripIds.add(trip.id);
+      known.set(latin, entry);
+    }
+  }
+  let changed = false;
+  const said = text.replace(/\p{L}+/gu, (typed) => {
+    const word = typed.toLowerCase();
+    if (word.length < MIN_MISSPELLED_PLACE || GENERIC_ROUTE_WORDS.has(word) || isVerbOrFunctionWord(word) || isAttributeWord(word) || isHomeCityWord(word)) return typed;
+    const forms = [...new Set([word, word.replace(PLACE_CASE_ENDING, "")])].map(phoneticLatinText).filter((form) => form.length >= MIN_MISSPELLED_PLACE);
+    if (forms.some((form) => known.has(form))) return typed;
+    const bare = phoneticLatinText(word.replace(PLACE_CASE_ENDING, ""));
+    for (const distance of [1, 2]) {
+      const near = [...known].filter(([latin, entry]) => distance === 1
+        ? forms.some((form) => form.slice(0, 2) === latin.slice(0, 2) && editWithin(form, latin, 1))
+        : bare.length >= 7 && entry.stem.length >= 7 && bare.slice(0, 4) === entry.stem.slice(0, 4) && editWithin(bare, entry.stem, 2));
+      if (!near.length) continue;
+      // Two spellings kept on one trip (its name and an alias) are one place; words of unrelated trips are a guess.
+      const first = near[0][1];
+      if (near.some(([, entry]) => ![...entry.tripIds].some((id) => first.tripIds.has(id)))) return typed;
+      changed = true;
+      return first.word;
+    }
+    return typed;
+  });
+  return changed ? said : null;
 }
 
 /** Light verbs that make a compound verb with the noun before them: болгох / өгөх / хүргэх (any ending, any script). */

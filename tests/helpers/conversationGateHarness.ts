@@ -44,7 +44,9 @@ export async function conversationGateHarness(context: TestContext, options: {
   context.mock.timers.enable({ apis: ["Date"], now: new Date("2098-02-01T04:00:00Z") });
   const history: HistoryRow[] = [], leads: LeadRow[] = [], sends: Array<{ senderId: string; text: string }> = [];
   // Pictures sent by URL (tripCards/send.ts), kept apart from the text sends every journey reads.
-  const images: Array<{ senderId: string; url: string; quickReplies: number }> = [];
+  // `message` numbers the Send API call, so a test can tell one package from pictures sent one by one.
+  const images: Array<{ senderId: string; url: string; quickReplies: number; message: number }> = [];
+  let imageMessages = 0;
   const pauses = new Map<string, { paused: boolean; expires_at: string | null; pause_reason: string }>();
   const logs: Array<{ level: string; event: string; senderHash: string; fields: Record<string, unknown> }> = [];
   const failingRecipients = new Set<string>();
@@ -359,8 +361,10 @@ export async function conversationGateHarness(context: TestContext, options: {
       if (failingRecipients.has(String(body.recipient?.id || ""))) {
         return new Response(JSON.stringify({ error: { message: "(#100) Length of param message[text] must be less than or equal to 2000", code: 100 } }), { status: 400 });
       }
-      if (body.message?.attachment?.type === "image") {
-        images.push({ senderId: String(body.recipient?.id || ""), url: String(body.message.attachment.payload?.url || ""), quickReplies: body.message.quick_replies?.length ?? 0 });
+      const pictures = [body.message?.attachment, ...(body.message?.attachments || [])].filter((part) => part?.type === "image");
+      if (pictures.length) imageMessages += 1;
+      for (const part of pictures) {
+        images.push({ senderId: String(body.recipient?.id || ""), url: String(part.payload?.url || ""), quickReplies: body.message.quick_replies?.length ?? 0, message: imageMessages });
       }
       if (body.message?.text) {
         sends.push({ senderId: String(body.recipient?.id || ""), text: body.message.text });

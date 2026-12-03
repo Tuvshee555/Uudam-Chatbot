@@ -11,11 +11,12 @@
  */
 import { publishedTripWebsiteLink, tripsForWebsiteReference, websiteTripLinksInText } from "../bookingWebsite";
 import { getBrand } from "../brand";
-import { sendImageMessage, sendTextMessage } from "../messenger";
+import { sendImageMessage, sendImagesMessage, sendTextMessage } from "../messenger";
 import { isMetaOutboundDisabled } from "../metaOutboundKillSwitch";
 import { queryNeon } from "../neonDb";
 import { FOLLOW_UP_TRIP_WEB_LINE } from "../nextQuestionText";
 import { classifyError, hashIdentifier, logInfo, logWarn, recordCounter } from "../observability";
+import { UpstreamHttpError } from "../resilience";
 import { recordReplyMediaDelivery } from "../replyMediaPolicy";
 import { isStaffTakeoverSendBlocked } from "../takeoverGuard";
 import { tripsNamedIn } from "../tripGrounding";
@@ -70,6 +71,53 @@ async function sentBefore(senderId: string, trip: TravelTrip, ever: boolean): Pr
   return ever && !result ? true : Boolean(result?.rows.length);
 }
 
+const preparing = new Map<string, { at: number; set: Promise<TripCardSet> }>();
+
+/** The trip's picture set, drawn if needed. Asked for while the text is still on its way, the same request is reused. */
+function prepareTripCards(tripId: string): Promise<TripCardSet> {
+  const running = preparing.get(tripId);
+  if (running && Date.now() - running.at < PREPARE_TIMEOUT_MS) return running.set;
+  const set = (async () => {
+    const response = await fetch(`${getBrand().botUrl}/api/trip-cards?id=${encodeURIComponent(tripId)}`, { signal: AbortSignal.timeout(PREPARE_TIMEOUT_MS) });
+    if (!response.ok) throw new Error(`trip_cards_status_${response.status}`);
+    return await response.json() as TripCardSet;
+  })().finally(() => preparing.delete(tripId));
+  preparing.set(tripId, { at: Date.now(), set });
+  return set;
+}
+
+/** Draws the pictures of the trip an answer is about while its text is being sent, so they follow sooner. Never throws. */
+export function startTripCards(input: { platform: string; tripId: string | null | undefined; failTag: string }): void {
+  if (input.platform !== "facebook" || !input.tripId || !FIRST_ASK_TAGS.has(input.failTag) || !tripCardsEnabled() || isMetaOutboundDisabled()) return;
+  prepareTripCards(input.tripId).catch(() => {});
+}
+
+/**
+ * All pictures as one message (owner, 2026-12-03: "one full package"). Meta documents several images in a message but not
+ * quick replies beside them, so a refusal is retried without the buttons, then picture by picture. Only a refusal (4xx)
+ * is retried: after a timeout or a 5xx the pictures may have arrived, and a second set is worse than none.
+ */
+async function sendPackage(senderId: string, urls: string[], token: string, trace: Record<string, string | undefined>, buttons: string[] | undefined, sent: string[]): Promise<string> {
+  const upstream = { ...trace, source: "api.webhook.trip_cards" };
+  if (urls.length > 1) {
+    for (const withButtons of buttons?.length ? [true, false] : [false]) {
+      try {
+        await sendImagesMessage(senderId, urls, token, upstream, withButtons ? buttons : undefined);
+        sent.push(...urls);
+        return withButtons ? "package_buttons" : "package";
+      } catch (error) {
+        if (!(error instanceof UpstreamHttpError) || error.status >= 500 || error.status === 429) throw error;
+        logWarn("webhook.trip_cards_package_refused", { ...trace, withButtons, status: error.status, message: error.message });
+      }
+    }
+  }
+  for (const [index, url] of urls.entries()) {
+    await sendImageMessage(senderId, url, token, upstream, index === urls.length - 1 ? buttons : undefined);
+    sent.push(url);
+  }
+  return "one_by_one";
+}
+
 export async function sendTripCardsForReply(input: {
   platform: string;
   senderId: string;
@@ -107,18 +155,15 @@ export async function sendTripCardsForReply(input: {
       linkSent = link;
       recordCounter("webhook.trip_first_link_sent_total", 1, { path: first.failTag });
     } else if (!input.asked && await sentBefore(senderId, trip, false)) return 0;
-    const response = await fetch(`${getBrand().botUrl}/api/trip-cards?id=${encodeURIComponent(trip.id)}`,
-      { signal: AbortSignal.timeout(PREPARE_TIMEOUT_MS) });
-    if (!response.ok) throw new Error(`trip_cards_status_${response.status}`);
-    const set = await response.json() as TripCardSet;
+    const startedAt = Date.now();
+    const set = await prepareTripCards(trip.id);
+    const preparedMs = Date.now() - startedAt;
     planned = set.count;
     recordReplyMediaDelivery("photo", "attempted", planned);
-    for (let n = 1; n <= set.count; n++) {
-      const url = tripCardUrl(trip.id, set.version, n);
-      await sendImageMessage(senderId, url, token, { ...trace, source: "api.webhook.trip_cards" }, n === set.count ? input.buttons : undefined);
-      sent.push(url);
-    }
-    logInfo("webhook.trip_cards_sent", { ...trace, senderHash: hashIdentifier(senderId), tripId: trip.id, count: sent.length });
+    const urls = Array.from({ length: set.count }, (_, index) => tripCardUrl(trip.id, set.version, index + 1));
+    const how = await sendPackage(senderId, urls, token, trace, input.buttons, sent);
+    logInfo("webhook.trip_cards_sent", { ...trace, senderHash: hashIdentifier(senderId), tripId: trip.id, count: sent.length, how, preparedMs,
+      totalMs: Date.now() - startedAt });
   } catch (error) {
     // A consultant took over between two pictures: stop quietly, as every other send does.
     if (!isStaffTakeoverSendBlocked(error)) {

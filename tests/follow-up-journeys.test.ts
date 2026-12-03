@@ -145,7 +145,7 @@ test("follow-up journeys: one question after silence, never over a person, never
         assert.deepEqual(to(await cron(), sender), [PROGRAM_OFFER], `${sender}: offered`);
         const reply = await fb(sender, yes, {});
         assert.ok(reply.sends.length > 0, `"${yes}": answered`);
-        assert.ok(reply.sends[0].text.startsWith(NORVEL_PAGE), `"${yes}" gets the programme of the trip in play: ${reply.sends[0].text}`);
+        assert.ok(reply.sends[0].text.startsWith(`НОРВЕЛ ХОТЫН АЯЛАЛ\n\n${NORVEL_PAGE}`), `"${yes}" gets the programme of the trip in play: ${reply.sends[0].text}`);
       }
       // A "yes" not under the offer is not the button.
       const { programOfferAccepted } = await import("../src/lib/programOffer");
@@ -248,7 +248,8 @@ test("follow-up journeys: one question after silence, never over a person, never
       const opening = await fb("fu-program", "Норвел хотын аялал");
       assert.ok(opening.sends[0].text.endsWith(PARTY_AND_PHONE_INVITE), opening.sends[0].text);
       const program = await fb("fu-program", "hutulbur", { ...one, topics: ["program"] });
-      assert.equal(program.sends[0].text, "https://uudamtravel.mn/trips/norvel-hotyn-aylal");
+      // Named, never a bare link (owner, 2026-12-03).
+      assert.equal(program.sends[0].text, "НОРВЕЛ ХОТЫН АЯЛАЛ\n\nhttps://uudamtravel.mn/trips/norvel-hotyn-aylal");
       await fb("fu-date", ASK_PRICE);
       const date = await fb("fu-date", "3/15");
       assert.match(date.sends[0].text, /^3 сарын 15: захиалга нээлттэй/u);

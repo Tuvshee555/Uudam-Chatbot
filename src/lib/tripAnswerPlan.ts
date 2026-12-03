@@ -685,8 +685,9 @@ export function buildTripAnswerPlan(input: {
     lines.push(ADULT_COUNT_QUESTION);
     needsSelection = true;
   }
-  // A trip new to the conversation is named: the customer may not know which one is meant.
-  if (route.newTrip && lines.length && !lines[0].includes(trip.route_name)) lines.unshift(trip.route_name);
+  // A trip new to the conversation is named: the customer may not know which one is meant. So is one answered with
+  // nothing but its link (live 2026-12-03: a bare URL as the whole reply).
+  if ((route.newTrip || lines.every((line) => /^https?:\/\/\S+$/u.test(line))) && lines.length && !lines[0].includes(trip.route_name)) lines.unshift(trip.route_name);
   for (const topic of incomplete.keys()) answered.delete(topic);
   let missing = request.topics.filter((topic) => !answered.has(topic));
   // A topic only the understanding model read (nothing in the customer's words asks it) does not

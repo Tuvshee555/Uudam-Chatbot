@@ -254,6 +254,26 @@ export async function sendImageCarousel(
  * No extra Meta approval needed — standard pages_messaging permission covers this.
  * imageUrl must be a publicly accessible HTTPS URL.
  */
+/** Meta's limit for one message with several pictures. */
+export const MAX_IMAGES_PER_MESSAGE = 30;
+
+/** Several pictures as ONE message (Send API `attachments`): Messenger shows them together as an album. */
+export async function sendImagesMessage(recipientId: string, imageUrls: string[], token: string, trace?: UpstreamTraceOptions, buttons: string[] = []) {
+  await postToMessenger(
+    graphMessagesEndpoint(token),
+    {
+      messaging_type: "RESPONSE",
+      recipient: { id: recipientId },
+      message: {
+        attachments: imageUrls.slice(0, MAX_IMAGES_PER_MESSAGE).map((url) => ({ type: "image", payload: { url: toMessengerImageUrl(url) } })),
+        ...(buttons.length ? { quick_replies: quickRepliesOf(buttons) } : {}),
+        metadata: BOT_MESSAGE_METADATA,
+      },
+    },
+    trace,
+  );
+}
+
 export async function sendImageMessage(
   recipientId: string,
   imageUrl: string,

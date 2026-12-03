@@ -18,6 +18,7 @@ import { holidayPromptLine } from "./holidayCalendar";
 import { isKnownGreetingPhrase, isThanksOnly } from "./greetingPhrases";
 import { MESSAGE_NEEDS, needCueMatches, type MessageNeed } from "./messageNeed";
 import { contrastCandidates, detectContrastCue } from "./tripContrast";
+import { respelledPlaces } from "./placeLikeTokens";
 import { directionTripsNamedIn, isBareMention, pointsBackAtTrip, verdictAgainstAnchor } from "./tripIdentity";
 import { REQUESTED_FACT_FIELDS, parseRequestedFacts, type RequestedFact } from "./requestedFacts";
 import {
@@ -562,13 +563,17 @@ export function customerTripEvidence(input: {
    * What the message's own words say, judged against the anchor: "none" = they resolve to no trip,
    * "stay" = they resolve to trips but nothing in them leaves the anchor.
    */
-  const fromWords = (ids: string[]): CustomerTripEvidence | "none" | "stay" => {
+  const fromWords = (said: string, ids: string[]): CustomerTripEvidence | "none" | "stay" => {
     if (!ids.length) return "none";
     if (!anchor.length) return { source: "current", tripIds: ids };
-    const verdict = verdictAgainstAnchor(input.text, tripsOf(ids), anchor, catalog);
+    const verdict = verdictAgainstAnchor(said, tripsOf(ids), anchor, catalog);
     return verdict.kind === "stay" ? "stay" : { source: "current", tripIds: verdict.trips.map(trip => trip.id) };
   };
-  const words = fromWords(resolve(input.text));
+  let words = fromWords(input.text, resolve(input.text));
+  // The place is there but misspelled: read as the catalogue's own word before anything inherits an earlier trip.
+  const respelled = typeof words === "string" ? respelledPlaces(input.text, catalog) : null;
+  const reread = respelled ? fromWords(respelled, resolve(respelled)) : "none";
+  if (reread !== "none") words = reread;
   const wordsEvidence = typeof words === "string" ? null : words;
   const switched = wordsEvidence !== null && anchor.length > 0
     && !wordsEvidence.tripIds.some(id => anchor.some(trip => trip.id === id));
@@ -590,7 +595,7 @@ export function customerTripEvidence(input: {
   // question words for the existing spelling-tolerant resolver. An unknown
   // fresh destination must not inherit the previous trip.
   if (customerMentions(input.text, proposedPlace)) {
-    const place = fromWords(resolve(proposedPlace));
+    const place = fromWords(input.text, resolve(proposedPlace));
     if (typeof place !== "string") return place;
     if (place === "none") return { source: "current", tripIds: [] };
   }

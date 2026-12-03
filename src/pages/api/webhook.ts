@@ -65,7 +65,7 @@ import { buildContactReply, contactSettingsOf, isAddressRequest, isPhoneRequest,
 import { detectStaffTakeover, fetchThreadMessages, markStaffReply, takeoverRisk, type TakeoverCheck } from "../../lib/staffTakeover";
 import { isStaffTakeoverSendBlocked } from "../../lib/takeoverGuard";
 import { classifyEcho, echoEnforcementEnabled, recordEchoEvent, verifyHumanEcho, type EchoVerdict } from "../../lib/echoObserver";
-import { AI_OUTAGE_HANDOFF_REPLY, BANK_ACCOUNT_REQUEST_REPLY, enforcePaymentNeverSelfConfirmed, enforceWebsiteForPayment, extractButtons, guardInventedBookingTerms, guardInventedCommercialClaims, guardUnverifiedDates, guardUnverifiedPrices, hasBankAccountRequest, hasPaymentClaimIntent, isReferReply, PAYMENT_VERIFICATION_DEFERRAL_REPLY, reconcilePhotoAttachmentReply, rewriteRepeatedGenericClarifier, sanitizeAssistantReply, shouldSilenceNoDataReply, stripRepeatedGreeting, whichTripClarifyReply } from "../../lib/reply";
+import { asksForTripInfo, AI_OUTAGE_HANDOFF_REPLY, BANK_ACCOUNT_REQUEST_REPLY, enforcePaymentNeverSelfConfirmed, enforceWebsiteForPayment, extractButtons, guardInventedBookingTerms, guardInventedCommercialClaims, guardUnverifiedDates, guardUnverifiedPrices, hasBankAccountRequest, hasPaymentClaimIntent, isReferReply, PAYMENT_VERIFICATION_DEFERRAL_REPLY, reconcilePhotoAttachmentReply, rewriteRepeatedGenericClarifier, sanitizeAssistantReply, shouldSilenceNoDataReply, stripRepeatedGreeting, whichTripClarifyReply } from "../../lib/reply";
 import { findWrongTripReference } from "../../lib/tripConsistency";
 import { autoHandoffSender, markGetStarted, pauseBookedCustomer, pauseBot, pauseReason, trackSender } from "../../lib/pause";
 import { BOOKED_STATUS_HEADING, bookedFollowupReply, bookedStatusTurn, followupLeadLine, isBookingStatusQuestion } from "../../lib/bookedFollowup";
@@ -82,7 +82,7 @@ import { hasDepartureDateAvailabilityIntent, requestsDateWindow } from "../../li
 import { AMBIGUOUS_REPLY_MARKER, appendLeadCaptureCta, buildAmbiguousPassengerTotalReply, buildAmbiguousTripReply, buildArchivedTripNotice, buildBudgetReply, buildClarificationButtons, buildCompareReply, buildDiscountReply, buildPriceObjectionReply, buildProgramOrStructuredReply, buildSeatsReply, buildSmartButtons, buildStandalonePriceLookupReply, buildBarePriceOrBudgetReply, isBarePriceMessage, buildStructuredTripReply, buildDateQuestionReply, buildGroupSizeReply, hasBudgetIntent, hasCompareIntent, hasDiscountIntent, hasSeatsIntent, hasStandalonePriceLookupIntent, hasProgramIntent, isGenericTripRequest, isStructuredTripQuestion, resolveTripFromUserMessage, sanitizeTripForCustomers, buildSoldOutPrecedenceReply, withoutHiddenTrips, } from "../../lib/travelFastPaths";
 import { buildHandoffReplyWithContact, claimSeasonSend, extractTripPhotosForReply, getActiveSeason, GREETING_BUTTONS, hasTripPhotoIntent, isFirstMessage, isGreetingButton, matchSeasonByText, resolveGoodbyeContactText, resolveGoodbyeEnabled, resolveGreetingConfig, resolveSeasons, sampleWelcomePhotos, } from "../../lib/welcomeFlow";
 import { handlePhotoOnlyMode } from "../../lib/webhookPhotoOnly";
-import { sendTripCardsForReply } from "../../lib/tripCards/send";
+import { sendTripCardsForReply, startTripCards } from "../../lib/tripCards/send";
 import {
   scheduleAttachmentDocumentPipeline,
   handleAttachmentOnlyMessage,
@@ -262,6 +262,7 @@ async function handleMessageTurn(
     }
     return;
   }
+  const turnStartedAt = Date.now();
   const {
     msg_count: senderMsgCount,
     prev_msg_at: prevMsgAt,
@@ -395,6 +396,8 @@ async function handleMessageTurn(
   await assertLockHealthy();
   // Read history and pre-routing identity evidence together.
   const replyStartedAt = Date.now();
+  // How long the checks above took (sender, pause, the Messenger thread): the customer waits for them too.
+  logInfo("webhook.checks_done", { requestId: trace?.requestId, correlationId: trace?.correlationId, platform, checksMs: replyStartedAt - turnStartedAt });
   const [history, customerMemory, groundingPending, groundingSelection, groundingRecent] = await Promise.all([
     getHistory(senderId),
     getCustomerMemoryText(senderId),
@@ -541,6 +544,7 @@ async function handleMessageTurn(
     const asked = await planReplyQuestion({ ...questionContext(), failTag: input.failTag, reply, decisionOutcome: input.decision?.outcome });
     reply = asked.reply;
     recordReplyPresentation({ reply, userText: text, path: "webhook_code", latencyMs: Date.now() - replyStartedAt });
+    startTripCards({ platform, tripId: input.decision?.plan.tripId, failTag: input.failTag });
     await assertLockHealthy();
     let delivered: boolean;
     // A fare whose infant price is not given leads with «Нярайн үнэ тодруулах» (infantFareAsk.ts).
@@ -617,7 +621,7 @@ async function handleMessageTurn(
     await settleFollowUp(senderId, asked);
     const linkSent = input.afterDeliver ? await input.afterDeliver() : undefined;
     await sendTripCardsForReply({ platform, senderId, reply: linkSent ? `${reply}\n${linkSent}` : reply, token, trips: getGroundingTrips, replyRowId, buttons, trace,
-      asked: getReplyMediaPolicy(text, reply).allowed,
+      asked: getReplyMediaPolicy(text, reply).allowed || asksForTripInfo(text),
       firstAsk: { ...questionContext(), failTag: input.failTag, planTripId: input.decision?.plan.tripId } });
     await rememberTurn(noDataReply ? `${input.rememberSource}_handoff` : input.rememberSource);
     if (pauseAfterContactCapture) await pauseBookedCustomer(senderId);
@@ -733,7 +737,8 @@ async function handleMessageTurn(
   }
 
   if (platform === "facebook") {
-    await sendFacebookTypingIndicator(senderId, token, pageId, trace);
+    // Not waited for: the answer does not depend on it, and Meta takes up to a second to accept it.
+    void sendFacebookTypingIndicator(senderId, token, pageId, trace);
   }
   void logInboundMessage({ platform, senderId, text });
 
@@ -2407,7 +2412,7 @@ async function handleMessageTurn(
     trace,
   );
   await sendTripCardsForReply({ platform, senderId, reply: linkSent ? `${safeReply}\n${linkSent}` : safeReply, token, trips: getTrips, replyRowId, buttons: replyButtons, trace,
-    asked: getReplyMediaPolicy(text, safeReply).allowed, firstAsk: { ...questionContext(), failTag: "model_reply" } });
+    asked: getReplyMediaPolicy(text, safeReply).allowed || asksForTripInfo(text), firstAsk: { ...questionContext(), failTag: "model_reply" } });
   if (pauseAfterContactCapture) await pauseBookedCustomer(senderId);
 }
 /** One persisted record of what happened to a customer message (inboundTrace.ts). */

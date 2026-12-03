@@ -28,6 +28,7 @@ test("the first answer about a trip brings its link and pictures", async (contex
       assert.doesNotMatch(first.sends[0].text, /\/trips\//, "the answer itself is unchanged");
       assert.match(first.sends.at(-1)!.text, LINK);
       assert.deepEqual(picturesOf("first-price").map((image) => new URL(image.url).searchParams.get("n")), ["1", "2"]);
+      assert.equal(new Set(picturesOf("first-price").map((image) => image.message)).size, 1, "one message with both pictures");
       const last = first.history.filter((row) => row.role === "assistant").at(-1)!;
       assert.match(last.text, /1,391,000₮/, "the bot's last stored message is still its answer");
       assert.equal(last.attachments.length, 3, "the link and two pictures sit on the answer's row");

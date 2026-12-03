@@ -79,23 +79,49 @@ test("pictures follow exactly one open trip's link", async () => {
   assert.equal(tripCardsEnabled({ NODE_ENV: "production", VERCEL_ENV: "production", TRIP_CARDS: "off" }), false);
 });
 
-test("sending: in order, buttons on the last picture only, and a failed drawing never fails the turn", async (context) => {
+test("sending: one message with every picture; refused ones fall back; a failed drawing never fails the turn", async (context) => {
   const { sendTripCardsForReply } = await import("../src/lib/tripCards/send");
   process.env.TRIP_CARDS = "on";
-  const messages: Array<{ attachment: { payload: { url: string } }; quick_replies?: unknown[]; metadata: string }> = [];
+  type Picture = { payload: { url: string } };
+  const messages: Array<{ attachment?: Picture; attachments?: Picture[]; quick_replies?: unknown[]; metadata: string }> = [];
   let drawing = 200;
+  let refuse: (message: (typeof messages)[number]) => number = () => 0;
   context.mock.method(globalThis, "fetch", async (input: unknown, init?: RequestInit) => {
     if (String(input).includes("/api/trip-cards")) return new Response(JSON.stringify({ version: "abc-1", count: 3 }), { status: drawing });
     assert.match(String(input), /^https:\/\/graph\.facebook\.com\//);
-    messages.push(JSON.parse(String(init?.body)).message);
+    const message = JSON.parse(String(init?.body)).message;
+    const refused = refuse(message);
+    if (refused) return new Response("{}", { status: refused });
+    messages.push(message);
     return new Response(JSON.stringify({ message_id: "m" }), { status: 200 });
   });
   const send = (reply: string, platform = "facebook") => sendTripCardsForReply({ platform, senderId: "cards-sender", reply, token: "test-token",
     trips: async () => [trip()], replyRowId: null, asked: true, buttons: ["Захиалах"] });
   try {
     assert.equal(await send("Вэлмор\nhttps://uudamtravel.mn/trips/velmor-kardan"), 3);
-    assert.deepEqual(messages.map((message) => new URL(message.attachment.payload.url).searchParams.get("n")), ["1", "2", "3"]);
+    // Owner, 2026-12-03: "one full package of photo", never one by one.
+    const numbers = (pictures: Picture[]) => pictures.map((picture) => new URL(picture.payload.url).searchParams.get("n"));
+    assert.equal(messages.length, 1);
+    assert.deepEqual(numbers(messages[0].attachments!), ["1", "2", "3"]);
+    assert.equal(messages[0].quick_replies?.length, 1);
+    const link = "Вэлмор\nhttps://uudamtravel.mn/trips/velmor-kardan";
+    // Meta refuses the buttons beside several pictures: still one package.
+    messages.length = 0;
+    refuse = (message) => message.attachments && message.quick_replies ? 400 : 0;
+    assert.equal(await send(link), 3);
+    assert.deepEqual(messages.map((message) => [message.attachments?.length, message.quick_replies]), [[3, undefined]]);
+    // Meta refuses packages altogether: one by one, buttons on the last picture only.
+    messages.length = 0;
+    refuse = (message) => message.attachments ? 400 : 0;
+    assert.equal(await send(link), 3);
+    assert.deepEqual(numbers(messages.map((message) => message.attachment!)), ["1", "2", "3"]);
     assert.deepEqual(messages.map((message) => message.quick_replies?.length ?? 0), [0, 0, 1]);
+    // A server error may mean the package arrived: no second set.
+    const before = messages.length;
+    refuse = () => 500;
+    assert.equal(await send(link), 0);
+    assert.equal(messages.length, before);
+    refuse = () => 0;
     assert.ok(messages.every((message) => message.metadata === "uudam-bot-message"), "an untagged echo would pause the bot");
     messages.length = 0;
     assert.equal(await send("Вэлмор 1,100,000₮"), 0);

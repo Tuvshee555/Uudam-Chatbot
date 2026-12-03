@@ -6,6 +6,7 @@ import { getEnv } from "../../../lib/env";
 import { getTravelBotSettings } from "../../../lib/travelOps";
 import { safeSecretCompare } from "../../../lib/adminAuth";
 import { waitUntil } from "@vercel/functions";
+import { warmTripCards } from "../../../lib/tripCards/warm";
 import { flushWebsiteSync } from "../../../lib/websiteTripSync";
 import { pruneErrorLogs } from "../../../lib/errorLogStore";
 import { runDailyHealthCheck } from "../../../lib/dailyHealthCheck";
@@ -40,7 +41,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     // transition only happens the next time someone messages the bot or opens
     // the admin. Runs once a day regardless of traffic so a quiet trip doesn't
     // stay live past its last date just because nobody asked about it.
-    waitUntil(listTrips({ limit: 5000 }).then(() => {}));
+    // The same list: any trip whose pictures are a week old or lost a passed date is redrawn before customers wake up.
+    waitUntil(listTrips({ limit: 5000 }).then((trips) => warmTripCards(trips.filter((trip) => trip.status === "active").map((trip) => trip.id), 30_000)).catch(() => {}));
     waitUntil(runDailyHealthCheck());
     waitUntil(retryDueCustomerImages(12).then(() => {}).catch(() => {}));
   }

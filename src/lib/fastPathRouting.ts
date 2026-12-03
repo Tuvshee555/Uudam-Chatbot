@@ -45,11 +45,12 @@ import type { TravelTrip } from "./travelTypes";
 import { isKnownGreetingPhrase } from "./greetingPhrases";
 import { SMART_BUTTON_LABEL_LIST } from "./smartButtonLabels";
 import { buildTripRequest, mergeTripSelection, type TripSelection } from "./tripRequest";
-import { getRecentTripIds, getTripSelection, setTripSelection } from "./tripSelectionState";
+import { getRecentTripIds, getTripSelection, getTripSelectionAgeMs, setTripSelection } from "./tripSelectionState";
 import { contrastCandidates } from "./tripContrast";
 import { getConstraintLedger, ledgerCarryFor, recordConstraints } from "./constraintLedger";
 import { pointsBackAtTrip, verdictAgainstAnchor } from "./tripIdentity";
 import { websiteTripLinksInText } from "./bookingWebsite";
+import { asksForTripInfo } from "./reply";
 import { upcomingDepartures } from "./tripFareBlock";
 import { tripFromRecentMenu, tripMenuQuestionIndex } from "./tripMenuChoice";
 import { holidayWindowOf } from "./askedWindow";
@@ -75,6 +76,9 @@ import { isSharedTripPost } from "./sharedTripPost";
 function hasClosedListedDeparture(trip: TravelTrip, dates: string[]): boolean {
   return departureAvailability(trip).some((row) => dates.includes(row.date) && departureIsClosed(row));
 }
+
+/** A general "trip information" ask this long after the last word about a trip starts over. */
+const FRESH_START_AFTER_MS = 15 * 60_000;
 
 // Filler around a pick from the offered list: "шууд нислэгтэй нь", "газрын аялал нь", "тэр нэгийг".
 const PICK_FILLER = new Set(["нь", "ni", "тэр", "ter", "энэ", "ene", "нэг", "neg", "нэгийг", "negiig", "гэдэг", "gedeg", "гэсэн", "gesen",
@@ -649,6 +653,15 @@ async function routeFastPathTextInner(input: {
     if (listing?.listed.length && !listing.listed.some((trip) => trip.id === previousSelection.tripId)) {
       return { matchText: markNoTrip(text), scopedClarify: null };
     }
+  }
+
+  // "Аяллын мэдээлэл авъя" some time after a trip was tapped, with no word pointing back at it and no question a trip
+  // answers: a fresh start, not that trip again (owner's own test, 2026-12-03: a tap 2 h 40 min earlier answered it).
+  if (previousSelection && !pendingTrips.length && !choice && !tappedOwnButton && asksForTripInfo(text) && isGenericTripRequest(text)
+    && !pointsBackAtTrip(text) && !buildTripRequest(text, trips, undefined, now).topics.length
+    && (await getTripSelectionAgeMs(senderId) ?? 0) > FRESH_START_AFTER_MS) {
+    await setTripSelection(senderId, null);
+    return { matchText: markNoTrip(text), scopedClarify: null };
   }
 
   // A generic follow-up on the selected trip ("хоол багтсан уу", "ene aylal dotor hool orson uu",

@@ -29,6 +29,12 @@ export async function getTripSelection(senderId: string): Promise<TripSelection 
   return (await loadState(senderId))?.selection ?? null;
 }
 
+/** How long ago the selected trip was last chosen or asked about; null without one. */
+export async function getTripSelectionAgeMs(senderId: string): Promise<number | null> {
+  const state = await loadState(senderId);
+  return state ? Date.now() - state.updatedAt : null;
+}
+
 /** The trips the customer was on before the selected one, most recent first (at most three). */
 export async function getRecentTripIds(senderId: string): Promise<string[]> {
   const state = await loadState(senderId);
