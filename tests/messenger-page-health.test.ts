@@ -1,6 +1,21 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { checkMessengerPage, checkMessengerPages, metaErrorOf } from "../src/lib/messengerPageHealth";
+import { appWebhookOf, checkMessengerPage, checkMessengerPages, inboxActivity, metaErrorOf } from "../src/lib/messengerPageHealth";
+
+test("the app's webhook report says what is switched on and where, without its query string", () => {
+  assert.deepEqual(appWebhookOf({ data: [{ object: "page", active: false, callback_url: "https://bot.example/api/webhook?x=1", fields: [{ name: "messages", version: "v1" }] }] }),
+    [{ object: "page", active: false, callback: "https://bot.example/api/webhook", fields: ["messages"] }]);
+  assert.deepEqual(appWebhookOf({ error: { message: "no" } }), []);
+});
+
+test("the inbox report counts threads since a moment and the ones nobody answered", () => {
+  const thread = (updated_time: string, from: string) => ({ updated_time, messages: { data: [{ from: { id: from } }] } });
+  const report = inboxActivity({ data: [
+    thread("2099-01-05T10:00:00+0000", "customer-1"), thread("2099-01-05T11:00:00+0000", "page-1"), thread("2098-12-01T10:00:00+0000", "customer-2"),
+  ] }, "page-1", "2099-01-05T00:00:00Z");
+  assert.deepEqual(report, { newestActivity: "2099-01-05T11:00:00+0000", threadsSince: 2, waitingForAnswer: 1, newestWaiting: "2099-01-05T10:00:00+0000" });
+  assert.deepEqual(inboxActivity({}, "page-1", "2099-01-05T00:00:00Z"), { newestActivity: null, threadsSince: 0, waitingForAnswer: 0, newestWaiting: null });
+});
 
 // Invented page ids and tokens; Meta is never called.
 const page = { pageId: "900000000001234", token: "invented-token" };

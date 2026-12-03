@@ -23,6 +23,36 @@ export function metaErrorOf(body: unknown): MetaErrorInfo | null {
   };
 }
 
+/** The app's own webhook (`/{app}/subscriptions`): which objects Meta calls us for, whether it is switched on, and where. */
+export function appWebhookOf(body: unknown): Array<{ object: string; active: boolean; callback: string; fields: string[] }> {
+  const data = (body as { data?: unknown } | null)?.data;
+  return (Array.isArray(data) ? data : []).map((entry: { object?: unknown; active?: unknown; callback_url?: unknown; fields?: unknown }) => ({
+    object: String(entry.object ?? ""),
+    active: entry.active === true,
+    callback: String(entry.callback_url ?? "").split("?")[0],
+    fields: (Array.isArray(entry.fields) ? entry.fields : []).map((field) => String((field as { name?: unknown } | null)?.name ?? field)),
+  }));
+}
+
+type InboxThread = { updated_time?: string; messages?: { data?: Array<{ from?: { id?: string }; created_time?: string }> } };
+
+/**
+ * What the page's own inbox holds since a moment, to tell "nobody wrote" from "Meta did not tell us":
+ * threads with activity, and those whose last message is the customer's (nobody answered). Counts and
+ * times only, no names, ids or text.
+ */
+export function inboxActivity(body: unknown, pageId: string, sinceIso: string): { newestActivity: string | null; threadsSince: number; waitingForAnswer: number; newestWaiting: string | null } {
+  const data = (body as { data?: unknown } | null)?.data;
+  const since = Date.parse(sinceIso);
+  const threads = (Array.isArray(data) ? data as InboxThread[] : []).filter((thread) => Date.parse(thread.updated_time ?? "") >= since);
+  const times = threads.map((thread) => thread.updated_time!).sort((a, b) => Date.parse(b) - Date.parse(a));
+  const waiting = threads.filter((thread) => {
+    const last = thread.messages?.data?.[0]?.from?.id;
+    return Boolean(last) && last !== pageId;
+  }).map((thread) => thread.updated_time!).sort((a, b) => Date.parse(b) - Date.parse(a));
+  return { newestActivity: times[0] ?? null, threadsSince: threads.length, waitingForAnswer: waiting.length, newestWaiting: waiting[0] ?? null };
+}
+
 type Fetch = (url: string, init?: RequestInit) => Promise<Pick<Response, "status" | "json">>;
 
 export async function checkMessengerPage(page: { pageId: string; token: string }, fetchImpl: Fetch = fetch): Promise<PageHealth> {

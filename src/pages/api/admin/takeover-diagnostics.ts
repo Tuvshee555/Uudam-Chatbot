@@ -1,7 +1,7 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { requireAdminAccess } from "../../../lib/adminAccess";
 import { getEnv } from "../../../lib/env";
-import { metaErrorOf } from "../../../lib/messengerPageHealth";
+import { appWebhookOf, inboxActivity, metaErrorOf } from "../../../lib/messengerPageHealth";
 import { queryNeon } from "../../../lib/neonDb";
 
 export const config = { maxDuration: 120 };
@@ -74,6 +74,17 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       subscribedApps: apps, subscribedStatus: subscribed.status,
       graphVersion: { appDefault: unversioned.version, whenV19Requested: pinned.version },
     });
+  }
+
+  // A good page token is not enough: Meta also has the app's own webhook switch, and only the page's
+  // inbox tells "nobody wrote" from "Meta did not tell us" (messengerPageHealth.ts).
+  const subscriptions = env.metaAppId && env.metaAppSecret ? await graph(`${env.metaAppId}/subscriptions`, `${env.metaAppId}|${env.metaAppSecret}`) : null;
+  const appWebhook = subscriptions && { status: subscriptions.status, error: metaErrorOf(subscriptions.body), objects: appWebhookOf(subscriptions.body) };
+  const since = typeof req.query.since === "string" && Number.isFinite(Date.parse(req.query.since)) ? req.query.since : new Date(Date.now() - 24 * 3_600_000).toISOString();
+  const inbox = [];
+  for (const page of pages) {
+    const threads = await graph("me/conversations?platform=messenger&fields=updated_time,messages.limit(1){from,created_time}&limit=100", page.token);
+    inbox.push({ page: `…${page.pageId.slice(-4)}`, status: threads.status, error: metaErrorOf(threads.body), since, ...inboxActivity(threads.body, page.pageId, since) });
   }
 
   const limit = Math.min(60, Math.max(1, Number(req.query.senders) || 40));
@@ -198,6 +209,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       ignoredSettingIssues: env.metaMigrationIssues,
     },
     pages: pageReports,
+    appWebhook,
+    inbox,
     threads: { sendersChecked: senders.length, threadsRead, threadFailures, messageIdPrefixes: [...idPrefixes] },
     pageMessageSignatures: Object.fromEntries([...signatures.entries()].sort((a, b) => b[1].total - a[1].total)),
     unmatchedWebBreakdown: web,
