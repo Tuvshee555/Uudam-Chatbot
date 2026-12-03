@@ -98,8 +98,14 @@ function isTypedFunctionWord(word: string): boolean {
   return vowels <= 1 && collapsed.length <= 6 && FUNCTION_SKELETONS.has(skeleton(collapsed));
 }
 
+/**
+ * "байна уу" / "байгаа юу" typed as one word: "bainu", "bainuu", "bnauu", "бнауу", "bgayu", "байгаюу". Read as a
+ * place no trip goes to, it silenced "<holiday> aylal bainu" although the trips were there (live 2026-12-03).
+ */
+const JOINED_QUESTION = /^(?:b(?:ai)?n+a*u+|b(?:ai)?ga+y?u+|б(?:ай)?н+а*у+|б(?:ай)?га+ю+у*)$/u;
+
 export function isVerbOrFunctionWord(word: string): boolean {
-  if (FUNCTION_WORDS.has(word) || CALENDAR_FOLLOWUP_WORDS.has(word)) return true;
+  if (FUNCTION_WORDS.has(word) || CALENDAR_FOLLOWUP_WORDS.has(word) || JOINED_QUESTION.test(word)) return true;
   if (isTypedFunctionWord(word)) return true;
   // A light verb in any form ("болгооч", "өгөөч", "bolgooch") is a verb, never a place.
   if (LIGHT_VERB.test(word)) return true;

@@ -56,6 +56,16 @@ test("holiday / calendar journeys (invented catalogue)", async (context) => {
         assert.ok(dates(reply.text).length > 0 && dates(reply.text).every((date) => /^(?:1\/|2\/)/.test(date)), `${text}: ${dates(reply.text)}`);
         assert.doesNotMatch(reply.text, /Манай аяллууд/u, text);
       }
+      // Live 2026-12-03: "байна уу" joined into one word was read as an unknown place, and the bot went silent
+      // with the holiday's trips in the catalogue. Asked after a country list, as that customer did.
+      for (const text of ["tsagaan sariin aylal bainu", "tsagaan saraar aylal bainuu", "цагаан сарын аялал бнауу"]) {
+        const customer = fresh();
+        await say(customer, "Тарвия");
+        const reply = await say(customer, text);
+        assert.equal(reply.sends.length, 1, text);
+        assert.match(reply.text, /Цагаан сарын үеэр/u, text);
+        assert.ok(dates(reply.text).length > 0 && dates(reply.text).every(inFebruaryWindow), `${text}: ${dates(reply.text)}`);
+      }
     });
 
     await context.test("CASE2 holiday + a place, no departure in the window: the window is named and the dates are the nearest to it", async () => {
