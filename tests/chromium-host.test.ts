@@ -10,9 +10,9 @@ test("old browser leftovers go; the unpacked browser, a running browser's files 
   try {
     const old = new Date(Date.now() - LEFTOVER_AFTER_MS - 60_000);
     for (const name of ["playwright_chromiumdev_profile-old", "playwright_chromiumdev_profile-running", "fonts"]) await mkdir(path.join(dir, name));
-    for (const name of [".org.chromium.Chromium.old", "core.123", "chromium", "libvk_swiftshader.so", "customer.pdf"]) await writeFile(path.join(dir, name), "x");
+    for (const name of [".org.chromium.Chromium.old", "core.chromium.27", "core.chromium.running", "chromium", "libvk_swiftshader.so", "customer.pdf"]) await writeFile(path.join(dir, name), "x");
     for (const name of await readdir(dir)) if (!name.endsWith("running")) await utimes(path.join(dir, name), old, old);
-    assert.equal(await tidyChromiumLeftovers(dir, Date.now(), true), 3);
+    assert.equal(await tidyChromiumLeftovers(dir, Date.now(), true), 4, "a fresh core dump goes too: they filled the live server's disk (2026-12-03)");
     assert.deepEqual((await readdir(dir)).sort(), ["chromium", "customer.pdf", "fonts", "libvk_swiftshader.so", "playwright_chromiumdev_profile-running"]);
     assert.equal(await tidyChromiumLeftovers(dir, Date.now(), false), 0, "a developer machine is never touched");
   } finally {

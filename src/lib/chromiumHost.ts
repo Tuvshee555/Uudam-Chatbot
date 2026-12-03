@@ -1,9 +1,10 @@
 /**
  * The server a headless Chromium runs on, kept usable. One warm Vercel instance draws many pages one after another; on
  * 2026-12-03, after about twenty trip-picture sets, every further browser died at once ("Target page, context or browser
- * has been closed", "TransferBuffer::Initialize() failed") until the instance was replaced. What a browser leaves behind
- * (profile folders and shared-memory files in /tmp, processes that did not exit) is removed before the next launch, and
- * every failure logs the numbers that tell disk from memory. Linux only; never throws.
+ * has been closed", "TransferBuffer::Initialize() failed") until the instance was replaced. The cause, measured live the same
+ * day: the browser leaves a core dump of about 120 MB in /tmp (core.chromium.<pid>), and after two to four of them the disk
+ * is full. A core dump is removed at any age, before a launch and after a close; old profile folders, shared-memory files
+ * and processes that did not exit go too. Every picture set and failure logs disk and memory. Linux only; never throws.
  */
 import { readdir, readFile, rm, stat, statfs } from "node:fs/promises";
 import os from "node:os";
@@ -12,7 +13,9 @@ import path from "node:path";
 /** Longer than any render may run here (maxDuration 300 s): nothing younger is touched, whichever route started it. */
 export const LEFTOVER_AFTER_MS = 6 * 60_000;
 /** Names Chromium and Playwright create in /tmp. The unpacked browser itself ("chromium", fonts, libraries) is never one. */
-export const LEFTOVER_NAME = /^(?:playwright[-_]|\.org\.chromium\.|\.com\.google\.Chrome|org\.chromium\.|core(?:\.|$))/u;
+export const LEFTOVER_NAME = /^(?:playwright[-_]|\.org\.chromium\.|\.com\.google\.Chrome|org\.chromium\.)/u;
+/** Nothing reads a core dump: no age makes it worth its space. */
+const CORE_DUMP = /^core(?:\.|$)/u;
 
 const isLinux = () => process.platform === "linux";
 const mb = (bytes: number) => Math.round(bytes / 1_048_576);
@@ -33,10 +36,11 @@ export async function tidyChromiumLeftovers(dir = os.tmpdir(), now = Date.now(),
   if (!linux) return 0;
   let removed = 0;
   for (const name of await readdir(dir).catch(() => [] as string[])) {
-    if (!LEFTOVER_NAME.test(name)) continue;
+    const core = CORE_DUMP.test(name);
+    if (!core && !LEFTOVER_NAME.test(name)) continue;
     const file = path.join(dir, name);
     const info = await stat(file).catch(() => null);
-    if (!info || now - info.mtimeMs < LEFTOVER_AFTER_MS) continue;
+    if (!info || (!core && now - info.mtimeMs < LEFTOVER_AFTER_MS)) continue;
     await rm(file, { recursive: true, force: true }).then(() => { removed += 1; }, () => {});
   }
   for (const { pid, ageMs } of process.platform === "linux" ? await chromiumProcesses() : []) {

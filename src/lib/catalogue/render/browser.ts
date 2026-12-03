@@ -64,6 +64,8 @@ async function closeQuietly(browser: Browser | null): Promise<void> {
   if (!closed && pid) {
     try { process.kill(pid, "SIGKILL"); } catch { /* already gone */ }
   }
+  // Its core dump goes now, or the next few renders fill the disk (chromiumHost.ts).
+  if (!localBrowserPath()) await tidyChromiumLeftovers();
 }
 
 /** Chromium's own process id per launched browser, read once over CDP; only used to force-kill. */
