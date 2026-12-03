@@ -4,7 +4,8 @@ import { isUrsgalHubDelivery, primeUrsgalHubToken, ursgalHubConfig, ursgalHubDel
 import { askOpenAI } from "../../lib/openaiProvider";
 import { askOpenAIChatParts } from "../../lib/openaiFallback";
 import { matchFlow, findTriggeredFlow, getFlowState, setFlowState, clearFlowState, newRuntimeState, runFlowFrom, resumeFlowWithInput, type FlowRule, type FlowDoc, type FlowEffects, type FlowRuntimeState, type RunOutcome, } from "../../lib/flowEngine";
-import { replyToComment, sendImageMessage, sendQuickReplies } from "../../lib/messenger";
+import { BOT_MESSAGE_METADATA, replyToComment, sendImageMessage, sendQuickReplies } from "../../lib/messenger";
+import { recordOutboundMessage } from "../../lib/outboundMessages";
 import { withInfantAskButton } from "../../lib/infantFareAsk";
 import { sendQuickReplies as sendIgQuickReplies } from "../../lib/instagram";
 import { rateLimitAsync } from "../../lib/rateLimit";
@@ -2834,6 +2835,9 @@ export default async function handler(
                 if (echoClass !== "human" || !echoEnforcementEnabled()) {
                   // Fire-and-forget: the observation row must never delay the webhook.
                   void recordEchoEvent(echo, echoClass).catch(() => {});
+                  // Our own tag proves the bot sent it: kept as the bot's even when its send timed out before Meta gave the id,
+                  // or the thread check would read it as a consultant's message (tripCards/send.ts, 2026-12-03).
+                  if (echo.mid && echo.metadata === BOT_MESSAGE_METADATA) await recordOutboundMessage(echo.mid, customerId).catch(() => {});
                   if (echoClass === "bot") {
                     logInfo("webhook.bot_echo_skip", {
                       requestId: trace.requestId,

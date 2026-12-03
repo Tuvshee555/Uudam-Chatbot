@@ -116,6 +116,22 @@ test("dual-app migration journeys (observe mode)", async (context) => {
       const answered = await fb("echo-human", "Норвел хотын аялал үнэ", one);
       assert.equal(answered.sends.length, 1, "the thread check, not the echo, remains the enforcement path");
     });
+
+    await context.test("8. a picture message whose send timed out is known by its echo; without the bot's tag it is a consultant's", async () => {
+      for (const [sender, metadata, answers] of [["echo-late", "uudam-bot-message", 1], ["echo-person", undefined, 0]] as const) {
+        assert.ok((await fb(sender, "Норвел хотын аялал үнэ", one)).sends.length > 0);
+        tick(10 * MIN);
+        // Not a send the harness recorded: Meta's answer with the id never came back.
+        await harness.echoTurn(sender, { metadata, mid: `m_late_${sender}`, attachments: [{ type: "image" }, { type: "image" }] });
+        harness.thread(sender, { messages: [
+          { from: "customer", text: "Норвел хотын аялал үнэ", agoMs: 10 * MIN },
+          { from: "page", text: "", agoMs: 8 * MIN, source: "web", id: `m_late_${sender}` },
+        ] });
+        tick(MIN);
+        const next = await fb(sender, "Норвел хотын аялал хэзээ гарах вэ", { ...one, topics: ["dates"] });
+        assert.equal(Math.min(next.sends.length, 1), answers, sender);
+      }
+    });
   } finally {
     await harness.close();
   }

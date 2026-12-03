@@ -51,6 +51,7 @@ async function postToMessenger(
   endpoint: string,
   body: Record<string, unknown>,
   trace?: UpstreamTraceOptions,
+  timeoutMs = env.metaApiTimeoutMs,
 ) {
   if (isMetaOutboundDisabled()) {
     logMetaOutboundSuppressed(trace?.source || "meta.messenger", trace);
@@ -80,7 +81,7 @@ async function postToMessenger(
     },
     {
       upstream: "meta.messenger",
-      timeoutMs: env.metaApiTimeoutMs,
+      timeoutMs,
       maxRetries: 0,
       retryBaseDelayMs: env.metaRetryBaseDelayMs,
       requestId: trace?.requestId,
@@ -257,6 +258,12 @@ export async function sendImageCarousel(
 /** Meta's limit for one message with several pictures. */
 export const MAX_IMAGES_PER_MESSAGE = 30;
 
+/**
+ * Meta downloads every picture before it answers: one took 2-5 s live (2026-12-03). Giving up early would lose the message
+ * id, and the thread check would then read the bot's own pictures as a consultant's message (staffTakeover.ts).
+ */
+const IMAGES_MESSAGE_TIMEOUT_MS = 30_000;
+
 /** Several pictures as ONE message (Send API `attachments`): Messenger shows them together as an album. */
 export async function sendImagesMessage(recipientId: string, imageUrls: string[], token: string, trace?: UpstreamTraceOptions, buttons: string[] = []) {
   await postToMessenger(
@@ -271,6 +278,7 @@ export async function sendImagesMessage(recipientId: string, imageUrls: string[]
       },
     },
     trace,
+    Math.max(IMAGES_MESSAGE_TIMEOUT_MS, env.metaApiTimeoutMs),
   );
 }
 
