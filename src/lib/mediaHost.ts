@@ -34,6 +34,18 @@ export function uploadEndpoint(signed: { cloudName: string; uploadOrigin?: strin
   return `${signed.uploadOrigin || "https://api.cloudinary.com"}/v1_1/${encodeURIComponent(signed.cloudName)}/${kind}/upload`;
 }
 
+/** How a trip PDF asks for its photos. Part of the PDF's cache key (renderPdf.ts), so it stays as it is. */
+export const PDF_PHOTO_TRANSFORM = "f_auto,q_auto:eco,w_1400,c_limit";
+
+/**
+ * The poster HTML with its photos from our host, as JPEG. Chromium puts a JPEG into a PDF as it is, but a WebP
+ * as uncompressed pixels: eight photos made a 25 MB file (2026-12-03), at Messenger's limit. Only the HTML
+ * changes, never the cache key, so PDFs already stored are not drawn again.
+ */
+export function pdfPhotosIn(html: string, origin = MEDIA_ORIGIN): string {
+  return origin ? mediaUrlsIn(html, origin).replaceAll(`/upload/${PDF_PHOTO_TRANSFORM}/`, "/upload/f_jpg,w_1200,c_limit/") : html;
+}
+
 /** mediaUrl for every link inside a piece of HTML. */
 export function mediaUrlsIn(html: string, origin = MEDIA_ORIGIN): string {
   return origin ? html.replace(/https:\/\/res\.cloudinary\.com\/dbzydfkhc\/(?=(?:image|video)\/upload\/)/g, `${origin}/dbzydfkhc/`) : html;

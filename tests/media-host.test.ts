@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import test from "node:test";
 
 import { thumb } from "../src/components/admin/tripReview/photoThumb";
-import { MEDIA_ORIGIN, mediaUrl, mediaUrlsIn } from "../src/lib/mediaHost";
+import { MEDIA_ORIGIN, mediaUrl, mediaUrlsIn, PDF_PHOTO_TRANSFORM, pdfPhotosIn } from "../src/lib/mediaHost";
 import { applyTestEnv } from "./helpers/env";
 
 const HOST = "https://media.example.dev";
@@ -25,6 +25,13 @@ test("other accounts, other hosts, and raw or private files are left alone", () 
 
 test("links inside poster HTML move too", () => {
   assert.equal(mediaUrlsIn(`<i style="background:url(${OLD})"></i>`, HOST), `<i style="background:url(${HOST}/dbzydfkhc/image/upload/v1/uudam-travel-trips/a.jpg)"></i>`);
+});
+
+test("a trip PDF loads its photos as JPEG; the address in its cache key is the old one", () => {
+  assert.equal(PDF_PHOTO_TRANSFORM, "f_auto,q_auto:eco,w_1400,c_limit", "changing it redraws every stored PDF");
+  const asked = OLD.replace("/upload/", `/upload/${PDF_PHOTO_TRANSFORM}/`);
+  assert.equal(pdfPhotosIn(`url(${asked})`, HOST), `url(${HOST}/dbzydfkhc/image/upload/f_jpg,w_1200,c_limit/v1/uudam-travel-trips/a.jpg)`);
+  assert.equal(pdfPhotosIn(`url(${asked})`, ""), `url(${asked})`);
 });
 
 test("Messenger is given our host's address, still as the sharp poster JPEG", async () => {

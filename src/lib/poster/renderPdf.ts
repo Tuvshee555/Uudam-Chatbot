@@ -15,7 +15,7 @@ import type { PosterPdfRow } from "./pdf";
 import { isAllowedPosterPdfImageUrl } from "./pdfImagePolicy";
 import { posterPdfHeight } from "./pdfLayout";
 import { readCachedPdf, storeCachedPdf } from "./pdfCache";
-import { isResizableUrl, mediaUrlsIn } from "../mediaHost";
+import { isResizableUrl, PDF_PHOTO_TRANSFORM, pdfPhotosIn } from "../mediaHost";
 import { brandText, getBrand } from "../brand";
 import { applyBrandFaresToPoster, posterFareMap, tripFareMap, type FareMap } from "../brandFares";
 
@@ -49,7 +49,7 @@ function renderFriendlyImageUrl(value: unknown): unknown {
   try {
     const url = new URL(value);
     if (isResizableUrl(value) && url.pathname.includes("/image/upload/")) {
-      url.pathname = url.pathname.replace("/image/upload/", "/image/upload/f_auto,q_auto:eco,w_1400,c_limit/");
+      url.pathname = url.pathname.replace("/image/upload/", `/image/upload/${PDF_PHOTO_TRANSFORM}/`);
       return url.toString();
     }
   } catch {
@@ -86,7 +86,7 @@ export async function renderPosterPdf(poster: PosterPdfRow) {
     readFile(path.join(root,"public/fonts/NotoSans-Bold.ttf")),
   ]);
   // Only here, never in the cache key above: a changed key would redraw every stored PDF.
-  const markup = mediaUrlsIn(renderToStaticMarkup(createElement(Poster, {
+  const markup = pdfPhotosIn(renderToStaticMarkup(createElement(Poster, {
     trip, upd: noop, addItem: noop, removeItem: noop, insertDay: noop, reorderDay: noop,
     addPriceRow: noop, addPriceCol: noop, removePriceCol: noop, onDayPhotoFile: noop,
     dayPhotoInputRefs: { current: {} }, page1Ref: { current: null },
