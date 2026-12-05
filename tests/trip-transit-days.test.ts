@@ -117,3 +117,30 @@ test("a last day that crosses the border itself only gains its train; a bus home
   const flown = [{ day: 1, title: "Норвел – Улаанбаатар", description: "Норвелээс нисээд Улаанбаатарт 21:10 цагт ирснээр аялал өндөрлөнө." }];
   assert.deepEqual(withoutBusReturn(flown), flown);
 });
+
+// Live 2026-12-05: a program whose own first day crosses at Zamyn-Uud and whose own last day crosses back and boards the
+// 18:00 «вагон» got the house border lines a second time when the trip was rebuilt (day 1 set to the house train day).
+test("a first day that already crosses at Zamyn-Uud and a last day that already crosses back and boards the train gain no second border line", () => {
+  const program = [
+    { ...STANDARD_DAYS.departure },
+    { title: "ЗАМЫН ҮҮД – ЭРЭЭН – НОРВЕЛ", description: "Замын үүд-Эрээн хотоор хил гарна. Өдрийн хоол иднэ. Норвел хот руу ниснэ." },
+    { title: "НОРВЕЛ", description: "Өглөөний цай ууна. Чөлөөт өдөр." },
+    { title: "ЭРЭЭН – ЗАМЫН ҮҮД", description: "Өглөөний цай ууна. 13:00 цагаас буудлаа хүлээлгэж өгнө. Эрээн-Замын Үүд хилээр орно. 18:00 цагаас вагондаа сууна." },
+    { ...STANDARD_DAYS.arrival },
+  ];
+  const built = withStandardTransitDays(program, "land_flight");
+  assert.equal(built.days.length, 5);
+  assert.equal(built.days[1].description, program[1].description, "day 2 already crosses the border: no 07:20 line");
+  assert.equal(built.days[3].description, program[3].description, "the last day already crosses and boards: nothing appended");
+  assert.equal(built.days[0].description, STANDARD_DAYS.departure.description);
+  assert.equal(built.days[4].description, STANDARD_DAYS.arrival.description);
+});
+
+// Live 2026-12-05: the file's own last China day titled «ЭРЭЭН – ЗАМЫН ҮҮД» (its own words) was counted as a house day, so the
+// review said «the program has 5 days … the file's 6 өдөр 5 шөнө» on an 8-day trip.
+test("only a day in the house wording is a house train day, not a program day that shares its title", () => {
+  assert.equal(isTransitDay({ ...STANDARD_DAYS.borderOutbound }), true);
+  assert.equal(isTransitDay({ ...STANDARD_DAYS.departure }), true);
+  assert.equal(isTransitDay({ ...STANDARD_DAYS.arrival }), true);
+  assert.equal(isTransitDay({ title: STANDARD_DAYS.borderOutbound.title, description: "Өглөөний цай ууна. 13:00 цагаас буудлаа хүлээлгэж өгнө. Эрээн-Замын Үүд хилээр орно. 18:00 цагаас вагондаа сууна." }), false);
+});

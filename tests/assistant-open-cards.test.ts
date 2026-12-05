@@ -159,3 +159,20 @@ test("the page sends only its open new-trip cards, newest first", () => {
   assert.equal((body.open_proposals as unknown[]).length, 2);
   assert.equal("open_proposals" in instructionBody({ instruction: "x", sessionId: "s" }), false);
 });
+
+// Live 2026-12-05: «2-р өдрийн … Замын Үүдэд … Эрээн хотод ирнэ … мөрийг хас» about the open card went to the saved catalogue
+// (every saved train trip names Эрээн or Замын Үүд), and the assistant answered «save the card first».
+test("border towns every train trip names do not pull a change of the open card to a saved trip", () => {
+  const saved = [...TRIPS, trip("t-border", "ЭРЭЭН – ЗАМЫН ҮҮД – ЛУМИА АЯЛАЛ")];
+  const text = "2-р өдрийн «Өглөө 07:20 цагт Замын Үүдэд буугаад автобусанд сууж хил гаалиар нэвтэрнэ. Эрээн хотод ирнэ.» мөрийг хас.";
+  assert.equal(openProposalRoute(text, [CARD], saved)?.kind, "revise");
+  assert.equal(openProposalRoute("Лумиа аяллын үнийг 2 сая болго", [CARD], saved), null, "a saved trip's own place still names it");
+});
+
+test("with one card open, a change of a numbered day that names no saved trip is that card, even after a note", () => {
+  const notLatest = { ...CARD, latest: false };
+  assert.equal(openProposalRoute("2-р өдрийн эхний мөрийг хас", [notLatest], TRIPS)?.kind, "revise");
+  assert.equal(openProposalRoute("7 дахь өдрийн тайлбарыг зас", [notLatest], TRIPS)?.kind, "revise");
+  assert.equal(openProposalRoute("2-р өдрийн эхний мөрийг хас", [notLatest, { ...notLatest, request_id: 42 }], TRIPS), null, "two cards: the agent asks which");
+  assert.equal(openProposalRoute("Велмор аяллын 2-р өдрийг зас", [notLatest], TRIPS), null, "a saved trip named: that trip");
+});

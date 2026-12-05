@@ -101,7 +101,8 @@ test("tapping a trip named '…аяллын хөтөлбөр' is choosing it, no
 });
 
 test("a date inside a trip name is not the customer's date", () => {
-  const reply = buildStructuredTripReply(joinContextAndTurn(DATED_NAME.route_name, "үнэ хэд вэ"), CATALOG) || "";
+  // A fixed "today" before the yearless «12 сарын 3»: on the real clock the test broke once December 3 passed (2026-12-05).
+  const reply = buildStructuredTripReply(joinContextAndTurn(DATED_NAME.route_name, "үнэ хэд вэ"), CATALOG, new Date("2026-11-01T04:00:00Z")) || "";
   assert.doesNotMatch(reply, /12 сарын 3-д тохирох үнийн мэдээлэл олдсонгүй/);
   assert.match(reply, /1,111,111₮/);
 });

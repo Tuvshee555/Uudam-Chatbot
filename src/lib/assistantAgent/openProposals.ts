@@ -32,6 +32,10 @@ export function parseOpenProposals(value: unknown): OpenProposal[] {
 const EDIT_WORDS = /(?:^|[^\p{L}])(?:нэм|хас|зас|болго|өөрчил|сол[иь]|оруул|тавь|бич|устга|шилжүүл|өсгө|бууруул|багас|nem|has|zas|bolgo|oorchil|soli)/iu;
 /** Asks for a link or the trip's page. */
 const LINK_WORDS = /линк|холбоос|\blink\b|\burl\b/iu;
+/** A numbered program day: «2-р өдөр», «7 дахь өдөр», «day 3». */
+const NUMBERED_DAY = /\d{1,2}\s*(?:-?\s*р|\s*дахь|\s*дэх)\s*өдр|\d{1,2}\s*-?\s*р\s*өдөр|(?:^|[^\p{L}])day\s*\d/iu;
+/** Zamyn-Uud and Erenhot (any case ending): on every train route, so they never tell one trip from another. */
+const BORDER_TOWNS = /замын[\s-]*үүд\p{L}*|эрээн\p{L}*|zamyn[\s-]*uud\p{L}*|ereen\p{L}*/giu;
 /** "шинэ аялал нэм": another trip, not a change of the open one ("Шинэ жилийн аялал" is a name). */
 const NEW_TRIP = /шинэ\s+аял|new\s+trip/iu;
 
@@ -50,7 +54,10 @@ export type OpenProposalRoute =
 export function openProposalRoute(instruction: string, open: OpenProposal[], trips: TravelTrip[]): OpenProposalRoute | null {
   if (!open.length || urlsInText(instruction).length || NEW_TRIP.test(instruction)) return null;
   const saved = trips.filter((trip) => trip.status !== "archived");
-  const savedBest = Math.max(0, ...saved.map((trip) => sharedDistinctive(trip.route_name, instruction)));
+  // The border towns every train trip passes name no trip: a change of the card's border day («Замын Үүдэд … Эрээн хотод
+  // ирнэ … мөрийг хас») went to the saved catalogue and was answered «save the card first» (2026-12-05).
+  const ownPlaces = instruction.replace(BORDER_TOWNS, " ");
+  const savedBest = Math.max(0, ...saved.map((trip) => sharedDistinctive(trip.route_name, ownPlaces)));
   let best: { target: OpenProposal; name: string; score: number } | null = null;
   for (const card of open) {
     for (const name of card.names) {
@@ -63,6 +70,12 @@ export function openProposalRoute(instruction: string, open: OpenProposal[], tri
   const latest = open.find((card) => card.latest);
   if (latest && savedBest === 0 && (kind === "link" || EDIT_WORDS.test(instruction))) {
     return { kind, target: latest, name: latest.names[0] };
+  }
+  // One card open and a change of a numbered program day («2-р өдрийн … мөрийг хас») that names no saved trip: that card,
+  // even after a note came in between (2026-12-05: the assistant's own wrong note made the card "not the latest" and every
+  // retry was answered «save the card first»).
+  if (open.length === 1 && savedBest === 0 && kind === "revise" && EDIT_WORDS.test(instruction) && NUMBERED_DAY.test(instruction)) {
+    return { kind, target: open[0], name: open[0].names[0] };
   }
   return null;
 }

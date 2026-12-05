@@ -66,3 +66,23 @@ test("a first day written as a route and a vehicle, with no verb, starts in Ulaa
   assert.equal(built.added, 0);
   assert.equal(built.days.length, 3);
 });
+
+// Live 2026-12-05: a New Year file's day 1 «Улаанбаатар хотоос эхэлнэ. /Унтлагын плацкарт/» and last day «УБТЗ вокзал дээр
+// ирээд аялал өндөрлөнө» were not read as the start and the end in Ulaanbaatar: the house train days were added around
+// them and an 8-day program became 11 days on the assistant's card. Invented places.
+test("«…хотоос эхэлнэ» with a sleeper starts in Ulaanbaatar; arriving at the УБТЗ station ends there", async () => {
+  assert.equal(itineraryStartsInUlaanbaatar({ title: "", description: "Улаанбаатар хотоос эхэлнэ. /Унтлагын плацкарт/" }), true);
+  assert.equal(itineraryEndsInUlaanbaatar({ title: "", description: "УБТЗ вокзал дээр ирээд аялал өндөрлөнө." }), true);
+  assert.equal(itineraryStartsInUlaanbaatar({ title: "Норвел", description: "Норвел хотоос эхэлнэ." }), false, "another city's start is not ours");
+  const { withStandardTransitDays } = await import("../src/lib/tripTransitDays");
+  const days = [
+    { title: "", description: "Улаанбаатар хотоос эхэлнэ. /Унтлагын плацкарт/" },
+    { title: "", description: "Замын үүд-Эрээн хотоор хил гарна. Норвел хотруу ниснэ." },
+    { title: "", description: "Норвел хотод чөлөөт өдөр." },
+    { title: "", description: "Эрээн-Замын Үүд хилээр орно. 18:00 цагаас вагондаа сууна." },
+    { title: "", description: "УБТЗ вокзал дээр ирээд аялал өндөрлөнө." },
+  ];
+  const built = withStandardTransitDays(days, "land_flight");
+  assert.equal(built.added, 0, "the program already starts and ends in Ulaanbaatar");
+  assert.equal(built.days.length, 5);
+});

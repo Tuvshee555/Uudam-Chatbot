@@ -79,7 +79,10 @@ const TRAIN_OR_LAND = /галт тэрэг|замын[ -]?үүд|эрээн|eren
 const UB_AIRPORT = /чингис\s*хаан|улаанбаатар(?:аас|ын)?[^.]{0,40}нис|нис[^.]{0,40}улаанбаатар/i;
 const ERENHOT = /эрээн|erenhot/i;
 // The day leaves China through the border by its own words.
-const CROSSES_OUT = /хил\s*(?:гаал\S*\s*)?гар|замын[ -]?үүд\S*\s+(?:хил\s+)?(?:гар|ир|ор)/i;
+// «Эрээн-Замын Үүд хилээр орно» counts too (a real file, 2026-12-05: the border line was added a second time).
+const CROSSES_OUT = /хил\s*(?:гаал\S*\s*)?гар|замын[ -]?үүд\S*\s+(?:хил\S*\s+)?(?:гар|ир|ор)/i;
+// The day already boards the train home («18:00 цагаас вагондаа сууна»).
+const BOARDS_TRAIN = /вагон|галт\s*тэрэг/i;
 const HOME_CITY = /улаанба+тар|улаан\s*баатар/i;
 
 const text = (value: unknown) => (typeof value === "string" ? value : "").trim();
@@ -178,7 +181,8 @@ export function withStandardTransitDays(input: ItineraryDay[], transport: Transp
   } else {
     if (!itineraryStartsInUlaanbaatar(days[0])) {
       const first = days[0];
-      first.description = `${STANDARD_DAYS.borderInbound}\n${text(first.description)}`.trim();
+      // A first day that already crosses at Zamyn-Uud («Замын үүд-Эрээн хотоор хил гарна») keeps its own words.
+      if (!(/хил/i.test(dayText(first)) && /замын/i.test(dayText(first)))) first.description = `${STANDARD_DAYS.borderInbound}\n${text(first.description)}`.trim();
       if (!/замын/i.test(text(first.title))) first.title = `ЗАМЫН ҮҮД – ${text(first.title)}`.trim();
       days.unshift({ ...STANDARD_DAYS.departure, meals: meals() });
       added += 1;
@@ -187,7 +191,9 @@ export function withStandardTransitDays(input: ItineraryDay[], transport: Transp
     if (!itineraryEndsInUlaanbaatar(last)) {
       if (ERENHOT.test(dayText(last))) {
         // A day that already crosses the border ("13:00 – Замын-Үүд хил гарах") only lacks its train.
-        last.description = `${text(last.description)}\n${CROSSES_OUT.test(dayText(last)) ? STANDARD_DAYS.trainHome : STANDARD_DAYS.borderOutboundSameDay}`.trim();
+        // A day that crosses back and boards the train already says everything.
+        const crosses = CROSSES_OUT.test(dayText(last));
+        if (!(crosses && BOARDS_TRAIN.test(dayText(last)))) last.description = `${text(last.description)}\n${crosses ? STANDARD_DAYS.trainHome : STANDARD_DAYS.borderOutboundSameDay}`.trim();
       } else {
         days.push({ ...STANDARD_DAYS.borderOutbound, meals: meals(true) });
         added += 1;
@@ -223,6 +229,9 @@ export function durationForDays(count: number): { duration_days: number; duratio
 
 /** True for a day this module wrote (no photo belongs on it). */
 export function isTransitDay(day: ItineraryDay): boolean {
-  const title = text(day.title);
-  return [STANDARD_DAYS.departure.title, STANDARD_DAYS.borderOutbound.title, STANDARD_DAYS.arrival.title].some((standard) => same(title, standard));
+  // Title AND wording, as stripStandardTransitDays reads them: a program's own day titled «ЭРЭЭН – ЗАМЫН ҮҮД» in its own
+  // words is the program's (2026-12-05: counted as a house day, an 8-day trip was reviewed as "5 program days").
+  const title = text(day.title), description = text(day.description);
+  return [STANDARD_DAYS.departure, STANDARD_DAYS.borderOutbound, STANDARD_DAYS.arrival]
+    .some((standard) => same(title, standard.title) && same(description, standard.description));
 }
