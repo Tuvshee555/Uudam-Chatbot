@@ -91,6 +91,8 @@ const NEAREST_DEPARTURES = 3;
 const strings = (value: unknown): string[] => Array.isArray(value) ? value.filter((item): item is string => typeof item === "string" && Boolean(item.trim())) : [];
 const records = (value: unknown): Record<string, unknown>[] => Array.isArray(value) ? value.filter((item): item is Record<string, unknown> => Boolean(item && typeof item === "object")) : [];
 const today = (now: Date) => new Date(now.getTime() + 8 * 3_600_000).toISOString().slice(0, 10);
+/** A trip that flies through another city: «ДАМЖИН НИСЛЭГТЭЙ», «ШИНЖЭНЭЭР ДАМЖИХ», «дамжиж». */
+const CONNECTING_FLIGHT = /дамж(?:ин|их|иж|ина|ан)/iu;
 const TRANSPORT = { direct_flight: "Шууд нислэгтэй аялал.", land: "Газрын аялал.", land_flight: "Газар + нислэг хосолсон аялал.", cruise: "Усан онгоцны аялал." };
 
 function selectionQuestion(result: TripOfferResult, text: string, quote?: (option: string) => string | null, dateMark?: (date: string) => string): string | null {
@@ -575,7 +577,10 @@ export function buildTripAnswerPlan(input: {
       else missingFact("transport", "clock_time");
     } else {
       const transport = tripTransport(trip);
-      if (transport) sections.transport = TRANSPORT[transport];
+      // A connecting-flight trip is filed with the direct flights (owner, 2026-11-04) but is not one: «Бали … ШИНЖЭНЭЭР
+      // ДАМЖИХ» was answered «Шууд нислэгтэй аялал.» to «Bali ruu shuud nisleg» (live 2026-11-30).
+      if (transport) sections.transport = transport === "direct_flight" && CONNECTING_FLIGHT.test(`${trip.route_name} ${trip.notes || ""}`)
+        ? "Дамжин нислэгтэй аялал (шууд нислэг биш)." : TRANSPORT[transport];
     }
   }
   // A price above already names the hotel(s) as the resolver sells them ("Буудал: …", or a priced

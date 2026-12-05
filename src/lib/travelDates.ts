@@ -812,14 +812,21 @@ function formatCustomerDate(ymd: string): string {
 }
 
 /** Adult fare for one departure date; supplied by the pricing layer. */
-export type AdultFareOnDate = (trip: TravelTrip, ymd: string) => number | null;
+export type AdultFareOnDate = ((trip: TravelTrip, ymd: string) => number | null) & {
+  /** The lowest real adult fare on these departures when none has a single fare (several hotels/packages): said as "from". */
+  from?: (trip: TravelTrip, ymds: string[]) => number | null;
+};
 const baseAdultFare: AdultFareOnDate = (trip) => trip.adult_price;
 
 /** One price, or "min – max" when the listed departures are priced differently. */
 function formatFareForDates(trip: TravelTrip, ymds: string[], fareOn: AdultFareOnDate): string {
   const fares = ymds.map((ymd) => fareOn(trip, ymd)).filter((fare): fare is number => typeof fare === "number");
-  // No single fare for these dates: say nothing rather than a price they don't sell at.
-  if (fares.length === 0) return "";
+  // No single fare for these dates (several hotels or packages): their lowest real fare as "from", never a price they
+  // don't sell at (2026-12-05: the January Hainan list showed one trip with no price at all).
+  if (fares.length === 0) {
+    const from = fareOn.from?.(trip, ymds);
+    return typeof from === "number" && from > 0 ? `${formatMoney(from, trip.currency)}-аас` : "";
+  }
   const low = Math.min(...fares);
   const high = Math.max(...fares);
   return low === high

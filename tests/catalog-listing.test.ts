@@ -113,11 +113,15 @@ test("canonical hotel/date fare replaces stale scalar without choosing an arbitr
 });
 
 test("different date prices, conflicting groups and unverified fares omit price instead of scalar fallback", () => {
+  // Owner, 2026-12-05 (every-chat review): dates sold at different real fares show the lowest of them as «-аас» — a true
+  // "from" price, never the stale scalar. Listed bare, customers asking prices got none (a Sanya trip, 6 chats).
+  const byDate = listing("аяллууд", [trip(0, { departure_dates: ["2026-12-17", "2026-12-20"], extra: { price_groups: [
+    { hotel: "Same Lodge", dates: ["2026-12-17"], adult_price: 4_000_000 },
+    { hotel: "Same Lodge", dates: ["2026-12-20"], adult_price: 5_000_000 },
+  ] } })]);
+  assert.match(byDate.reply, /Том хүн 4,000,000₮-аас/u);
+  assert.ok(!byDate.reply.includes("5,000,000") && !byDate.reply.includes("1,200,000"));
   const variants = [
-    trip(0, { departure_dates: ["2026-12-17", "2026-12-20"], extra: { price_groups: [
-      { hotel: "Same Lodge", dates: ["2026-12-17"], adult_price: 4_000_000 },
-      { hotel: "Same Lodge", dates: ["2026-12-20"], adult_price: 5_000_000 },
-    ] } }),
     trip(0, { extra: { price_groups: [{ adult_price: 4_000_000 }, { adult_price: 5_000_000 }] } }),
     trip(0, { extra: { price_groups: [{ passenger_prices: [{ label: "adult", price: null }] }] } }),
     trip(0, { adult_price: 0, extra: { discounts: [{ condition: "Pay before deadline", adult_price: 2_000_000 }] } }),

@@ -21,7 +21,7 @@ import { buildFareSection, dateIsOnSale, onSaleDepartureText, onSaleLowDates, sh
 import { budgetReplyForQuotedPrice, quotedPriceRows, safeDurationText } from "./quotedPriceReply";
 import { buildTripRequest } from "./tripRequest";
 import { isUnknownPartyFareLine, partyFareChoiceLine, unknownPartyFareLine } from "./partyFareLine";
-import { renderTripOfferReply, resolveTripOffer, type OfferFare, type PassengerKind, type ResolvedTripOffer } from "./tripOffers";
+import { lowestAdultFareFrom, renderTripOfferReply, resolveTripOffer, type OfferFare, type PassengerKind, type ResolvedTripOffer } from "./tripOffers";
 import { compactReplyOptions, replyPreferences } from "./chatbotReplyPolicy";
 import {
   buildDepartureDateAvailabilityReply,
@@ -1086,7 +1086,9 @@ export function buildDateQuestionReply(
     // Catalog-wide answers honour "шууд нислэгтэй" / "газрын" / "хосолсон".
     trips: filterTripsByTransportIntent(intentText, scope.trips),
     focusTrip: scope.focusTrip,
-    adultFareOn: (trip, ymd) => adultFareOnDate(trip, ymd),
+    adultFareOn: Object.assign((trip: TravelTrip, ymd: string) => adultFareOnDate(trip, ymd), {
+      from: (trip: TravelTrip, ymds: string[]) => lowestAdultFareFrom(trip, ymds)?.amount ?? null,
+    }),
   });
 }
 

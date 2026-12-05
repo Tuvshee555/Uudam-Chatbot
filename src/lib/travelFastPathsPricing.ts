@@ -8,7 +8,7 @@
 import { departureMatchesScope, filterFutureDepartureDates, isPlaceholderDepartureText, parseDepartureDateText, requestedDepartureScope, type RequestedDepartureScope, type ResolvedDepartureDate } from "./travelDates";
 import { formatPriceRange } from "./priceRange";
 import { INFANT_FARE_ASK } from "./infantFareAsk";
-import { resolveTripOffer, resolveTripOfferFareCard, type PassengerKind, type ResolvedTripOffer } from "./tripOffers";
+import { lowestAdultFareFrom, resolveTripOffer, resolveTripOfferFareCard, type PassengerKind, type ResolvedTripOffer } from "./tripOffers";
 import { buildFarePriceLines, displayAgeBand, onSaleDepartureText, shortDate, upcomingDepartures } from "./tripFareBlock";
 import { verifyTripReply } from "./tripReplyVerification";
 import { customerDate } from "./customerDate";
@@ -1605,7 +1605,7 @@ const NOT_ON_SALE = new Set(["sold_out", "paused", "cancelled", "unavailable", "
  * date sold at another price the reply verifier rightly rejected it, and the
  * whole "which trip?" question became silence plus a paused customer.
  */
-function listedFaresAndDates(trip: TravelTrip, now = new Date(), scope: RequestedDepartureScope | null = null, holiday: ResolvedHoliday | null = null): { fares: ListedFares | null; dates: string[]; soldOut?: boolean; outsideScope?: boolean; qualifications?: string[]; ageLabels?: Partial<Record<PassengerKind, string>> } {
+function listedFaresAndDates(trip: TravelTrip, now = new Date(), scope: RequestedDepartureScope | null = null, holiday: ResolvedHoliday | null = null): { fares: ListedFares | null; dates: string[]; soldOut?: boolean; outsideScope?: boolean; qualifications?: string[]; ageLabels?: Partial<Record<PassengerKind, string>>; fromAdult?: number | null } {
   // The dated departures come from the same resolver the reply checker uses, so a
   // line can never print a date the checker does not know (a cancelled or copied
   // date made it reject the whole list). Weekly schedules ("Ням гараг бүр") have no
@@ -1638,7 +1638,11 @@ function listedFaresAndDates(trip: TravelTrip, now = new Date(), scope: Requeste
   const first = card(upcoming[0]);
   // Several hotels or packages on that date: no single price is true, so the
   // line names the trip and its dates and the price comes once they choose.
-  if (!first) return { fares: null, dates: upcoming.slice(0, scope?.kind === "dates" ? scope.dates.length : 3) };
+  if (!first) {
+    const shownDates = upcoming.slice(0, scope?.kind === "dates" ? scope.dates.length : 3);
+    // Their lowest real fare, said as "from" (2026-12-05: «ХАЙНАН – САНЬЯА АЯЛАЛ-Лхагва» was listed with no price).
+    return { fares: null, dates: shownDates, fromAdult: lowestAdultFareFrom(trip, shownDates, now)?.amount ?? null };
+  }
   const fares = { adult: exactFare(first, "adult"), child: exactFare(first, "child"), infant: exactFare(first, "infant") };
   const sameFares = (offer: ResolvedTripOffer | null) =>
     offer !== null && (["adult", "child", "infant"] as const).every((kind) => exactFare(offer, kind) === fares[kind])
@@ -1689,7 +1693,8 @@ export function buildAmbiguousTripReply(
     .filter(({ listed }) => !listed.outsideScope);
   const cards = shown.map(({ trip, listed }, index) => {
     const currency = trip.currency || "MNT";
-    const adultText = formatPassengerMoney(listed.fares?.adult, currency);
+    const fromText = !listed.fares && listed.fromAdult ? formatPassengerMoney(listed.fromAdult, currency) : null;
+    const adultText = formatPassengerMoney(listed.fares?.adult, currency) || (fromText ? `${fromText}-аас` : null);
     const childText = formatPassengerMoney(listed.fares?.child, currency);
     const infantText = formatPassengerMoney(listed.fares?.infant, currency);
     const fareLine = (kind: PassengerKind, label: string, value: string | null) => value

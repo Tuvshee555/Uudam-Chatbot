@@ -457,15 +457,22 @@ export function isGenericRouteToken(token: string): boolean {
   return GENERIC_ROUTE_WORDS.has(word) || GENERIC_ROUTE_WORDS_PHONETIC.has(phoneticLatinText(word));
 }
 
+/**
+ * "my" / "mine" taken out before trip words are read: «За миний дүү …» was read as «МИНИ» (Mini Avatar) — in Latin
+ * both are "mini" — and a Shanghai question got that trip's dates (live 2026-11-28). The place is written «мини».
+ */
+const POSSESSIVE = /(^|[^\p{L}])(?:миний|минийх|минийхээ|minii|miniy|miniih)(?=[^\p{L}]|$)/giu;
+const withoutPossessives = (text: string) => String(text ?? "").replace(POSSESSIVE, "$1 ");
+
 export function keywordTokens(text: string) {
-  return normText(text)
+  return normText(withoutPossessives(text))
     .split(/\s+/)
     .map((word) => word.trim())
     .filter((word) => word.length >= 2 && !GENERIC_ROUTE_WORDS.has(word) && !isHomeCityWord(word));
 }
 
 export function phoneticKeywordTokens(text: string) {
-  return phoneticLatinText(text)
+  return phoneticLatinText(withoutPossessives(text))
     .split(/\s+/)
     .map((word) => word.trim())
     .filter((word) => word.length >= 2 && !GENERIC_ROUTE_WORDS_PHONETIC.has(word) && !isHomeCityWord(word));

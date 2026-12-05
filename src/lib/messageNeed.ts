@@ -204,7 +204,9 @@ const GROUP_WORD = /(?:^|\s)(?:групп\p{L}*|group|олуулаа|олон\s+
 // ── transport / pick-up / ticket only ────────────────────────────────────────────────────────────
 
 const TICKET_TOKEN = /^(?:тийз|тийзээ|тийзийг|тийзний|тийзнээс|тийзэнд|тасалбар|тасалбараа|билет|билетээ|билетийг|билетүүд|ticket|tickets|tiiz|tiz|tizee|bilet|biletee)$/u;
-const TICKET_ONLY_MARK = /(?:^|\s)(?:л|l|зөвхөн|only|тусад|тусдаа|нэг\s+тал(?:ын|даа)|буцах|буцахдаа|одоо\s+л)(?=\s|$)|аялал\s+биш|аялалгүй|ayl?al\s+bish|ayl?al\s+bui|tusad|tusdaa/u;
+const TICKET_ONLY_MARK = /(?:^|\s)(?:л|l|зөвхөн|only|тусад|тусдаа|нэг\s+тал(?:ын|даа)|буцах|буцахдаа|одоо\s+л|дан|dan)(?=\s|$)|аялалд?\s+биш|аялалгүй|ayl?ald?\s+bish|ayl?al\s+bui|tusad|tusdaa/u;
+/** "Only the flight": «дан нислэг», «dan nisleg», «зөвхөн нислэг». */
+const FLIGHT_ONLY = /(?:^|\s)(?:дан|dan|зөвхөн|zuvhun|zuwhun)\s+(?:нислэг|nisleg|онгоц|ongots)\p{L}*/u;
 const PICKUP = /хүн\s+(?:авах|авдаг|авна|авч\s+(?:болох|чадах))|хүн\s+хүргэ|хүн\s+тээв|ачаа\s+тээв|hun\s+(?:avah|avdag|avna)|угтан\s+авах|угтаж\s+авах|тосож\s+авах|нисэх\s+буудл\p{L}*\s+(?:аас|ээс|оос|өөс)?\s*(?:авах|угт|авч)|airport\s+(?:pick\s?up|transfer)|\bpick\s?-?up\b/u;
 const DELIVER = /хүргэж\s+(?:өг|өгч|өгөх|өгөөч)|hurgej\s+ug/u;
 const MOVEMENT = /(?:^|\s)\p{L}*(?:хүртэл|руу|луу|рүү|хилээс|орох|ирэх|буцах|гарах|aas|ees|ruu|luu|hurtel|orah|irah|butsah)(?=\s|$)|\p{L}+(?:аас|ээс|оос|өөс)(?=\s|$)/u;
@@ -477,6 +479,10 @@ function transportOnly(p: Prepared): string[] | null {
   if (INCLUDED_QUESTION.test(p.norm)) return null;
   const hasTicket = p.tokens.some((token) => TICKET_TOKEN.test(token));
   if (hasTicket && TICKET_ONLY_MARK.test(p.norm)) return ["ticket_only"];
+  // «Dan nisleg zardag uu», «Дан нислэг зарах уу»: "only the flight" — a ticket sale, not a trip (live 2026-11-30: got a
+  // trip's date list; 3 chats asked it in 10 days and no one answered).
+  // «Дан нислэгтэй аялал байна уу» still asks for a trip; «аялал биш, дан нислэг» does not.
+  if (FLIGHT_ONLY.test(p.norm) && (!/аял|ayl/u.test(p.norm) || /аялалд?\s+биш|ayl?ald?\s+bish/u.test(p.norm))) return ["ticket_only"];
   if (PICKUP.test(p.norm) && (MOVEMENT.test(p.norm) || /боломж|bolomj/u.test(p.norm)) && !/хэд/u.test(p.norm)) return ["pickup"];
   if (DELIVER.test(p.norm) && MOVEMENT.test(p.norm)) return ["transfer"];
   if (HOTEL_ONLY.test(p.norm) && !/аялал|хөтөлбөр|багц/u.test(p.norm)) return ["hotel_only"];

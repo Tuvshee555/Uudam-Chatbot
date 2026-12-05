@@ -14,6 +14,7 @@ import { isNoTripText } from "./customerTurn";
 import { withoutHolidayNames } from "./holidayCalendar";
 import { publishedTripWebsiteLink, storedWebsiteTripSlug, tripsForWebsiteReference, websiteTripLinksInText } from "./bookingWebsite";
 import { aliasOccursInQuery } from "./aliasMatch";
+import { detectTransportType, type ItineraryDay } from "./tripTransitDays";
 
 /**
  * Returns a copy of the trip with past departure dates stripped, so every
@@ -320,10 +321,16 @@ export function getTripSearchHaystack(trip: TravelTrip): string {
  * The customer still sees the full title; only matching ignores the note.
  */
 const TITLE_NOTE_SEGMENT = /\d{4}-\d{1,2}-\d{1,2}|\d{1,2}\s*(?:сарын|-?р\s+сарын)\s*\d{1,2}|захиалг|booking|(?:^|\s)\p{L}*(?:авна|авахгүй|болно|байна|явна|өгнө)(?=\s|$)/iu;
+/**
+ * Where a title's segments part: a spaced dash, or a dash glued to a date note («Бали арлын аялал-1 сарын 4»). The
+ * glued one kept its note, so «Bali … 12 sarin» matched that note's «сарын» and that one trip was taken as certain over
+ * the Bali trip that does leave in December (live 2026-12-05).
+ */
+const TITLE_SEGMENT_SPLIT = /(\s+[-–—]\s+|\s*[-–—]\s*(?=\d{1,2}\s*(?:сарын|-?р\s+сарын)))/u;
 export function tripIdentityName(routeName: string): string {
   const name = String(routeName || "");
   // Pieces alternate: segment, separator, segment, ... (the separators are kept as typed).
-  const pieces = name.split(/(\s+[-–—]\s+)/u);
+  const pieces = name.split(TITLE_SEGMENT_SPLIT);
   if (pieces.length < 3) return name;
   let out = pieces[0];
   for (let index = 2; index < pieces.length; index += 2) {
@@ -338,7 +345,7 @@ export function tripIdentityName(routeName: string): string {
  */
 export function tripTitleWithMaskedNote(routeName: string): string {
   const name = String(routeName || "");
-  const pieces = name.split(/(\s+[-–—]\s+)/u);
+  const pieces = name.split(TITLE_SEGMENT_SPLIT);
   if (pieces.length < 3) return name;
   return pieces.map((piece, index) => index >= 2 && index % 2 === 0 && TITLE_NOTE_SEGMENT.test(piece) ? piece.replace(/\d/g, "x") : piece).join("");
 }
@@ -1877,11 +1884,13 @@ export function tripIsDirectFlight(trip: TravelTrip): boolean {
       ...getAliases(trip),
     ].join(" "),
   );
-  return (
-    haystack.includes("шууд нислэг") ||
-    haystack.includes("шууд нислэгтэй") ||
-    haystack.includes("direct flight")
-  );
+  if (haystack.includes("шууд нислэг") || haystack.includes("шууд нислэгтэй") || haystack.includes("direct flight")) return true;
+  // No transport saved and no "шууд нислэг" in its words: a program whose first day flies out of Ulaanbaatar is a direct
+  // flight (2026-11-30: «Shanghai ruu 12.21 shuud nisleg» left out the 12/22 Shanghai trip, saved with no transport type).
+  const days = Array.isArray(trip.extra?.itinerary_days) ? (trip.extra.itinerary_days as ItineraryDay[]) : [];
+  if (!days.length) return false;
+  const read = detectTransportType({ title: trip.route_name, days });
+  return read.sure && read.transport === "direct_flight";
 }
 
 /**

@@ -42,24 +42,86 @@ export function optionChosenByNumber(history: Array<{ role: string; text: string
 }
 
 const DATE_QUESTION = /Аль\s+гарах\s+өдрөөр\s+аялах\s+вэ\?/u;
-const DAY_ONLY = /^\s*(\d{1,2})\s*-?\s*(нд|ны|ний|nd|nii|ni|d)?\s*(?:өдөр|udur|гарна|garna)?\s*[.!?]?\s*$/iu;
+/** The other wording of the date question: the departures listed first («Гарах өдрүүд: • 12 сарын 16 …»), then this. */
+const DATE_QUESTION_AFTER_LIST = /Аль\s+өдөр\s+нь\s+танд\s+тохирох\s+вэ\?/u;
+/** A numbered trip list («1. <trip> … 📅 12/25, 12/27 … Аль аяллыг нь сонирхож байна вэ?»). */
+const TRIP_LIST_QUESTION = /Аль\s+аяллыг\s+нь\s+сонирхож\s+байна\s+вэ\?/u;
+// A day's case ending («-нд», «nd»), then the words a short answer may end with («bnu», «байгаа юу», «гарна»).
+const DAY_SUFFIX = String.raw`\s*-?\s*(?:нд|ны|ний|nd|nii|ni|d)`;
+const ANSWER_TAIL = String.raw`\s*(?:өдөр|udur|гарна|garna|bnu|бну|bn|бн|bna|бна|bga|байгаа|baigaa|bgaa)?\s*(?:юу|уу|yu|uu)?\s*[.!?]*\s*$`;
+// «16нд», «10nd», «16» (group 2 = the case ending, which makes a small number a day, not a position).
+const DAY_ONLY = new RegExp(String.raw`^\s*(\d{1,2})(${DAY_SUFFIX})?${ANSWER_TAIL}`, "iu");
+// «12 23», «12.23», «12/23», «12-23», «12 сарын 23», «12 30bnu».
+const MONTH_DAY = new RegExp(String.raw`^\s*(\d{1,2})\s*(?:[\s./-]|сарын)\s*(\d{1,2})(?:${DAY_SUFFIX})?${ANSWER_TAIL}`, "iu");
+
+type Offered = { label: string; month: number; day: number };
+const dateIn = (text: string) => {
+  const written = /(\d{1,2})\s*сарын\s*(\d{1,2})/u.exec(text) ?? /(\d{1,2})[./](\d{1,2})/u.exec(text);
+  return written ? { month: Number(written[1]), day: Number(written[2]) } : null;
+};
+
+/**
+ * The departures the bot's reply offered to pick from, each with the words a pick becomes: the date under either
+ * wording of the date question, or «<trip> <date>» for a date under a numbered trip list.
+ */
+function offeredDates(reply: string): { dates: Offered[]; positions: number } {
+  if (DATE_QUESTION.test(reply)) {
+    const options = selectionOptions(reply);
+    return { dates: options.flatMap((label) => { const date = dateIn(label); return date ? [{ label, ...date }] : []; }), positions: options.length };
+  }
+  if (DATE_QUESTION_AFTER_LIST.test(reply)) {
+    const dates = reply.split("\n").map((line) => /^\s*•\s*(.+?)\s*$/u.exec(line)?.[1] || "")
+      .flatMap((label) => { const date = dateIn(label); return label && date ? [{ label, ...date }] : []; });
+    return { dates, positions: dates.length };
+  }
+  if (TRIP_LIST_QUESTION.test(reply)) {
+    const dates: Offered[] = [];
+    let trip = "";
+    let trips = 0;
+    for (const line of reply.split("\n")) {
+      const named = /^\s*\d{1,2}\.\s+(.+?)\s*$/u.exec(line);
+      if (named) { trip = named[1]; trips += 1; continue; }
+      const listed = /^\s*📅\s*(.+)$/u.exec(line);
+      if (!listed || !trip) continue;
+      for (const match of listed[1].matchAll(/(\d{1,2})\/(\d{1,2})/gu)) {
+        dates.push({ label: `${trip} ${Number(match[1])} сарын ${Number(match[2])}`, month: Number(match[1]), day: Number(match[2]) });
+      }
+    }
+    return { dates, positions: trips };
+  }
+  return { dates: [], positions: 0 };
+}
 
 /**
  * "16нд" answering "Аль гарах өдрөөр аялах вэ? • 11 сарын 18 • 12 сарын 2 • 12 сарын 16": the listed departure on
  * that day. It used to get the same date question again (live 2026-11-12), because a day without a month is
  * no date. A bare number is a position (optionChosenByNumber) unless no option has that position.
+ *
+ * 2026-12-05 (every chat of 11-25 … 12-05): the date list also comes as «Гарах өдрүүд: • 12 сарын 16 … Аль өдөр нь
+ * танд тохирох вэ?», and customers answer «12 23», «12 30bnu», «10nd»; under a numbered trip list a day («28нд»)
+ * names the one trip leaving then. Each got the same list again, up to five times in one chat.
  */
 export function dayOfOfferedDate(history: Array<{ role: string; text: string }>, text: string): string | null {
-  const picked = DAY_ONLY.exec(text);
-  if (!picked) return null;
-  const last = history.findLast((message) => message.role === "assistant");
-  if (!last || !DATE_QUESTION.test(last.text)) return null;
-  const options = selectionOptions(last.text);
-  const day = Number(picked[1]);
-  if (!picked[2] && day <= options.length) return null;
-  const onDay = options.filter((option) => {
-    const written = /(\d{1,2})\s*сарын\s*(\d{1,2})/u.exec(option) ?? /(\d{1,2})[./](\d{1,2})/u.exec(option);
-    return written !== null && Number(written[2]) === day;
-  });
-  return onDay.length === 1 ? onDay[0] : null;
+  const both = MONTH_DAY.exec(text);
+  const picked = both ? null : DAY_ONLY.exec(text);
+  if (!both && !picked) return null;
+  // The list may sit a reply or two back: «12 23» was answered for 12/23, then «12 30bnu» changes the date (live
+  // 11-25: the 12/23 prices came back three times). Only the last reply's list takes a bare number.
+  const replies = history.filter((message) => message.role === "assistant").slice(-3).reverse();
+  for (const [index, reply] of replies.entries()) {
+    const { dates, positions } = offeredDates(reply.text);
+    if (!dates.length) continue;
+    if (both) {
+      const month = Number(both[1]), day = Number(both[2]);
+      const exact = dates.filter((date) => date.month === month && date.day === day);
+      return exact.length === 1 ? exact[0].label : null;
+    }
+    const day = Number(picked![1]);
+    // A bare number within the list is its position (optionChosenByNumber); «-нд» makes it a day. An older list
+    // takes only a day with its case ending.
+    if (!picked![2] && (index > 0 || day <= positions)) return null;
+    const onDay = dates.filter((date) => date.day === day);
+    return onDay.length === 1 ? onDay[0].label : null;
+  }
+  return null;
 }

@@ -28,7 +28,7 @@ import {
   queryWantsLandOnlyEnhanced,
   tripIsCruise,
 } from "./travelFastPaths";
-import { normalizeTripOffers, resolveTripOfferFareCard, summarizeTripOfferPrices } from "./tripOffers";
+import { lowestAdultFareFrom, normalizeTripOffers, resolveTripOfferFareCard, summarizeTripOfferPrices } from "./tripOffers";
 import { customerDate } from "./customerDate";
 import { departureMatchesScope, hasCalendarWeekWindow, requestedDepartureScope, splitReturnClause, type RequestedDepartureScope } from "./travelDates";
 import { detectHoliday, NEW_YEAR_RE, resolveHoliday, upcomingHolidays, withoutHolidayNames, type HolidayAsk } from "./holidayCalendar";
@@ -141,7 +141,13 @@ function byPrice(a: TravelTrip, b: TravelTrip, now: Date): number {
 function priceDetail(trip: TravelTrip, now: Date, date?: string): string {
   if (!nextDepartures(trip, now).length) return "";
   const result = date ? resolveTripOfferFareCard(trip, { date, passengers: [] }, now) : summarizeTripOfferPrices(trip, {}, now);
-  if (result.status !== "ready") return "";
+  if (result.status !== "ready") {
+    // Several hotels or packages on the listed dates: their lowest real fare, said as "from" (2026-12-05: listed bare).
+    if (result.status !== "needs_selection") return "";
+    const from = lowestAdultFareFrom(trip, date ? [date] : nextDepartures(trip, now), now);
+    const money = from ? formatPassengerMoney(from.amount, from.currency) : "";
+    return money ? `том хүн ${money}-аас` : "";
+  }
   const summary = "summary" in result ? result.summary : result.offer;
   const fare = summary.prices.adult;
   if (!fare || fare.kind === "unknown") return "";

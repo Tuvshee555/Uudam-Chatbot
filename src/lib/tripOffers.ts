@@ -693,6 +693,44 @@ export function resolveUndatedFareCard(trip: TravelTrip, selection: TripOfferSum
   return resolve(trip, { ...selection, date: null, passengers: [] }, now, true, true);
 }
 
+/**
+ * The lowest adult fare the trip really sells on the given departures (or on any coming, still open one): the
+ * "from" price a list shows when one date is sold at several hotels or packages (2026-12-05: «ХАЙНАН – САНЬЯА
+ * АЯЛАЛ-Лхагва» was listed with no price at all, though every one of its rows had one). Only exact adult fares of
+ * dated rows, on dates that are not closed; null when there is none.
+ */
+export function lowestAdultFareFrom(trip: TravelTrip, dates: string[] | null, now = new Date()): { amount: number; currency: string } | null {
+  const today = ymdIn(now);
+  const wanted = dates && dates.length ? new Set(dates) : null;
+  let best: { amount: number; currency: string } | null = null;
+  // The adult fare each (date, hotel, package) is sold at: two different fares for the same one is a data conflict, and
+  // a "from" price over a conflict could be the wrong row — no price then, as before.
+  const seen = new Map<string, number>();
+  const offers = normalizeTripOffers(trip, now);
+  // Price rows replace the trip's own figure: the base fare beside them is a stale scalar, never the lowest real fare.
+  const rowsOnly = offers.some((offer) => offer.source === "price_group");
+  for (const offer of offers) {
+    // A discount is conditional (pay by a deadline, a group): never the trip's "from" price.
+    if (offer.source === "discount" || (rowsOnly && offer.source !== "price_group")) continue;
+    const closed = new Set(offer.availability.filter((row) => !["open", "unknown"].includes(row.status)).map((row) => row.date));
+    const sold = offer.dates.filter((date) => date >= today && !closed.has(date) && (!wanted || wanted.has(date)));
+    if (!sold.length) continue;
+    for (const fare of offer.fares) {
+      if (fare.kind !== "adult" || fare.fare.kind !== "exact" || fare.fare.amount <= 0) continue;
+      for (const date of sold) {
+        const key = `${date}|${offer.hotel ?? ""}|${offer.packageId ?? ""}`;
+        const before = seen.get(key);
+        if (before !== undefined && before !== fare.fare.amount) return null;
+        seen.set(key, fare.fare.amount);
+      }
+      if (!best || fare.fare.amount < best.amount) best = { amount: fare.fare.amount, currency: offer.currency };
+    }
+  }
+  return best;
+}
+
+const ymdIn = (now: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ulaanbaatar", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+
 /** An undated price overview, never a booking/availability/total assertion. */
 export function summarizeTripOfferPrices(trip: TravelTrip, selection: TripOfferSummarySelection = {}, now = new Date()): TripOfferPriceSummary {
   const dates = unique(normalizeTripOffers(trip, now).filter((offer) => offer.source !== "discount").flatMap((offer) => offer.dates)).filter((date) => date >= today(now)).sort();

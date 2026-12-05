@@ -4,6 +4,30 @@ Open customer-experience failures confirmed by conversation replay. Each one sta
 the test suite where possible, until a journey proves it fixed. Evidence: `docs/chatbot-forensic-audit.md`,
 `docs/chatbot-conversation-quality.md`.
 
+## Review of every real chat, 2026-11-25 .. 12-05 (80 conversations, 446 customer messages, 155 bot replies judged)
+Three reviewers read every thread (83 replies good, 72 bad); each failure was replayed on 12-05 code with the live
+catalogue (mocked model). Tooling: `uudam-eval/audit-1205/` (exports, `make-scen.mjs`, replays).
+**Fixed (journeys in `tests/review-1205-journeys.test.ts`, run by the conversation gate):**
+- A date picked from the bot's own list — «12 23», «12 30bnu», «10nd», «28нд» under a numbered trip list — got the same
+  list again (one chat five times): the «Гарах өдрүүд: … Аль өдөр нь танд тохирох вэ?» wording and month-day answers
+  were not read, nor a new date one reply after the list.
+- A trip sold at several hotels/packages on a date was listed with no price: now its lowest real fare «…₮-аас».
+- A trip saved with no transport type was left out of «shuud nisleg» answers though its day 1 flies from UB (the 12/22
+  Shanghai date was skipped for dates two weeks off).
+- «миний» (my) matched «МИНИ» (Mini Avatar): a Shanghai question got that trip's dates.
+- A title with a glued date note («…аялал-1 сарын 4») kept its note for matching: «Bali … 12 sarin» picked that one
+  trip and said "not in December" though another Bali trip leaves 12/16, 12/23.
+- A connecting-flight trip was answered «Шууд нислэгтэй аялал.»; now «Дамжин нислэгтэй аялал (шууд нислэг биш).»
+- «dan tiiz» / «Dan nisleg zardag uu» (ticket only) got a trip's date list instead of going to staff.
+**Still open:**
+- «Хөх хот руу аялал байгаа юу» is silent + lead: 13 trips carry Хөх хот (mostly as a stop), so the matcher drops it.
+- An answer the bot cannot read («2 tok hun», «Oo zaza») after a date answer repeats the same card each time.
+- «Шинэ жил гарах үед тусгай хөтөлбөр байгаа юу» re-sent the trip card instead of the program's New Year evening.
+- A Macau question from a family showed only the company-group trip, not the weekly Shenzhen–HK–Zhuhai–Macau one.
+- Staff-muted chats: 195 of 446 customer messages; a paid customer's question went unanswered past their departure,
+  two payment proofs 4–8 days unacknowledged (T0052, T0004, T0005 in the review).
+- Staff told a customer a Sanya December date was full while the website still showed it open (seat states again).
+
 ## Review of every real chat, 2026-11-08 .. 11-18 (192 conversations, 890 customer messages)
 Five reviewers read every thread; each failure on current code was replayed on the live catalogue (mocked model).
 **Fixed (journeys in `tests/review-1118-journeys.test.ts`, `staff-takeover-journeys` 15b):**
