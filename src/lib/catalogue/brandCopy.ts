@@ -77,6 +77,16 @@ function ensureTable(): Promise<boolean> {
   return tableReady;
 }
 
+/**
+ * The key a copy is stored under: the brand and the fare rule it was printed with ("magnai@0"). A copy
+ * printed under another rule (the 50,000 discount until 2026-12-05) no longer matches and is printed
+ * again, without a schema change (the secondary brand's connections may not ALTER tables).
+ */
+function copyKey(): string {
+  const brand = getBrand();
+  return `${brand.key}@${brand.fareDiscountMnt}`;
+}
+
 export type BrandCatalogueFile = { bytes: Buffer; fileName: string; sizeBytes: number; pageCount: number; sha256: string };
 
 /** This brand's copy of a published version, or null while it is not rendered yet. */
@@ -84,7 +94,7 @@ export async function getBrandCatalogueFile(versionId: string): Promise<BrandCat
   if (!(await ensureTable())) return null;
   const result = await queryNeon<{ bytes: Buffer; file_name: string; size_bytes: number; page_count: number; sha256: string }>(
     `SELECT bytes, file_name, size_bytes, page_count, sha256 FROM brand_catalogue_files WHERE brand = $1 AND version_id = $2`,
-    [getBrand().key, versionId],
+    [copyKey(), versionId],
   ).catch(() => null);
   const row = result?.rows?.[0];
   return row ? { bytes: row.bytes, fileName: row.file_name, sizeBytes: row.size_bytes, pageCount: row.page_count, sha256: row.sha256 } : null;
@@ -93,7 +103,7 @@ export async function getBrandCatalogueFile(versionId: string): Promise<BrandCat
 export async function hasBrandCatalogueFile(versionId: string): Promise<boolean> {
   if (!(await ensureTable())) return false;
   const result = await queryNeon<{ one: number }>(
-    `SELECT 1 AS one FROM brand_catalogue_files WHERE brand = $1 AND version_id = $2`, [getBrand().key, versionId],
+    `SELECT 1 AS one FROM brand_catalogue_files WHERE brand = $1 AND version_id = $2`, [copyKey(), versionId],
   ).catch(() => null);
   return Boolean(result?.rows?.length);
 }
@@ -143,9 +153,14 @@ export async function refreshBrandCatalogueCopies(): Promise<BrandCopyResult[]> 
                VALUES ($1, $2, $3, $4, $5, $6, $7)
              ON CONFLICT (brand, version_id) DO UPDATE SET file_name = EXCLUDED.file_name, bytes = EXCLUDED.bytes,
                size_bytes = EXCLUDED.size_bytes, page_count = EXCLUDED.page_count, sha256 = EXCLUDED.sha256, created_at = NOW()`,
-            [brand.key, published.id, brandText(published.fileName), rendered.pdf, rendered.pdf.length, rendered.pageCount, sha256],
+            [copyKey(), published.id, brandText(published.fileName), rendered.pdf, rendered.pdf.length, rendered.pageCount, sha256],
           );
           status = "rendered";
+          // An earlier copy of this version may already be uploaded to this brand's pages (the reusable Meta
+          // attachment, send.ts): forget it, or a customer would still get the file with the old fares.
+          const { clearCachedFbAttachment } = await import("./sendLog");
+          const { getEnv } = await import("../env");
+          for (const page of getEnv().facebookPages) await clearCachedFbAttachment(published.id, page.pageId).catch(() => undefined);
           logInfo("catalogue.brand_copy_rendered", { brand: brand.key, edition, versionNo: published.versionNo, sizeBytes: rendered.pdf.length, renderMs: rendered.renderMs });
         } catch (error) {
           status = "failed";
@@ -162,7 +177,9 @@ export async function refreshBrandCatalogueCopies(): Promise<BrandCopyResult[]> 
     results.push(result);
   }
   // Copies of versions the primary has pruned are not needed any more.
-  await queryNeon(`DELETE FROM brand_catalogue_files WHERE brand = $1 AND version_id NOT IN (SELECT id FROM catalogue_versions)`, [brand.key]).catch(() => null);
+  await queryNeon(`DELETE FROM brand_catalogue_files WHERE brand = $1 AND version_id NOT IN (SELECT id FROM catalogue_versions)`, [copyKey()]).catch(() => null);
+  // Copies printed under an earlier fare rule are never served again.
+  await queryNeon(`DELETE FROM brand_catalogue_files WHERE (brand = $1 OR brand LIKE $2) AND brand <> $3`, [brand.key, `${brand.key}@%`, copyKey()]).catch(() => null);
   return results;
 }
 
