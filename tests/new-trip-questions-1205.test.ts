@@ -115,3 +115,31 @@ test("the page: the dialog sits on the card's request; its answers revise the ca
   assert.ok(restored);
   assert.equal((restored!.messages[0] as { autoSave?: string }).autoSave, undefined);
 });
+
+/**
+ * Live 2026-12-05: a program sheet with no fare at all (6 days, direct flight) became a card «үнэ оруулаагүй» and the
+ * dialog asked only the dates and the infant fare; the owner had to be asked the adult and child fares by Claude.
+ */
+test("a file with no fare: the dialog asks the fares (adult, child, infant in one answer), not the infant alone", () => {
+  const sheet = card({ adult_price: null, child_price: null, duration_text: "6 өдөр 5 шөнө", route_name: "Вэлмор хотын аялал" }, {
+    program_duration_text: "6 өдөр 5 шөнө",
+    important_notes: [],
+    itinerary_days: [
+      day(1, "УЛААНБААТАР – ВЭЛМОР", "УБ хотоос шууд нисч Вэлмор хотод хүрнэ."),
+      day(2, "ВЭЛМОР", "Өглөөний цай ууна."), day(3, "ВЭЛМОР", "Аквариум."), day(4, "ВЭЛМОР", "Музей."), day(5, "ВЭЛМОР", "Чөлөөт өдөр."),
+      day(6, "ВЭЛМОР – УЛААНБААТАР", "Вэлмор хотоос УБ хот руу нисэж, аялал өндөрлөнө."),
+    ],
+  });
+  const questions = newTripQuestions(sheet, NOW);
+  assert.deepEqual(questions.map((question) => question.id), ["dates", "price", SAVE_QUESTION_ID]);
+  const price = questions[1];
+  assert.match(price.text, /«Вэлмор хотын аялал» файлд үнэ бичигдээгүй\. Том хүн, хүүхдийн үнэ хэд вэ\?/);
+  assert.equal(price.custom_label, "Том хүн, хүүхэд, нярай");
+  assert.equal(price.options[0].label, "Одоохондоо тодорхойгүй");
+  assert.match(newTripQuestionsIntro(questions), /2 зүйлийг тодруулъя/);
+
+  // A fare held only on a price row counts: no fare question then.
+  const rowPriced = card({ adult_price: null }, { price_groups: [{ dates: [], adult_price: 2_000_000, passenger_prices: [] }] });
+  assert.ok(!newTripQuestions(rowPriced, NOW).some((question) => question.id === "price"));
+  assert.ok(!newTripQuestions(card(), NOW).some((question) => question.id === "price"), "a priced card is never asked its fare");
+});

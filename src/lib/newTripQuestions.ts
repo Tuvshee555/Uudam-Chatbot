@@ -107,6 +107,38 @@ function durationQuestion(fields: Row): AskDialogQuestion | null {
   };
 }
 
+const positive = (value: unknown) => typeof value === "number" && value > 0;
+
+/** True when the card holds an adult fare anywhere: the trip's own price or a price row's. */
+function hasAdultFare(fields: Row): boolean {
+  if (positive(fields.adult_price) || positive(fields.price)) return true;
+  return list(record(fields.extra).price_groups).some((group) => {
+    const row = record(group);
+    return positive(row.adult_price) || positive(row.price) || positive(record(row.adult_price_range).min)
+      || list(row.passenger_prices).some((tier) => positive(record(tier).price) && !/хүүхэд|нярай|child|infant/iu.test(text(record(tier).label)));
+  });
+}
+
+/**
+ * A file with no fare at all (a program sheet, 2026-12-05 Shanghai): the card was offered for publishing with «үнэ
+ * оруулаагүй» as a small note and the dialog asked only dates and the infant fare. The fares are asked first, in one
+ * answer: adult, child with its ages, infant.
+ */
+function priceQuestion(name: string): AskDialogQuestion {
+  return {
+    id: "price",
+    header: "Үнэ",
+    text: `«${name}» файлд үнэ бичигдээгүй. Том хүн, хүүхдийн үнэ хэд вэ?`,
+    options: [{
+      label: "Одоохондоо тодорхойгүй",
+      description: "Үнэгүй тул сайтад үнэ гарахгүй, бот үнийн асуултыг ажилтанд шилжүүлнэ; үнэ тодорсны дараа нэмнэ.",
+      answer: "Үнэ одоохондоо тодорхойгүй — үнэ оруулахгүй.",
+    }],
+    custom_label: "Том хүн, хүүхэд, нярай",
+    custom_placeholder: "ж: том хүн 2,590,000₮, хүүхэд 2-11 нас 2,290,000₮",
+  };
+}
+
 const AGE_DIGIT = /\d/;
 const NO_BED = /ор\s*эзлэх(?:гүй)?|оргүй|ор\s*авахгүй/iu;
 
@@ -178,10 +210,13 @@ export function newTripQuestions(proposal: ProposalLike, now = new Date()): AskD
   if (created.length !== 1) return [];
   const fields = record((created[0] as { fields?: unknown }).fields);
   const name = text(fields.route_name) || "Шинэ аялал";
+  const priced = hasAdultFare(fields);
   const questions = [
     cardDays(fields, now).length ? null : datesQuestion(name, fields, now),
     durationQuestion(fields),
-    childQuestion(fields),
+    // With no fare at all, the price answer carries the child and infant fares too: no separate infant question.
+    priced ? null : priceQuestion(name),
+    priced ? childQuestion(fields) : null,
   ].filter((question): question is AskDialogQuestion => question !== null);
   return questions.length ? [...questions, SAVE_QUESTION] : [];
 }
