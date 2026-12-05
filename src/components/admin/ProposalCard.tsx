@@ -398,6 +398,18 @@ export function ProposalCard({
   // What is on screen is what is saved, the opening hotels included.
   const save = (mode: "draft" | "publish") => onApply({ ...message, proposal: acknowledged(reviewedProposal(proposal, Object.fromEntries(creates.map((index) => [index, fieldsOf(index)])), mode)), reviewed: true, savedAs: mode });
   const saveEdit = () => onApply(damaged.length > 0 && damageOk ? { ...message, proposal: acknowledged(message.proposal), reviewed: true } : message);
+  // The card's question dialog chose «Нийтлэх» or «Ноорог» (newTripQuestions.ts): pressed once on this revised card,
+  // only when nothing on it blocks that save; otherwise the card stays open and its footer says what is missing.
+  const [autoTried, setAutoTried] = useState(false);
+  const autoMode = message.autoSave;
+  const autoBlocked = autoMode === "publish" ? Boolean(publishBlock) || damageBlocks : Boolean(saveBlock) || damageBlocks;
+  useEffect(() => {
+    if (!autoMode || autoTried || !reviewing || applyBusy || locked) return;
+    setAutoTried(true);
+    if (!autoBlocked) save(autoMode);
+    // save() is rebuilt every render from what is on screen; the press happens once, on the card as it first shows.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoMode, autoTried, reviewing, applyBusy, locked, autoBlocked]);
 
   /* ---- clarification drafts ---- */
   const answerFor = (q: ClarificationQuestion) =>

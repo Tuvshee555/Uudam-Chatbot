@@ -19,7 +19,7 @@ import { MAX_AI_INPUT_CHARS, apiErrorMessage, buildImageUploadUnit, fileToDataUr
 import { hasPlannedLines } from "@/lib/adminProposalUtils";
 import type { AIProposal, AIProposalResponse, AttachedFile, ProposalQuestionOption, TravelTrip } from "@/lib/adminTypes";
 import {
-  MAX_AGENT_FILES, THREAD_KEY, agentProgressStages, answerToOf, attachmentRoute, dialogAnswer, displayText, instructionBody, isImageAttachment, openAskOf,
+  MAX_AGENT_FILES, THREAD_KEY, agentProgressStages, answerToOf, attachmentRoute, cardDialogAnswer, dialogAnswer, displayText, newTripDialogMessage, instructionBody, isImageAttachment, openAskOf,
   openNewTripProposals, proposalMessage, replyToMessage, restoreThread, serializeThread, unlockSave, wantsSavedTripCheck, zeroActionMessage,
   type DialogPicks, type ProgressStage,
 } from "./assistantChatLogic";
@@ -113,6 +113,8 @@ export function useAssistantChat({ fetchWithAdmin, readJsonSafe, toast, loadAll,
   // «which hotel is this?») carries them again. Without them the answer arrived with no photos and the assistant said
   // it could not see any (2026-11-25).
   const askAttachments = useRef<AssistantAttachment[] | null>(null);
+  /** The save a card's question dialog chose, waiting for the card its answers revise (submitAskDialog → pushReply). */
+  const pendingSave = useRef<{ requestId: number; mode: "publish" | "draft" } | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   useEffect(() => { tripsRef.current = trips; }, [trips]);
   useEffect(() => { detailsRef.current = tripDetails; }, [tripDetails]);
@@ -291,7 +293,12 @@ export function useAssistantChat({ fetchWithAdmin, readJsonSafe, toast, loadAll,
   }
 
   function pushReply(data: AssistantResponse, sent: string) {
-    const message = replyToMessage(data, { id: uid(), sent });
+    const built = replyToMessage(data, { id: uid(), sent });
+    // The card a dialog's answers revised carries the save the admin chose; it presses it once (ProposalCard).
+    const wanted = pendingSave.current;
+    const message = wanted && built.role === "assistant" && built.kind === "proposal" && built.requestId === wanted.requestId
+      ? { ...built, autoSave: wanted.mode } : built;
+    if (wanted && message !== built) pendingSave.current = null;
     // A revised reading of an open card replaces it: only the newest copy can be saved.
     if (message.role === "assistant" && message.kind === "proposal" && message.requestId != null) {
       const requestId = message.requestId;
@@ -475,6 +482,10 @@ export function useAssistantChat({ fetchWithAdmin, readJsonSafe, toast, loadAll,
     }
     const instruction = text ? `[File] ${sourceNames.join(", ")} - ${text}` : `[File] ${sourceNames.join(", ")}`;
     pushMessage(proposalMessage(proposal, requestId, { id: uid(), sent: text, instruction, sourceNames, sourceText }));
+    // What the file left for the admin to decide (dates, the right length, the child's age and the infant fare, publish
+    // or draft) is asked at once in one dialog, like Claude asks (2026-12-05); the answers revise this card.
+    const dialog = newTripDialogMessage(proposal, requestId, uid());
+    if (dialog) pushMessage(dialog);
     setBusyProgress(100);
   }
 
@@ -519,6 +530,15 @@ export function useAssistantChat({ fetchWithAdmin, readJsonSafe, toast, loadAll,
   /** A dialog of several questions, answered in one go: every answer travels numbered, in the questions' order. */
   function submitAskDialog(message: AssistantAskMsg, picks: DialogPicks) {
     if (busyKey === "ai-send") return;
+    // A new trip card's dialog: the answers revise that card; «Нийтлэх» / «Ноорог» is pressed on the revised card.
+    if (message.requestId != null) {
+      const split = cardDialogAnswer(message, picks);
+      if (!split) return;
+      patchMessage(message.id, { answered: "✓", dialogAnswers: split.answer.summary });
+      pendingSave.current = split.save ? { requestId: message.requestId, mode: split.save } : null;
+      void sendAssistant({ instruction: split.answer.instruction, shown: split.answer.shown, requestAsk: message });
+      return;
+    }
     const answer = dialogAnswer(message, picks);
     if (!answer) return;
     patchMessage(message.id, { answered: "✓", dialogAnswers: answer.summary });

@@ -136,7 +136,7 @@ export function AssistantAskDialog({ message, busy, onSubmit }: {
               </li>
             );
           })}
-          <li>
+          {!question.no_custom && <li>
             <div className={cx("rounded-xl border px-3 py-2.5 transition-colors", typingNow ? "border-brand bg-brand-soft" : "border-line bg-surface hover:border-brand hover:bg-brand-soft/50")}>
               <button type="button" role="radio" aria-checked={typingNow} disabled={busy} onClick={openOther} className="flex w-full items-start gap-3 text-left disabled:cursor-wait disabled:opacity-60">
                 <span className={cx("mt-1 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border", typingNow ? "border-brand bg-brand" : "border-line-strong bg-surface")} aria-hidden="true">
@@ -166,7 +166,7 @@ export function AssistantAskDialog({ message, busy, onSubmit }: {
                 />
               )}
             </div>
-          </li>
+          </li>}
         </ul>
       </div>
 

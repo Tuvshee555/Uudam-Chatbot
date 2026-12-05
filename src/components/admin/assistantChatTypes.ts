@@ -9,7 +9,7 @@ import type { AdminMsg, AIProposal, AskMsg, NoteMsg, ProposalMsg, ProposalQuesti
 /** One choice of a dialog question: what it does, and what goes back to the assistant when it is chosen. */
 export type AskDialogOption = { label: string; description?: string; recommended?: boolean; answer: string };
 /** One question of a dialog the assistant asks all at once (its tab heading, the question, the choices). */
-export type AskDialogQuestion = { id: string; header: string; text: string; options: AskDialogOption[]; custom_label?: string; custom_placeholder?: string };
+export type AskDialogQuestion = { id: string; header: string; text: string; options: AskDialogOption[]; custom_label?: string; custom_placeholder?: string; no_custom?: boolean };
 
 /** Who built a reply: the agent, the code-side brain, the bulk model path, or the file reader. */
 export type ReplySource = "agent" | "brain" | "model" | "file";
@@ -61,6 +61,11 @@ export type AssistantProposalMsg = ProposalMsg & {
   meta?: ReplyMeta;
   /** The stored request was older than a day; saving was refused (409 proposal_expired). */
   expired?: boolean;
+  /**
+   * The admin answered the card's question dialog with «Нийтлэх» or «Ноорог» (newTripQuestions.ts): the revised card
+   * presses that save itself once, when nothing on it blocks the save. Never kept across a reload.
+   */
+  autoSave?: "publish" | "draft";
   /**
    * Epoch ms until which Save stays off: the server may still be saving an earlier attempt. Set
    * before the save request goes out and cleared by any definite answer, so a save still running

@@ -549,6 +549,8 @@ export type AskDialogQuestion = {
   id: string; header: string; text: string; options: AskDialogOption[];
   /** The row where he types his own answer: its name and hint when the question expects typing (a price). */
   custom_label?: string; custom_placeholder?: string;
+  /** Only its choices are answers (publish or draft): no row for typing one's own. */
+  no_custom?: boolean;
 };
 
 export type AssistantAskPayload = {

@@ -4,6 +4,7 @@
  * was made" caption, and the thread kept in sessionStorage. Pure, so tests read them directly.
  */
 import { buildProposalClarifications } from "@/lib/adminProposalUtils";
+import { SAVE_QUESTION_ID, newTripQuestions, newTripQuestionsIntro, saveChoiceOf, type SaveChoice } from "@/lib/newTripQuestions";
 import type { AIProposal, AttachedFile } from "@/lib/adminTypes";
 import type {
   AnswerToRef, AssistantAskMsg, AssistantAttachment, AssistantChatMessage, AssistantNoteMsg,
@@ -196,6 +197,36 @@ export function dialogAnswer(message: Pick<AssistantAskMsg, "questions">, picks:
     shown: summary.map((entry) => `${entry.header}: ${entry.answer}`).join("\n"),
     answers,
     summary,
+  };
+}
+
+/**
+ * The question dialog a new trip's card comes with (newTripQuestions.ts), tied to the card's stored request so the
+ * answers revise that card. Null when the file left nothing for the admin to decide.
+ */
+export function newTripDialogMessage(proposal: AIProposal, requestId: number | null, id: string, now = new Date()): AssistantAskMsg | null {
+  if (requestId == null) return null;
+  const questions = newTripQuestions(proposal, now);
+  if (!questions.length) return null;
+  return { id, role: "assistant", kind: "ask", text: newTripQuestionsIntro(questions), options: [], allowCustom: false, requestId, questions };
+}
+
+/**
+ * A card dialog's answers split in two: what goes back to the card as its revision, and the save the admin chose
+ * («Нийтлэх» / «Ноорог»), which the revised card presses itself. Null until every question has an answer.
+ */
+export function cardDialogAnswer(message: Pick<AssistantAskMsg, "questions">, picks: DialogPicks): { answer: NonNullable<ReturnType<typeof dialogAnswer>>; save: SaveChoice | null } | null {
+  const questions = message.questions || [];
+  const saveQuestion = questions.find((question) => question.id === SAVE_QUESTION_ID);
+  const answer = dialogAnswer({ questions: questions.filter((question) => question !== saveQuestion) }, picks);
+  if (!answer) return null;
+  if (!saveQuestion) return { answer, save: null };
+  const pick = picks[saveQuestion.id] || {};
+  const option = typeof pick.option === "number" ? saveQuestion.options[pick.option] : undefined;
+  if (!option) return null;
+  return {
+    answer: { ...answer, shown: `${answer.shown}\n${saveQuestion.header}: ${option.label}`, summary: [...answer.summary, { header: saveQuestion.header, answer: option.label }] },
+    save: saveChoiceOf(option.answer),
   };
 }
 
@@ -513,7 +544,10 @@ export function unlockSave(messages: AssistantChatMessage[], id: string, until: 
  * Save asks the server ("Өмнө нь хадгалагдсан байна" when it went through). A proposal with no
  * stored request is never saved again (that could save it twice).
  */
-function restoredProposal(message: AssistantProposalMsg, now: number): AssistantProposalMsg {
+function restoredProposal(stored: AssistantProposalMsg, now: number): AssistantProposalMsg {
+  // A save the dialog asked for runs once, on the page it was answered on: never again after a reload.
+  const message: AssistantProposalMsg = { ...stored };
+  delete message.autoSave;
   const { saveLockedUntil, ...unlocked } = message;
   const lock = typeof saveLockedUntil === "number" && saveLockedUntil > now ? { saveLockedUntil } : {};
   if (saveLockedUntil === undefined) return message;
