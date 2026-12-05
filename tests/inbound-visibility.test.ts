@@ -64,6 +64,17 @@ test("every inbound message leaves a persisted trail; one that keeps failing is 
       assert.equal(outcome.fields.stored, true);
     });
 
+    await context.test("a Facebook typing indicator leaves a no-data handoff silent", async () => {
+      const before = outcomes();
+      const turn = await harness.turn("typing-only", "Гэрээгээр бартер хийх боломжтой юу?", {}, undefined, { platform: "facebook" });
+      assert.equal(turn.sends.length, 0);
+      assert.ok(turn.leads.some(lead => lead.kind === "handoff"));
+      await settle(before);
+      const outcome = of("webhook.inbound_outcome").at(-1)!;
+      assert.equal(outcome.fields.sent, 0);
+      assert.equal(outcome.fields.status, "silent");
+    });
+
     await context.test("a message whose reply keeps failing is kept, handed to staff, and the loop ends", async () => {
       harness.failSends("trail-fail");
       for (let attempt = 1; attempt <= 5; attempt += 1) {

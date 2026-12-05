@@ -1128,6 +1128,37 @@ function candidatesForSameDestination(matches: TripMatch[]): TravelTrip[] {
     .map((match) => match.trip);
 }
 
+/** A named outbound connection must be in the programme in the right order. A list of
+ * destinations can include stops on the return journey and cannot prove a connection. */
+export function resolveViaConnection(text: string, trips: TravelTrip[], options: TripMatchOptions = {}): TripResolution | null {
+  const via = /(?:^|\s)дамжаад\s+/iu.exec(text);
+  if (!via) return null;
+  const before = normText(text.slice(0, via.index));
+  const onward = queryNamedPlaces(text.slice(via.index + via[0].length), trips).places;
+  const candidates = trips.filter(trip => {
+    if (!canMatchTripStatus(trip, options) || !onward.length || !tripMentionsAllPlaces(trip, onward)) return false;
+    const days = trip.extra?.itinerary_days;
+    if (!Array.isArray(days)) return false;
+    const leg = (day: number) => {
+      const title = days.find(row => row && Number(row.day) === day)?.title;
+      return typeof title === "string" ? title.split(/\s*[-–—→]\s*/u).map(normText) : [];
+    };
+    const first = leg(1), second = leg(2);
+    if (first.length !== 2 || second.length !== 2 || !first[0] || !second[1]) return false;
+    const hub = first[1];
+    if (!hub || second[0] !== hub || second[1] === first[0] || second[1] === hub) return false;
+    // A regional tour can land in a city the itinerary and the trip's own aliases both name.
+    // A stop listed elsewhere on a multi-city tour is insufficient evidence for the onward leg.
+    const arrival = second[1];
+    const inName = (name: string) => onward.every(place => normText(name).split(/\s+/u).some(word => sameWordStem(word, place)
+      || phoneticLatinText(word) === phoneticLatinText(place)));
+    if (!inName(arrival) && !(inName(trip.route_name) && getAliases(trip).some(alias => normText(alias) === arrival))) return false;
+    return ["", "аар", "ээр", "гаар", "гээр", "оор", "өөр", "гоор", "гөөр"].some(ending => (" " + before).endsWith(" " + hub + ending));
+  });
+  if (candidates.length === 1) return { status: "verified", trip: candidates[0], candidates: [] };
+  return candidates.length ? { status: "ambiguous", trip: null, candidates } : { status: "not_found", trip: null, candidates: [] };
+}
+
 export function resolveTripFromUserMessage(
   rawText: string,
   trips: TravelTrip[],
@@ -1152,6 +1183,8 @@ export function resolveTripFromUserMessage(
   // "Амралтын өдрүүдээр" means "at the weekend", not a school-holiday trip. A holiday
   // ("шинэ жилийн", "цагаан сарын") is a time: the date paths read it, it names no trip.
   const text = withoutHolidayNames(website.textWithoutUrls.replace(/амралтын\s+өдр\S*/giu, " "));
+  const connection = resolveViaConnection(text, trips, options);
+  if (connection) return connection;
   const allowLooseFallback = options.allowLooseFallback === true;
   const matches = findTripMatches(text, trips, options);
   if (!matches.length) {
@@ -1223,6 +1256,14 @@ export function resolveTripFromUserMessage(
   const bookable = places.length > 0 && !ofKind.some((trip) => tripMentionsAllPlaces(trip, places.slice(0, 1)))
     ? allBookable
     : ofKind;
+  // Two spellings of the same city in the catalogue are one clue. Requiring both aliases
+  // picked a trip with a stop there over the trip whose title and departure fit the question.
+  if (places.length > 1 && new Set(places.map(phoneticLatinText)).size === 1) {
+    const place = phoneticLatinText(places[0]);
+    const atCity = bookable.filter(trip => tripMentionsAllPlaces(trip, places)
+      || phoneticKeywordTokens(tripIdentityName(trip.route_name)).some(word => phoneticTokenMatches(place, word)));
+    if (atCity.length > 1) return { status: "ambiguous", trip: null, candidates: atCity.slice(0, MAX_ROUTE_CANDIDATES) };
+  }
   // Several places named, and exactly one trip covers all of them.
   const allPlaceMentions = places.length >= 2
     ? bookable.filter((trip) => tripMentionsAllPlaces(trip, places))

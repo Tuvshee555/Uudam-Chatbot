@@ -1168,7 +1168,8 @@ async function handleMessageTurn(
   let cachedTrips: Awaited<ReturnType<typeof listTrips>> | null = null;
   const getTrips = async () => {
     if (cachedTrips) return cachedTrips;
-    cachedTrips = withoutHiddenTrips(await listTrips({ limit: 5000 })).map(sanitizeTripForCustomers).filter((trip) => !excludedTripIds.has(trip.id));
+    const visible = await getGroundingTrips();
+    cachedTrips = excludedTripIds.size ? visible.filter((trip) => !excludedTripIds.has(trip.id)) : visible;
     return cachedTrips;
   };
   // The need gate (needDispatch.ts): thanks, an organisation or group, barter / contract, a ticket-only wish,
@@ -1190,12 +1191,10 @@ async function handleMessageTurn(
   await appendMessage(senderId, "user", text);
   // Only fetched on the miss path (nothing in the active catalogue matched),
   // so a normal message never pays for this extra query.
-  let cachedArchivedTrips: Awaited<ReturnType<typeof listTrips>> | null = null;
-  const getArchivedTrips = async () => {
-    if (cachedArchivedTrips) return cachedArchivedTrips;
+  let cachedArchivedTrips: Promise<TravelTrip[]> | undefined;
+  const getArchivedTrips = () => {
     // A hidden trip is not announced as "ended, will come back" either.
-    cachedArchivedTrips = withoutHiddenTrips(await listTrips({ status: "archived", limit: 500 }));
-    return cachedArchivedTrips;
+    return cachedArchivedTrips ??= listTrips({ status: "archived", limit: 500 }).then(withoutHiddenTrips);
   };
   // Stateful routing for the deterministic matchers: answers to a
   // clarification we just asked resolve against the OFFERED candidates first;

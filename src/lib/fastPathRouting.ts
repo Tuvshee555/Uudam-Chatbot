@@ -39,6 +39,7 @@ import {
   queryWantsLandFlightCombo,
   queryWantsLandOnlyEnhanced,
   resolveTripFromUserMessage,
+  resolveViaConnection,
 } from "./travelFastPathsSearch";
 import { AMBIGUOUS_REPLY_MARKER, DATE_NOT_SCHEDULED_HEADING, isPassengerCountOnly } from "./travelFastPathsPricing";
 import type { TravelTrip } from "./travelTypes";
@@ -335,7 +336,7 @@ export async function routeFastPathText(input: Parameters<typeof routeFastPathTe
 
 async function routeCoveringPlaces(input: Parameters<typeof routeFastPathTextInner>[0]): Promise<FastPathRoute> {
   const route = await routeFastPathTextInner(input);
-  if (!route.scopedClarify?.length || parseNumberedChoice(input.text)) return route;
+  if (!route.scopedClarify?.length || parseNumberedChoice(input.text) || resolveViaConnection(input.text, route.scopedClarify)?.status === "ambiguous") return route;
   // "A B C аялал" may ask for several trips at once, so a list need not have one trip holding every place;
   // but a place that NONE of the listed trips holds means the list ignores part of the question.
   const missingPerTrip = await Promise.all(route.scopedClarify.map((trip) => placesMissingFromTrip(input.text, trip, input.trips, input.getEndedTrips)));
@@ -466,6 +467,18 @@ async function routeFastPathTextInner(input: {
     if (explicit.status === "verified") return chose(explicit.trip);
     const trip = explicit.status === "ambiguous" ? null : tripFromRecentMenu(text, input.history || [], trips);
     return trip ? chose(trip) : { matchText: markNoTrip(text), scopedClarify: null, unsupportedRequest: true };
+  }
+  const connection = resolveViaConnection(text, trips);
+  if (connection) {
+    // Both programme legs establish the transfer even when the trip title omits the hub.
+    if (connection.status === "verified") return chose(connection.trip, undefined, false, true);
+    if (connection.status === "ambiguous") {
+      await setClarificationState(senderId, connection.candidates.map(trip => trip.id));
+      return { matchText: text, scopedClarify: connection.candidates };
+    }
+    await clearClarificationState(senderId);
+    await setTripSelection(senderId, null);
+    return { matchText: markNoTrip(text), scopedClarify: null, unsupportedRequest: true };
   }
   const tappedOwnButton = isOwnButtonLabel(text);
   const choice = parseNumberedChoice(text);

@@ -126,6 +126,7 @@ export function groundedTripIds(context: GroundingContext): Set<string> {
  */
 export function ungroundedTripInReply(reply: string, context: GroundingContext): TravelTrip | null {
   const named = tripsNamedIn(reply, context.trips);
+  if (!named.length) return null;
   const allowed = groundedTripIds(context);
   return named.find(trip => !allowed.has(trip.id)) || null;
 }

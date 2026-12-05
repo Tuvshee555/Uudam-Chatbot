@@ -72,7 +72,7 @@ async function postToMessenger(
   }
 
   const startedAt = Date.now();
-  const { response, attempts } = await tracedSend(fetchWithRetry(
+  const request = fetchWithRetry(
     endpoint,
     {
       method: "POST",
@@ -88,7 +88,10 @@ async function postToMessenger(
       correlationId: trace?.correlationId,
       metricPrefix: "meta_api",
     },
-  ));
+  );
+  // Sender actions have no message bubble. Counting typing as a send also prevents
+  // retry cleanup when the subsequent customer-facing message fails.
+  const { response, attempts } = await (body.sender_action ? request : tracedSend(request));
   logInfo("meta.messenger.request_success", {
     requestId: trace?.requestId,
     correlationId: trace?.correlationId,
