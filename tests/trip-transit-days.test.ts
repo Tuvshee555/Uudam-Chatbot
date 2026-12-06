@@ -144,3 +144,21 @@ test("only a day in the house wording is a house train day, not a program day th
   assert.equal(isTransitDay({ ...STANDARD_DAYS.arrival }), true);
   assert.equal(isTransitDay({ title: STANDARD_DAYS.borderOutbound.title, description: "Өглөөний цай ууна. 13:00 цагаас буудлаа хүлээлгэж өгнө. Эрээн-Замын Үүд хилээр орно. 18:00 цагаас вагондаа сууна." }), false);
 });
+
+// A real file (2026-12-06): day 1 «Улаанбаатар – Замын-Үүд» says the group gathers at the railway station and boards the
+// train («…галт тэргэнд суууна», a double «уу»); only «сууж / суугаад» were read as leaving, so the house train day was
+// put in front of it and a 10-day trip came out 11. Invented places.
+test("a first day that gathers at the Ulaanbaatar station and boards the train («суууна») is the start: no second train day", () => {
+  const program = [
+    { day: 1, title: "Улаанбаатар – Замын-Үүд", description: "Улаанбаатар хотын төмөр замын вокзал цугларч, Замын-Үүд чиглэлийн галт тэргэнд суууна. Аяллын эхний өдрийг галт тэргэнд өнгөрүүлнэ." },
+    { day: 2, title: "Замын-Үүд – Эрээн – Норвел", description: "Замын-Үүдэд хүрэлцэн ирж, хилний шалган нэвтрүүлэх ажиллагаанд хамрагдан Эрээн хотод нэвтэрнэ. Норвел хот руу нисэнэ." },
+    { day: 3, title: "Норвел – Эрээн", description: "Өглөө нисээд Эрээн хотод ирнэ. Зочид буудалд байрлана." },
+    { day: 4, title: "Эрээн – Замын-Үүд – Улаанбаатар", description: "Хилний шалган нэвтрүүлэх ажиллагаанд хамрагдаж, Замын-Үүдэд хүрэлцэн ирнэ. Улаанбаатар чиглэлийн галт тэргэнд суууна." },
+    { day: 5, title: "Улаанбаатар", description: "Улаанбаатар хотод хүрэлцэн ирснээр аялал өндөрлөнө." },
+  ];
+  const { days, added } = withStandardTransitDays(program, "land_flight");
+  assert.equal(added, 0, "the file's own first and last days are the trip's ends");
+  assert.equal(days.length, 5);
+  assert.ok(!days.some(isTransitDay), "no house day was added");
+  assert.equal(days[0].description, program[0].description);
+});
