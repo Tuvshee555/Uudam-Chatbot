@@ -45,7 +45,7 @@ export type DateOption = {
   offsetText: string;
 };
 
-export type TripOption = { tripId: string; name: string; why: string; dates: DateOption[] };
+export type TripOption = { tripId: string; name: string; why: string; dates: DateOption[]; /** The trip's page on the website, when it is published there. */ url: string | null };
 
 export type SayLine = { text: string; kind: "answer" | "detail" | "offer" | "ask" | "close" };
 
@@ -61,6 +61,8 @@ export type CallAssistResult = {
   /** One line above the card: the trip's name, or what is missing. */
   headline: string;
   tripName: string | null;
+  /** The focused trip's page on the website, when it is published there. */
+  tripUrl: string | null;
   chips: { trip: string | null; date: string | null; party: string | null; hotel: string | null; package: string | null };
   date: { label: string; status: DateStatus; statusText: string; seatNote: string } | null;
   /** Duration, flight kind, hotel, meals: the facts the catalogue holds about the trip. */

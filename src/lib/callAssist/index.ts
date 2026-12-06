@@ -7,6 +7,7 @@
  * Pure apart from `loadEnded` (the archived-trip lookup). The caller passes the customer-visible catalogue (hidden trips
  * out, customer wording applied), exactly the list the bot answers from.
  */
+import { publishedTripWebsiteLink } from "../bookingWebsite";
 import { customerDate } from "../customerDate";
 import { askedTimeOf, buildEndedTripReply, sameDirectionTrips } from "../endedTrip";
 import type { TravelTrip } from "../travelTypes";
@@ -45,7 +46,7 @@ function chipsOf(state: CallState, trip: TravelTrip | null, now: Date): CallAssi
 
 function shell(state: CallState, trip: TravelTrip | null, now: Date, patch: Partial<CallAssistResult>): CallAssistResult {
   return {
-    state, status: "need_trip", headline: "", tripName: trip?.route_name ?? null, chips: chipsOf(state, trip, now), date: null, info: [], fares: [], total: null, needs: [],
+    state, status: "need_trip", headline: "", tripName: trip?.route_name ?? null, tripUrl: trip ? publishedTripWebsiteLink(trip) : null, chips: chipsOf(state, trip, now), date: null, info: [], fares: [], total: null, needs: [],
     say: [], days: [], options: NO_ALTERNATIVES, pick: [], pickTitle: "", noData: null, objections: buildObjections({ trip, day: null, options: NO_ALTERNATIVES, upcoming: [], info: [], selectedFare: null }), note: "",
     ...patch,
   };

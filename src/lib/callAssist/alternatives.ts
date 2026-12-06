@@ -3,6 +3,7 @@
  * trips leaving around the asked day. Every row is a real, bookable departure (a closed day is never offered): the
  * same lists the bot builds for "that date is gone" (dateAlternatives.ts, endedTrip.sameDirectionTrips).
  */
+import { publishedTripWebsiteLink } from "../bookingWebsite";
 import { customerDate } from "../customerDate";
 import { nearestDepartureAlternatives, similarTripsAround, type AskedWindow } from "../dateAlternatives";
 import { sameDirectionTrips } from "../endedTrip";
@@ -32,7 +33,7 @@ export function callWindow(state: CallState, now: Date): AskedWindow | null {
 }
 
 function tripOption(trip: TravelTrip, dates: string[], why: string, window: AskedWindow | null, now: Date): TripOption {
-  return { tripId: trip.id, name: trip.route_name, why, dates: dates.map((date) => dateOption(trip, date, NO_CHOICE, now, window)) };
+  return { tripId: trip.id, name: trip.route_name, why, url: publishedTripWebsiteLink(trip), dates: dates.map((date) => dateOption(trip, date, NO_CHOICE, now, window)) };
 }
 
 /** A trip offered as a choice: its bookable days nearest the asked time (or the next ones), at most two. */

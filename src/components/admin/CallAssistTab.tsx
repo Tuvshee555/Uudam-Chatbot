@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Icons, cx } from "@/components/ui";
 import { EMPTY_CALL_STATE, type CallAssistResult, type CallState, type DateStatus } from "@/lib/callAssist/types";
-import { CoachBox, CopyButton, ObjectionPanel, OptionsPanel, SayCard, TripRow } from "./CallAssistParts";
+import { CoachBox, CopyButton, OptionsPanel, TripRow } from "./CallAssistParts";
 
 type Chip = "trip" | "date" | "party" | "hotel" | "package";
 const CHIP_LABEL: Record<Chip, string> = { trip: "Аялал", date: "Огноо", party: "Хүн", hotel: "Буудал", package: "Багц" };
@@ -157,23 +157,17 @@ export function CallAssistTab() {
       {result && (
         <div className={cx("grid min-h-0 gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]", busy && "opacity-70 transition-opacity")} aria-live="polite" aria-busy={busy}>
           <div className="min-w-0 space-y-4">
-            <div className="space-y-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="min-w-0 flex-1 text-[24px] font-bold leading-8 text-ink">{result.headline || "Дуудлага"}</h1>
-                {result.date && <span className={cx("rounded-full px-3 py-1 text-[14px] font-semibold", STATUS_STYLE[result.date.status])}>{result.date.label} · {result.date.statusText}</span>}
+            {chipList.length > 0 && (
+              <div className="flex flex-wrap gap-1.5" aria-label="Дуудлагын мэдээлэл">
+                {chipList.map((chip) => (
+                  <span key={chip} className="inline-flex items-center gap-1 rounded-full border border-line-strong bg-surface py-1 pl-3 pr-1 text-[14px] text-ink">
+                    <span className="text-ink-muted">{CHIP_LABEL[chip]}:</span> <strong className="font-semibold">{chips![chip]}</strong>
+                    <button type="button" aria-label={`${CHIP_LABEL[chip]} устгах`} onClick={() => run((current) => ({ state: without(current, chip) }))}
+                      className="flex h-6 w-6 items-center justify-center rounded-full text-ink-subtle hover:bg-surface-sunken hover:text-ink"><Icons.close size={12} /></button>
+                  </span>
+                ))}
               </div>
-              {chipList.length > 0 && (
-                <div className="flex flex-wrap gap-1.5" aria-label="Дуудлагын мэдээлэл">
-                  {chipList.map((chip) => (
-                    <span key={chip} className="inline-flex items-center gap-1 rounded-full border border-line-strong bg-surface py-1 pl-3 pr-1 text-[14px] text-ink">
-                      <span className="text-ink-muted">{CHIP_LABEL[chip]}:</span> <strong className="font-semibold">{chips![chip]}</strong>
-                      <button type="button" aria-label={`${CHIP_LABEL[chip]} устгах`} onClick={() => run((current) => ({ state: without(current, chip) }))}
-                        className="flex h-6 w-6 items-center justify-center rounded-full text-ink-subtle hover:bg-surface-sunken hover:text-ink"><Icons.close size={12} /></button>
-                    </span>
-                  ))}
-                </div>
-              )}
-            </div>
+            )}
 
             {result.noData && (
               <div role="status" className="flex items-start gap-2.5 rounded-xl border border-danger bg-danger-soft px-4 py-3 text-[16px] leading-6 text-danger">
@@ -182,7 +176,42 @@ export function CallAssistTab() {
               </div>
             )}
 
-            <SayCard lines={result.say} />
+            {result.tripName && (
+              <section aria-label="Аялал" className="space-y-3 rounded-2xl border border-line bg-surface p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <h1 className="min-w-0 text-[22px] font-bold leading-7 text-ink">{result.headline}</h1>
+                  {result.tripUrl && (
+                    <a href={result.tripUrl} target="_blank" rel="noreferrer"
+                      className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-[14px] font-semibold text-brand transition-colors hover:border-brand hover:bg-brand-soft">
+                      Вэбсайт ↗
+                    </a>
+                  )}
+                </div>
+                {result.date && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className={cx("rounded-full px-3 py-1 text-[14px] font-semibold", STATUS_STYLE[result.date.status])}>{result.date.label} · {result.date.statusText}</span>
+                    {result.date.seatNote && <span className="text-[14px] font-medium text-ink-muted">{result.date.seatNote}</span>}
+                  </div>
+                )}
+                {result.fares.length > 0 && (
+                  <dl className="divide-y divide-line rounded-xl border border-line">
+                    {result.fares.map((row) => (
+                      <div key={`${row.who}-${row.amount}`} className="flex items-baseline justify-between gap-3 px-3 py-2 text-[16px]">
+                        <dt className="text-ink-muted">{row.who}{row.note ? <span className="text-ink-subtle"> · {row.note}</span> : null}</dt>
+                        <dd className="font-semibold tabular-nums text-ink">{row.regular && <s className="mr-2 font-normal text-ink-subtle">{row.regular}</s>}{row.amount}</dd>
+                      </div>
+                    ))}
+                    {result.total && <div className="flex items-baseline justify-between gap-3 bg-brand-soft px-3 py-2.5 text-[20px]"><dt className="font-semibold text-ink">Нийт</dt><dd className="font-bold tabular-nums text-ink">{result.total}</dd></div>}
+                  </dl>
+                )}
+                {result.info.length > 0 && <p className="text-[14.5px] leading-6 text-ink-muted">{result.info.join(" · ")}</p>}
+                {result.needs.length > 0 && <p className="rounded-lg bg-warning-soft px-3 py-2 text-[14.5px] text-ink">Дутуу: {result.needs.map((need) => need.question.replace(/[?.]+$/, "")).join(" · ")}</p>}
+              </section>
+            )}
+
+            {!result.tripName && (
+              <h1 className="text-[22px] font-bold leading-7 text-ink">{result.headline}</h1>
+            )}
 
             {result.pick.length > 0 && (
               <section aria-label={result.pickTitle} className="space-y-2">
@@ -190,23 +219,6 @@ export function CallAssistTab() {
                 <div className="space-y-2">{result.pick.map((option) => <TripRow key={option.tripId} option={option} choose onPickTrip={pickTrip} />)}</div>
               </section>
             )}
-
-            {result.fares.length > 0 && (
-              <section aria-label="Үнэ" className="rounded-2xl border border-line bg-surface p-3.5">
-                <h2 className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.08em] text-ink-muted">Үнэ</h2>
-                <dl className="space-y-1">
-                  {result.fares.map((row) => (
-                    <div key={`${row.who}-${row.amount}`} className="flex items-baseline justify-between gap-3 text-[16px]">
-                      <dt className="text-ink-muted">{row.who}{row.note ? <span className="text-ink-subtle"> · {row.note}</span> : null}</dt>
-                      <dd className="font-semibold tabular-nums text-ink">{row.regular && <s className="mr-2 font-normal text-ink-subtle">{row.regular}</s>}{row.amount}</dd>
-                    </div>
-                  ))}
-                  {result.total && <div className="flex items-baseline justify-between gap-3 border-t border-line pt-1.5 text-[18px]"><dt className="font-semibold text-ink">Нийт</dt><dd className="font-bold tabular-nums text-ink">{result.total}</dd></div>}
-                </dl>
-              </section>
-            )}
-
-            {result.tripName && <ObjectionPanel key={result.tripName} objections={result.objections} />}
           </div>
 
           <aside className="min-w-0 space-y-4">

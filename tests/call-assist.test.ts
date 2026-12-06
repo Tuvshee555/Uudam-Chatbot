@@ -46,7 +46,7 @@ const ZEN = trip("zen", "ЗЕНОРА ХОТЫН АЯЛАЛ", ["2098-12-26", "20
 const ZENM = trip("zenm", "ЗЕНОРА - МИРАНДА ШУУД НИСЛЭГТЭЙ АЯЛАЛ", ["2098-12-28", "2098-12-30"], [4_190_000, 3_500_000, null],
   { aliases: ["Миранда"], destinations: ["Зенора", "Миранда"], transport_type: "direct_flight" });
 const VEL = trip("vel", "ВЭЛМОР ДАЛАЙН ЭРГИЙН АЯЛАЛ", ["2098-12-29", "2098-12-31"], [1_391_000, 1_191_000, null],
-  { booking_terms: { visa: "Тестийн виз мэдээлэл." } });
+  { booking_terms: { visa: "Тестийн виз мэдээлэл." }, website_slug: "velmor-test", website_published: true });
 const NORV = trip("norv", "НОРВЕЛ ХОТЫН АЯЛАЛ", ["2098-12-30", "2099-01-13"], [1_791_000, 1_591_000, 381_000],
   { aliases: ["Норвел"], destinations: ["Норвел"], ...avail([["2098-12-30", "SOLD_OUT", 0], ["2099-01-13", "OPEN", null]]) });
 const NORC = trip("norc", "НОРВЕЛ - КАЛДОР ШУУД НИСЛЭГТЭЙ АЯЛАЛ", ["2098-12-31", "2099-01-02"], [2_391_000, 1_991_000, 381_000], { aliases: ["Калдор"], destinations: ["Норвел", "Калдор"] });
@@ -350,6 +350,17 @@ test("the catalogue in memory: used as it is for 20 s, served stale at once whil
   const failing = createCallCatalogue(async () => { throw new Error("db down"); }, () => clock);
   await assert.rejects(failing(), /db down/);
   await assert.rejects(failing(), /db down/, "a failed read is not remembered: the next line tries again");
+});
+
+test("a trip published on the website carries its link, on the card and in every list; an unpublished one has none", async () => {
+  const c = call();
+  const result = await c.say("velmor 12/31");
+  assert.equal(result.tripUrl?.endsWith("/trips/velmor-test"), true);
+  const other = await c.say("zenora 12/30");
+  const pickIds = other.pick.map((option) => [option.tripId, option.url]);
+  assert.deepEqual(pickIds, [["zen", null], ["zenm", null]]);
+  const around = (await call().say("12/29")).options.around.find((option) => option.tripId === "vel");
+  assert.equal(around?.url?.endsWith("/trips/velmor-test"), true);
 });
 
 test("shorthand: «2+1», «kid», «pax» and «хүүх» are read as the words the parser knows", async () => {

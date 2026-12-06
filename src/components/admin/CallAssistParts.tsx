@@ -81,7 +81,10 @@ export function TripRow({ option, onPickTrip, choose = false }: { option: TripOp
     <div className="rounded-lg border border-line bg-surface p-2.5">
       <div className="flex items-start justify-between gap-2">
         <p className="min-w-0 text-[14px] font-semibold leading-5 text-ink">{option.name}</p>
-        <span className="shrink-0 rounded-full bg-surface-sunken px-2 py-0.5 text-[11px] font-medium text-ink-muted">{option.why}</span>
+        <span className="flex shrink-0 items-center gap-1.5">
+          <span className="rounded-full bg-surface-sunken px-2 py-0.5 text-[11px] font-medium text-ink-muted">{option.why}</span>
+          {option.url && <a href={option.url} target="_blank" rel="noreferrer" title="Вэбсайтаас харах" aria-label={`${option.name}: вэбсайт`} className="flex h-6 w-6 items-center justify-center rounded-md text-brand hover:bg-brand-soft"><span aria-hidden className="text-[14px] font-bold">↗</span></a>}
+        </span>
       </div>
       <div className="mt-1.5 space-y-1">
         {option.dates.length
