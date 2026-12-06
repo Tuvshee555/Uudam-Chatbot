@@ -10,6 +10,7 @@ import { NAV_GROUPS } from "@/components/admin/AdminSidebarItem";
 import { AssistantTab } from "@/components/admin/AssistantTab";
 import { AnalyticsTab } from "@/components/admin/AnalyticsTab";
 import { BotTab } from "@/components/admin/BotTab";
+import { CallAssistTab } from "@/components/admin/CallAssistTab";
 import { CustomerDocumentsTab } from "@/components/admin/CustomerDocumentsTab";
 import { FlowBuilderTab } from "@/components/admin/FlowBuilderTab";
 import { GreetingTab } from "@/components/admin/GreetingTab";
@@ -861,7 +862,7 @@ export default function AdminPage() {
       window.location.hash = nextTab;
     }
   }
-  const fullBleed = tab === "assistant";
+  const fullBleed = tab === "assistant" || tab === "call";
   if (authState !== "signed_in") {
     return (
       <AdminLoginGate
@@ -1042,6 +1043,7 @@ export default function AdminPage() {
               inputRef={inputRef}
             />
           )}
+          {tab === "call" && <CallAssistTab />}
           {tab === "trips" && (
             <TripsTab
               apiFetch={fetchWithAdmin}

@@ -451,6 +451,7 @@ export type ParseUploadUnit = {
 
 export type TabKey =
   | "assistant"
+  | "call"
   | "trips"
   | "calendar"
   | "bot"
