@@ -4,6 +4,18 @@ Open customer-experience failures confirmed by conversation replay. Each one sta
 the test suite where possible, until a journey proves it fixed. Evidence: `docs/chatbot-forensic-audit.md`,
 `docs/chatbot-conversation-quality.md`.
 
+## 2026-12-06 — two live chats (journeys in `tests/review-1205-journeys.test.ts`)
+**Fixed:**
+- «Хайнан аялал хэдэн өдрийн вэ?» listed the trips with price and dates but no length: «өдрийн» / «шөнийн» (the vowel
+  drops before the ending) were not read as «өдөр» / «шөнө», so no listed trip carried its «⏳ N өдөр» line.
+- «Bangkok» (list) then «1-7 hutulburtei ayalal» got no reply at all: «хөтөлбөртэй» was read as the choice of a
+  «Хөтөлбөртэй» package, the trip sells none, and the question went to staff. Now only a trip that sells packages treats
+  it as a choice (a request for the programme-FREE variant of a trip that has none still goes to staff).
+**Still open:**
+- A list that shows 3 trips and says «Өөр 3 сонголт бий» remembers only the 3 shown (`displayedClarificationTrips`, on
+  purpose: hidden rows must not shift a number). A date typed under it is matched against those 3 only, so a hidden trip
+  leaving that day is never offered (1/7 Bangkok: two trips leave, one was answered). Needs the hidden ids kept apart.
+
 ## Review of every real chat, 2026-11-25 .. 12-05 (80 conversations, 446 customer messages, 155 bot replies judged)
 Three reviewers read every thread (83 replies good, 72 bad); each failure was replayed on 12-05 code with the live
 catalogue (mocked model). Tooling: `uudam-eval/audit-1205/` (exports, `make-scen.mjs`, replays).

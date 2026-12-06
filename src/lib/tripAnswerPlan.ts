@@ -327,6 +327,8 @@ export function buildTripAnswerPlan(input: {
   // make this trip's customer-supplied package ambiguous.
   const packageRequest = buildTripRequest(requestText, [trip], route.understanding, now);
   request.package = packageRequest.package;
+  // A package preference means something only for a trip that sells packages; for any other it is the word of a title.
+  if (!packageRequest.packagePreference && request.packagePreference === "with_program") delete request.packagePreference;
   const selection = mergeTripSelection(trip.id, request, route.selection || null);
   if (request.unsupportedPassengerSelection) {
     return {

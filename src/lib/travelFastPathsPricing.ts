@@ -93,7 +93,8 @@ export function hasPriceIntent(text: string) {
 export function hasDurationIntent(text: string) {
   // "Үнэ хэдэн хоног" asked both; "хэдэн хоног" alone was missed and the
   // card came back without its duration.
-  return /хэд(?:эн)?\s*(?:өдөр|хоног|шөнө)|үргэлжил|duration|how long|\bhed(?:en)?\s*(?:honog|udur|shun)/i.test(text);
+  // «өдрийн» / «шөнийн» ("how many days' trip") lose the vowel before the ending: «хэдэн өдрийн вэ?» is asked this way all the time.
+  return /хэд(?:эн)?\s*(?:өдөр|өдр|хоног|шөнө|шөн)|үргэлжил|duration|how long|\bhed(?:en)?\s*(?:honog|udur|udr|shun|shon)/i.test(text);
 }
 
 export function hasScheduleIntent(text: string) {
@@ -1724,7 +1725,7 @@ export function buildAmbiguousTripReply(
 }
 
 /** The customer asks how long: only then (or in a full list) does a list row carry the trip's length. */
-const ASKS_LENGTH = /хоног|өдөр|шөнө|хугацаа|honog|honogiin|udur|odor|shono|hugatsaa/iu;
+const ASKS_LENGTH = /хоног|өдөр|шөнө|хугацаа|honog|honogiin|udur|odor|shono|hugatsaa|хэд(?:эн)?\s*(?:өдр|шөн)|\bhed(?:en)?\s*(?:udr|shon)/iu;
 
 /** The hotel or package that every price row of the trip shares: it distinguishes nothing in a list. */
 function isOnlyOffer(trip: TravelTrip, value: string): boolean {

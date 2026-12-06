@@ -317,12 +317,17 @@ export function buildTripRequest(text: string, trips: TravelTrip[], understandin
   // A date window is itself the question when nothing else is asked ("Хүүхдийн амралт
   // 11.1-с эхлэх гээд бдаг"): answer with the departures inside it.
   if (!topics.size && (range || requestedDates || month)) topics.add("dates");
-  const packagePreference = programPreference(turn);
-  if (packagePreference) {
+  const packages = [...new Set(trips.flatMap(trip => normalizeTripOffers(trip, now).map(offer => offer.packageId)).filter((value): value is string => Boolean(value)))];
+  // «Хөтөлбөртэй» is a package choice only where a trip sells packages (Хөтөлбөртэй / Хөтөлбөргүй). Where none does it is
+  // the word of a trip's own title ("…хотуудын хөтөлбөртэй аялал"): live 12-05 «1-7 hutulburtei ayalal» was handed to
+  // staff, the customer got nothing.
+  const programWord = programPreference(turn);
+  if (programWord) {
     topics.add("price");
     if (!/явуул|үзэх|бүтэн|өдөр\s*бүр|send|show|full|day.by.day/i.test(turn)) topics.delete("program");
   }
-  const packages = [...new Set(trips.flatMap(trip => normalizeTripOffers(trip, now).map(offer => offer.packageId)).filter((value): value is string => Boolean(value)))];
+  // A request for the programme-free variant of a trip that has none is still a miss for staff; the programme itself is no choice.
+  const packagePreference = packages.length || programWord === "without_program" ? programWord : undefined;
   const namedPackages = packages.filter(mentions);
   const matchingPackages = packagePreference ? packages.filter(value => programPreference(value) === packagePreference) : [];
   const selectedPackage = namedPackages.length === 1 ? namedPackages[0]

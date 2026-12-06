@@ -150,3 +150,53 @@ test("«dan nisleg» / «dan tiiz» is a ticket-only question for staff, not a t
   }
   for (const text of ["Дан нислэгтэй аялал байна уу", "шууд нислэгтэй аялал", "Хайнан дан аялал"]) assert.equal(classifyMessageNeed(text), null, text);
 });
+
+// Live 12-06: «Хайнан аялал хэдэн өдрийн вэ?» (how many days is the Hainan trip) is asked all the time. The bot listed the
+// trips with price and dates but not one length, because «өдрийн» (genitive: the vowel drops) was not read as «өдөр».
+test("«хэдэн өдрийн / шөнийн вэ?» about a place with several trips: each listed trip says its length", async (context: TestContext) => {
+  const harness = await conversationGateHarness(context);
+  const lengths: Array<[string, string, string]> = [["a", "ВЕЛМОРА АРЛЫН АЯЛАЛ – УБ-ААС ШУУД НИСЛЭГТЭЙ", "8 өдөр"], ["b", "ВЕЛМОРА – МАРИН АЯЛАЛ-Лхагва", "9 өдөр 8 шөнө"], ["c", "Лумиа - Велмора аялал", "6 өдөр 5 шөнө"]];
+  harness.catalog(lengths.map(([id, name, length], index) => trip(id, name, [`2099-01-${String(9 + index).padStart(2, "0")}`], [3_000_000 + index * 100_000, 2_800_000, null], { ...kind("direct_flight"), duration_text: length })));
+  try {
+    for (const [id, text] of [["d1", "Велмора аялал хэдэн өдрийн вэ?"], ["d2", "Велмора хэдэн шөнийн аялал вэ"], ["d3", "velmora aylal hed udriin ve"]]) {
+      const said = textOf((await harness.turn(id, text, { unavailable: true })).sends);
+      for (const [, , length] of lengths) assert.match(said, new RegExp(`⏳ ${length}`, "u"), `${text}: ${said}`);
+    }
+    const lunch = textOf((await harness.turn("d4", "Велмора аялалд өдрийн хоол багтсан уу", { unavailable: true })).sends);
+    assert.doesNotMatch(lunch, /⏳/u, "a lunch question is not a length question");
+  } finally {
+    await harness.close();
+  }
+});
+
+// Live 12-05 23:45: «Bangkok» got the trip list, then «1-7 hutulburtei ayalal» (the trip leaving 1/7 that is titled «…хотуудын
+// хөтөлбөртэй аялал») got NOTHING: «хөтөлбөртэй» was read as the choice of a «Хөтөлбөртэй» package, the trip sells none,
+// and the question went to staff unanswered.
+test("«хөтөлбөртэй» in a trip's own title is not a package choice: the date question is answered, not silenced", async (context: TestContext) => {
+  const harness = await conversationGateHarness(context);
+  harness.catalog([
+    trip("w", "ВЕЛМОРА – ЛУМИА хотуудын хөтөлбөртэй аялал", ["2099-01-07", "2099-01-14"], [5_390_000, 5_390_000, null], kind("direct_flight")),
+    trip("x", "НОРВЕЛ АРЛЫН АЯЛАЛ", ["2099-01-21"], [3_990_000, 3_590_000, null], kind("direct_flight")),
+  ]);
+  try {
+    for (const [id, text] of [["p1", "velmora 1-7 hutulburtei ayalal"], ["p2", "Велмора 1/7 хөтөлбөртэй аялал"]]) {
+      const said = textOf((await harness.turn(id, text, { unavailable: true })).sends);
+      assert.ok(said.length > 0, `${text}: the customer gets an answer`);
+      assert.match(said, /5,390,000₮/u, `${text}: ${said}`);
+    }
+    // A trip that DOES sell the two packages still asks which one.
+    const packaged = trip("y", "ЛУМИА БАЙГАЛИЙН АЯЛАЛ", ["2099-01-07"], [2_500_000, 2_200_000, null], {
+      ...kind("direct_flight"),
+      extra: { ...kind("direct_flight").extra, price_groups: [
+        { label: "", dates: ["2099-01-07"], hotel: "Норвел Резорт", package_id: "Хөтөлбөртэй", adult_price: 2_500_000, child_price: 2_200_000 },
+        { label: "", dates: ["2099-01-07"], hotel: "Норвел Резорт", package_id: "Хөтөлбөргүй", adult_price: 2_100_000, child_price: 1_900_000 },
+      ] },
+    });
+    harness.catalog([packaged]);
+    const withPackage = textOf((await harness.turn("p3", "Лумиа байгалийн аялал 1/7 хөтөлбөртэй үнэ", { unavailable: true })).sends);
+    assert.match(withPackage, /2,500,000₮/u, withPackage);
+    assert.doesNotMatch(withPackage, /2,100,000/u, "only the package asked for");
+  } finally {
+    await harness.close();
+  }
+});
