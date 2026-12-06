@@ -975,7 +975,7 @@ export default function AdminPage() {
               </Alert>
             </div>
           )}
-          {readiness && readiness.issues.length > 0 && (
+          {readiness && readiness.issues.length > 0 && tab !== "call" && (
             <details className="mb-4 border-b border-line pb-3" open={readiness.issues.some((issue) => issue.severity === "critical")}>
               <summary className="cursor-pointer text-sm font-medium text-ink-muted">Системийн шалгалт: {readiness.score}/10 · {readiness.issues.length} анхааруулга</summary>
               <Alert

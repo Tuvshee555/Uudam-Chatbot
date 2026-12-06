@@ -33,6 +33,7 @@ export type CallAssistInput = CallLineInput & {
 
 const PARTY_QUESTION = "Хэдүүлээ явах вэ? Хүүхэд байвал насыг нь хэлээрэй.";
 const UPCOMING_SHOWN = 5;
+const CALENDAR_SHOWN = 10;
 
 function chipsOf(state: CallState, trip: TravelTrip | null, now: Date): CallAssistResult["chips"] {
   const window = callWindow(state, now);
@@ -47,7 +48,7 @@ function chipsOf(state: CallState, trip: TravelTrip | null, now: Date): CallAssi
 function shell(state: CallState, trip: TravelTrip | null, now: Date, patch: Partial<CallAssistResult>): CallAssistResult {
   return {
     state, status: "need_trip", headline: "", tripName: trip?.route_name ?? null, tripUrl: trip ? publishedTripWebsiteLink(trip) : null, chips: chipsOf(state, trip, now), date: null, info: [], fares: [], total: null, needs: [],
-    say: [], days: [], options: NO_ALTERNATIVES, pick: [], pickTitle: "", noData: null, objections: buildObjections({ trip, day: null, options: NO_ALTERNATIVES, upcoming: [], info: [], selectedFare: null }), note: "",
+    say: [], days: [], calendar: [], options: NO_ALTERNATIVES, pick: [], pickTitle: "", noData: null, objections: buildObjections({ trip, day: null, options: NO_ALTERNATIVES, upcoming: [], info: [], selectedFare: null }), note: "",
     ...patch,
   };
 }
@@ -78,6 +79,7 @@ function tripResult(trip: TravelTrip, state: CallState, catalogue: TravelTrip[],
     status: "trip", headline: trip.route_name,
     date: day && state.date ? { label: customerDate(state.date, now), status: day.status, statusText: day.statusText, seatNote: day.seatNote } : null,
     info, fares, total: state.groupSize ? null : day?.total ?? null, needs, say, options, noData, days: upcoming,
+    calendar: bookableDays(trip, now).slice(0, CALENDAR_SHOWN).map((date) => dateOption(trip, date, state, now, window)),
     objections: buildObjections({ trip, day, options, upcoming, info, selectedFare }),
     note: buildNote({ tripName: trip.route_name, state, chips, dayStatus: day?.statusText ?? null, fares: fares.map((row) => `${row.who} ${row.amount}`), total: day?.total ?? null }),
   });

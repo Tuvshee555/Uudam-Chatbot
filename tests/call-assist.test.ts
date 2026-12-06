@@ -101,6 +101,7 @@ function check(result: CallAssistResult, trips: TravelTrip[], dateIsOnSale: (tri
   // A closed day is never offered: every day and trip offered can still be booked.
   const offered = [
     ...result.days.map((option) => ({ id: result.state.tripId, date: option.date })),
+    ...result.calendar.map((option) => ({ id: result.state.tripId, date: option.date })),
     ...result.options.sameTrip.map((option) => ({ id: result.state.tripId, date: option.date })),
     ...[...result.options.sameDirection, ...result.options.around, ...result.pick].flatMap((option) => option.dates.map((date) => ({ id: option.tripId, date: date.date }))),
   ];
@@ -140,6 +141,7 @@ test("a full day is said to be full, and only bookable days, trips and dates are
   assert.equal(result.date?.status, "full");
   assert.match(result.say[0].text, /12 сарын 30-нд суудал дүүрсэн/);
   assert.deepEqual(result.options.sameTrip.map((option) => option.date), ["2099-01-13"]);
+  assert.deepEqual(result.calendar.map((option) => option.date), ["2099-01-13"], "the day strip lists only days that can still be booked");
   assert.ok(result.options.sameDirection.some((option) => option.tripId === "norc"), "a trip going the same way is offered");
   assert.equal(result.total, null);
   assert.equal(result.fares.length, 0, "no fare is quoted for a closed day");

@@ -74,6 +74,8 @@ export type CallAssistResult = {
   say: SayLine[];
   /** No day asked: the trip's next bookable days (or the days inside the asked span), to read out and tap. */
   days: DateOption[];
+  /** The trip's next bookable days (up to ten), whatever day was asked: the strip the caller reads and taps. */
+  calendar: DateOption[];
   options: { sameTrip: DateOption[]; sameDirection: TripOption[]; around: TripOption[] };
   /** Trips to choose between: several that fit, or close spellings of what was typed. */
   pick: TripOption[];
