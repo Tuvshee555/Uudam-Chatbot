@@ -4,6 +4,21 @@ Open customer-experience failures confirmed by conversation replay. Each one sta
 the test suite where possible, until a journey proves it fixed. Evidence: `docs/chatbot-forensic-audit.md`,
 `docs/chatbot-conversation-quality.md`.
 
+## 2026-12-09 — every real chat 12-02 .. 12-09 (139 conversations, 226 bot replies; journeys in `tests/review-1209-journeys.test.ts`)
+Tooling: `uudam-eval/audit-1209/` (db-only export, `build.mjs` transcripts, three reviewers, replay on the 12-09 catalogue).
+**Fixed:**
+- «2 том хүн» under a fare card was silent: another trip's price row labelled «Том хүн» became a PACKAGE name, and the customer's words chose it (`priceRowPackageLabel`).
+- «12.30-ны орой» (evening of 12/30) switched to the «…оройн зоогтой» trip: «орой» is now a generic route word (exact word only).
+- A date the chosen trip does not leave on («12/23 гарах байна уу?») was answered with the right «not on 12/23, nearest 1/9, same direction: …» and then thrown away by the reply checker, which read the heading «12 сарын 23-нд ижил чиглэлд:» as a 12/23 departure of the trip above it.
+- «12sariin 26 hoish» («from the 26th on») was read as the single day 26.
+**Still open (seen in the chats, not reproducible without the real model or needing owner data):**
+- The Magnai page token is refused again since 12-06 (code 190/464, not a confirmed user): the Magnai bot receives nothing; see the memory note.
+- «Ветнам натранг» + a date range is silent (country + city typed together: the Danang trip fits the window, the Na Trang trips do not).
+- «end suudal baiga yu», «uur songt harii» after a list: silent in production (model refers to staff); infant fare asked by quoting a price («4,290,000 байхад нярайны үнэ») finds no trip.
+- English customers (ad button «Can I learn more…») get Mongolian or «Which trip?».
+- «Аяллын үнийг түрээслэх боломжтой юу?» (ad button) is silent, staff answer next day.
+- Hainan lists show 3 trips alphabetically among equal matches: the soonest departures can sit under «Өөр N сонголт бий».
+
 ## 2026-12-06 — two live chats (journeys in `tests/review-1205-journeys.test.ts`)
 **Fixed:**
 - «Хайнан аялал хэдэн өдрийн вэ?» listed the trips with price and dates but no length: «өдрийн» / «шөнийн» (the vowel

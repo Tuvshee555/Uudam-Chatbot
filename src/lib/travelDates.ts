@@ -413,7 +413,15 @@ function fromDateOnward(text: string, now: Date): RequestedDepartureScope | null
   // writes the month and day with a hyphen; "1/10 naas" (live 2026-11-17) has no "хойш" at all. Each was read as
   // that single day and answered "no trip on 1/5".
   const match = /(?<![\d.])(\d{1,2})\s*(?:[./]\s*(\d{1,2})|-(\d{1,2})(?=\s*-?\s*(?:ноос|нөөс|наас|нээс|аас|ээс|оос|өөс|naas|nees|noos|aas|ees|oos)(?!\p{L}))|(?:-?\s*р)?\s*сарын\s*(\d{1,2}))\s*-?\s*(?:ны|ний|ны\s*өдр)?\s*-?\s*(?:аас|ээс|оос|өөс|наас|нээс|ноос|нөөс|с|aas|ees|oos|naas|nees|noos|s)(?!\p{L})(\s+(?:хойш\p{L}*|эхл\p{L}*|эхэл\p{L}*|hoish\p{L}*|hoysh\p{L}*|ehl\p{L}*|ehel\p{L}*))?/iu.exec(normalized);
-  if (!match) return null;
+  if (!match) {
+    // «12sariin 26 hoish» / «12 сарын 26 хойш» (live 2026-12-08): the day and «after», with no «-аас» between them, was read
+    // as the single day 26 and answered «no trip on 12/26».
+    const plain = /(?<![\d.])(\d{1,2})\s*-?\s*(?:р\s*)?(?:сарын|sariin|sarin|sar(?:yn)?)\s*(\d{1,2})\s*(?:-?\s*(?:ны|ний))?\s+(?:хойш\p{L}*|hoish\p{L}*|hoysh\p{L}*)/iu.exec(normalized);
+    const from = plain ? parseDepartureDateText(`${Number(plain[1])} сарын ${Number(plain[2])}`, now)[0] : null;
+    if (!from) return null;
+    const [fromYear, fromMonth, fromDay] = from.split("-").map(Number);
+    return { kind: "range", startYmd: from, endYmd: new Date(Date.UTC(fromYear, fromMonth - 1, fromDay + FROM_DATE_ONWARD_DAYS)).toISOString().slice(0, 10) };
+  }
   // Without "хойш"/"эхлэх" the suffix alone is "from" only when no end follows: "11/28-аас 12/15 хүртэл" is a
   // range and "12/15-аас өмнө" is before.
   if (!match[5] && /^\s*(?:\d|хүртэл|hurtel|hvrtel|дотор|dotor|хооронд|hoorond|өмнө|omno|umnu)/iu.test(normalized.slice(match.index + match[0].length))) return null;

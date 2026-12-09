@@ -104,6 +104,9 @@ function withoutAddedUpTotals(text: string): string {
  */
 function withoutAskedWindows(text: string): string {
   return withoutHolidaySpans(text)
+    // «12 сарын 23-нд ижил чиглэлд:» heads the other trips that DO leave on the asked date; read as a departure of the
+    // trip named above it, the whole correct "not on that date, here is what leaves" reply became silence (live 12-06).
+    .replace(/^[^\n]*ижил\s+чиглэлд\s*:/gmu, " ")
     .replace(/\d{1,2}\s*(?:-?\s*р)?\s*сарын\s*\d{1,2}\s*[–—-]\s*(?:\d{1,2}\s*(?:-?\s*р)?\s*сарын\s*)?\d{1,2}\s*(?:-?\s*(?:ны|ний|нд|ний))?\s*(?:хооронд|хүртэл)/giu, " ")
     .replace(/\d{1,2}\s*(?:-?\s*р)?\s*сарын\s*\d{1,2}\s*-?\s*(?:ны|ний)?\s*-?(?:аас|ээс|оос|өөс|наас|нээс)\s*(?:\d{1,2}\s*(?:-?\s*р)?\s*сарын\s*)?\d{1,2}\s*-?\s*(?:ны|ний)?\s*(?:хооронд|хүртэл)/giu, " ");
 }

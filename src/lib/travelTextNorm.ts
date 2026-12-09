@@ -7,6 +7,10 @@
  */
 
 export const GENERIC_ROUTE_WORDS = new Set([
+  // «12.30-ны орой» is a time of day beside a date, not the «…оройн зоогтой» trip (live 2026-12-06). Exact word only:
+  // «оройн зоогтой аялал» still matches by «оройн» and «зоогтой».
+  "орой",
+  "oroi",
   "аялал",
   "аяллын",
   "хот",

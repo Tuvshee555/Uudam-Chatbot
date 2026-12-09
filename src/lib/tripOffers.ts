@@ -257,6 +257,9 @@ function offerDates(raw: Row, trip: TravelTrip, now: Date): { dates: string[]; d
  */
 const DATE_LABEL_WORD = /^(?:\d+[\p{L}]*|р|ны|ний|нд|оны|он|сар|сарын|сард|өдөр|өдрийн|бүр|болгон|гараг|гарагт|гариг|гаригт|гарагийн|гаригийн|даваа|мягмар|лхагва|пүрэв|баасан|бямба|ням|үнэ|үнийн|мэдээлэл|гарах|гаралт|price|prices)$/u;
 
+/** A price row labelled only with who pays: «Том хүн», «Хүүхэд 2-11 нас», «Нярай», «Adult». */
+const PASSENGER_ROW_LABEL = /^\s*(?:том\s*хүн|насанд\s*хүрэгч|хүүхэд|нярай|adults?|child(?:ren)?|infants?)(?:[\s\d\p{P}]|нас|сар|\+)*$/iu;
+
 /**
  * The package a price row's label names when the import wrote no package_id: "Онгоцны тийзтэй
  * үнэ" beside "Онгоцны тийзгүй үнэ" are two packages of one trip, not two dates. A label that is
@@ -267,6 +270,10 @@ const DATE_LABEL_WORD = /^(?:\d+[\p{L}]*|р|ны|ний|нд|оны|он|сар|
 export function priceRowPackageLabel(raw: Row, now: Date): string | null {
   const label = str(raw.label);
   if (!label) return null;
+  // A row named for who pays ("Том хүн", "Хүүхэд") is a fare row a partner page put in the label column, not a
+  // package. Read as one, "2 том хүн" under ANY trip's fare card picked a package no trip but that one has and the
+  // answer went silent (live 2026-12-05).
+  if (PASSENGER_ROW_LABEL.test(label)) return null;
   // Drop the words a date label is made of; letters left over are a package name.
   const rest = label.normalize("NFKC").toLocaleLowerCase().split(/[\s,./–—\-·:;()]+/u)
     .filter((word) => word && !DATE_LABEL_WORD.test(word)).join("");
