@@ -82,6 +82,8 @@ const MAX_MESSAGE_CHARS = 1800;
 export type Listing = {
   reply: string;
   listed: TravelTrip[];
+  /** Every trip the list was drawn from, the ones behind «Өөр N сонголт бий» included (clarificationState hiddenTripIds). */
+  pool?: TravelTrip[];
   authoritative?: boolean;
   /**
    * What the list is made of. "category": a KIND of trip (sea, direct flight, cruise), which a place
@@ -196,7 +198,7 @@ function renderListing(pool: TravelTrip[], heading: string, limit: number, now: 
     listed.push(trip);
     previousCategory = category;
   }
-  return { reply: [...lines, ...footer(listed.length)].join("\n"), listed };
+  return { reply: [...lines, ...footer(listed.length)].join("\n"), listed, pool };
 }
 
 // Words that describe a KIND of trip and also appear inside trip names
@@ -503,7 +505,7 @@ export function holidayWindowListing(input: { pool: TravelTrip[]; resolution: Re
       lines.push("", card);
       listed.push(trip);
     }
-    return { reply: [...lines, ...footer(listed.length)].join("\n"), listed };
+    return { reply: [...lines, ...footer(listed.length)].join("\n"), listed, pool: list.map((row) => row.trip) };
   };
   if (matching.length) {
     const verb = around ? "аялах боломжтой" : "гарах";

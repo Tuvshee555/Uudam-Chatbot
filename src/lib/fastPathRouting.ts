@@ -33,6 +33,7 @@ import { departureMatchesScope, hasDepartureDateAvailabilityIntent, parseDepartu
 import {
   filterTripsByTransportIntent,
   getTripSearchHaystack,
+  isAdPricePreset,
   isGenericTripRequest,
   phoneticLatinText,
   queryWantsDirectFlight,
@@ -59,9 +60,10 @@ import { asksWhatExists } from "./catalogListing";
 import { DATE_FOLLOWUP_WORDS } from "./dateWords";
 import { getInheritedDateScope } from "./inheritedDateScope";
 import { unknownPlaceTokens } from "./placeLikeTokens";
-import { placesMissingFromTrip } from "./placeCoverage";
+import { placesMissingFromTrip, tripDescribesWord } from "./placeCoverage";
 import { departureAvailability, departureIsClosed } from "./departureAvailability";
 import { normalizeTripOffers } from "./tripOffers";
+import { quotedAdultFare, tripsSellingAdultFare } from "./quotedFare";
 import { buildCatalogListingReply } from "./catalogListing";
 import { isGenericRouteToken } from "./travelTextNorm";
 import { endedTripFromLink, endedTripNamedIn, endedTripOfReply, refersToThisTrip, typedNameWords } from "./endedTrip";
@@ -210,6 +212,13 @@ export function isFareOnlyQuestion(text: string): boolean {
     && words.every((word) => FARE_WORDS.has(word) || PASSENGER_WORDS.has(word) || FARE_FILLER.has(word));
 }
 
+/** «Өөр сонголт харуулаач», «uur songt harii», «бусад аялал бий юу»: the rest of a shortened list, in a few words. */
+const OTHER_OPTIONS_RE = /(?:^|\s)(?:өөр|бусад|uur|oor|busad)\s*(?:сонголт\p{L}*|songo?l?t\p{L}*|хувилбар\p{L}*|huvilbar\p{L}*|аялал\p{L}*|аялл\p{L}*|aylal\p{L}*|ayl\p{L}*)(?:\s|$|[?.!])/iu;
+export function asksForOtherOptions(text: string): boolean {
+  const words = text.trim().split(/\s+/u).filter(Boolean);
+  return words.length > 0 && words.length <= 6 && OTHER_OPTIONS_RE.test(text);
+}
+
 /** A fare question for a named party under a list: "4 болон 7 настай хүүхэд төлбөр хэд вэ", "2 том 2 хүүхэдтэй явбал нийт". */
 function asksFareForParty(text: string, listed: TravelTrip[], now: Date): boolean {
   const request = buildTripRequest(text, listed, undefined, now);
@@ -340,7 +349,9 @@ async function routeCoveringPlaces(input: Parameters<typeof routeFastPathTextInn
   // "A B C аялал" may ask for several trips at once, so a list need not have one trip holding every place;
   // but a place that NONE of the listed trips holds means the list ignores part of the question.
   const missingPerTrip = await Promise.all(route.scopedClarify.map((trip) => placesMissingFromTrip(input.text, trip, input.trips, input.getEndedTrips)));
-  const ignored = (missingPerTrip[0] || []).filter((word) => missingPerTrip.every((missing) => missing.includes(word)));
+  // A country the listed trips' own summary names («<city> бол <country>ын …») is not ignored (live 12-08).
+  const ignored = (missingPerTrip[0] || []).filter((word) => missingPerTrip.every((missing) => missing.includes(word))
+    && !route.scopedClarify!.some((trip) => tripDescribesWord(trip, word)));
   if (!ignored.length) return route;
   await clearClarificationState(input.senderId);
   return { matchText: markNoTrip(input.text), scopedClarify: null, unsupportedRequest: true };
@@ -517,6 +528,43 @@ async function routeFastPathTextInner(input: {
         .map((id) => trips.find((trip) => trip.id === id))
         .filter((trip): trip is TravelTrip => Boolean(trip))
     : [];
+  // The same list's trips that did not fit on screen: a typed date or month is checked against them too, never a number.
+  const hiddenTrips = pending?.hiddenTripIds?.length
+    ? pending.hiddenTripIds
+        .map((id) => trips.find((trip) => trip.id === id))
+        .filter((trip): trip is TravelTrip => Boolean(trip) && !pendingTrips.includes(trip as TravelTrip))
+    : [];
+  const listTrips = [...pendingTrips, ...hiddenTrips];
+
+  // The adult fare the customer quotes picks among the trips in scope (the list on screen, or the ad's trips):
+  // «Том хүний үнэ <amount>₮ байхад нярайны үнэ ямар байна?» (an ad's stock question, live 12-05, twice) got silence.
+  // Never across the whole catalogue: that ad's price had since gone up, and another country's hotel sold the same amount.
+  const quotedFare = !choice && !tappedOwnButton && listTrips.length ? quotedAdultFare(text) : null;
+  if (quotedFare && resolve(text, trips).status === "not_found") {
+    const fits = tripsSellingAdultFare(quotedFare, listTrips, now);
+    if (fits.length === 1) return chose(fits[0]);
+    if (fits.length > 1 && fits.length < listTrips.length) {
+      await setClarificationState(senderId, fits.map((trip) => trip.id));
+      return { matchText: text, scopedClarify: fits };
+    }
+  }
+
+  // The ad the chat opened from names a destination several trips share (adReferral.ts keeps them as a list not yet
+  // shown). A first price or "tell me more" question that names no trip asks about the ad's trips: they are listed
+  // with their fares. Live 12-03 .. 12-06: Meta's price button «Аяллын үнийг түрээслэх боломжтой юу?» got silence ten
+  // times under an island ad, and «Can you tell me more about your ad?» got «Which trip?».
+  if (!pendingTrips.length && hiddenTrips.length > 1 && !choice && !tappedOwnButton && !previousSelection
+    && !requestedDepartureScope(intentTextOf(text, trips), now) && resolve(text, trips).status === "not_found"
+    && (isGenericTripRequest(text) || isAdPricePreset(text) || buildTripRequest(text, trips, undefined, now).topics.includes("price"))) {
+    return { matchText: text, scopedClarify: hiddenTrips };
+  }
+
+  // «uur songt harii» (show the other options) under a list that said «Өөр N сонголт бий»: the trips it did not show.
+  // Live 12-07: silence, and a consultant had to answer.
+  if (pendingTrips.length && hiddenTrips.length && !choice && !tappedOwnButton && asksForOtherOptions(text)
+    && !requestedDepartureScope(intentTextOf(text, trips), now) && resolve(text, trips).status === "not_found") {
+    return { matchText: text, scopedClarify: hiddenTrips, scopedClarifyNote: "Бусад сонголтууд:" };
+  }
 
   // "Өдөр нь таарахгүй байна" / "өөр өдөр байгаа юу" under a trip or a list: the date on the table is the
   // problem, not the trip or the destination. The nearest OTHER departures of the same kind of trip in the
@@ -583,11 +631,12 @@ async function routeFastPathTextInner(input: {
   const dateScope = pendingTrips.length ? pendingTrips
     : previousSelection ? trips.filter(trip => trip.id === previousSelection.tripId) : [];
   if (requestedFollowupDate && dateScope.length) {
-    const departing = dateScope.filter(trip => trip.status === "active" && tripMatchesRequestedDate(trip, requestedFollowupDate, now));
+    const departing = (pendingTrips.length ? listTrips : dateScope)
+      .filter(trip => trip.status === "active" && tripMatchesRequestedDate(trip, requestedFollowupDate, now));
     if (departing.length === 1) return chose(departing[0]);
     if (!departing.length && dateScope.length === 1 && hasClosedListedDeparture(dateScope[0], [requestedFollowupDate])) return chose(dateScope[0]);
     const candidates = departing.length ? departing : dateScope;
-    await setClarificationState(senderId, candidates.map(trip => trip.id));
+    await setClarificationState(senderId, candidates.map(trip => trip.id), departing.length ? [] : hiddenTrips.map(trip => trip.id));
     return { matchText: text, scopedClarify: candidates, unavailableDateWithinScope: departing.length === 0 };
   }
 
@@ -598,8 +647,19 @@ async function routeFastPathTextInner(input: {
     ? requestedDepartureScope(intentTextOf(requestText, trips), now) : null;
   if (calendarScope) {
     const current = resolve(text, trips);
-    const named = current.status === "verified" ? [current.trip]
+    const matched = current.status === "verified" ? [current.trip]
       : current.status === "ambiguous" ? current.candidates : [];
+    // A country beside a city («<country> <city> … <date>-<date>») matched the country's other trip too; when that one alone
+    // left in the window, it was chosen, then held back for not visiting the city, and the customer got silence
+    // (live 12-08). The trips that hold every place typed — in their name, or failing that in their own summary
+    // («<city> бол <country>ын …») — are the ones asked about.
+    const covering = matched.length > 1
+      ? (await Promise.all(matched.map(async (trip) => {
+        const missing = await placesMissingFromTrip(text, trip, trips);
+        return missing.every((word) => tripDescribesWord(trip, word)) ? trip : null;
+      }))).filter((trip): trip is TravelTrip => Boolean(trip))
+      : matched;
+    const named = covering.length ? covering : matched;
     // A date does not erase a new, unresolved destination. A word nothing else explains (not a date, a
     // holiday, a party, a verb or a word of the catalogue) is a NEW place; anything else is a question
     // about the trip(s) already in scope — "тааруулсан", "юмаа", "ионы" no longer make a follow-up a destination.
@@ -866,7 +926,7 @@ async function routeFastPathTextInner(input: {
     const ofAskedKind = (list: TravelTrip[]) => (asksForCategory ? filterTripsByTransportIntent(text, list) : list);
     const requestedYmd = parseDepartureDateText(text, now)[0];
     if (requestedYmd) {
-      const byDate = ofAskedKind(pendingTrips.filter((trip) =>
+      const byDate = ofAskedKind(listTrips.filter((trip) =>
         tripMatchesRequestedDate(trip, requestedYmd, now),
       ));
       if (byDate.length === 1) return chose(byDate[0]);
@@ -885,7 +945,7 @@ async function routeFastPathTextInner(input: {
     // what they DO have, instead of silently answering about one of them.
     const requestedMonth = requestedYmd ? null : resolveRequestedMonth(text, now);
     if (requestedMonth && (!asksForCategory || ofAskedKind(pendingTrips).length > 0)) {
-      const byMonth = ofAskedKind(pendingTrips.filter((trip) => tripDepartsInMonth(trip, requestedMonth.month, now)));
+      const byMonth = ofAskedKind(listTrips.filter((trip) => tripDepartsInMonth(trip, requestedMonth.month, now)));
       if (byMonth.length === 1) return chose(byMonth[0]);
       await setClarificationState(senderId, (byMonth.length > 0 ? byMonth : ofAskedKind(pendingTrips)).map((trip) => trip.id));
       return {

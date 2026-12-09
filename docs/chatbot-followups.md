@@ -11,13 +11,16 @@ Tooling: `uudam-eval/audit-1209/` (db-only export, `build.mjs` transcripts, thre
 - «12.30-ны орой» (evening of 12/30) switched to the «…оройн зоогтой» trip: «орой» is now a generic route word (exact word only).
 - A date the chosen trip does not leave on («12/23 гарах байна уу?») was answered with the right «not on 12/23, nearest 1/9, same direction: …» and then thrown away by the reply checker, which read the heading «12 сарын 23-нд ижил чиглэлд:» as a 12/23 departure of the trip above it.
 - «12sariin 26 hoish» («from the 26th on») was read as the single day 26.
-**Still open (seen in the chats, not reproducible without the real model or needing owner data):**
+**Fixed in the second pass (same journeys file):**
+- A list that cannot show every trip shows the soonest-leaving ones (`soonestFirst`): «Хайнан аялал» showed 12/29, 1/9, 1/20 and hid the 12/23 .. 12/27 trips.
+- A shortened list now remembers the trips it hid (`clarificationState.hiddenTripIds`, never numbered): a date or month typed under it finds a hidden trip leaving then (the 12-06 Bangkok 1/7 case), and «uur songt harii» / «өөр сонголт байна уу» shows them.
+- «Ветнам натранг … 12.28-1.6» was silent: the country matched another city's trip, which alone left in the window, was chosen and held back. Trips that hold every place typed (in the name, or in their own summary) are the ones asked about.
+- An ad naming a destination of several trips («ӨВЛӨӨС ЗУН РУУ — ХАЙНАН …») chose none, so Meta's price button «Аяллын үнийг түрээслэх боломжтой юу?» (ten chats) was silent and «Can you tell me more about your ad?» got «Which trip?». The ad's trips are kept as a not-yet-shown list and listed with fares; «Can I learn more about your business?» counts as an ad prefill.
+- «Том хүний үнэ 4,290,000₮ байхад нярайны үнэ …» picks the trip that sells that adult fare among the trips in scope (list on screen or the ad's trips), never across the catalogue: that ad's price had gone up and a trip to another country sold the same amount.
+**Still open:**
 - The Magnai page token is refused again since 12-06 (code 190/464, not a confirmed user): the Magnai bot receives nothing; see the memory note.
-- «Ветнам натранг» + a date range is silent (country + city typed together: the Danang trip fits the window, the Na Trang trips do not).
-- «end suudal baiga yu», «uur songt harii» after a list: silent in production (model refers to staff); infant fare asked by quoting a price («4,290,000 байхад нярайны үнэ») finds no trip.
-- English customers (ad button «Can I learn more…») get Mongolian or «Which trip?».
-- «Аяллын үнийг түрээслэх боломжтой юу?» (ad button) is silent, staff answer next day.
-- Hainan lists show 3 trips alphabetically among equal matches: the soonest departures can sit under «Өөр N сонголт бий».
+- «end suudal baiga yu» right after a customer's PHOTO of a trip (staff answered with a Bali link): the bot cannot read a customer's photo, so it re-sent the earlier list. Needs image reading of customer screenshots.
+- A Mongolian reply to an English ad button is kept: the senders are Mongolian customers with Facebook in English; only a free-typed English question gets an English «Which trip?».
 
 ## 2026-12-06 — two live chats (journeys in `tests/review-1205-journeys.test.ts`)
 **Fixed:**
@@ -26,8 +29,8 @@ Tooling: `uudam-eval/audit-1209/` (db-only export, `build.mjs` transcripts, thre
 - «Bangkok» (list) then «1-7 hutulburtei ayalal» got no reply at all: «хөтөлбөртэй» was read as the choice of a
   «Хөтөлбөртэй» package, the trip sells none, and the question went to staff. Now only a trip that sells packages treats
   it as a choice (a request for the programme-FREE variant of a trip that has none still goes to staff).
-**Still open:**
-- A list that shows 3 trips and says «Өөр 3 сонголт бий» remembers only the 3 shown (`displayedClarificationTrips`, on
+**Fixed 12-09 (hiddenTripIds):**
+- A list that shows 3 trips and says «Өөр 3 сонголт бий» remembered only the 3 shown (`displayedClarificationTrips`, on
   purpose: hidden rows must not shift a number). A date typed under it is matched against those 3 only, so a hidden trip
   leaving that day is never offered (1/7 Bangkok: two trips leave, one was answered). Needs the hidden ids kept apart.
 

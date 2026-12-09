@@ -7,6 +7,7 @@
 import type { TravelTrip } from "./travelTypes";
 import { resolveTripFromUserMessage } from "./travelFastPathsSearch";
 import { setTripSelection } from "./tripSelectionState";
+import { setClarificationState } from "./clarificationState";
 import { queryNeon } from "./neonDb";
 import { logInfo, logWarn } from "./observability";
 import { tripsForWebsiteReference } from "./bookingWebsite";
@@ -59,6 +60,18 @@ export function tripFromAdText(text: string, trips: TravelTrip[]): TravelTrip | 
   return resolution.status === "verified" && resolution.trip ? resolution.trip : null;
 }
 
+/**
+ * The trips an ad's destination covers when it is no single trip («ӨВЛӨӨС ЗУН РУУ — <ISLAND>, <CITY>»: every trip
+ * there). Never one of them chosen; they become the chat's not-yet-shown list (clarificationState hiddenTripIds),
+ * so a first «үнэ?» or «tell me more about your ad» lists them instead of going silent (live 12-03 .. 12-06).
+ */
+export function tripsFromAdText(text: string, trips: TravelTrip[]): TravelTrip[] {
+  const bookable = trips.filter((trip) => trip.status === "active");
+  if (!text.trim() || !bookable.length) return [];
+  const resolution = resolveTripFromUserMessage(text, bookable, { allowLooseFallback: false });
+  return resolution.status === "ambiguous" ? resolution.candidates : [];
+}
+
 async function fetchPostText(postId: string | undefined, token: string | null | undefined): Promise<string> {
   if (!postId || !token) return "";
   try {
@@ -98,6 +111,8 @@ export async function rememberAdReferral(input: {
     await setTripSelection(input.senderId, trip
       ? { tripId: trip.id, date: null, hotel: null, package: null, passengers: [] }
       : null);
+    const adTrips = trip || exactRef ? [] : tripsFromAdText(referralText(input.referral, postText), input.trips);
+    if (adTrips.length > 1) await setClarificationState(input.senderId, [], adTrips.map((candidate) => candidate.id));
     logInfo("webhook.ad_referral", {
       source: input.referral.source ?? null, type: input.referral.type ?? null, adId: input.referral.ad_id ?? null,
       postId: input.referral.ads_context_data?.post_id ?? null, titleLength: input.referral.ads_context_data?.ad_title?.length ?? 0,

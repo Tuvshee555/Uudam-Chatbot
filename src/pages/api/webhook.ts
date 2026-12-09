@@ -467,7 +467,7 @@ async function handleMessageTurn(
   };
   const findUngroundedTrip = async (reply: string, catalogTripIds?: string[]): Promise<TravelTrip | null> =>
     ungroundedTripInReply(reply, {
-      customerText: text, history, pendingTripIds: groundingPending?.candidateTripIds || [],
+      customerText: text, history, pendingTripIds: [...(groundingPending?.candidateTripIds || []), ...(groundingPending?.hiddenTripIds || [])],
       selectionTripId: groundingSelection?.tripId || null, recentTripIds: groundingRecent, catalogTripIds, trips: await getGroundingTrips(),
       ruledOutTripIds: [...excludedTripIds],
     });
@@ -504,7 +504,7 @@ async function handleMessageTurn(
     // Compact fact answers may omit the trip title. Authorize the plan's ID
     // against evidence frozen before routing, not the newly written selection.
     const ungroundedPlan = !missingData && input.decision && !answerPlanHasCustomerEvidence(input.decision.plan.tripId, {
-      customerText: text, history, pendingTripIds: groundingPending?.candidateTripIds || [],
+      customerText: text, history, pendingTripIds: [...(groundingPending?.candidateTripIds || []), ...(groundingPending?.hiddenTripIds || [])],
       selectionTripId: groundingSelection?.tripId || null, recentTripIds: groundingRecent, catalogTripIds: input.catalogTripIds,
       trips: await getGroundingTrips(), ruledOutTripIds: [...excludedTripIds],
     });
@@ -1570,7 +1570,9 @@ async function handleMessageTurn(
             )
         : totalReply || buildAmbiguousTripReply(routed.scopedClarify, undefined, { customerText: routed.requestText || text });
       const displayed = displayedClarificationTrips(clarifyBody, routed.scopedClarify);
-      if (!routed.informationalAlternatives && displayed.length) await setClarificationState(senderId, displayed.map(trip => trip.id));
+      if (!routed.informationalAlternatives && displayed.length) {
+        await setClarificationState(senderId, displayed.map(trip => trip.id), routed.scopedClarify.map(trip => trip.id));
+      }
       await deliverFastPathReply({
         reply: enforceWebsiteForPayment(sanitizeAssistantReply(clarifyBody)),
         failTag: "scoped_clarify",
@@ -1631,7 +1633,7 @@ async function handleMessageTurn(
       // The list is a "which trip?" question: a following "Хөтөлбөр үзэх"
       // must re-ask it, not take the first trip listed.
       if (listing.listed.length > 0) {
-        await setClarificationState(senderId, listing.listed.map((trip) => trip.id));
+        await setClarificationState(senderId, listing.listed.map((trip) => trip.id), (listing.pool ?? []).map((trip) => trip.id));
       }
       factualScope = listing.listed;
       await deliverFastPathReply({
@@ -1682,7 +1684,7 @@ async function handleMessageTurn(
         const totalReply = buildAmbiguousPassengerTotalReply(fastPathText, resolution.candidates);
         const clarifyReply = totalReply || buildAmbiguousTripReply(resolution.candidates, undefined, { customerText: text });
         const displayed = displayedClarificationTrips(clarifyReply, resolution.candidates);
-        await setClarificationState(senderId, displayed.map(trip => trip.id));
+        await setClarificationState(senderId, displayed.map(trip => trip.id), resolution.candidates.map(trip => trip.id));
         await deliverFastPathReply({
           reply: enforceWebsiteForPayment(
             sanitizeAssistantReply(clarifyReply),
@@ -1899,7 +1901,7 @@ async function handleMessageTurn(
       // whatever list is actually shown must be what the next numbered/named
       // answer is checked against.
       if (programResolution?.status === "ambiguous") {
-        await setClarificationState(senderId, displayedClarificationTrips(programReply.reply, programResolution.candidates).map((trip) => trip.id));
+        await setClarificationState(senderId, displayedClarificationTrips(programReply.reply, programResolution.candidates).map((trip) => trip.id), programResolution.candidates.map((trip) => trip.id));
       }
       const programButtons =
         programResolution?.status === "ambiguous"
@@ -1999,7 +2001,7 @@ async function handleMessageTurn(
       // replaying 2026-10-08..11 chats: two customers answered a list from
       // this exact block and got silence).
       if (structuredResolution?.status === "ambiguous") {
-        await setClarificationState(senderId, displayedClarificationTrips(structuredTripReply, structuredResolution.candidates).map((trip) => trip.id));
+        await setClarificationState(senderId, displayedClarificationTrips(structuredTripReply, structuredResolution.candidates).map((trip) => trip.id), structuredResolution.candidates.map((trip) => trip.id));
       }
       // A "which trip?" list is checked line by line against the trips it names.
       // Checking it against only the routed trip rejected every other line, and

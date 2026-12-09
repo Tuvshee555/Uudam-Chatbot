@@ -18,6 +18,12 @@ import { withRedis } from "./redisState";
 
 export type ClarificationState = {
   candidateTripIds: string[];
+  /**
+   * Trips of the same list that did not fit on screen («Өөр N сонголт бий»). Never numbered (a hidden row must not
+   * shift «2»), but a DATE or month typed under the list is checked against them too: a date under a city's list
+   * named only the shown trip leaving then, not the hidden one (2026-12-06).
+   */
+  hiddenTripIds?: string[];
   createdAt: number;
 };
 
@@ -53,9 +59,13 @@ export async function getClarificationState(
 export async function setClarificationState(
   senderId: string,
   candidateTripIds: string[],
+  hiddenTripIds: string[] = [],
 ): Promise<void> {
+  const shown = candidateTripIds.slice(0, 8);
+  const hidden = hiddenTripIds.filter((id) => !shown.includes(id)).slice(0, 16);
   const state: ClarificationState = {
-    candidateTripIds: candidateTripIds.slice(0, 8),
+    candidateTripIds: shown,
+    ...(hidden.length ? { hiddenTripIds: hidden } : {}),
     createdAt: Date.now(),
   };
   const applied = await withRedis("clarification_state.set", async (r) => {

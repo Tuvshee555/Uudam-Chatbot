@@ -556,7 +556,7 @@ export default async function handler(
           // against customer evidence captured before the router selected it.
           const allowed = groundedTripIds({ customerText: normalizedText, history,
             selectionTripId: groundingSelection?.tripId, recentTripIds: groundingRecent,
-            pendingTripIds: groundingClarification?.candidateTripIds,
+            pendingTripIds: [...(groundingClarification?.candidateTripIds || []), ...(groundingClarification?.hiddenTripIds || [])],
             trips: await getTrips() });
           currentSelection = plan.selection;
           await appendMessage(sessionId, "user", normalizedText);
@@ -611,7 +611,7 @@ export default async function handler(
             sanitizeAssistantReply(clarifyBody),
           );
           const displayed = displayedClarificationTrips(clarifyReply, routed.scopedClarify);
-          if (!routed.informationalAlternatives) await setClarificationState(sessionId, displayed.map(trip => trip.id));
+          if (!routed.informationalAlternatives) await setClarificationState(sessionId, displayed.map(trip => trip.id), routed.scopedClarify.map(trip => trip.id));
           await appendMessage(sessionId, "user", normalizedText);
           if (shouldHandoffSilently(clarifyReply)) return returnHandoff();
           await appendMessage(sessionId, "assistant", clarifyReply);
@@ -659,7 +659,7 @@ export default async function handler(
         if (soldOutReply || listingApplies) {
           if (listingApplies) factualScope = listing!.listed;
           if (listingApplies && listing!.listed.length > 0) {
-            await setClarificationState(sessionId, listing!.listed.map((trip) => trip.id));
+            await setClarificationState(sessionId, listing!.listed.map((trip) => trip.id), (listing!.pool ?? []).map((trip) => trip.id));
           }
           const safeReply = enforceWebsiteForPayment(sanitizeAssistantReply(soldOutReply || listing!.reply));
           // A place no trip goes to is silence plus a staff lead here too (the webhook's rule).
@@ -713,7 +713,7 @@ export default async function handler(
               sanitizeAssistantReply(totalReply || buildAmbiguousTripReply(resolution.candidates, undefined, { customerText: normalizedText })),
             );
             const displayed = displayedClarificationTrips(clarifyReply, resolution.candidates);
-            await setClarificationState(sessionId, displayed.map(trip => trip.id));
+            await setClarificationState(sessionId, displayed.map(trip => trip.id), resolution.candidates.map(trip => trip.id));
             await appendMessage(sessionId, "user", normalizedText);
             if (shouldHandoffSilently(clarifyReply)) return returnHandoff();
             await appendMessage(sessionId, "assistant", clarifyReply);
@@ -946,7 +946,7 @@ export default async function handler(
               })
             : null;
           if (programResolution?.status === "ambiguous") {
-            await setClarificationState(sessionId, displayedClarificationTrips(safeReply, programResolution.candidates).map((trip) => trip.id));
+            await setClarificationState(sessionId, displayedClarificationTrips(safeReply, programResolution.candidates).map((trip) => trip.id), programResolution.candidates.map((trip) => trip.id));
           }
           const buttons =
             programResolution?.status === "ambiguous"
@@ -999,7 +999,7 @@ export default async function handler(
               })
             : null;
           if (structuredResolution?.status === "ambiguous") {
-            await setClarificationState(sessionId, displayedClarificationTrips(safeReply, structuredResolution.candidates).map((trip) => trip.id));
+            await setClarificationState(sessionId, displayedClarificationTrips(safeReply, structuredResolution.candidates).map((trip) => trip.id), structuredResolution.candidates.map((trip) => trip.id));
           }
           return res.status(200).json({
             reply: safeReply,

@@ -1681,10 +1681,14 @@ export function buildAmbiguousTripReply(
   const scope = askedTime ? requestedDepartureScope(askedTime, now) : null;
   const holiday = askedTime ? holidayWindowOf(askedTime, now) : null;
   if (scope?.kind === "unsupported") return "REFER";
-  const candidates = scope ? trips.filter(trip => upcomingDepartures(trip, now).some(date => departureMatchesScope(date, scope))) : trips;
+  const inScope = scope ? trips.filter(trip => upcomingDepartures(trip, now).some(date => departureMatchesScope(date, scope))) : trips;
   const text = options.customerText || "";
   const full = FULL_LIST_RE.test(text);
   const limit = full ? MAX_LISTED_TRIPS : MAX_COMPACT_TRIPS;
+  // A list that cannot show every trip shows the soonest-leaving ones: customers pick by date, and the matcher's
+  // order among equally fitting trips is arbitrary (2026-12-09: an island's list showed three late departures
+  // and hid the soonest ones under «Өөр 5 сонголт бий»). A list that shows them all keeps its order.
+  const candidates = inScope.length > limit ? soonestFirst(inScope, scope, now) : inScope;
   const asksPrice = /үнэ|үнэтэй|хэд|price|une|vne|hed/i.test(text);
   const asksAdult = /том\s*хүн|adult|tom\s*hun/i.test(text);
   const asksChild = /хүүх|child|huuh|huvh/i.test(text);
@@ -1722,6 +1726,22 @@ export function buildAmbiguousTripReply(
     ...(candidates.length > cards.length ? ["", `Өөр ${candidates.length - cards.length} сонголт бий.`] : []),
     ...(options.askToChoose === false ? [] : ["", ...tripChoiceFooter(cards.length)]),
   ].join("\n");
+}
+
+/**
+ * Trips by their next departure on sale (inside the asked time, if any), stable for ties; trips with none come
+ * last. A full or closed date does not count: the list card does not print it.
+ */
+export function soonestFirst(trips: TravelTrip[], scope: RequestedDepartureScope | null, now = new Date()): TravelTrip[] {
+  const onSale = (trip: TravelTrip, date: string) => {
+    const result = resolveTripOffer(trip, { date }, now);
+    return result.status !== "unavailable" || !NOT_ON_SALE.has(result.reason);
+  };
+  const next = (trip: TravelTrip) => upcomingDepartures(trip, now)
+    .find((date) => departureMatchesScope(date, scope) && onSale(trip, date)) ?? "9999-99-99";
+  return trips.map((trip, index) => ({ trip, index, key: next(trip) }))
+    .sort((a, b) => a.key.localeCompare(b.key) || a.index - b.index)
+    .map(({ trip }) => trip);
 }
 
 /** The customer asks how long: only then (or in a full list) does a list row carry the trip's length. */

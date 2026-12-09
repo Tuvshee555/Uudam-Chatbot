@@ -2064,8 +2064,21 @@ export function isStructuredTripQuestion(text: string) {
  */
 const AD_PREFILL_RE = /^(?:hi|hello)?[!.,\s]*(?:can\s+(?:you|i)\s+(?:tell\s+me|get)\s+more\s+(?:about|info(?:rmation)?\s+(?:on|about))\s+(?:your|this)\s+ad|can\s+i\s+get\s+more\s+info(?:rmation)?\s+(?:on|about)\s+this|is\s+this\s+(?:still\s+)?available|i'?m\s+interested(?:\s+in\s+this)?|tell\s+me\s+more(?:\s+about\s+(?:this|your\s+ad))?)\s*[?.!]*$/i;
 
+/** Meta's other stock ad buttons seen live: "Can I learn more about your business?" (12-06). */
+const AD_PREFILL_MORE_RE = /^(?:hi|hello)?[!.,\s]*can\s+i\s+learn\s+more\s+about\s+(?:your\s+business|this|your\s+ad)\s*[?.!]*$/i;
+
+/**
+ * Meta's price button on an ad, as Mongolian Facebook shows it: «Аяллын үнийг түрээслэх боломжтой юу?» (a machine
+ * translation; it asks the trip's price). Ten customers sent it 12-03 .. 12-06 and every one got silence.
+ */
+const AD_PRICE_PRESET_RE = /^аяллын\s+үнийг\s+түрээслэх\s+боломжтой\s+юу\s*[?.!]*$/iu;
+
+export function isAdPricePreset(text: string): boolean {
+  return AD_PRICE_PRESET_RE.test(text.trim());
+}
+
 export function isAdPrefillMessage(text: string): boolean {
-  return AD_PREFILL_RE.test(text.trim());
+  return AD_PREFILL_RE.test(text.trim()) || AD_PREFILL_MORE_RE.test(text.trim()) || isAdPricePreset(text);
 }
 
 export function isGenericTripRequest(text: string): boolean {

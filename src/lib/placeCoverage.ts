@@ -36,6 +36,21 @@ function tripHasWord(trip: TravelTrip, word: string): boolean {
   return phoneticLatinText(haystack).includes(stemOf(latin));
 }
 
+/**
+ * Is `word` in the trip's own description (its website summary or source text), with the same spelling tolerance?
+ * Weaker than a name word: used only to choose among trips that each miss a place («<country> <city>»: the city's trips
+ * say «… <country>ын …» in their summary, the country's other trip never names the city).
+ */
+export function tripDescribesWord(trip: TravelTrip, word: string): boolean {
+  const extra = (trip.extra || {}) as Record<string, unknown>;
+  const text = [extra.website_summary, extra.summary, trip.source_description]
+    .filter((value): value is string => typeof value === "string").join(" ").toLowerCase();
+  if (!text) return false;
+  if (text.includes(stemOf(word))) return true;
+  const latin = phoneticLatinText(word);
+  return latin.length >= MIN_PLACE_WORD && phoneticLatinText(text).includes(stemOf(latin));
+}
+
 /** Does `word` alone name a trip of `pool` other than `trip`? */
 function namesAnotherTrip(word: string, trip: TravelTrip, pool: TravelTrip[]): boolean {
   if (!pool.length) return false;
