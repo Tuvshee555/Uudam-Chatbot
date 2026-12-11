@@ -576,7 +576,7 @@ const BOOKING_INTENT_KEYWORDS_PHONETIC = Array.from(
 const BOOKING_CANCEL_OR_CHANGE = /цуцл|цуцал|буцаан\s+(?:ав|олго)\p{L}*|буцаалт|мөнгө\s+буцаа|өөрчил|өөрчл|хойшлуул|cancel|refund|cuclah|bucaan|bucaalt/u;
 const BOOKING_STATUS = /баталгаажс|баталгаажл|баталгаажуулс|юу\s+болсон|яасан|хаана\s+явна|batalgaajs|batalgaajl/u;
 const BOOKING_HYPOTHETICAL = /захиалбал|захиалвал|захиалсан\s+бол|захиалахад|zahialbal|zahialwal|zahialahad/u;
-const BOOKING_TERMS_WORD = /урьдчилгаа|нөхцөл|бичиг\s*баримт|хураамж|төлбөр|баталгаа|uridchilgaa|nuhtsul|tulbur/u;
+const BOOKING_TERMS_WORD = /урьдчилгаа|нөхцөл|бичиг\s*баримт|хураамж|(?<!хө)төлбөр|баталгаа|uridchilgaa|nuhtsul|tulbur/u;
 const ASKING = /[?？]|(?:^|\s)(?:уу|үү|юу|юү|вэ|бэ|яаж|хэрхэн|ямар|хэд|хэзээ|uu|yu|ve|yaaj|herhen|yamar|hed)(?=\s|$)/u;
 
 /** True when the message asks ABOUT a booking (status, cancel, refund, terms, "paid and asking", a hypothetical). */

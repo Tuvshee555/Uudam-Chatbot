@@ -162,3 +162,43 @@ test("a party typed «3tom hun 1 huhd 1 nyrai» counts the child and the infant"
     await harness.close();
   }
 });
+
+// Live 12-07 (Magnai): «29 30 ны аялахын хөтөлбөр авья» (the programme of the trips on the 29th/30th) — days with no month.
+// They were not read as dates, and «хөтөлбөр» (programme) was taken for «төлбөр» (payment), so the bot was silent and staff
+// answered by hand with a link the next morning. The trips leaving on those days are the answer.
+test("bare days «27 28 ны … хөтөлбөр» list the trips leaving on those days of this month", async (context: TestContext) => {
+  const harness = await conversationGateHarness(context);
+  harness.catalog([
+    trip("x", "ВЕЛМОРА ХОТЫН АЯЛАЛ", ["2098-02-27"], [2_110_000, 1_810_000, null], plain("direct_flight")),
+    trip("y", "ЛУМИА АРЛЫН АЯЛАЛ", ["2098-02-28"], [4_310_000, 3_910_000, null], plain("direct_flight")),
+    trip("z", "ЗЕНТРА ХОТЫН АЯЛАЛ", ["2098-03-15"], [3_010_000, 2_610_000, null], plain("direct_flight")),
+  ]);
+  try {
+    const said = textOf((await harness.turn("d1", "27 28 ны аялахын хөтөлбөр авья", { unavailable: true })).sends);
+    assert.match(said, /ВЕЛМОРА/u, `the trip on the 27th: ${said}`);
+    assert.match(said, /ЛУМИА/u, `the trip on the 28th: ${said}`);
+    assert.doesNotMatch(said, /ЗЕНТРА/u, `not a trip on another day: ${said}`);
+  } finally {
+    await harness.close();
+  }
+});
+
+// Same chats: «30нд явах аялал байна уу» was silent; and a date answer ended with «Ямар чиглэлд, хэдэн сард аялахаар
+// төлөвлөж байна вэ?» — asking the month of a customer who had just given the day. The list is on screen: ask which one.
+test("«28нд явах аялал байна уу» lists that day's trips and asks which one, not which month", async (context: TestContext) => {
+  const harness = await conversationGateHarness(context);
+  harness.catalog([
+    trip("x", "ВЕЛМОРА ХОТЫН АЯЛАЛ", ["2098-02-28"], [2_110_000, 1_810_000, null], plain("direct_flight")),
+    trip("y", "ЛУМИА АРЛЫН АЯЛАЛ", ["2098-02-28"], [4_310_000, 3_910_000, null], plain("direct_flight")),
+    trip("z", "ЗЕНТРА ХОТЫН АЯЛАЛ", ["2098-03-15"], [3_010_000, 2_610_000, null], plain("direct_flight")),
+  ]);
+  try {
+    const said = textOf((await harness.turn("d2", "28нд явах аялал байна уу", { unavailable: true })).sends);
+    assert.match(said, /ВЕЛМОРА/u, `the trips on the 28th: ${said}`);
+    assert.match(said, /ЛУМИА/u, `the trips on the 28th: ${said}`);
+    assert.doesNotMatch(said, /ЗЕНТРА/u, `not a trip on another day: ${said}`);
+    assert.doesNotMatch(said, /хэдэн\s+сард/u, `the month is not asked again: ${said}`);
+  } finally {
+    await harness.close();
+  }
+});

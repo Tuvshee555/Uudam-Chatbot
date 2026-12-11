@@ -79,7 +79,7 @@ import { mayNegateTrip, ruleOutNegatedTrips } from "../../lib/negatedTrip";
 import { pickReferral, rememberAdReferral } from "../../lib/adReferral";
 import { dbAppendAdminMessage, dbClaimGoodbye, dbClaimQuickInfo, dbReleaseQuickInfo, dbGetRecentAdminMessages, dbPauseSender, getBotControl, getTravelBotSettings, isPagePaused, listTrips, } from "../../lib/travelOps";
 import { dbAppendStaffMessages, dbHasRecentStaffMessage } from "../../lib/travelDb";
-import { hasDepartureDateAvailabilityIntent, requestsDateWindow } from "../../lib/travelDates";
+import { hasDepartureDateAvailabilityIntent, requestedDepartureScope, requestsDateWindow } from "../../lib/travelDates";
 import { AMBIGUOUS_REPLY_MARKER, appendLeadCaptureCta, buildAmbiguousPassengerTotalReply, buildAmbiguousTripReply, buildArchivedTripNotice, buildBudgetReply, buildClarificationButtons, buildCompareReply, buildDiscountReply, buildPriceObjectionReply, buildProgramOrStructuredReply, buildSeatsReply, buildSmartButtons, buildStandalonePriceLookupReply, buildBarePriceOrBudgetReply, isBarePriceMessage, buildStructuredTripReply, buildDateQuestionReply, buildGroupSizeReply, largeGroupSize, hasBudgetIntent, hasCompareIntent, hasDiscountIntent, hasSeatsIntent, hasStandalonePriceLookupIntent, hasProgramIntent, isGenericTripRequest, isStructuredTripQuestion, resolveTripFromUserMessage, sanitizeTripForCustomers, buildSoldOutPrecedenceReply, withoutHiddenTrips, } from "../../lib/travelFastPaths";
 import { buildHandoffReplyWithContact, claimSeasonSend, extractTripPhotosForReply, getActiveSeason, GREETING_BUTTONS, hasTripPhotoIntent, isFirstMessage, isGreetingButton, matchSeasonByText, resolveGoodbyeContactText, resolveGoodbyeEnabled, resolveGreetingConfig, resolveSeasons, sampleWelcomePhotos, } from "../../lib/welcomeFlow";
 import { handlePhotoOnlyMode } from "../../lib/webhookPhotoOnly";
@@ -1268,7 +1268,7 @@ async function handleMessageTurn(
     // "11/1-ээс 11/6 аяллын хөтөлбөр илгээнэ үү": a programme ask over a date window that
     // names no trip has no programme to send — list the trips leaving in that window (a
     // "which trip?" the customer can pick from) instead of silence (2026-10-16).
-    || (hasProgramIntent(intentText) && requestsDateWindow(intentText)
+    || (hasProgramIntent(intentText) && (requestsDateWindow(intentText) || requestedDepartureScope(intentText)?.kind === "dates")
       && resolveTripFromUserMessage(text, await getTrips(), { allowLooseFallback: false }).status === "not_found");
 
   // Staff/catalog maintenance notes are not customer questions. They often

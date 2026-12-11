@@ -20,7 +20,7 @@ export function classifySilence(context: string, customerMessage: string): Silen
   if (/ai түр саатсан|ai_outage/.test(text)) return "ai_outage";
   if (/дуут мессеж|аяллын зураг илгээсэн/.test(text)) return "media";
   // Asked for the bank account, or said the money was sent.
-  if (/дансны мэдээлэл|төлбөр|payment_claim/.test(text)) return "payment";
+  if (/дансны мэдээлэл|(?<!хө)төлбөр|payment_claim/.test(text)) return "payment";
   if (/structured_trip_not_found|not_in_catalog/.test(text)) return "not_found";
   if (/sold_out/.test(text)) return "sold_out";
   // A reply naming a trip the chat never mentioned (or the AI's answer about another trip),

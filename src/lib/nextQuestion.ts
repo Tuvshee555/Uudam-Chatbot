@@ -92,7 +92,7 @@ export function askedSlots(text: string | null | undefined): Set<NextQuestionSlo
 
 // What the customer already said, in their own words (the selection and ledger hold the rest).
 const PARTY_WORDS = /\d+\s*(?:том|хүүхэд|хүүхдүүд|хүн|нярай|настай|tom|huuhed|hun|nas)|том\s*хүн|хүүхэд|хүүхдүүд|нярай|гэр\s*бүл|ганцаараа|хоёулаа|гурвуулаа|дөрвүүлээ|хосоороо|tom\s*hun|huuhed|ger\s*bul/iu;
-const WHEN_WORDS = /\d{1,2}\s*(?:-?\s*р\s*)?сар|\d{1,2}\s*[./]\s*\d{1,2}|сарын|шинэ\s*жил|цагаан\s*сар|наадам|ирэх\s*(?:сар|долоо|жил)|\d{1,2}\s*-?\s*(?:r\s*)?sar|sariin|sarin|saryn/iu;
+const WHEN_WORDS = /\d{1,2}\s*(?:-?\s*р\s*)?сар|(?<![\d./:])\d{1,2}\s*-?\s*(?:нд|ны|ний|nd)(?![\p{L}\d])|\d{1,2}\s*[./]\s*\d{1,2}|сарын|шинэ\s*жил|цагаан\s*сар|наадам|ирэх\s*(?:сар|долоо|жил)|\d{1,2}\s*-?\s*(?:r\s*)?sar|sariin|sarin|saryn/iu;
 const BUDGET_WORDS = /төсөв|tusuv|сая(?!\p{L})|\d[\d,. ]{4,}\s*(?:₮|төг|tug)/iu;
 
 function customerSaid(input: NextQuestionInput, pattern: RegExp): boolean {
@@ -155,7 +155,11 @@ export function nextQuestion(input: NextQuestionInput): NextQuestion | null {
   } else if (!input.selection) {
     // (a) Nothing in play yet: where and when. (e) Browsing with the party known: the budget.
     const destinationKnown = Boolean(ledger?.destinations.length);
-    if (!destinationKnown) candidates.push({ slot: "destination", text: TEXT.destination });
+    // «30нд явах аялал»: the reply already lists that day's trips, so the next step is picking one of them — asking
+    // «which direction, which month?» right under a date answer asked for the month the customer just gave (2026-12-11).
+    if (lines.numbered + lines.bulleted >= 2 && whenKnown) {
+      candidates.push({ slot: "pick", text: lines.numbered >= 2 ? NEXT_QUESTION_PICK : NEXT_QUESTION_PICK_UNNUMBERED });
+    } else if (!destinationKnown) candidates.push({ slot: "destination", text: TEXT.destination });
     else if (!whenKnown) candidates.push({ slot: "when", text: TEXT.when });
     if (partyKnown && !priceInPlay && !budgetKnown) candidates.push({ slot: "budget", text: TEXT.budget });
   }

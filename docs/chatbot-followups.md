@@ -15,9 +15,11 @@ Fixed (each with a journey that fails without it):
 - «20 хүн» under a list re-sent the list; now the group line + a staff lead.
 - On a chosen trip of one destination, «шууд нислэгтэй аялал байна уу» listed the whole catalogue; now that destination's trips of the kind (only when the chosen trip is not of that kind).
 - Latin party words («huhd», «hvvhed», «nyrai», «nyalh», «3tom hun») dropped the child/infant; a «total» was adults only (canonicalPartyWords).
+- A day with no month («29 30 ны аялахын хөтөлбөр», «30нд явах аялал») was not a date → silence; now the next such day(s) (travelDates `bareDaysOfMonth`). «хөтөлбөр» (programme) matched the payment word «төлбөр» in four places — a programme ask was treated as a price/payment question.
+- After a date answer listing trips, the next question asked «хэдэн сард?» (the month just given); it now asks which of the listed trips.
 
 Open (not code):
-- Magnai bot still dead 12-11: page token refused 190/464 (the account that made it is not confirmed). Needs a new page token from a confirmed admin, set in magnai-chatbot `FACEBOOK_PAGES`.
+- Magnai bot: new Meta app 1453866156419041 on the owner's account (12-11), published Live; customer messages reach the webhook again from 10:29 UTC 12-11.
 - 97 of the silences were staff takeover (operator_reply); 18 customer messages came 24 h+ after staff last wrote and 7 were never answered by anyone. Mute policy is the owner's call.
 
 ## 2026-12-09 — every real chat 12-02 .. 12-09 (139 conversations, 226 bot replies; journeys in `tests/review-1209-journeys.test.ts`)

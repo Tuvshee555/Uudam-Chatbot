@@ -299,7 +299,10 @@ export function resolveRequestedDate(
   // does NOT pass this — a stored departure date must roll forward
   // unconditionally so its real next-year date is never miscomputed.
   const explicit = explicitDateCandidates(text, now, "roll-forward", true)[0];
-  if (!explicit) return null;
+  if (!explicit) {
+    const day = bareDaysOfMonth(text, now)?.[0];
+    return day ? { ymd: day, label: day, source: "explicit" } : null;
+  }
   return {
     ymd: toYmd(explicit),
     label: toYmd(explicit),
@@ -387,6 +390,37 @@ export type RequestedDepartureScope =
   | { kind: "range"; startYmd: string; endYmd: string }
   | { kind: "month"; year: number; month: number }
   | { kind: "unsupported" };
+
+const BARE_DAY_LIST_RE = /(?<![\d./:-])((?:[12]\d|3[01]|0?[1-9])(?:\s*(?:[,，]|-|ба|болон|эсвэл|\s)\s*(?:[12]\d|3[01]|0?[1-9]))*)\s*-?\s*(?:нд|ны|ний|ндээ|nd|nii)(?![\p{L}\d])/iu;
+
+/**
+ * «29 30 ны аялахын хөтөлбөр», «30нд явах аялал»: a day with no month means the next time that day comes round —
+ * this month if it is still ahead, otherwise next month. Unread, the bot went silent and staff answered by hand
+ * (Magnai, 2026-12-07). A month word anywhere leaves the text to the month-aware readers above.
+ */
+function bareDaysOfMonth(text: string, now: Date): string[] | null {
+  const normalized = text.normalize("NFKC");
+  if (/(?<!\p{L})(?:сар|sar)\p{L}*/iu.test(normalized)) return null;
+  const match = BARE_DAY_LIST_RE.exec(normalized);
+  if (!match) return null;
+  const today = getMongoliaDateParts(now);
+  const resolve = (day: number): string | null => {
+    for (let ahead = 0; ahead < 3; ahead += 1) {
+      const month = ((today.month - 1 + ahead) % 12) + 1;
+      const year = today.year + Math.floor((today.month - 1 + ahead) / 12);
+      const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+      if (day > lastDay || (ahead === 0 && day < today.day)) continue;
+      return toYmd({ year, month, day });
+    }
+    return null;
+  };
+  const days = match[1].split(/\s*(?:[,，]|ба|болон|эсвэл|\s)\s*/u).filter(Boolean);
+  const hyphen = /^(\d{1,2})\s*-\s*(\d{1,2})$/u.exec(match[1].trim());
+  const numbers = hyphen ? [Number(hyphen[1]), Number(hyphen[2])] : days.flatMap((part) => part.split("-")).map(Number);
+  if (hyphen && numbers[1] > numbers[0]) for (let day = numbers[0] + 1; day < numbers[1]; day += 1) numbers.splice(-1, 0, day);
+  const dates = [...new Set(numbers.map(resolve).filter((ymd): ymd is string => Boolean(ymd)))].sort();
+  return dates.length ? dates : null;
+}
 
 /** A comma-separated day list keeps its shared month; it is not a continuous range. */
 function sharedMonthDayList(text: string, now: Date): string[] | null {
@@ -484,6 +518,8 @@ export function requestedDepartureScope(text: string, now = new Date()): Request
   const range = resolveRequestedRange(text, now);
   if (range === "unsupported") return { kind: "unsupported" };
   if (range) return { kind: "range", startYmd: range.startYmd, endYmd: range.endYmd };
+  const bareDays = explicitDateCandidates(text, now, "roll-forward", true).length ? null : bareDaysOfMonth(text, now);
+  if (bareDays && bareDays.length > 1) return { kind: "dates", dates: bareDays };
   const date = resolveRequestedDate(text, now);
   if (date) {
     const around = date.source === "explicit" ? aroundDateWindow(text, date.ymd, now) : null;
@@ -737,7 +773,7 @@ function isDepartureAvailabilityQuestion(text: string): boolean {
   // availability must win first; otherwise an ambiguous destination list eats
   // the exact date (seen live with "11.25-ны ... байгаа юу? Байгаа бол хэд вэ?").
   if (
-    /үнэ|үнийн|хэд\s*вэ|хэдээр|төлбөр|төгрөг|₮|\bmnt\b|\bcny\b|\busd\b/i.test(normalized) &&
+    /үнэ|үнийн|хэд\s*вэ|хэдээр|(?<!хө)төлбөр|төгрөг|₮|\bmnt\b|\bcny\b|\busd\b/i.test(normalized) &&
     !explicitlyAsksAvailability
   ) {
     return false;
@@ -783,7 +819,7 @@ export function hasDepartureDateAvailabilityIntent(text: string, now = new Date(
   if (isDepartureAvailabilityQuestion(text)) return true;
   // Unsupported week constraints still belong to the date path, which hands
   // them to staff silently. A price-only question keeps its existing owner.
-  if (requestedRange === "unsupported") return !/үнэ|үнийн|хэд\s*вэ|хэдээр|төлбөр|төгрөг|₮|\bmnt\b|\bcny\b|\busd\b|price|cost/i.test(text);
+  if (requestedRange === "unsupported") return !/үнэ|үнийн|хэд\s*вэ|хэдээр|(?<!хө)төлбөр|төгрөг|₮|\bmnt\b|\bcny\b|\busd\b|price|cost/i.test(text);
   // A date or month on its own, typically answering "which departure?" after a
   // trip card ("10sar", "9-19 nd"). It used to reach no fast path and the trip
   // card came back as "✈️ … Энэ аялал шууд нислэгтэй" with no dates at all.
@@ -795,11 +831,11 @@ export function hasDepartureDateAvailabilityIntent(text: string, now = new Date(
     if (isBareDateOrMonthMessage(rest)) return true;
   }
   const normalized = text.toLowerCase();
-  if (/үнэ|үнийн|хэд\s*вэ|хэдээр|төлбөр|төгрөг|₮|\bmnt\b|\bcny\b|\busd\b|price|cost/i.test(normalized)) {
+  if (/үнэ|үнийн|хэд\s*вэ|хэдээр|(?<!хө)төлбөр|төгрөг|₮|\bmnt\b|\bcny\b|\busd\b|price|cost/i.test(normalized)) {
     return false;
   }
   const hasTravelOrPriceSignal =
-    /\b(?:trip|trips|tour|tours|aylal|travel)\b|\u0430\u044f\u043b\u0430\u043b|\u0430\u044f\u043b\u043b\u0443\u0443\u0434/i.test(
+    /\b(?:trip|trips|tour|tours|aylal|travel)\b|\u0430\u044f\u043b\u0430\u043b|\u0430\u044f\u043b\u043b\u0443\u0443\u0434|\u0430\u044f\u043b\u043b\u044b\u043d|\u0430\u044f\u043b\u0430\u0445/i.test(
       normalized,
     );
   if (requestedDate || requestedRange) return hasTravelOrPriceSignal;
@@ -1309,7 +1345,8 @@ export function buildDepartureDateAvailabilityReply(input: {
 
   const range = resolveRequestedRange(userText, now) ?? listedMonthsRange(userText, now);
   if (range === "unsupported") return "REFER";
-  const listedDays = sharedMonthDayList(userText, now);
+  const bareDays = explicitDateCandidates(userText, now, "roll-forward", true).length ? null : bareDaysOfMonth(userText, now);
+  const listedDays = sharedMonthDayList(userText, now) ?? (bareDays && bareDays.length > 1 ? bareDays : null);
   if (listedDays) {
     if (!listedDays.length) return "REFER";
     const matches = listedDays.flatMap(ymd => findDepartureMatches(scopedTrips, ymd, now).map(match => ({ ymd, trip: match.trip })));
