@@ -34,6 +34,7 @@ export async function renderTripCards(content: TripCardContent, now = new Date()
     file("public/fonts/NotoSans-Regular.ttf"), file("public/fonts/NotoSans-Bold.ttf"), file(brand.posterLogoPath),
     content.hero ? photoData(content.hero, 1620, 1200) : null,
     ...dayPhotos.map((url) => photoData(url, 1476, 630)),
+    ...content.gallery.map((url) => photoData(url, 1560, 1300)),
   ]);
   const asOf = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ulaanbaatar" }).format(now).replace(/-/g, ".");
   const html = tripCardsHtml(content, {
@@ -44,7 +45,7 @@ export async function renderTripCards(content: TripCardContent, now = new Date()
     brandCss: brand.posterCss,
     asOf,
   });
-  const complete = [content.hero, ...dayPhotos].filter(Boolean).length === photos.filter(Boolean).length;
+  const complete = [content.hero, ...dayPhotos, ...content.gallery].filter(Boolean).length === photos.filter(Boolean).length;
   return withRenderPage({ width: CARD_WIDTH, height: CARD_HEIGHT, scale: SCALE }, async (page) => {
     await preparePage(page, html);
     const audit = await page.evaluate(PAGINATE) as { cards: number; spill: number };

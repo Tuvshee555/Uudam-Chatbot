@@ -14,7 +14,7 @@ import { adultFaresOf, buildFarePriceLines, buildFareSection, shortDate } from "
 import type { TravelTrip } from "../travelTypes";
 
 /** Bump when the design changes, so every stored picture is drawn again. */
-export const TRIP_CARD_DESIGN = "v1";
+export const TRIP_CARD_DESIGN = "v2";
 
 export type PriceRow = { label: string; value: string };
 export type PriceGroup = { heading: string; rows: PriceRow[]; notes: string[] };
@@ -29,12 +29,15 @@ export type TripCardContent = {
   prices: PriceGroup[];
   days: TripCardDay[];
   hero: string | null;
+  /** The trip's own website photos after the cover one: the last picture shows the place (owner, 2026-12-11). */
+  gallery: string[];
   phones: string[];
   site: string;
 };
 
 const MAX_ROWS_PER_GROUP = 6;
 const COVER_DATES = 6;
+const GALLERY_PHOTOS = 4;
 const HOTEL_OR_PACKAGE = /^(?:Буудал|Багц): /u;
 
 // The renderer's fonts hold no emoji: one would print as an empty box.
@@ -110,6 +113,13 @@ export function buildTripCardContent(trip: TravelTrip, options: { phones?: strin
     const day = typeof row.day === "number" ? row.day : typeof row.day_number === "number" ? row.day_number : index + 1;
     return title || text ? [{ day, title, text, photo: httpsUrl(row.photo) }] : [];
   });
+  const photos = [...new Set((trip.photo_urls || []).flatMap((url) => httpsUrl(url) ? [url] : []))];
+  const dayPhotos = new Set(days.flatMap((day) => day.photo ? [day.photo] : []));
+  // Photos the programme does not show come first; a trip whose photos are all day photos shows those (a day photo on
+  // a programme card is a thin strip, and only where there is room).
+  const rest = photos.slice(1);
+  const gallery = [...rest.filter((url) => !dayPhotos.has(url)), ...rest.filter((url) => dayPhotos.has(url)),
+    ...[...dayPhotos].filter((url) => url !== photos[0])].filter((url, i, all) => all.indexOf(url) === i).slice(0, GALLERY_PHOTOS);
   return {
     tripId: trip.id,
     title: clean(trip.route_name),
@@ -121,7 +131,9 @@ export function buildTripCardContent(trip: TravelTrip, options: { phones?: strin
       : clean(block.schedule),
     prices: sells ? priceGroupsOf(buildFareSection(trip, now)) : [],
     days,
-    hero: httpsUrl((trip.photo_urls || []).find((url) => httpsUrl(url))),
+    hero: photos[0] ?? null,
+    // One photo alone is not a gallery: the cover shows it already.
+    gallery: gallery.length >= 2 ? gallery : [],
     phones: options.phones ?? [],
     site: getBrand().websiteHost,
   };

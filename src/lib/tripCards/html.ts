@@ -38,6 +38,9 @@ export function tripCardsHtml(content: TripCardContent, assets: CardAssets): str
   const days = content.days.map((day) => `<div class="block day">${photo(day.photo, "dayphoto")}<h3><i>${day.day}-р өдөр</i>${esc(day.title)}</h3>${day.text ? `<p>${esc(day.text)}</p>` : ""}</div>`).join("");
   const flow = (title: string, blocks: string, note = "") => blocks
     ? `<section class="card flow"><header><h2>${title}</h2><em>${esc(content.title)}</em></header><div class="body">${blocks}</div>${note ? `<div class="note">${esc(note)}</div>` : ""}${foot}</section>` : "";
+  const shots = content.gallery.filter((url) => assets.photos[url]);
+  const gallery = shots.length >= 2
+    ? `<section class="card gallery"><header><h2>Аяллын зургууд</h2><em>${esc(content.title)}</em></header><div class="body grid g${shots.length}">${shots.map((url) => photo(url, "shot")).join("")}</div>${foot}</section>` : "";
   return `<!doctype html><html lang="mn"><head><meta charset="utf-8"><style>
   @font-face{font-family:Card;src:url(${assets.regular})}
   @font-face{font-family:Card;src:url(${assets.bold});font-weight:700}
@@ -74,8 +77,12 @@ export function tripCardsHtml(content: TripCardContent, assets: CardAssets): str
   .row b{flex:none;font-size:56px;white-space:nowrap}
   .row b.say{flex:0 1 auto;font-size:42px;font-weight:400;white-space:normal;text-align:right}
   .many{padding-bottom:16px}.block.many+.many{padding-top:14px}.many h3{font-size:42px}.many .row{font-size:38px;margin-top:3px}.many .row b{font-size:46px}
+  .grid{flex:1;min-height:0;display:grid;gap:14px;padding:14px}
+  .g2{grid-template-rows:1fr 1fr}.g3{grid-template-columns:1fr 1fr;grid-template-rows:1.3fr 1fr}.g3 .shot:first-child{grid-column:1/3}
+  .g4{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr}
+  .shot{width:100%;height:100%;min-height:0;object-fit:cover;border-radius:18px;display:block}
   .note{flex:none;padding:0 48px 14px;font-size:38px;color:#44546a}
-  </style></head><body>${cover}${flow("Үнэ, гарах өдөр", prices, `${assets.asOf}-ны байдлаар`)}${flow("Аяллын хөтөлбөр", days)}</body></html>`;
+  </style></head><body>${cover}${flow("Үнэ, гарах өдөр", prices, `${assets.asOf}-ны байдлаар`)}${flow("Аяллын хөтөлбөр", days)}${gallery}</body></html>`;
 }
 
 /** Runs in the page: fit the cover's title and price, then spread each flow's blocks over as many cards as they need. */

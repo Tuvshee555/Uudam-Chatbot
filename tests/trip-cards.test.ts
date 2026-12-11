@@ -159,3 +159,18 @@ test("first ask: an answer about one trip without a link brings the link and the
     delete process.env.TRIP_CARDS;
   }
 });
+
+// Owner, 2026-12-11: the last picture shows the place — the trip's own website photos, so the customer sees it is real.
+test("the last picture is the trip's own photos: those the programme does not show first, never the cover twice", async () => {
+  const { buildTripCardContent } = await import("../src/lib/tripCards/content");
+  const { tripCardsHtml } = await import("../src/lib/tripCards/html");
+  const shots = ["https://example.test/velmor.jpg", "https://example.test/beach.jpg", "https://example.test/day1.jpg", "https://example.test/night.jpg"];
+  const content = buildTripCardContent(trip({ photo_urls: shots }), { now: NOW });
+  assert.deepEqual(content.gallery, ["https://example.test/beach.jpg", "https://example.test/night.jpg", "https://example.test/day1.jpg"]);
+  const photos = Object.fromEntries([...shots].map((url) => [url, "data:image/jpeg;base64,AA"]));
+  const html = tripCardsHtml(content, { regular: "", bold: "", logo: "", photos, brandCss: "", asOf: "2098.01.10" });
+  assert.match(html, /Аяллын зургууд/u);
+  assert.equal((html.match(/class="shot"/g) || []).length, 3);
+  // A trip with only its cover photo gets no photo page: it would repeat the cover.
+  assert.deepEqual(buildTripCardContent(trip({ photo_urls: ["https://example.test/velmor.jpg"], extra: { itinerary_days: [] } }), { now: NOW }).gallery, []);
+});
