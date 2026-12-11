@@ -91,6 +91,7 @@ import {
   GENERIC_ROUTE_WORDS,
   PROGRAM_QUERY_SIGNALS,
   STRUCTURED_QUERY_SIGNALS,
+  isCaseSuffixedForm,
   keywordTokens,
   normText,
   phoneticKeywordTokens,
@@ -811,8 +812,10 @@ function queryPlaceWords(queryWords: string[], vocabulary: CatalogVocabulary): s
       if (romanised.length > 0) return romanised.map((entry) => entry.word);
       return vocabulary.entries
         .filter((entry) =>
-          (word.length > entry.word.length && sameWordStem(word, entry.word)) ||
-          (phonetic.length > entry.phonetic.length && entry.phonetic.length >= 4 && phonetic.startsWith(entry.phonetic)),
+          (word.length > entry.word.length && sameWordStem(word, entry.word) && (entry.word.length >= 5 || isCaseSuffixedForm(word, entry.word))) ||
+          // Under five letters only a case ending may follow: «санал» (a price quote) is no case of «Санья» (live 12-11:
+          // «Тайланд, Вьетнам … үнийн санал» listed four island trips the customer never named).
+          (phonetic.length > entry.phonetic.length && entry.phonetic.length >= 4 && isCaseSuffixedForm(phonetic, entry.phonetic)),
         )
         .map((entry) => entry.word);
     }),
@@ -1872,6 +1875,10 @@ function tripIsLandOnly(trip: TravelTrip): boolean {
 }
 
 export function tripIsDirectFlight(trip: TravelTrip): boolean {
+  // A title that says the flight connects through another city («… дамжин нислэгтэй», «… -ээр дамжих») is no direct flight,
+  // whatever transport type was saved with it (live 12-10: «шууд нислэг» listed a connecting trip saved as direct_flight first).
+  const title = normText(trip.route_name || "");
+  if (/дамж(?:ин|их|уулж|ина)|transit/u.test(title) && !title.includes("шууд")) return false;
   const structured = trip.extra?.transport_type;
   if (["direct_flight", "land", "land_flight", "cruise"].includes(String(structured))) return structured === "direct_flight";
   if (tripIsLandFlightCombo(trip)) return false;

@@ -5,7 +5,7 @@ import { requestedDepartureScope, resolveRequestedDate, resolveRequestedMonth, r
 import { hasDurationIntent, hasIncludedInPriceIntent, hasPriceIntent, hasScheduleIntent } from "./travelFastPathsPricing";
 import { queryRequestsDurationDays, queryWantsDirectFlight, queryWantsLandFlightCombo, queryWantsLandOnlyEnhanced } from "./travelFastPathsSearch";
 import { normalizeTripOffers } from "./tripOffers";
-import { GENERIC_ROUTE_WORDS, normText, phoneticLatinText } from "./travelTextNorm";
+import { GENERIC_ROUTE_WORDS, canonicalPartyWords, normText, phoneticLatinText } from "./travelTextNorm";
 import type { TripTransport } from "./tripFacts";
 import { parseRequestedFacts, requestedFactsFromText, type RequestedFact } from "./requestedFacts";
 
@@ -60,6 +60,7 @@ export function parseRequestedPassengers(value: unknown): RequestedPassenger[] {
 }
 
 function parsePassengerText(text: string): { passengers: RequestedPassenger[]; unsupported: boolean } {
+  text = canonicalPartyWords(text);
   const result: RequestedPassenger[] = [];
   let unsupported = false;
   // "2 om" is "2 tom" with its first letter lost (typed on a phone); only right after a count.

@@ -4,6 +4,22 @@ Open customer-experience failures confirmed by conversation replay. Each one sta
 the test suite where possible, until a journey proves it fixed. Evidence: `docs/chatbot-forensic-audit.md`,
 `docs/chatbot-conversation-quality.md`.
 
+## 2026-12-11 — real chats 12-06 .. 12-11 (journeys in `tests/review-1211-journeys.test.ts`)
+
+Fixed (each with a journey that fails without it):
+- Fare tables with «Хүүхэд-ортой» / «Хүүхэд-оргүй» (hyphen) read as one child with two prices → whole trip a contradiction, no price, a pick got silence (passengerCondition.ts).
+- Infant age «2 ой хүрээгүй» not read → every date an invalid age band, no price (tripOffers.ts ageBand).
+- «Танайх», «хавьд», misspelt imperatives («өнөөрэй») counted as places → an unknown country was missed and other countries' trips listed (placeLikeTokens.ts).
+- A trip titled «…дамжин / …-ээр дамжих» saved as direct_flight was offered as a direct flight (tripIsDirectFlight).
+- «үнийн санал» matched a four-letter place sound («Сана…») and pulled that destination's trips into a Thailand/Vietnam list (queryPlaceWords: under five letters only a case ending may follow).
+- «20 хүн» under a list re-sent the list; now the group line + a staff lead.
+- On a chosen trip of one destination, «шууд нислэгтэй аялал байна уу» listed the whole catalogue; now that destination's trips of the kind (only when the chosen trip is not of that kind).
+- Latin party words («huhd», «hvvhed», «nyrai», «nyalh», «3tom hun») dropped the child/infant; a «total» was adults only (canonicalPartyWords).
+
+Open (not code):
+- Magnai bot still dead 12-11: page token refused 190/464 (the account that made it is not confirmed). Needs a new page token from a confirmed admin, set in magnai-chatbot `FACEBOOK_PAGES`.
+- 97 of the silences were staff takeover (operator_reply); 18 customer messages came 24 h+ after staff last wrote and 7 were never answered by anyone. Mute policy is the owner's call.
+
 ## 2026-12-09 — every real chat 12-02 .. 12-09 (139 conversations, 226 bot replies; journeys in `tests/review-1209-journeys.test.ts`)
 Tooling: `uudam-eval/audit-1209/` (db-only export, `build.mjs` transcripts, three reviewers, replay on the 12-09 catalogue).
 **Fixed:**

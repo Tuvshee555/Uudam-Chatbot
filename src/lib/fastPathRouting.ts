@@ -32,10 +32,12 @@ import { hasReferentialHint, isLikelyContextDependentText, lastAssistantReply, p
 import { departureMatchesScope, hasDepartureDateAvailabilityIntent, parseDepartureDateText, requestedDepartureScope, requestsDateWindow, resolveRequestedDate, resolveRequestedMonth, tripMatchesRequestedDate, tripDepartsInMonth } from "./travelDates";
 import {
   filterTripsByTransportIntent,
+  getTripNameHaystack,
   getTripSearchHaystack,
   isAdPricePreset,
   isGenericTripRequest,
   phoneticLatinText,
+  queryNamedPlaces,
   queryWantsDirectFlight,
   queryWantsLandFlightCombo,
   queryWantsLandOnlyEnhanced,
@@ -49,7 +51,7 @@ import { SMART_BUTTON_LABEL_LIST } from "./smartButtonLabels";
 import { buildTripRequest, mergeTripSelection, type TripSelection } from "./tripRequest";
 import { getRecentTripIds, getTripSelection, getTripSelectionAgeMs, setTripSelection } from "./tripSelectionState";
 import { contrastCandidates } from "./tripContrast";
-import { getConstraintLedger, ledgerCarryFor, recordConstraints } from "./constraintLedger";
+import { destinationWords, getConstraintLedger, ledgerCarryFor, recordConstraints } from "./constraintLedger";
 import { pointsBackAtTrip, verdictAgainstAnchor } from "./tripIdentity";
 import { websiteTripLinksInText } from "./bookingWebsite";
 import { asksForTripInfo } from "./reply";
@@ -713,6 +715,27 @@ async function routeFastPathTextInner(input: {
       && !filterTripsByTransportIntent(text, trips).some(trip => upcomingDepartures(trip, now)
       .some(date => departureMatchesScope(date, calendarScope)))) {
       return { matchText: markNoTrip(text), scopedClarify: null, unsupportedRequest: true };
+    }
+  }
+
+  // «Шууд нислэгтэй аялал байна уу?» naming no place, after the customer asked about one destination: the trips of that
+  // kind that go THERE, not the whole catalogue's (live 12-10: on a connecting island trip, a direct-flight question got
+  // 24 trips of other countries). Offered trips of that kind are narrowed above; no trip of that kind there: the
+  // catalogue question below answers.
+  if (!choice && !tappedOwnButton && !queryNamedPlaces(text, trips).places.length && !destinationWords(text, trips).length
+    && (queryWantsDirectFlight(text) || queryWantsLandFlightCombo(text) || queryWantsLandOnlyEnhanced(text))
+    && pendingTrips.length <= 1 && !filterTripsByTransportIntent(text, pendingTrips).length
+    // On a trip that already is of that kind the question asks what ELSE exists: the catalogue answers (below).
+    && !filterTripsByTransportIntent(text, trips.filter((trip) => trip.id === previousSelection?.tripId)).length) {
+    const ledger = await getConstraintLedger(senderId);
+    if (ledger?.destinations.length) {
+      const there = filterTripsByTransportIntent(text, trips.filter((trip) => trip.status === "active"
+        && ledger.destinations.map(phoneticLatinText).some((place) => phoneticLatinText(getTripNameHaystack(trip)).split(/\s+/)
+          .some((word) => word === place || (place.length >= 5 && word.startsWith(place.slice(0, 5)))))));
+      if (there.length) {
+        await setClarificationState(senderId, there.map((trip) => trip.id));
+        return { matchText: text, scopedClarify: there };
+      }
     }
   }
 

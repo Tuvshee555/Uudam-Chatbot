@@ -298,6 +298,10 @@ function ageBand(text: string): OfferAgeBand | null {
   if (plus) return { unit: "month", min: Number(plus[1] || plus[2] || plus[3]) * factor, maxExclusive: null };
   const under = /(?:under|below)\s*(\d{1,3})|(\d{1,3})\s*(?:-?\s*(?:оос|ээс|аас|өөс|с)\s+)?(?:(?:нас|сар)(?:н?аас)?)?\s*(?:доош|хүртэл)/.exec(value);
   if (under) return { unit: "month", min: 0, maxExclusive: (Number(under[1] || under[2]) + (value.includes("хүртэл") ? 1 : 0)) * factor };
+  // "2 ой хүрээгүй" / "2 нас хүрээгүй" (not yet N years old; «ой» is the age in years). Unread, every date of a
+  // trip had an invalid infant band and the bot quoted no fare for it (2026-12-11).
+  const notReached = /(\d{1,3})\s*(?:-?\s*)?(?:ой|нас|сар)\s*хүрээгүй/.exec(value);
+  if (notReached) return { unit: "month", min: 0, maxExclusive: Number(notReached[1]) * factor };
   const single = /^(\d{1,3})\s*(?:нас|сар|years?|months?)$/.exec(value);
   return single ? { unit: "month", min: Number(single[1]) * factor, maxExclusive: (Number(single[1]) + 1) * factor } : null;
 }

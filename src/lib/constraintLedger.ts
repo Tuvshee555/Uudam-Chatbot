@@ -19,7 +19,7 @@ import { withRedis } from "./redisState";
 import { mergeTripSelection, type RequestedPassenger, type TripDateScope, type TripRequest } from "./tripRequest";
 import type { TravelTrip } from "./travelTypes";
 import { getTripNameHaystack } from "./travelFastPathsSearch";
-import { GENERIC_ROUTE_WORDS, normText } from "./travelTextNorm";
+import { GENERIC_ROUTE_WORDS, normText, phoneticLatinText } from "./travelTextNorm";
 import { upcomingDepartures } from "./tripFareBlock";
 
 export type ConstraintLedger = {
@@ -79,10 +79,14 @@ const PURPOSES: Array<[string, RegExp]> = [
 ];
 
 /** Destination words of the message that the catalogue holds (an unknown place is not stored). */
-function destinationWords(text: string, trips: TravelTrip[]): string[] {
+export function destinationWords(text: string, trips: TravelTrip[]): string[] {
   const names = new Set(trips.flatMap((trip) => getTripNameHaystack(trip).split(/\s+/)).filter((word) => word.length >= 4));
+  // A place typed in Latin letters ("Velmora") is the same place as its Cyrillic name (live 12-10: a Latin destination was
+  // never stored, so a later "direct flight?" question lost it).
+  const sounds = new Set([...names].map((name) => phoneticLatinText(name).replace(/\s+/g, "")).filter((sound) => sound.length >= 4));
   return [...new Set(normText(text).split(/\s+/).filter((word) => word.length >= 4 && !GENERIC_ROUTE_WORDS.has(word)
-    && [...names].some((name) => name === word || (word.length >= 5 && name.startsWith(word.slice(0, 5))))))];
+    && ([...names].some((name) => name === word || (word.length >= 5 && name.startsWith(word.slice(0, 5))))
+      || sounds.has(phoneticLatinText(word).replace(/\s+/g, "")))))];
 }
 
 const LEDGER_TRIP = "constraint-ledger";

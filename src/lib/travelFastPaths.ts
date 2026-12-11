@@ -20,6 +20,7 @@ import { buildPlaceDaysReply } from "./tripPlaceDaysReply";
 import { buildFareSection, dateIsOnSale, onSaleDepartureText, onSaleLowDates, shortDate, tripsAtPrice, upcomingDepartures } from "./tripFareBlock";
 import { budgetReplyForQuotedPrice, quotedPriceRows, safeDurationText } from "./quotedPriceReply";
 import { buildTripRequest } from "./tripRequest";
+import { canonicalPartyWords } from "./travelTextNorm";
 import { isUnknownPartyFareLine, partyFareChoiceLine, unknownPartyFareLine } from "./partyFareLine";
 import { lowestAdultFareFrom, renderTripOfferReply, resolveTripOffer, type OfferFare, type PassengerKind, type ResolvedTripOffer } from "./tripOffers";
 import { compactReplyOptions, replyPreferences } from "./chatbotReplyPolicy";
@@ -164,7 +165,7 @@ function tripHasDepartureMonthDay(
 }
 
 function parsePassengerTotalRequest(text: string): { adultCount: number; childCount: number; infantCount: number } | null {
-  const normalized = normText(text);
+  const normalized = normText(canonicalPartyWords(text));
   // A bare head count ("2 том хүн 2 хүүхэд") under a list of trips asks the
   // same thing as "нийт хэд болох".
   if (!/(нийт|niit|total|хэд болох|hed boloh)/i.test(normalized) && !isPassengerCountOnly(customerTurn(text))) return null;
@@ -259,8 +260,12 @@ export function buildAmbiguousPassengerTotalReply(
   trips: TravelTrip[],
   now = new Date(),
 ): string | null {
-  const counts = parsePassengerTotalRequest(text);
   if (trips.length < 2) return null;
+  // «20 хүн» under a list: a group of ten or more is priced by a consultant, never a 20-seat total (live 12-11: the list
+  // was sent again with nothing about the group).
+  const group = largeGroupSize(text);
+  if (group) return `${buildAmbiguousTripReply(trips, undefined, { customerText: text })}\n\n${group} хүний группийн нийт үнийг манай аяллын зөвлөх тооцоод хэлж өгнө.`;
+  const counts = parsePassengerTotalRequest(text);
   if (!counts) {
     // No head count and no "нийт", but a party named by ages and a fare asked ("4 болон 7 настай хүүхэд төлбөр
     // хэд вэ"): the party's fare per trip. A discount or any other question with a party in it is not a fare ask.
@@ -1050,6 +1055,13 @@ export function resolveDateQuestionScope(
 
 const GROUP_SIZE_RE =
   /^\s*(?:бид\s*|bid\s*)?(\d{1,3})(?:\s*[-–]\s*(\d{1,3}))?\s*(?:хүн|hun)\S*\s*(?:байна|бна|bna|байгаа|явна|yavna|болно|bolno)?\s*[.!]?\s*$/i;
+
+/** "20 хүн", "бид 12-15 хүн явна": a bare head count of ten or more (a group), as typed; null otherwise. */
+export function largeGroupSize(matchText: string): string | null {
+  const size = GROUP_SIZE_RE.exec(customerTurn(matchText));
+  if (!size || Number(size[2] || size[1]) < 10) return null;
+  return size[2] ? `${size[1]}-${size[2]}` : size[1];
+}
 
 /**
  * "11-13хүн байна" right after a trip card: the group size for THAT trip.

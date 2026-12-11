@@ -11,10 +11,12 @@
 import { parseDepartureDateText } from "./travelDates";
 import type { PassengerKind } from "./tripOffers";
 
+// The kind word's own endings only: «Хүүхэд-ортой» keeps «ортой» (a "\S*" here swallowed it, the with-bed and no-bed
+// child fares became two different fares for the same child, and the whole trip was a contradiction: silence, 12-10).
 const KIND_WORDS: Record<PassengerKind, RegExp> = {
-  adult: /том\s*хүн\S*|насанд\s*хүр\S*|adults?/giu,
-  child: /хүүх(?:эд|дийн|дүүд)\S*|child(?:ren)?/giu,
-  infant: /нярай\S*|infants?/giu,
+  adult: /том\s*хүн\p{L}*|насанд\s*хүр\p{L}*|adults?/giu,
+  child: /хүүх(?:эд|дийн|дүүд)\p{L}*|child(?:ren)?/giu,
+  infant: /нярай\p{L}*|infants?/giu,
 };
 const ANY_KIND_WORD = /том\s*хүн|насанд\s*хүр|adult|хүүх(?:эд|дийн|дүүд)|child|нярай|infant/iu;
 // An age written in a label belongs in age_range, where the resolver and the reply

@@ -524,7 +524,7 @@ function isOneEditApart(a: string, b: string): boolean {
  * coincidence, mirroring the same idiom already used for scoped-clarification
  * attribute answers (fastPathRouting.ts's filterCandidatesByAttribute).
  */
-function isCaseSuffixedForm(a: string, b: string): boolean {
+export function isCaseSuffixedForm(a: string, b: string): boolean {
   const [shorter, longer] = a.length <= b.length ? [a, b] : [b, a];
   if (shorter.length < 4 || longer.length <= shorter.length || !longer.startsWith(shorter)) return false;
   // A four-letter token inside a longer word is a coincidence unless what follows is a case ending:
@@ -578,4 +578,16 @@ export function phoneticTokenMatches(queryToken: string, candidateToken: string)
     isOneEditApart(queryToken, candidateToken) ||
     isCaseSuffixedForm(queryToken, candidateToken)
   );
+}
+
+/**
+ * The party words as customers type them in Latin or short ("3tom hun 1 huhd 1 nyrai", "2 hvvhed", "1 nyalh"), read as
+ * the Cyrillic words the party readers know (live 12-10: the child and the infant were dropped and the total was the
+ * adults' alone). Whole words only.
+ */
+export function canonicalPartyWords(text: string): string {
+  return text
+    .replace(/(?<!\p{L})t[oу]m\s*h[uvү]n(?!\p{L})/giu, "том хүн")
+    .replace(/(?<!\p{L})(?:h[uvү]{1,2}h?e?d|h[uvү]{2}hd|хүүхд|хvvхэд|хуухэд)(?!\p{L})/giu, "хүүхэд")
+    .replace(/(?<!\p{L})(?:ny?a?rai|niarai|nyalh|nialh|нялх|нярйа)(?!\p{L})/giu, "нярай");
 }

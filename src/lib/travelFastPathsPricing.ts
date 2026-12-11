@@ -30,6 +30,7 @@ import {
   type DepartureDateGroup,
   type MonthDay,
 } from "./travelFastPathsSearch";
+import { canonicalPartyWords } from "./travelTextNorm";
 
 /**
  * Passenger fares only. A 0₮ adult/child/infant price is missing data from an
@@ -1454,7 +1455,7 @@ export function childFareTiers(
  * trip card that asks what it will cost them.
  */
 export function isPassengerCountOnly(text: string): boolean {
-  const normalized = text.toLowerCase().replace(/[.,!?]/g, " ").trim();
+  const normalized = canonicalPartyWords(text).toLowerCase().replace(/[.,!?]/g, " ").trim();
   // "2 том хүн 1 нярай хэд болох вэ" is still only a head count plus "how much".
   return /^(?:\d{1,2}\s*(?:том(?:\s*хүн)?|хүүхэд|нярай|хүн|tom\s*hun|huuhed|nyarai|adult|child|infant)\s*)+(?:байна|бна|явна|yavna)?(?:\s*(?:нийт|үнэ|хэд|хэдэн|болох|бол|вэ|ве|niit|une|vne|hed|heden|boloh|ve))*$/i.test(normalized);
 }
