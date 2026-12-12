@@ -2869,6 +2869,9 @@ export default async function handler(
           logInfo("webhook.hub_event_ignored", { requestId: trace.requestId, correlationId: trace.correlationId, object: payload?.object ?? null });
           return res.status(200).json({ ok: true });
         }
+        // "Seen" and delivery receipts, reactions and the Page's own feed events need nothing from the
+        // database: they must not wake it (Neon bills every hour it is awake).
+        let somethingToDo = false;
         const processPayload = async () => {
         if (payload.object === "page" || payload.object === "instagram") {
           for (const entry of payload.entry || []) {
@@ -2885,7 +2888,6 @@ export default async function handler(
                 continue;
               }
             }
-            const botSettings = await getTravelBotSettings();
             const feedChanges = Array.isArray(entry?.changes) ? entry.changes : [];
             for (const change of feedChanges) {
               if (change?.field !== "feed") continue;
@@ -2896,6 +2898,8 @@ export default async function handler(
               const commenterId = String(val?.from?.id || "").trim();
               const commentText = String(val?.message || "").trim();
               if (!commenterId || !commentText) continue;
+              somethingToDo = true;
+              const botSettings = await getTravelBotSettings();
               const isTriggered = isCommentTriggerMatch(
                 commentText,
                 botSettings.comment_trigger_patterns,
@@ -2987,6 +2991,7 @@ export default async function handler(
               : [];
             for (const event of messagingEvents) {
               if (!event?.sender?.id) continue;
+              if (event.message || event.postback || event.referral) somethingToDo = true;
               // Echo = the Page sent a message to a customer: this bot, a consultant (desktop
               // or phone), Meta's own automations, or another connected app. Our send metadata
               // marks the bot; Meta's inbox app id covers consultants AND Meta's automations,
@@ -3309,7 +3314,7 @@ export default async function handler(
           }
         }
         // The follow-up and get-started sweeps also run on traffic (GitHub's schedule ran them hours late).
-        scheduleSweepsFromTraffic();
+        scheduleSweepsFromTraffic({ quiet: !somethingToDo });
         };
         if (deliveredBy === "hub") {
           // The hub waits 8 seconds for an answer, then tells Meta to retry. Answer at once and

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Badge, Button, Icons, Spinner, cx } from "@/components/ui";
 import { BOOKING_WEBSITE_URL } from "@/lib/bookingWebsite";
+import { whileSomebodyIsHere } from "@/lib/adminIdle";
 import { formatTime } from "@/lib/adminUtils";
 import { hasWebsiteSyncConflict, parseWebsiteSyncStatus, summarizeWebsiteSync } from "@/lib/websiteSyncStatus";
 
@@ -34,10 +35,8 @@ export function WebsiteSyncStatus({ apiFetch, onReviewTrip }: {
 
   useEffect(() => {
     void refresh();
-    const timer = window.setInterval(() => {
-      if (!document.hidden) void refresh();
-    }, 15_000);
-    return () => { window.clearInterval(timer); requestRef.current += 1; };
+    const stop = whileSomebodyIsHere(() => void refresh(), 15_000);
+    return () => { stop(); requestRef.current += 1; };
   }, [refresh]);
 
   const summary = summarizeWebsiteSync(state?.trips || []);

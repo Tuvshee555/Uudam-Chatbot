@@ -4,6 +4,7 @@ import { isSecondaryBrand } from "./brand";
 import { inBrandAdminMode } from "./brandAdminMode";
 import { getEnv } from "./env";
 import { logError, logInfo, recordCounter } from "./observability";
+import { installWriteWatch } from "./writeWatch";
 
 const env = getEnv();
 let pool: Pool | null = null;
@@ -45,6 +46,7 @@ function createPool(connectionString: string, guarded = true): Pool {
   });
   // A secondary brand's deployment reads the shared catalogue but writes only its own customers' rows.
   if (guarded) installBrandWriteGuard(p);
+  installWriteWatch(p);
   return p;
 }
 

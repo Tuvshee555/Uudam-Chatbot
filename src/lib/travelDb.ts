@@ -14,6 +14,7 @@ import { MAX_TRIP_PHOTOS } from "./tripPhotoEdit";
 import { parseDateSeats } from "./departureSeats";
 import { applyWebsiteDetailsPatch } from "./websiteTripDetails";
 import { sharedMap } from "./processState";
+import { cachedTripRows } from "./tripRowsCache";
 import { ensureTravelSchema } from "./travelSchema";
 // Re-exported so existing importers (travelOps, googleDriveSync, travelAI, …)
 // that import ensureTravelSchema from ./travelDb keep working after the split.
@@ -763,7 +764,7 @@ export async function listTrips(options?: {
   const limit = Math.min(Math.max(Number(options?.limit || 150), 1), 5000);
   const offset = Math.max(Number(options?.offset || 0), 0);
 
-  const rows = await queryNeon<Record<string, unknown>>(
+  const load = async () => (await queryNeon<Record<string, unknown>>(
     `
       SELECT
         id,
@@ -801,9 +802,11 @@ export async function listTrips(options?: {
       OFFSET $4
     `,
     [search, status, limit, offset],
-  );
+  ))?.rows ?? null;
+  // A typed search is one person's: read as it is, never kept.
+  const rows = search ? await load() : await cachedTripRows(`${status ?? ""}:${limit}:${offset}`, load);
   if (!rows) return [] as TravelTrip[];
-  const scheduled = rows.rows.map(mapTripRow).map((trip) =>
+  const scheduled = rows.map(mapTripRow).map((trip) =>
     sanitizeTripScheduleForCurrentDate(trip),
   );
   schedulePersistTripScheduleMaintenance(

@@ -82,6 +82,17 @@ async function dueCandidates(now: Date, delayMs: number): Promise<Candidate[]> {
   return result?.rows ?? [];
 }
 
+/** When the oldest tap still waiting was made, or null. Same rules as dueCandidates, due or not yet. */
+export async function oldestWaitingTap(now: Date): Promise<number | null> {
+  const result = await queryNeon<{ at: string | Date | null }>(
+    `SELECT MIN(get_started_at) AS at FROM travel_senders
+      WHERE platform = 'facebook' AND sender_id NOT LIKE 'demo:%' AND ${ownedBrandSql()} AND get_started_at > $1::timestamptz
+        AND (get_started_nudge_at IS NULL OR get_started_nudge_at < get_started_at)`,
+    [new Date(now.getTime() - FOLLOW_UP_WINDOW_MS).toISOString()],
+  );
+  return result?.rows[0]?.at ? new Date(result.rows[0].at).getTime() : null;
+}
+
 /**
  * Atomic: marks this tap handled (sent or ruled out), once. A later tap makes the customer eligible again.
  * The tap time is matched within a millisecond: Postgres keeps microseconds, the value read back into a JavaScript

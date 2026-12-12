@@ -10,6 +10,7 @@ import {
 import type { LeadCrmStatus } from "../../../lib/travelOps";
 import { beginRequestTrace, finishRequestTrace } from "../../../lib/observability";
 import { summarizeLeadAttention } from "../../../lib/leadAttention";
+import { leadAttentionSummary } from "../../../lib/leadSummaryCache";
 import { assignLead, countLeads, LEAD_NOTE_MAX, setLeadNote } from "../../../lib/travelLeadsDb";
 
 const VALID_CRM_STATUSES: LeadCrmStatus[] = ["new_lead", "contacted", "booked", "no_answer"];
@@ -33,7 +34,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       // ?summary=1: the dashboard's background check — how many leads need a person now,
       // and when the newest activity was, so an open dashboard can alert (leadAttention.ts).
       if (req.query.summary) {
-        const attention = summarizeLeadAttention(await listLeads(LEAD_PAGE_SIZE));
+        // Asked all day by every open dashboard: the database is read only after something changed.
+        const attention = await leadAttentionSummary(() => listLeads(LEAD_PAGE_SIZE));
         return res.status(200).json({ ok: true, attention });
       }
       // ?stats=1 returns dashboard aggregates alongside one page of the lead list.

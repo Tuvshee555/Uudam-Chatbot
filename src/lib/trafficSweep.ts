@@ -7,12 +7,18 @@
  * once per TRAFFIC_SWEEP_MINUTES across all instances (one-row lock in Neon). The GitHub job stays as the backup for
  * quiet hours with no traffic. Each sweep already claims every send atomically, so an overlap never double-sends.
  *
+ * Most webhook calls are "seen" receipts, all day long. Those run the sweeps only when a message is due
+ * (nudgeDue.ts), so they no longer keep the database awake for nothing.
+ *
  * Off switch: TRAFFIC_SWEEP=off.
  */
 import { waitUntil } from "@vercel/functions";
-import { runFollowUpSweep } from "./followUp";
-import { runGetStartedNudgeSweep } from "./getStartedNudge";
+import { FOLLOW_UP_DEFAULT_DELAY_MINUTES, followUpDelayMinutes, isQuietHour, oldestWaitingFollowUp, runFollowUpSweep, type FollowUpSweepResult } from "./followUp";
+import { getStartedNudgeDelayMinutes, oldestWaitingTap, runGetStartedNudgeSweep, type GetStartedNudgeResult } from "./getStartedNudge";
 import { queryNeon } from "./neonDb";
+import { clearNudgeDue, nudgeIsDue, setNudgeDue } from "./nudgeDue";
+import { notesConfigured } from "./sharedNotes";
+import { getTravelBotSettings } from "./travelDb";
 import { getBrand } from "./brand";
 import { logWarn } from "./observability";
 import { ensureTravelSchema } from "./travelSchema";
@@ -40,13 +46,59 @@ async function claimSweepSlot(): Promise<boolean> {
   return Boolean(result?.rows.length);
 }
 
-/** Runs both sweeps when this call holds the slot. Never throws. */
-export async function runSweepsIfDue(): Promise<boolean> {
+/** The first moment from `at` on when a message may go out: 09:00 in Ulaanbaatar when `at` is in the quiet hours. */
+export function afterQuietHours(at: number): number {
+  const HOUR = 3_600_000;
+  let time = at;
+  while (isQuietHour(new Date(time))) time = (Math.floor(time / HOUR) + 1) * HOUR;
+  return time;
+}
+
+/** Notes when the next waiting message is due. One that could not go now (a thread that did not load) is tried again in 5 minutes. */
+async function noteNextNudge(switchedOff: { followUp: boolean; getStarted: boolean }): Promise<void> {
+  const now = new Date();
+  const extra = ((await getTravelBotSettings())?.extra ?? {}) as Record<string, unknown>;
+  const [answeredAt, tappedAt] = await Promise.all([
+    switchedOff.followUp ? null : oldestWaitingFollowUp(now),
+    switchedOff.getStarted ? null : oldestWaitingTap(now),
+  ]);
+  const due = [
+    ...(answeredAt === null ? [] : [answeredAt + followUpDelayMinutes(extra) * 60_000]),
+    ...(tappedAt === null ? [] : [tappedAt + getStartedNudgeDelayMinutes(extra) * 60_000]),
+    // Switched off (bot paused, photo-only): look again later, staff may switch it back on.
+    ...(switchedOff.followUp || switchedOff.getStarted ? [now.getTime() + 2 * FOLLOW_UP_DEFAULT_DELAY_MINUTES * 60_000] : []),
+  ];
+  if (due.length) await setNudgeDue(afterQuietHours(Math.max(Math.min(...due), now.getTime() + 5 * 60_000)));
+}
+
+/** Both sweeps once, then the time of the next one. The scheduled job and customer traffic both come here. */
+export async function runNudgeSweeps(): Promise<{ followUp: FollowUpSweepResult | null; getStarted: GetStartedNudgeResult | null }> {
+  // Cleared first: a customer armed while the sweeps run writes a time of their own.
+  if (notesConfigured()) await clearNudgeDue();
+  const followUp = await runFollowUpSweep().catch((error) => {
+    logWarn("traffic_sweep.follow_up_failed", { message: error instanceof Error ? error.name : "unknown" });
+    return null;
+  });
+  const getStarted = await runGetStartedNudgeSweep().catch((error) => {
+    logWarn("traffic_sweep.get_started_failed", { message: error instanceof Error ? error.name : "unknown" });
+    return null;
+  });
+  if (notesConfigured()) {
+    await noteNextNudge({ followUp: Boolean(followUp?.disabled), getStarted: Boolean(getStarted?.disabled) })
+      // Not known when the next one is due: the next call looks again.
+      .catch(() => setNudgeDue(Date.now()));
+  }
+  return { followUp, getStarted };
+}
+
+/** Runs both sweeps when this call holds the slot. Never throws. `quiet`: nobody wrote, so only for a message that is due. */
+export async function runSweepsIfDue(options: { quiet?: boolean } = {}): Promise<boolean> {
   try {
-    if (trafficSweepDisabledByEnv() || !await ensureTravelSchema()) return false;
+    if (trafficSweepDisabledByEnv()) return false;
+    if (options.quiet && !await nudgeIsDue()) return false;
+    if (!await ensureTravelSchema()) return false;
     if (!await claimSweepSlot()) return false;
-    await runFollowUpSweep().catch((error) => logWarn("traffic_sweep.follow_up_failed", { message: error instanceof Error ? error.name : "unknown" }));
-    await runGetStartedNudgeSweep().catch((error) => logWarn("traffic_sweep.get_started_failed", { message: error instanceof Error ? error.name : "unknown" }));
+    await runNudgeSweeps();
     // Trips without a current cover picture get drawn (production only, one at a time, at most 20 s), so the next
     // trip list goes out with its numbered pictures (tripCards/listCovers.ts).
     await warmStaleTripCovers().catch(() => {});
@@ -57,9 +109,9 @@ export async function runSweepsIfDue(): Promise<boolean> {
 }
 
 /** Called once per webhook request, after its work: keeps the sweeps alive past the response on Vercel. */
-export function scheduleSweepsFromTraffic(): void {
+export function scheduleSweepsFromTraffic(options: { quiet?: boolean } = {}): void {
   if (trafficSweepDisabledByEnv()) return;
-  const work = runSweepsIfDue();
+  const work = runSweepsIfDue(options);
   try {
     waitUntil(work);
   } catch {

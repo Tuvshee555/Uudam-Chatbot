@@ -29,6 +29,7 @@ import { TripPhotoImportTab } from "@/components/admin/TripPhotoImportTab";
 import PosterTab from "@/components/admin/poster/PosterTab";
 import type { ControlState, DriveSyncDiagnostics, LeadCrmStatus, LeadStats, PageControlState, PauseRow, ReadinessReport, RecentRow, SettingsForm, TabKey, TravelBotSettings, TravelLead, TravelTrip } from "@/lib/adminTypes";
 import type { LeadAttentionSummary } from "@/lib/leadAttention";
+import { whileSomebodyIsHere } from "@/lib/adminIdle";
 import { changedSettingsFields } from "@/lib/adminPageUtils";
 import { ACCEPT_FILES, ADMIN_AUTO_REFRESH_MS, SECRET_KEY, SECRET_TS_KEY, getSecretStorage, isEditableElement, settingsToForm } from "@/lib/adminPageUtils";
 const TRIP_DATA_TABS = new Set<TabKey>(["assistant", "trips", "calendar", "greeting", "photos"]);
@@ -471,8 +472,7 @@ export default function AdminPage() {
   }, [authState, loadTrips, search, statusFilter, tab]);
   useEffect(() => {
     if (ADMIN_AUTO_REFRESH_MS <= 0) return;
-    const refresh = setInterval(() => {
-      if (typeof document !== "undefined" && document.hidden) return;
+    return whileSomebodyIsHere(() => {
       if (authRef.current !== "signed_in") return;
       if (typeof document !== "undefined" && isEditableElement(document.activeElement)) {
         return;
@@ -491,7 +491,6 @@ export default function AdminPage() {
       }
       void loadAll();
     }, ADMIN_AUTO_REFRESH_MS);
-    return () => clearInterval(refresh);
   }, [
     aiInput,
     attachedFiles.length,
@@ -504,19 +503,20 @@ export default function AdminPage() {
     loadAll,
   ]);
   // Bot state drives the header badges everywhere and the live list on the bot tab:
-  // every 5 s there, every 20 s elsewhere (each poll is a database read).
+  // every 5 s there, every 20 s elsewhere (each poll is a database read), while somebody is
+  // at the admin (adminIdle.ts).
   useEffect(() => {
     const PAUSE_POLL_MS = tab === "bot" ? 5_000 : 20_000;
-    const poll = setInterval(() => {
-      if (typeof document !== "undefined" && document.hidden) return;
+    return whileSomebodyIsHere(() => {
       if (authRef.current !== "signed_in") return;
       void loadPauseState();
     }, PAUSE_POLL_MS);
-    return () => clearInterval(poll);
   }, [loadPauseState, tab]);
   // Leads that need a person (leadAttention.ts), checked every 20 s even while this browser tab
   // is in the background. New activity raises a browser notification (when staff allowed it)
   // and a toast. Only an open dashboard is alerted: nothing is sent anywhere else from here.
+  // The answer comes from the shared notepad, not the database, until a lead changes
+  // (leadSummaryCache.ts), so this one keeps running with nobody at the screen.
   useEffect(() => {
     const LEAD_POLL_MS = 20_000;
     let stopped = false;

@@ -65,6 +65,13 @@ const WRITE_TARGETS: Array<{ command: string; pattern: RegExp }> = [
   { command: "MERGE", pattern: new RegExp(String.raw`\bMERGE\s+INTO\s+` + NAME, "gi") },
 ];
 
+/** Every table this statement writes, lower-cased, with the command that writes it. */
+export function writtenTables(sql: string): Array<{ command: string; table: string }> {
+  const text = stripSqlNoise(sql);
+  return WRITE_TARGETS.flatMap(({ command, pattern }) =>
+    Array.from(text.matchAll(pattern), (match) => ({ command, table: tableName(match[1] || "") })));
+}
+
 /** Whether a secondary deployment may send this statement. */
 export function classifyBrandWrite(sql: string): WriteVerdict {
   const text = stripSqlNoise(sql);

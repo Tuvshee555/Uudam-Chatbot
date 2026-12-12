@@ -25,6 +25,7 @@ import { newWebsiteTripSlug } from "./websiteTripSlug";
 import { logWarn } from "./observability";
 import { waitUntil } from "@vercel/functions";
 import { installBrandWriteGuard } from "./brandWriteGuard";
+import { installWriteWatch } from "./writeWatch";
 import { isSecondaryBrand } from "./brand";
 import { inBrandAdminMode, storedPosterPdfUrl } from "./brandAdminMode";
 import { safeFetch, SafeFetchError } from "./safeFetch";
@@ -51,6 +52,7 @@ function bookingPool() {
     installBrandWriteGuard(created);
     pool = created;
   }
+  installWriteWatch(created);
   return created;
 }
 

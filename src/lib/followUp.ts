@@ -34,6 +34,7 @@ import { queryNeon } from "./neonDb";
 import { ownedBrandSql } from "./brand";
 import { hashIdentifier, logInfo, logWarn, recordCounter } from "./observability";
 import type { NextQuestion } from "./nextQuestion";
+import { noteNudgeArmed } from "./nudgeDue";
 import { isNextQuestionText, withoutNextQuestion } from "./nextQuestionText";
 import { classifyThread, fetchThreadMessages, latestStaffReply, staffMessagesInThread, takeoverContext, takeoverRisk } from "./staffTakeover";
 import { isStaffTakeoverSendBlocked } from "./takeoverGuard";
@@ -89,6 +90,7 @@ export async function armFollowUp(senderId: string, followUp: NextQuestion | nul
   if (followUp) {
     await queryNeon(`UPDATE travel_senders SET follow_up_slot = $2, follow_up_question = $3, follow_up_armed_at = date_trunc('milliseconds', NOW()) WHERE sender_id = $1`,
       [senderId, followUp.slot, followUp.text]);
+    await noteNudgeArmed(followUpDelayMinutes);
   } else {
     await queryNeon(`UPDATE travel_senders SET follow_up_slot = '', follow_up_question = '' WHERE sender_id = $1 AND follow_up_slot <> ''`, [senderId]);
   }
@@ -108,6 +110,18 @@ async function dueCandidates(now: Date, delayMs: number): Promise<Candidate[]> {
       new Date(now.getTime() - FOLLOW_UP_COOLDOWN_MS).toISOString(), SWEEP_LIMIT],
   );
   return result?.rows ?? [];
+}
+
+/** When the oldest follow-up still waiting was armed, or null. Same rules as dueCandidates, due or not yet. */
+export async function oldestWaitingFollowUp(now: Date): Promise<number | null> {
+  const result = await queryNeon<{ at: string | Date | null }>(
+    `SELECT MIN(follow_up_armed_at) AS at FROM travel_senders
+      WHERE follow_up_slot <> '' AND follow_up_question <> '' AND platform = 'facebook' AND sender_id NOT LIKE 'demo:%'
+        AND ${ownedBrandSql()} AND follow_up_armed_at > $1::timestamptz
+        AND (follow_up_sent_at IS NULL OR follow_up_sent_at < $2::timestamptz)`,
+    [new Date(now.getTime() - FOLLOW_UP_WINDOW_MS).toISOString(), new Date(now.getTime() - FOLLOW_UP_COOLDOWN_MS).toISOString()],
+  );
+  return result?.rows[0]?.at ? new Date(result.rows[0].at).getTime() : null;
 }
 
 /** Atomic: one sweep sends it, once, and only for the answer it was armed by. */
