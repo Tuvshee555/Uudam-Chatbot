@@ -17,7 +17,7 @@ const MAX_HISTORY_ROWS = 50;
 // The admin inbox view also holds 'staff' rows, so it keeps more than the model's 50.
 const MAX_CONVERSATION_VIEW_ROWS = 200;
 // What the model and the inbox read; older rows are deleted daily (chatRetention.ts CHAT_RETENTION_DAYS).
-const HISTORY_TTL_DAYS = 15;
+const HISTORY_TTL_DAYS = 90;
 
 export type ChatAttachment = {
   type: "image" | "file";
@@ -182,7 +182,7 @@ export async function dbHasRecentStaffMessage(senderId: string, days = 30): Prom
     `SELECT role, created_at FROM (
        SELECT role, created_at FROM travel_conversations WHERE sender_id = $1 AND role = 'staff'
        UNION ALL
-       -- The reply itself is deleted after 15 days (chatRetention.ts); its time stays on the sender.
+       -- The reply itself is deleted after 90 days (chatRetention.ts); its time stays on the sender.
        SELECT 'staff', last_staff_reply_at FROM travel_senders WHERE sender_id = $1 AND last_staff_reply_at IS NOT NULL
      ) staff WHERE created_at > NOW() - INTERVAL '${horizon} days'
      ORDER BY created_at DESC LIMIT 1`,

@@ -1,5 +1,5 @@
 /**
- * Daily cleanup of stored chats (owner, 2026-12-12: "chat history should be deleted after 15 days", useless photos too).
+ * Daily cleanup of stored chats (owner, 2026-12-12: first 15 days, then "after 3 months delete the old chats"; useless photos too).
  *
  * Deleted once older than CHAT_RETENTION_DAYS: every chat row, the inbox copies of its attachments, and the customer
  * files nobody needs again (voice clips, videos, screenshots of our own trips). Messenger keeps the real thread.
@@ -17,7 +17,7 @@ import { queryNeon } from "./neonDb";
 import { logInfo, logWarn } from "./observability";
 import { ensureTravelSchema } from "./travelSchema";
 
-export const CHAT_RETENTION_DAYS = 15;
+export const CHAT_RETENTION_DAYS = 90;
 const BATCH_ROWS = 2_000;
 const MAX_BATCHES = 20;
 
@@ -66,7 +66,7 @@ export const REPLACED_PICTURES_SQL = `
    WHERE t.brand = s.brand AND t.trip_id = s.trip_id AND t.version = s.version
      AND s.k > 1 AND s.at < $1::timestamptz AND s.version NOT IN (SELECT version FROM shown)`;
 
-/** Midnight in Ulaanbaatar 15 days back: whole days only, so a day is either all chats or all counts. */
+/** Midnight in Ulaanbaatar CHAT_RETENTION_DAYS back: whole days only, so a day is either all chats or all counts. */
 export function chatCutoff(now: Date): string {
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ulaanbaatar", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
   return new Date(Date.parse(`${today}T00:00:00+08:00`) - CHAT_RETENTION_DAYS * 86_400_000).toISOString();

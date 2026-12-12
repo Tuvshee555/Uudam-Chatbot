@@ -5,7 +5,7 @@ import { applyTestEnv } from "./helpers/env";
 
 applyTestEnv({});
 
-const NOW = new Date("2098-03-20T04:00:00Z");
+const NOW = new Date("2098-06-03T04:00:00Z");
 
 async function database() {
   const db = new PGlite();
@@ -19,10 +19,10 @@ async function database() {
   return db;
 }
 
-test("the cutoff is a whole Ulaanbaatar day, 15 days back", async () => {
+test("the cutoff is a whole Ulaanbaatar day, 90 days back", async () => {
   const { chatCutoff } = await import("../src/lib/chatRetention");
   assert.equal(chatCutoff(NOW), "2098-03-04T16:00:00.000Z");
-  assert.equal(chatCutoff(new Date("2098-03-19T16:00:00Z")), "2098-03-04T16:00:00.000Z");
+  assert.equal(chatCutoff(new Date("2098-06-02T16:00:00Z")), "2098-03-04T16:00:00.000Z");
 });
 
 test("old chats go; their counts and the consultant's last reply time stay; recent chats and test sessions' counts do not mix in", async () => {
@@ -76,7 +76,7 @@ test("replaced trip pictures go; the newest set, a set a chat still shows and an
       ('uudam','t1','aaaaaaaaaa-1',1,'2098-03-01'), ('uudam','t1','aaaaaaaaaa-1',2,'2098-03-01'),
       ('uudam','t1','bbbbbbbbbb-2',1,'2098-03-05'), ('uudam','t1','cccccccccc-3',1,'2098-03-10'),
       ('uudam','t2','dddddddddd-4',1,'2098-01-01'), ('magnai','t1','eeeeeeeeee-5',1,'2098-01-01'),
-      ('uudam','t3','ffffffffff-6',1,'2098-03-19T20:00:00Z'), ('uudam','t3','gggggggggg-7',1,'2098-03-19T21:00:00Z');
+      ('uudam','t3','ffffffffff-6',1,'2098-06-02T20:00:00Z'), ('uudam','t3','gggggggggg-7',1,'2098-06-02T21:00:00Z');
     INSERT INTO travel_conversations (sender_id, role, text, attachments, created_at) VALUES
       ('a','assistant','','[{"type":"image","url":"https://bot.invalid/api/trip-cards?list=2&id=t1&v=bbbbbbbbbb-2"}]','2098-03-06');`);
   await db.query(REPLACED_PICTURES_SQL, [new Date(NOW.getTime() - 86_400_000).toISOString()]);
