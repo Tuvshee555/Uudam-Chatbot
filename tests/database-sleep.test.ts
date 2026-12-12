@@ -71,7 +71,7 @@ test("a change is noted after it is committed, never before and never when it wa
   await client.query("BEGIN");
   await client.query(`UPDATE "Departure" SET status=$1`, ["FULL"]);
   await client.query(`UPDATE "Trip" SET price=$1`, [1]);
-  assert.deepEqual(noted, [], "not while others still see the old row");
+  assert.equal(noted.length, 0, "not while others still see the old row");
   await client.query("COMMIT");
   assert.deepEqual(noted, [["trips"]], "once for the whole transaction");
 
