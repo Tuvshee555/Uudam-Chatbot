@@ -382,7 +382,7 @@ export function AnalyticsTab({
 
           <div className="grid gap-4 lg:grid-cols-2">
             <Card className="min-w-0 p-4 sm:p-5">
-              <SectionTitle title="Хамгийн их үзсэн аяллууд" hint={`${periodLabel} · аяллын карт, үнэ эсвэл зургаар нь тодорхой асуусан хүн`} />
+              <SectionTitle title="Хамгийн их үзсэн аяллууд" hint={`${shownDays === 7 ? periodLabel : "Сүүлийн 15 хоног"} · аяллын карт, үнэ эсвэл зургаар нь тодорхой асуусан хүн`} />
               {!overview ? <EmptyNote>Аяллын мэдээлэл ачаалагдсангүй.</EmptyNote>
                 : overview.tripDemand.length === 0 ? <EmptyNote>Энэ хугацаанд тодорхой аялал асуусан хүн алга.</EmptyNote> : (
                   <ol className="space-y-3">

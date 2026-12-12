@@ -545,6 +545,17 @@ export async function ensureTravelSchema() {
           PRIMARY KEY (conversation_id, idx)
         );
       `);
+      // What stays of a chat after its rows are deleted (chatRetention.ts): how many messages, no words.
+      await client.query(`
+        CREATE TABLE IF NOT EXISTS travel_chat_daily (
+          sender_id TEXT NOT NULL,
+          platform TEXT NOT NULL DEFAULT 'facebook',
+          role TEXT NOT NULL,
+          day DATE NOT NULL,
+          n INTEGER NOT NULL,
+          PRIMARY KEY (sender_id, platform, role, day)
+        );
+      `);
       // Long-term per-customer memory. Chat rows are still kept for recent
       // detail, while this table preserves durable context after pruning.
       await client.query(`

@@ -41,8 +41,10 @@ async function main() {
   // 1. Real messages → trip decision, against the baseline.
   const messages = ((await queryNeon(`SELECT DISTINCT text FROM travel_conversations WHERE role='user'
     AND created_at > now() - interval '60 days' AND length(text) BETWEEN 2 AND 200 AND text NOT LIKE '[%'`))?.rows || []) as Array<{ text: string }>;
+  // Chats are deleted after 15 days (chatRetention.ts): the questions saved in the baseline keep being checked.
+  const known = existsSync(BASELINE) ? Object.keys(JSON.parse(readFileSync(BASELINE, "utf8")) as Record<string, string>) : [];
   const decisions: Record<string, string> = {};
-  for (const { text } of messages) {
+  for (const text of new Set([...messages.map((row) => row.text), ...known])) {
     const r = resolveTripFromUserMessage(text, active, { allowLooseFallback: false });
     decisions[text] = r.status === "verified" ? `trip:${r.trip?.route_name}` : r.status === "ambiguous" ? `list:${r.candidates.length}` : "none";
   }

@@ -6,10 +6,12 @@ import { getEnv } from "../../../lib/env";
 import { getTravelBotSettings } from "../../../lib/travelOps";
 import { safeSecretCompare } from "../../../lib/adminAuth";
 import { waitUntil } from "@vercel/functions";
+import { logWarn } from "../../../lib/observability";
 import { warmTripCards } from "../../../lib/tripCards/warm";
 import { dropOldDrawingClaims } from "../../../lib/tripCards/covers";
 import { flushWebsiteSync } from "../../../lib/websiteTripSync";
 import { pruneErrorLogs } from "../../../lib/errorLogStore";
+import { runChatRetention } from "../../../lib/chatRetention";
 import { runDailyHealthCheck } from "../../../lib/dailyHealthCheck";
 import { retryDueCustomerImages } from "../../../lib/customerImageIngest";
 
@@ -46,6 +48,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     // Daily cleanup of the error log (7-day retention). Also prunes hourly as
     // errors arrive, but a quiet week would otherwise never trigger that.
     waitUntil(pruneErrorLogs().then(() => {}).catch(() => {}));
+    // Chats older than 15 days, and the files nobody needs again (owner, 2026-12-12).
+    waitUntil(runChatRetention().then(() => {}).catch((error) => logWarn("chat_retention.failed", { message: error instanceof Error ? error.message : String(error) })));
     waitUntil(runDailyHealthCheck());
     waitUntil(retryDueCustomerImages(12).then(() => {}).catch(() => {}));
   }

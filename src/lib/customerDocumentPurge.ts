@@ -90,6 +90,15 @@ export async function purgeCustomerDocument(id: number, actor = "admin", deps: P
   return { outcome: "purged" };
 }
 
+/** Deletes an inbox copy's private file, unless a customer document or another copy still points at it. */
+export async function removeUnusedCopy(url: string, deps: Pick<PurgeDeps, "del"> = defaultDeps): Promise<void> {
+  const used = await queryNeon<{ n: number }>(
+    `SELECT ((SELECT count(*) FROM travel_customer_documents WHERE stored_url=$1)
+           + (SELECT count(*) FROM travel_conversation_attachments WHERE blob_url=$1))::int AS n`, [url]);
+  if (!used) throw new Error("database_unavailable");
+  if (used.rows[0].n <= 1 && isPrivateBlobUrl(url)) await deps.del(url);
+}
+
 /** Daily: purges whose storage deletion failed are tried again, at most five times each. */
 export async function retryFailedStorageDeletions(limit = 20): Promise<number> {
   await ensureTravelSchema();

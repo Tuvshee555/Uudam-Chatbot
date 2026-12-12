@@ -16,7 +16,8 @@ import { ensureTravelSchema } from "./travelSchema";
 const MAX_HISTORY_ROWS = 50;
 // The admin inbox view also holds 'staff' rows, so it keeps more than the model's 50.
 const MAX_CONVERSATION_VIEW_ROWS = 200;
-const HISTORY_TTL_DAYS = 90;
+// What the model and the inbox read; older rows are deleted daily (chatRetention.ts CHAT_RETENTION_DAYS).
+const HISTORY_TTL_DAYS = 15;
 
 export type ChatAttachment = {
   type: "image" | "file";
@@ -178,8 +179,12 @@ export async function dbHasRecentStaffMessage(senderId: string, days = 30): Prom
   if (!ready) return false;
   const horizon = Math.max(1, Math.trunc(days));
   const result = await queryNeon<{ role: string; created_at: string }>(
-    `SELECT role, created_at FROM travel_conversations
-     WHERE sender_id = $1 AND role = 'staff' AND created_at > NOW() - INTERVAL '${horizon} days'
+    `SELECT role, created_at FROM (
+       SELECT role, created_at FROM travel_conversations WHERE sender_id = $1 AND role = 'staff'
+       UNION ALL
+       -- The reply itself is deleted after 15 days (chatRetention.ts); its time stays on the sender.
+       SELECT 'staff', last_staff_reply_at FROM travel_senders WHERE sender_id = $1 AND last_staff_reply_at IS NOT NULL
+     ) staff WHERE created_at > NOW() - INTERVAL '${horizon} days'
      ORDER BY created_at DESC LIMIT 1`,
     [senderId],
   );
@@ -199,23 +204,7 @@ export async function dbAppendMessage(
     `INSERT INTO travel_conversations (sender_id, role, text, attachments) VALUES ($1, $2, $3, $4) RETURNING id`,
     [senderId, role, text, JSON.stringify(attachments)],
   );
-  // Prune ONLY rows that are BOTH past the retention window AND already
-  // folded into the customer's long-term memory (id <= memory cursor).
-  // The old "keep last 50" delete permanently destroyed conversation content
-  // that the memory system had not processed yet (e.g. after a failed merge),
-  // which is exactly the silent forgetting this replaces. A row the memory
-  // hasn't seen is never deleted, no matter how old.
-  await queryNeon(
-    `DELETE FROM travel_conversations c
-     WHERE c.sender_id = $1
-       AND c.created_at < NOW() - INTERVAL '${HISTORY_TTL_DAYS} days'
-       AND c.id <= COALESCE(
-         (SELECT m.last_conversation_id FROM travel_customer_memories m
-          WHERE m.sender_id = $1),
-         0
-       )`,
-    [senderId],
-  );
+  // Old rows are deleted by the daily cleanup (chatRetention.ts), which keeps their counts.
   const id = inserted?.rows[0]?.id;
   return id === undefined || id === null ? null : Number(id);
 }

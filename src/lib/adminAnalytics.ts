@@ -39,17 +39,21 @@ export function analyticsWindow(now: Date, period: AnalyticsPeriod) {
   return { dates, start: new Date(Date.parse(`${dates[0]}T00:00:00+08:00`)).toISOString(), end: now.toISOString() };
 }
 
+/** Chats still stored, plus the daily counts kept of the deleted ones (chatRetention.ts). */
+const CHAT_ACTIVITY = `(SELECT platform, sender_id, role, created_at, 1 AS n FROM travel_conversations
+      UNION ALL SELECT platform, sender_id, role, day::timestamp AT TIME ZONE 'Asia/Ulaanbaatar', n FROM travel_chat_daily) chats`;
+
 async function activityStats(query: AnalyticsQuery, period: AnalyticsPeriod, window: ReturnType<typeof analyticsWindow>): Promise<ActivityStatsData> {
   const [summary, daily] = await Promise.all([
-    read(query, `SELECT COUNT(*) FILTER (WHERE role='user')::text AS inbound,
-      COUNT(*) FILTER (WHERE role='assistant')::text AS assistant,
+    read(query, `SELECT COALESCE(SUM(n) FILTER (WHERE role='user'),0)::text AS inbound,
+      COALESCE(SUM(n) FILTER (WHERE role='assistant'),0)::text AS assistant,
       COUNT(DISTINCT (platform,sender_id)) FILTER (WHERE role='user')::text AS conversations
-      FROM travel_conversations WHERE created_at >= $1::timestamptz AND created_at < $2::timestamptz
+      FROM ${CHAT_ACTIVITY} WHERE created_at >= $1::timestamptz AND created_at < $2::timestamptz
       AND sender_id NOT LIKE 'demo:%'`, [window.start, window.end]),
     read(query, `SELECT (created_at AT TIME ZONE 'Asia/Ulaanbaatar')::date::text AS date,
-      COUNT(*) FILTER (WHERE role='user')::text AS inbound,
-      COUNT(*) FILTER (WHERE role='assistant')::text AS assistant
-      FROM travel_conversations WHERE created_at >= $1::timestamptz AND created_at < $2::timestamptz
+      COALESCE(SUM(n) FILTER (WHERE role='user'),0)::text AS inbound,
+      COALESCE(SUM(n) FILTER (WHERE role='assistant'),0)::text AS assistant
+      FROM ${CHAT_ACTIVITY} WHERE created_at >= $1::timestamptz AND created_at < $2::timestamptz
       AND sender_id NOT LIKE 'demo:%'
       GROUP BY 1 ORDER BY 1`, [window.start, window.end]),
   ]);
@@ -108,12 +112,12 @@ async function overviewStats(query: AnalyticsQuery, period: AnalyticsPeriod, win
       COUNT(DISTINCT sender_id) FILTER (WHERE role='user' AND created_at >= $1::timestamptz)::text AS customers,
       COUNT(DISTINCT sender_id) FILTER (WHERE role='user' AND created_at < $1::timestamptz)::text AS previous_customers,
       COUNT(DISTINCT sender_id) FILTER (WHERE role='assistant' AND created_at >= $1::timestamptz)::text AS answered
-      FROM travel_conversations WHERE created_at >= $3::timestamptz AND created_at < $2::timestamptz
+      FROM ${CHAT_ACTIVITY} WHERE created_at >= $3::timestamptz AND created_at < $2::timestamptz
       AND sender_id NOT LIKE 'demo:%'`, [window.start, window.end, previousStart]),
     read(query, `/* overview:people_daily */ SELECT (created_at AT TIME ZONE 'Asia/Ulaanbaatar')::date::text AS date,
       COUNT(DISTINCT sender_id) FILTER (WHERE role='user')::text AS customers,
       COUNT(DISTINCT sender_id) FILTER (WHERE role='assistant')::text AS answered
-      FROM travel_conversations WHERE created_at >= $1::timestamptz AND created_at < $2::timestamptz
+      FROM ${CHAT_ACTIVITY} WHERE created_at >= $1::timestamptz AND created_at < $2::timestamptz
       AND sender_id NOT LIKE 'demo:%' GROUP BY 1 ORDER BY 1`, [window.start, window.end]),
     read(query, `/* overview:leads */ SELECT
       COUNT(DISTINCT sender_id) FILTER (WHERE kind='handoff')::text AS handed_off,
