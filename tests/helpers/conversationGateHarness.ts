@@ -86,6 +86,7 @@ export async function conversationGateHarness(context: TestContext, options: {
   const sendMetadata: Array<{ senderId: string; metadata: string | null; quickReplies: string[] }> = [];
   // Trips whose current cover picture is drawn and stored (trip_card_images, read by tripCards/covers.ts).
   const storedCovers = new Set<string>();
+  let coverLookupMs = 0;
   const result = (rows: unknown[] = []) => ({ rows, rowCount: rows.length });
   /** Waits (real time, up to 2 s) until fire-and-forget writes make `done` true. Only Date is mocked. */
   const settle = async (done: () => boolean) => {
@@ -96,6 +97,7 @@ export async function conversationGateHarness(context: TestContext, options: {
     // The stored-cover lookup: [brand, ids[], hashes[]], aligned by index; a stored trip's version starts with its hash.
     if (/FROM trip_card_images/i.test(sql) && Array.isArray(params[1]) && Array.isArray(params[2])) {
       const ids = params[1] as string[], hashes = params[2] as string[];
+      if (coverLookupMs) await new Promise((resolve) => setTimeout(resolve, coverLookupMs));
       return result(ids.flatMap((id, i) => storedCovers.has(id) ? [{ trip_id: id, version: `${hashes[i]}-fixturecover` }] : []));
     }
     // Follow-up arming, sweep and claim (followUp.ts). Times come from the mocked clock; each WHERE condition
@@ -456,6 +458,8 @@ export async function conversationGateHarness(context: TestContext, options: {
     storeTripCovers(ids: string[]) { for (const id of ids) storedCovers.add(id); },
     /** No trip's pictures are stored any more. */
     clearTripCovers() { storedCovers.clear(); },
+    /** How long (real time) the stored-cover lookup takes: a server that has just started. */
+    slowTripCovers(ms: number) { coverLookupMs = ms; },
     /** Owner-entered settings the bot reads (faq, special_offers, discount_policies ...); the 5 s settings cache is expired. */
     settings(value: Record<string, unknown>) { settingsOverride = value; context.mock.timers.tick(6_000); },
     /** The Messenger thread Meta returns for this customer (or how reading it fails). */

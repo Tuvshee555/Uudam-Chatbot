@@ -9,7 +9,7 @@ import { displayedClarificationTrips } from "../src/lib/clarificationOptions";
 import { askedSlots } from "../src/lib/nextQuestion";
 import { dayOfOfferedDate } from "../src/lib/selectionAnswer";
 import { AMBIGUOUS_REPLY_MARKER, buildAmbiguousTripReply, compactChoiceFooter, formatCompactTripRow, PICTURE_LIST_MAX, withTripListLayout } from "../src/lib/travelFastPathsPricing";
-import { badgeColours, photoCover, stampListNumber } from "../src/lib/tripCards/badge";
+import { badgeColours, stampListNumber, standInCover } from "../src/lib/tripCards/badge";
 import { tripFromRecentMenu } from "../src/lib/tripMenuChoice";
 import { presentAssistantReply } from "../src/lib/chatbotReplyPolicy";
 import { applyTestEnv } from "./helpers/env";
@@ -102,25 +102,41 @@ test("a list whose drawn covers are not ready still goes with a numbered picture
   } finally {
     if (before === undefined) delete process.env.TRIP_CARDS; else process.env.TRIP_CARDS = before;
   }
-  assert.notEqual(photoVersion(open[0]), photoVersion({ ...open[0], photo_urls: ["https://photos.invalid/new.jpg"] }), "a new photo is a new address");
-  assert.match(photoVersion(open[0]) ?? "", /^[a-z0-9-]{10,60}$/, "the endpoint's version format");
+  assert.notEqual(photoVersion(open[0], now), photoVersion({ ...open[0], photo_urls: ["https://photos.invalid/new.jpg"] }, now), "a new photo is a new address");
+  assert.match(photoVersion(open[0], now) ?? "", /^[a-z0-9-]{10,60}$/, "the endpoint's version format");
 });
 
-test("the stand-in cover: the photo at 4:5 with a name band, and the plain colour when there is no readable photo", async () => {
+test("the stand-in cover is the trip's card: photo, name, length, price, dates and phone, whole with or without a photo", async () => {
+  const { cardContentOf, photoVersion } = await import("../src/lib/tripCards/covers");
   const photo = await sharp({ create: { width: 900, height: 600, channels: 3, background: { r: 200, g: 60, b: 40 } } }).jpeg().toBuffer();
+  const open = { ...trips[1], duration_text: "8 өдөр 7 шөнө", photo_urls: ["https://photos.invalid/x2.jpg"],
+    extra: { ...trips[1].extra, website_published: true, website_slug: "trip-x2" } };
+  const facts = { ...cardContentOf(open, null, now), phones: ["9900 0000"] };
+  assert.equal(facts.headline?.price, "3,390,000₮");
+  assert.equal(facts.dates, "3/3, 3/17");
   const look = async (jpeg: Buffer) => {
     const { data, info } = await sharp(jpeg).raw().toBuffer({ resolveWithObject: true });
     const at = (x: number, y: number) => { const i = (y * info.width + x) * info.channels; return [data[i], data[i + 1], data[i + 2]]; };
-    return { size: [info.width, info.height], top: at(540, 300), band: at(6, info.height - 20) };
+    let gold = 0;
+    for (let y = 400; y < 1200; y += 3) for (let x = 40; x < 1000; x += 3) { const [r, g, b] = at(x, y); if (r > 200 && g > 140 && g < 210 && b < 100) gold += 1; }
+    return { size: [info.width, info.height], top: at(900, 150), body: at(1060, 1150), foot: at(1070, 1330), gold };
   };
-  const withPhoto = await look(await photoCover(photo, "ЗЕНТРА <НИСЛЭГ> & АЯЛАЛ"));
-  assert.deepEqual(withPhoto.size, [1080, 1350]);
-  assert.ok(withPhoto.top[0] > 180 && withPhoto.band[0] < 70, JSON.stringify(withPhoto));
+  const card = await look(await standInCover(photo, facts));
+  assert.deepEqual(card.size, [1080, 1350]);
+  assert.ok(card.top[0] > 180 && card.top[1] < 90, `the photo on top: ${JSON.stringify(card)}`);
+  assert.ok(card.body[0] < 40 && card.foot[0] > 240, `the facts on the brand's colour, the white foot: ${JSON.stringify(card)}`);
+  assert.ok(card.gold > 300, `the price in gold (${card.gold} samples)`);
+  assert.ok((await look(await standInCover(photo, { ...facts, headline: null }))).gold < 20, "no readable fare: no price");
   for (const bad of [null, Buffer.from("not a picture")]) {
-    const plain = await look(await photoCover(bad, "ЗЕНТРА АЯЛАЛ"));
+    const plain = await look(await standInCover(bad, facts));
     assert.deepEqual(plain.size, [1080, 1350]);
-    assert.ok(plain.top[0] < 50, "never no picture: one missing picture loses the whole list's");
+    assert.ok(plain.top[0] < 50 && plain.gold > 300, "never no picture: one missing picture loses the whole list's");
   }
+  // The longest names and markup characters still fit.
+  assert.deepEqual((await look(await standInCover(photo, { ...facts, title: "ЗЕНТРА <НИСЛЭГ> & ВЕЛМОРА – ".repeat(6), dates: "3/3, 3/17, 3/24, 3/31, 4/7, 4/14 …" }))).size, [1080, 1350]);
+  // A changed price or date is a new address: a kept picture never shows the old one.
+  assert.notEqual(photoVersion(open, now), photoVersion({ ...open, departure_dates: ["2098-03-17"] }, now));
+  assert.notEqual(photoVersion(open, now), photoVersion({ ...open, adult_price: 3_590_000 }, now));
 });
 
 test("the number is stamped big, gold with a dark figure, on a 1080-wide cover", async () => {

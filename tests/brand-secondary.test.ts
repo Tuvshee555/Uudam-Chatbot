@@ -347,3 +347,30 @@ test("the corporate catalogue as the brand prints it: its fares (once), name, ph
   assert.equal(card.detailUrl, "https://magnai-site.example/mn/trips/zorvel");
   assert.deepEqual(branded.contact, { phones: ["8765 4321"], siteLabel: "magnai-site.example", siteUrl: "https://magnai-site.example" });
 });
+
+test("a customer meeting an out-of-date catalogue on a secondary brand: the primary, which builds it, is asked too", async () => {
+  // 2026-12-12: Magnai asked only itself, which prints copies of what is published; the old file stayed and the
+  // customer promised «хэдэн минутын дараа» got nothing.
+  const saved = { fetch: globalThis.fetch, cron: process.env.CRON_SECRET, site: process.env.SITE_URL };
+  const asked: string[] = [];
+  globalThis.fetch = (async (url: unknown, init?: RequestInit) => { asked.push(`${init?.method} ${String(url)} ${new Headers(init?.headers).get("authorization")}`); return new Response("{}", { status: 202 }); }) as typeof fetch;
+  process.env.CRON_SECRET = "invented-secret";
+  process.env.SITE_URL = "https://second-bot.invalid";
+  process.env.BRAND_PRIMARY_BOT_URL = "https://first-bot.invalid";
+  try {
+    const { defaultSendDeps } = await import("../src/lib/catalogue/send");
+    process.env.BRAND = "magnai";
+    await defaultSendDeps().requestRefresh!("complete");
+    const call = (host: string) => `POST https://${host}/api/cron/catalogue-refresh?async=1&edition=complete Bearer invented-secret`;
+    assert.deepEqual(asked.sort(), [call("first-bot.invalid"), call("second-bot.invalid")]);
+    asked.length = 0;
+    delete process.env.BRAND;
+    await defaultSendDeps().requestRefresh!("quick");
+    assert.deepEqual(asked, ["POST https://second-bot.invalid/api/cron/catalogue-refresh?async=1&edition=quick Bearer invented-secret"], "the primary asks only itself");
+  } finally {
+    globalThis.fetch = saved.fetch;
+    if (saved.cron === undefined) delete process.env.CRON_SECRET; else process.env.CRON_SECRET = saved.cron;
+    if (saved.site === undefined) delete process.env.SITE_URL; else process.env.SITE_URL = saved.site;
+    delete process.env.BRAND_PRIMARY_BOT_URL;
+  }
+});

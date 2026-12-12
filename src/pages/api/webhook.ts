@@ -84,7 +84,7 @@ import { AMBIGUOUS_REPLY_MARKER, appendLeadCaptureCta, buildAmbiguousPassengerTo
 import { buildHandoffReplyWithContact, claimSeasonSend, extractTripPhotosForReply, getActiveSeason, GREETING_BUTTONS, hasTripPhotoIntent, isFirstMessage, isGreetingButton, matchSeasonByText, resolveGoodbyeContactText, resolveGoodbyeEnabled, resolveGreetingConfig, resolveSeasons, sampleWelcomePhotos, } from "../../lib/welcomeFlow";
 import { handlePhotoOnlyMode } from "../../lib/webhookPhotoOnly";
 import { sendTripCardsForReply, sendTripListCovers, startTripCards, tripCardsEnabled } from "../../lib/tripCards/send";
-import { storedCoverVersions } from "../../lib/tripCards/covers";
+import { storedCoverVersionsInTime } from "../../lib/tripCards/covers";
 import { warmTripCardsSoon } from "../../lib/tripCards/warm";
 import { chooseTripListLayout, shortListOnScreen, tripListPicturesEnabled, type ListCover } from "../../lib/tripCards/listCovers";
 import { withTripListLayout } from "../../lib/travelFastPathsPricing";
@@ -1252,11 +1252,8 @@ async function handleMessageTurn(
     // Nothing is drawn while the customer waits for the next row's text: a trip whose picture set is not stored yet
     // gets its link only (its set is drawn after the response, for next time).
     const pickedIds = multi.positions.map((position) => listed[position - 1]).filter(Boolean);
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const storedSets = platform === "facebook" && token && tripCardsEnabled() ? await Promise.race([
-      storedCoverVersions(pickedIds),
-      new Promise<Map<string, string>>((resolve) => { timer = setTimeout(() => resolve(new Map()), 1_500); }),
-    ]).finally(() => clearTimeout(timer)) : new Map<string, string>();
+    const storedSets = platform === "facebook" && token && tripCardsEnabled()
+      ? await storedCoverVersionsInTime(pickedIds) : new Map<string, string>();
     const unstored = pickedIds.filter((id) => !storedSets.has(id));
     if (unstored.length && platform === "facebook" && token) warmTripCardsSoon(unstored, { debounce: true });
     const answered: string[] = [];

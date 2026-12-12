@@ -18,7 +18,7 @@
  */
 import { buildFbFileMessageBody, classifyFbFailure, sendFbFileAttachmentDetailed, uploadPdfBufferDetailed, type FbSendDetail, type FbUploadDetail } from "../fbAttachmentUpload";
 import { BOOKING_WEBSITE_URL } from "../bookingWebsite";
-import { brandText, isSecondaryBrand } from "../brand";
+import { brandText, getBrand, isSecondaryBrand } from "../brand";
 import { isMetaOutboundDisabled } from "../metaOutboundKillSwitch";
 import { BOT_MESSAGE_METADATA } from "../messenger";
 import { hashIdentifier, logInfo, logWarn, recordCounter } from "../observability";
@@ -133,12 +133,19 @@ async function pingRefresh(edition?: CatalogueEdition, always = false): Promise<
   const last = lastRefreshPing.get(key) ?? 0;
   if (!always && Date.now() - last < REFRESH_PING_GAP_MS) return;
   lastRefreshPing.set(key, Date.now());
+  // Only the primary builds the catalogue (brandCopy.ts): a secondary brand asking itself alone got its old copy again,
+  // and a customer promised the file «in a few minutes» never got it (2026-12-12). The primary pings back when it publishes.
+  const bases = [...(isSecondaryBrand() ? [getBrand().primaryBotUrl.replace(/\/$/, "")] : []), base].filter((url, i, all) => all.indexOf(url) === i);
   try {
-    await fetch(`${base}/api/cron/catalogue-refresh?async=1${edition ? `&edition=${edition}` : ""}`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${secret}` },
-      signal: AbortSignal.timeout(5_000),
-    });
+    await Promise.all(bases.map(async (url) => {
+      const response = await fetch(`${url}/api/cron/catalogue-refresh?async=1${edition ? `&edition=${edition}` : ""}`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${secret}` },
+        signal: AbortSignal.timeout(5_000),
+      });
+      // Refused (another CRON_SECRET there): nobody would rebuild the file, and it must not look requested.
+      if (response.status >= 400) throw new Error(`HTTP ${response.status} from ${new URL(url).host}`);
+    }));
     logInfo("catalogue.refresh_requested", { edition: key });
   } catch (error) {
     logWarn("catalogue.refresh_request_failed", { edition, message: error instanceof Error ? error.message : String(error) });

@@ -9,6 +9,7 @@ import { getBrand } from "../brand";
 import { parsePhones } from "../catalogue/contact";
 import { contactSettingsOf } from "../contactReplies";
 import { queryNeon } from "../neonDb";
+import { logWarn } from "../observability";
 import { getTravelBotSettings, listTrips } from "../travelDb";
 import type { TravelTrip } from "../travelTypes";
 import { buildTripCardContent, tripCardHash, type TripCardContent } from "./content";
@@ -22,13 +23,15 @@ export function cardContentOf(trip: TravelTrip, settings: { extra?: unknown } | 
 }
 
 /**
- * The `v` of a trip's stand-in cover: its photo and name with the number, made when Meta fetches it (/api/trip-cards).
- * Null for a trip with no photo or no public website page. It changes with the photo and the name, so the picture's year-long cache never shows an old one.
+ * The `v` of a trip's stand-in cover: the same facts as the drawn one, made without the browser when Meta fetches it
+ * (badge.ts standInCover, /api/trip-cards). Null for a trip with no photo or no public website page. It changes with
+ * every fact the picture shows, so a kept picture never shows an old price, date or photo.
  */
-export function photoVersion(trip: Pick<TravelTrip, "photo_urls" | "route_name" | "status" | "extra">): string | null {
-  const photo = trip.photo_urls?.find((url) => url.startsWith("https://"));
-  if (!photo || !publishedTripWebsiteLink(trip)) return null;
-  return `${PHOTO_VERSION_PREFIX}${createHash("sha256").update(`${photo}\n${trip.route_name}`).digest("hex").slice(0, 16)}`;
+export function photoVersion(trip: TravelTrip, now = new Date()): string | null {
+  if (!trip.photo_urls?.some((url) => url.startsWith("https://")) || !publishedTripWebsiteLink(trip)) return null;
+  const { hero, title, duration, headline, dates } = buildTripCardContent(trip, { now });
+  if (!hero) return null;
+  return `${PHOTO_VERSION_PREFIX}${createHash("sha256").update(JSON.stringify(["v2", hero, title, duration, headline, dates])).digest("hex").slice(0, 16)}`;
 }
 export const PHOTO_VERSION_PREFIX = "photo-";
 
@@ -55,10 +58,32 @@ export async function storedCoverVersions(tripIds: string[], now = new Date()): 
     for (const row of result?.rows ?? []) {
       if (row.version.startsWith(`${hashes.get(row.trip_id)}-`)) found.set(row.trip_id, row.version);
     }
-  } catch {
+  } catch (error) {
     found.clear();
+    logWarn("trip_cards.cover_lookup_failed", { message: error instanceof Error ? error.message.slice(0, 200) : String(error) });
   }
   return found;
+}
+
+/**
+ * How long a customer's turn waits for that lookup. It was 1.5 s, and a server that had just started (the quieter
+ * brand's nearly always has) needs longer: on 2026-12-12 all seven covers of a list were drawn and current, and every
+ * one was skipped. Normally the answer takes a fraction of a second.
+ */
+export const COVER_LOOKUP_MS = 8_000;
+
+/** {@link storedCoverVersions} within {@link COVER_LOOKUP_MS}; an empty map when it takes longer. */
+export async function storedCoverVersionsInTime(tripIds: string[], now = new Date(), waitMs = COVER_LOOKUP_MS): Promise<Map<string, string>> {
+  const startedAt = Date.now();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let late = false;
+  const versions = await Promise.race([
+    storedCoverVersions(tripIds, now),
+    new Promise<Map<string, string>>((resolve) => { timer = setTimeout(() => { late = true; resolve(new Map()); }, waitMs); }),
+  ]).finally(() => clearTimeout(timer));
+  const ms = Date.now() - startedAt;
+  if (late || ms > 1_500) logWarn("trip_cards.cover_lookup_slow", { ms, late, asked: tripIds.length, found: versions.size });
+  return versions;
 }
 
 /**

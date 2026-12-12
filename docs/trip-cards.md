@@ -21,9 +21,11 @@ answer's own text does not change; the link is kept on the reply's row as a file
 reply's buttons again. A drawing that fails or takes over 25 s means no pictures; the text and link have already gone.
 
 **Trip lists** (owner, 2026-12-11/12). A list of 2-10 trips is one short line per trip plus ONE message of numbered
-pictures (`listCovers.ts`). A trip whose drawn cover is current goes with that cover; any other goes at once with its own
-website photo, its name and the number (`badge.ts` `photoCover`, no price or date on it), while its cover is drawn in the
-background. `TRIP_LIST_PICTURES=off` turns the list pictures off alone.
+pictures (`listCovers.ts`). A trip whose drawn cover is current goes with that cover; any other goes at once with a
+stand-in showing the same facts (photo, name, length, price, dates, phone: `badge.ts` `standInCover`, made without the
+browser when Meta fetches it), while its cover is drawn in the background. The turn waits up to 8 s for the stored covers
+(`covers.ts` `COVER_LOOKUP_MS`; 1.5 s was too short on a server that had just started); a slow lookup is logged as
+`trip_cards.cover_lookup_slow`. `TRIP_LIST_PICTURES=off` turns the list pictures off alone.
 
 | File | Does |
 | --- | --- |

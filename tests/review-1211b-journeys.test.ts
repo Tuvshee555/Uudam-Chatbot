@@ -633,7 +633,7 @@ test("several picks never wait for a drawing: a picked trip whose pictures are n
 });
 
 // Last in the file: the catalogue read is cached for a few seconds of the mocked clock, and these trips carry photos.
-test("no cover drawn (every trip was just edited): a list goes with each trip's own photo, numbered as its row (12-12)", async (context: TestContext) => {
+test("no cover drawn (every trip was just edited): a list goes with each trip's stand-in picture; drawn ones are waited for on a slow server (12-12)", async (context: TestContext) => {
   const { harness, say, picturesOf, listed, rowTrip } = await pictureHarness(context);
   harness.catalog(pictureIsland().map((entry) => ({ ...entry, photo_urls: [`https://photos.invalid/${entry.id}.jpg`] })));
   harness.clearTripCovers();
@@ -647,6 +647,16 @@ test("no cover drawn (every trip was just edited): a list goes with each trip's 
     assert.deepEqual(pictures.map((picture) => [picture.list, picture.id]), Array.from({ length: rows }, (_, i) => [String(i + 1), rowTrip(list, i + 1)]));
     assert.ok(picturesOf("photo1").every((image) => /&v=photo-[0-9a-f]{16}$/.test(image.url)), JSON.stringify(picturesOf("photo1")));
     assert.equal(new Set(picturesOf("photo1").map((image) => image.message)).size, 1, "one message");
+
+    // The owner's own test the same day: every cover WAS drawn, the server had just started, the lookup was given up
+    // after 1.5 s and seven stand-ins went out. A lookup this slow is waited for.
+    harness.storeTripCovers(pictureIsland().map((entry) => entry.id));
+    harness.slowTripCovers(2_500);
+    context.mock.timers.tick(60_000);
+    const slow = (await say("slow1", "Велмора аялал")).sends[0]?.text ?? "";
+    assert.equal((slow.match(COMPACT_ROW) || []).length, rows, slow);
+    assert.equal(picturesOf("slow1").length, rows);
+    assert.ok(picturesOf("slow1").every((image) => /-fixturecover$/.test(image.url)), `the drawn covers: ${JSON.stringify(picturesOf("slow1"))}`);
   } finally {
     delete process.env.TRIP_CARDS;
     await harness.close();

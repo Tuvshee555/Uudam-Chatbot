@@ -121,8 +121,13 @@ const key = (value: string | null | undefined) => (value || "").trim().toLowerCa
 const unique = <T>(values: T[]): T[] => [...new Set(values)];
 const unknownFare = (reason: string): OfferFare => ({ kind: "unknown", reason });
 
+const DAY_FORMAT = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ulaanbaatar", year: "numeric", month: "2-digit", day: "2-digit" });
+let lastDay: { hour: number; ymd: string } | null = null;
+/** The day in Ulaanbaatar, kept for its hour: asked for every date of every trip (travelDates.ts getMongoliaDateParts). */
 function today(now: Date): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ulaanbaatar", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+  const hour = Math.floor(now.getTime() / 3_600_000);
+  if (lastDay?.hour !== hour) lastDay = { hour, ymd: DAY_FORMAT.format(now) };
+  return lastDay!.ymd;
 }
 
 function validIso(value: string): boolean {

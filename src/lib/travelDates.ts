@@ -71,14 +71,20 @@ const RELATIVE_DATE_PATTERNS: Array<{
 // must not stretch a first-week request through day ten or cut two weeks short.
 const MONTH_WEEK_RE = /(?<!\d)(?:(20\d{2})\s*(?:оны|он|onii|oni|on)?\s*)?(\d{1,2})\s*(?:-?\s*[рr])?\s*(?:сарын|сар|sar(?:iin|in|yn|un)?)\s*(?:(эхний|сүүлийн|сүүлчийн|ehnii|suuliin)\s*(?:(\d{1,2})\s+)?|(\d{1,2})\s*(?:дахь|дэх|дугаар|dahi|dah|deh)\s+)(?:7|долоо|doloo)\s*(?:хоног|honog)(?:ийн|т|оос|оор|ийг|iin|t|oos|oor|iig)?(?![\p{L}\d])/iu;
 
+const HOUR_MS = 3_600_000;
+let mongoliaDay: { hour: number; parts: DateParts } | null = null;
+
+/**
+ * The day in Ulaanbaatar. Asked thousands of times while one trip list is built, and the formatter is slow, so the
+ * last answer is kept for its hour (the zone is a whole number of hours from UTC: the day never changes inside one).
+ */
 function getMongoliaDateParts(now = new Date()): DateParts {
-  const parts = MN_DATE_FORMAT.formatToParts(now);
-  const lookup = new Map(parts.map((part) => [part.type, part.value]));
-  return {
-    year: Number(lookup.get("year")),
-    month: Number(lookup.get("month")),
-    day: Number(lookup.get("day")),
-  };
+  const hour = Math.floor(now.getTime() / HOUR_MS);
+  if (mongoliaDay?.hour !== hour) {
+    const lookup = new Map(MN_DATE_FORMAT.formatToParts(now).map((part) => [part.type, part.value]));
+    mongoliaDay = { hour, parts: { year: Number(lookup.get("year")), month: Number(lookup.get("month")), day: Number(lookup.get("day")) } };
+  }
+  return { ...mongoliaDay!.parts };
 }
 
 function toYmd(parts: DateParts): string {
