@@ -453,7 +453,6 @@ each picked row, and a typed day of leaving and coming back gives the trips that
 - **After several picks an unnamed follow-up («үнэ хэд вэ») is about the last trip answered**, and names it.
 - **«2 1» under a list is not answered** (two rows, or two adults and one child): staff get the lead.
 - **Four or more numbers** get one line asking for at most three.
-- **Stored pictures grow.** `trip_card_images` rows are only cleaned after 30 days; a shorter cleanup deletes rows in the
-  live database, so it waits for the owner's decision.
+- **Stored pictures** that a newer set replaced and no stored chat shows are deleted daily (`src/lib/chatRetention.ts`, 2026-12-12).
 - **No real-model check of this change.** The one `qa:live` run on 2026-12-12 met an OpenAI account with no credit, so
-  its replies came from the rules alone. Run it again when the account has credit.
+  its replies came from the rules alone. The owner keeps that account empty on purpose.
