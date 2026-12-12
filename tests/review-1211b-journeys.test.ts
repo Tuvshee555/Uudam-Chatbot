@@ -239,6 +239,14 @@ test("under the short list: a day picks the trip leaving then, «2-ын хөтө
     assert.ok(party.sends.length > 0, "answered");
     assert.equal(party.leads.length, 0);
     assert.equal(picturesOf("pic8").length, covers, "a head count under the list: no second set of pictures");
+
+    // Something else answered in between (the owner's own retest, 12-12): the list asked for again brings its pictures.
+    assert.match((await say("pic9", "Велмора аялал")).sends[0]?.text ?? "", COMPACT_ROW);
+    const other = textOf((await say("pic9", "сайн байна уу")).sends);
+    assert.doesNotMatch(other, COMPACT_ROW, `another answer, not the list: ${other}`);
+    const sent = picturesOf("pic9").length;
+    assert.match((await say("pic9", "Велмора аялал")).sends[0]?.text ?? "", COMPACT_ROW, "the short list again");
+    assert.equal(picturesOf("pic9").length, sent + 8, "with its pictures");
   } finally {
     delete process.env.TRIP_CARDS;
     await harness.close();

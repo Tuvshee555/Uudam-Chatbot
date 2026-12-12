@@ -109,8 +109,10 @@ export async function chooseTripListLayout(input: {
   if (!open) return cards();
   const { body, displayed } = open;
   const ids = displayed.map((trip) => trip.id);
-  // The same list again after the long list: the long list stays.
-  if (samePending(ids)) return cards();
+  // The same list again right under the long list: the long list stays. Once something else was said, it is a new
+  // question and gets its pictures: the open list is remembered for six hours, and a customer asking again in that
+  // time got bare text (2026-12-12).
+  if (samePending(ids) && (input.previousReply ?? "").includes(AMBIGUOUS_REPLY_MARKER)) return cards();
   const versions = await storedCoverVersionsInTime(ids, input.now);
   const covers = displayed.flatMap((trip, index): ListCover[] => {
     const version = versions.get(trip.id) ?? photoVersion(trip, input.now);
