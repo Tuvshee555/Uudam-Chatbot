@@ -9,7 +9,7 @@ import { displayedClarificationTrips } from "../src/lib/clarificationOptions";
 import { askedSlots } from "../src/lib/nextQuestion";
 import { dayOfOfferedDate } from "../src/lib/selectionAnswer";
 import { AMBIGUOUS_REPLY_MARKER, buildAmbiguousTripReply, compactChoiceFooter, formatCompactTripRow, PICTURE_LIST_MAX, withTripListLayout } from "../src/lib/travelFastPathsPricing";
-import { badgeColours, stampListNumber } from "../src/lib/tripCards/badge";
+import { badgeColours, photoCover, stampListNumber } from "../src/lib/tripCards/badge";
 import { tripFromRecentMenu } from "../src/lib/tripMenuChoice";
 import { presentAssistantReply } from "../src/lib/chatbotReplyPolicy";
 import { applyTestEnv } from "./helpers/env";
@@ -78,6 +78,49 @@ test("a list cover URL never looks like the trip's own pictures, and the switch 
   assert.equal(tripListPicturesEnabled({ TRIP_CARDS: "on" } as never), true);
   assert.equal(tripListPicturesEnabled({ TRIP_CARDS: "on", TRIP_LIST_PICTURES: "off" } as never), false);
   assert.equal(tripListPicturesEnabled({ TRIP_CARDS: "off" } as never), false);
+});
+
+test("a list whose drawn covers are not ready still goes with a numbered picture of every trip", async () => {
+  // 2026-12-12: an edit or a passed date makes a drawn cover stale, and the list went out as bare text.
+  const { chooseTripListLayout } = await import("../src/lib/tripCards/listCovers");
+  const { photoVersion } = await import("../src/lib/tripCards/covers");
+  const open = trips.map((entry) => ({ ...entry, photo_urls: [`https://photos.invalid/${entry.id}.jpg`],
+    extra: { ...entry.extra, website_published: true, website_slug: `trip-${entry.id}` } }));
+  const before = process.env.TRIP_CARDS;
+  process.env.TRIP_CARDS = "on";
+  const list = (of: typeof trips) => chooseTripListLayout({ trips: of, platform: "facebook", token: "t", staffOwned: false, now,
+    build: (layout) => buildAmbiguousTripReply(of, undefined, { customerText: "аялал", layout }, now) });
+  try {
+    const { covers, displayed, body } = await list(open);
+    assert.deepEqual(covers?.map((cover) => [cover.number, cover.tripId]), [[1, "x2"], [2, "x3"], [3, "x4"], [4, "x1"]]);
+    assert.deepEqual(displayed.map((entry) => entry.id), ["x2", "x3", "x4", "x1"]);
+    assert.ok(covers!.every((cover) => cover.url.includes(`?list=${cover.number}&id=${cover.tripId}&v=photo-`)));
+    assert.match(body, /^1\. ВЕЛМОРА ХОТЫН АЯЛАЛ · 3\/3/mu, "the short rows, as the pictures are numbered");
+    // No public website page, or no photo: no picture, today's richer text.
+    assert.equal((await list(open.map((entry) => ({ ...entry, photo_urls: [] })))).covers, null);
+    assert.equal((await list(open.map((entry) => ({ ...entry, extra: {} })))).covers, null);
+  } finally {
+    if (before === undefined) delete process.env.TRIP_CARDS; else process.env.TRIP_CARDS = before;
+  }
+  assert.notEqual(photoVersion(open[0]), photoVersion({ ...open[0], photo_urls: ["https://photos.invalid/new.jpg"] }), "a new photo is a new address");
+  assert.match(photoVersion(open[0]) ?? "", /^[a-z0-9-]{10,60}$/, "the endpoint's version format");
+});
+
+test("the stand-in cover: the photo at 4:5 with a name band, and the plain colour when there is no readable photo", async () => {
+  const photo = await sharp({ create: { width: 900, height: 600, channels: 3, background: { r: 200, g: 60, b: 40 } } }).jpeg().toBuffer();
+  const look = async (jpeg: Buffer) => {
+    const { data, info } = await sharp(jpeg).raw().toBuffer({ resolveWithObject: true });
+    const at = (x: number, y: number) => { const i = (y * info.width + x) * info.channels; return [data[i], data[i + 1], data[i + 2]]; };
+    return { size: [info.width, info.height], top: at(540, 300), band: at(6, info.height - 20) };
+  };
+  const withPhoto = await look(await photoCover(photo, "ЗЕНТРА <НИСЛЭГ> & АЯЛАЛ"));
+  assert.deepEqual(withPhoto.size, [1080, 1350]);
+  assert.ok(withPhoto.top[0] > 180 && withPhoto.band[0] < 70, JSON.stringify(withPhoto));
+  for (const bad of [null, Buffer.from("not a picture")]) {
+    const plain = await look(await photoCover(bad, "ЗЕНТРА АЯЛАЛ"));
+    assert.deepEqual(plain.size, [1080, 1350]);
+    assert.ok(plain.top[0] < 50, "never no picture: one missing picture loses the whole list's");
+  }
 });
 
 test("the number is stamped big, gold with a dark figure, on a 1080-wide cover", async () => {

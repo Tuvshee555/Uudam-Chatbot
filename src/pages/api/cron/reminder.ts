@@ -41,14 +41,14 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   waitUntil(listTrips({ limit: 5000 }).then(async (trips) => {
     const active = trips.filter((trip) => trip.status === "active").map((trip) => trip.id);
     await dropOldDrawingClaims();
-    await warmTripCards(active, 30_000, 200_000);
+    await warmTripCards(active, 30_000, 270_000);
   }).catch(() => {}));
   if (getBrand().isPrimary) {
     waitUntil(flushWebsiteSync(undefined, 30));
     // Daily cleanup of the error log (7-day retention). Also prunes hourly as
     // errors arrive, but a quiet week would otherwise never trigger that.
     waitUntil(pruneErrorLogs().then(() => {}).catch(() => {}));
-    // Chats older than 15 days, and the files nobody needs again (owner, 2026-12-12).
+    // Chats older than 3 months, and the files nobody needs again (owner, 2026-12-12).
     waitUntil(runChatRetention().then(() => {}).catch((error) => logWarn("chat_retention.failed", { message: error instanceof Error ? error.message : String(error) })));
     waitUntil(runDailyHealthCheck());
     waitUntil(retryDueCustomerImages(12).then(() => {}).catch(() => {}));

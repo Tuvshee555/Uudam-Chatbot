@@ -631,3 +631,24 @@ test("several picks never wait for a drawing: a picked trip whose pictures are n
     await harness.close();
   }
 });
+
+// Last in the file: the catalogue read is cached for a few seconds of the mocked clock, and these trips carry photos.
+test("no cover drawn (every trip was just edited): a list goes with each trip's own photo, numbered as its row (12-12)", async (context: TestContext) => {
+  const { harness, say, picturesOf, listed, rowTrip } = await pictureHarness(context);
+  harness.catalog(pictureIsland().map((entry) => ({ ...entry, photo_urls: [`https://photos.invalid/${entry.id}.jpg`] })));
+  harness.clearTripCovers();
+  context.mock.timers.tick(60_000);
+  try {
+    const { sends } = await say("photo1", "Велмора аялал");
+    const list = sends[0]?.text ?? "";
+    const rows = (list.match(COMPACT_ROW) || []).length;
+    assert.equal(rows, pictureIsland().length, list);
+    const pictures = picturesOf("photo1").map((image) => listed(image.url));
+    assert.deepEqual(pictures.map((picture) => [picture.list, picture.id]), Array.from({ length: rows }, (_, i) => [String(i + 1), rowTrip(list, i + 1)]));
+    assert.ok(picturesOf("photo1").every((image) => /&v=photo-[0-9a-f]{16}$/.test(image.url)), JSON.stringify(picturesOf("photo1")));
+    assert.equal(new Set(picturesOf("photo1").map((image) => image.message)).size, 1, "one message");
+  } finally {
+    delete process.env.TRIP_CARDS;
+    await harness.close();
+  }
+});

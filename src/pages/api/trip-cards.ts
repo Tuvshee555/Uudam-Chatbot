@@ -3,12 +3,18 @@
  *   GET ?id=<trip>            -> { version, count }; draws them when the trip changed
  *   GET ?id=<trip>&v=..&n=1   -> that JPEG, as Messenger fetches it
  *   GET ?list=4&id=<trip>&v=.. -> the trip's cover (picture 1) with «4» stamped on it: its number in a trip list
- *                                 (tripCards/listCovers.ts). Never draws: a list cover is only ever a stored one.
+ *                                 (tripCards/listCovers.ts). Never draws: a stored cover, or with v=photo-… the
+ *                                 trip's own photo and name (its drawn cover was not ready).
  * Public like the trip's own website page, and only for trips that have one.
  */
 import type { NextApiRequest, NextApiResponse } from "next";
 import { logError } from "@/lib/observability";
-import { stampListNumber } from "@/lib/tripCards/badge";
+import { publishedTripWebsiteLink } from "@/lib/bookingWebsite";
+import { brandText } from "@/lib/brand";
+import { defaultImageFetcher } from "@/lib/catalogue/render/images";
+import { listTrips } from "@/lib/travelDb";
+import { photoCover, stampListNumber } from "@/lib/tripCards/badge";
+import { PHOTO_VERSION_PREFIX } from "@/lib/tripCards/covers";
 import { ensureTripCards, readTripCard } from "@/lib/tripCards/store";
 
 export const config = { maxDuration: 60 };
@@ -20,6 +26,21 @@ const LIST_MAX = 10;
 // Meta fetches each list picture once or twice; the stamped JPEG is kept for the second fetch.
 const stamped = new Map<string, Buffer>();
 const STAMPED_KEEP = 24;
+const PHOTO_WAIT_MS = 7_000;
+
+/** The stand-in cover of an open trip customers can open on the website. `complete`: its photo could be read. */
+async function photoCoverOf(id: string): Promise<{ jpeg: Buffer; complete: boolean } | null> {
+  const trip = (await listTrips({ status: "active", limit: 5000 })).find((entry) => entry.id === id);
+  if (!trip || !publishedTripWebsiteLink(trip)) return null;
+  const url = (trip.photo_urls || []).find((entry) => entry.startsWith("https://"));
+  // Meta is waiting for the picture: a slow photo host gives the name on the plain colour, never no picture.
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const bytes = url ? await Promise.race([
+    defaultImageFetcher(url).catch(() => null),
+    new Promise<null>((resolve) => { timer = setTimeout(() => resolve(null), PHOTO_WAIT_MS); }),
+  ]).finally(() => clearTimeout(timer)) : null;
+  return { jpeg: await photoCover(bytes ? Buffer.from(bytes) : null, brandText(trip.route_name)), complete: Boolean(bytes) };
+}
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== "GET" && req.method !== "HEAD") {
@@ -37,8 +58,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     try {
       const key = `${id}:${version}:${number}`;
       let jpeg = stamped.get(key);
+      let lasting = true;
       if (!jpeg) {
-        const cover = await readTripCard(id, version, 1);
+        const photo = version.startsWith(PHOTO_VERSION_PREFIX) ? await photoCoverOf(id) : null;
+        const cover = photo?.jpeg ?? (version.startsWith(PHOTO_VERSION_PREFIX) ? null : await readTripCard(id, version, 1));
+        lasting = photo?.complete ?? true;
         if (!cover) return res.status(404).json({ error: "Picture not found" });
         try {
           jpeg = await stampListNumber(cover, number);
@@ -46,13 +70,14 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           logError("trip_cards.badge_failed", { tripId: id, number, message: error instanceof Error ? error.message : String(error) });
           return res.status(500).json({ error: "Could not number the picture" });
         }
-        stamped.set(key, jpeg);
+        if (lasting) stamped.set(key, jpeg);
         if (stamped.size > STAMPED_KEEP) stamped.delete(stamped.keys().next().value!);
       }
       res.setHeader("Content-Type", "image/jpeg");
       res.setHeader("Content-Length", String(jpeg.length));
       res.setHeader("Content-Disposition", `inline; filename="ayalal-${number}.jpg"`);
-      res.setHeader("Cache-Control", "public, max-age=31536000, s-maxage=31536000, immutable");
+      // Without its photo (the host did not answer) the picture is made again at the next ask.
+      res.setHeader("Cache-Control", lasting ? "public, max-age=31536000, s-maxage=31536000, immutable" : "no-store");
       res.setHeader("X-Content-Type-Options", "nosniff");
       return res.status(200).send(jpeg);
     } catch (error) {

@@ -40,6 +40,44 @@ function digits(number: number, colour: string, diameter: number): Promise<Buffe
   return png;
 }
 
+const escapeMarkup = (value: string) => value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+/**
+ * A stand-in cover from the trip's own website photo, for a trip whose drawn cover is not ready: the photo at 4:5 with
+ * the trip's name on a band in the brand's colour. No price and no date, so it can never be out of date. Without a
+ * photo (none, or the photo host is down) the name stands on the plain colour: one missing picture would make Meta
+ * refuse the whole list's pictures.
+ */
+export async function photoCover(photo: Buffer | null, title: string): Promise<Buffer> {
+  const { navy } = badgeColours();
+  const height = Math.round(WIDTH * 1.25);
+  const plain = () => sharp({ create: { width: WIDTH, height, channels: 3, background: navy } }).png().toBuffer();
+  const base = photo
+    ? await sharp(photo).rotate().resize(WIDTH, height, { fit: "cover", position: "attention" }).toBuffer().catch(plain)
+    : await plain();
+  const name = title.trim();
+  if (!name) return sharp(base).jpeg({ quality: 90 }).toBuffer();
+  const text = await sharp({
+    text: {
+      text: `<span foreground="#ffffff">${escapeMarkup(name)}</span>`,
+      font: "Noto Sans Bold",
+      fontfile: path.join(/*turbopackIgnore: true*/ process.cwd(), "public/fonts/NotoSans-Bold.ttf"),
+      width: WIDTH - 120,
+      height: 190,
+      align: "centre",
+      wrap: "word",
+      rgba: true,
+    },
+  }).png().toBuffer();
+  const size = await sharp(text).metadata();
+  const band = (size.height ?? 0) + 90;
+  const strip = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${band}"><rect width="100%" height="100%" fill="${navy}" fill-opacity="0.9"/></svg>`);
+  return sharp(base).composite([
+    { input: strip, left: 0, top: height - band },
+    { input: text, left: Math.round((WIDTH - (size.width ?? 0)) / 2), top: height - band + 45 },
+  ]).jpeg({ quality: 90 }).toBuffer();
+}
+
 /** The cover (any size, 4:5) at 1080 wide with `number` in a gold circle at its top left. */
 export async function stampListNumber(coverJpeg: Buffer, number: number): Promise<Buffer> {
   if (!Number.isInteger(number) || number < 1 || number > 99) throw new Error("bad_list_number");

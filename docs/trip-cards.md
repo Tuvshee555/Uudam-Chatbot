@@ -20,6 +20,11 @@ trips, a hand-off, a booking or a payment reply, and never for a customer a cons
 answer's own text does not change; the link is kept on the reply's row as a file attachment. The last picture carries the
 reply's buttons again. A drawing that fails or takes over 25 s means no pictures; the text and link have already gone.
 
+**Trip lists** (owner, 2026-12-11/12). A list of 2-10 trips is one short line per trip plus ONE message of numbered
+pictures (`listCovers.ts`). A trip whose drawn cover is current goes with that cover; any other goes at once with its own
+website photo, its name and the number (`badge.ts` `photoCover`, no price or date on it), while its cover is drawn in the
+background. `TRIP_LIST_PICTURES=off` turns the list pictures off alone.
+
 | File | Does |
 | --- | --- |
 | `src/lib/tripCards/content.ts` | trip → text (pure) |

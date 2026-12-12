@@ -4,16 +4,18 @@
  * ONE message, stamped with the trip's number in the list; the text itself is then one short line per trip.
  *
  * The numbers are stamped when Meta fetches the picture (/api/trip-cards?list=N, badge.ts), from the list made right
- * now, so nothing is kept by hand. Nothing is drawn on the customer's turn: only covers already stored go, the
- * missing ones are drawn in the background for the next list. When fewer than two covers are ready (or pictures are
- * off), the list is today's richer text; the choice is made BEFORE anything is sent, so text and pictures agree.
+ * now, so nothing is kept by hand. Nothing is drawn on the customer's turn: a trip whose drawn cover is not ready
+ * goes with its own website photo, its name and the number instead ({@link photoVersion}), and its cover is drawn in
+ * the background for the next list. (Every edit or passed date makes a drawn cover stale: on 2026-12-12 fewer than
+ * half were current, and most lists went out as bare text.) Pictures off, or fewer than two trips
+ * with a picture, gives today's richer text; the choice is made BEFORE anything is sent, so text and pictures agree.
  */
 import { getBrand } from "../brand";
 import { displayedClarificationTrips } from "../clarificationOptions";
 import { isMetaOutboundDisabled } from "../metaOutboundKillSwitch";
 import { AMBIGUOUS_REPLY_MARKER, isPassengerCountOnly, PICTURE_LIST_MAX } from "../travelFastPathsPricing";
 import type { TravelTrip } from "../travelTypes";
-import { storedCoverVersions } from "./covers";
+import { photoVersion, storedCoverVersions } from "./covers";
 import { tripCardsEnabled } from "./send";
 import { warmTripCardsSoon } from "./warm";
 
@@ -118,7 +120,7 @@ export async function chooseTripListLayout(input: {
     new Promise<Map<string, string>>((resolve) => { timer = setTimeout(() => resolve(new Map()), COVER_LOOKUP_MS); }),
   ]).finally(() => clearTimeout(timer));
   const covers = displayed.flatMap((trip, index): ListCover[] => {
-    const version = versions.get(trip.id);
+    const version = versions.get(trip.id) ?? photoVersion(trip);
     return version ? [{ tripId: trip.id, name: trip.route_name, number: index + 1, url: tripListCoverUrl(trip.id, version, index + 1) }] : [];
   });
   const missing = ids.filter((id) => !versions.has(id));
