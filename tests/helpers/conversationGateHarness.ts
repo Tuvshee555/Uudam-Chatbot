@@ -84,6 +84,8 @@ export async function conversationGateHarness(context: TestContext, options: {
   const threadHooks = new Map<string, () => void>();
   // The metadata each Messenger send carried (the bot's own marker makes the takeover guard apply).
   const sendMetadata: Array<{ senderId: string; metadata: string | null; quickReplies: string[] }> = [];
+  // Trips whose current cover picture is drawn and stored (trip_card_images, read by tripCards/covers.ts).
+  const storedCovers = new Set<string>();
   const result = (rows: unknown[] = []) => ({ rows, rowCount: rows.length });
   /** Waits (real time, up to 2 s) until fire-and-forget writes make `done` true. Only Date is mocked. */
   const settle = async (done: () => boolean) => {
@@ -91,6 +93,11 @@ export async function conversationGateHarness(context: TestContext, options: {
   };
   const query = async (sql: string, params: unknown[] = []) => {
     const sender = String(params[0] ?? "");
+    // The stored-cover lookup: [brand, ids[], hashes[]], aligned by index; a stored trip's version starts with its hash.
+    if (/FROM trip_card_images/i.test(sql) && Array.isArray(params[1]) && Array.isArray(params[2])) {
+      const ids = params[1] as string[], hashes = params[2] as string[];
+      return result(ids.flatMap((id, i) => storedCovers.has(id) ? [{ trip_id: id, version: `${hashes[i]}-fixturecover` }] : []));
+    }
     // Follow-up arming, sweep and claim (followUp.ts). Times come from the mocked clock; each WHERE condition
     // is applied only when the statement holds it, so a query that drops one is caught here.
     if (/UPDATE travel_senders SET follow_up_slot = \$2, follow_up_question = \$3/i.test(sql)) {
@@ -445,6 +452,10 @@ export async function conversationGateHarness(context: TestContext, options: {
     /** Meta rejects every message to this customer (as the over-long replies of 2026-10-24). */
     failSends(senderId: string, failing = true) { if (failing) failingRecipients.add(senderId); else failingRecipients.delete(senderId); },
     catalog(value: FixtureTrip[]) { catalog = value; webhook.resetWebhookStateForTests(); },
+    /** These trips' current cover pictures are drawn and stored, so a list of them can go out with numbered pictures. */
+    storeTripCovers(ids: string[]) { for (const id of ids) storedCovers.add(id); },
+    /** No trip's pictures are stored any more. */
+    clearTripCovers() { storedCovers.clear(); },
     /** Owner-entered settings the bot reads (faq, special_offers, discount_policies ...); the 5 s settings cache is expired. */
     settings(value: Record<string, unknown>) { settingsOverride = value; context.mock.timers.tick(6_000); },
     /** The Messenger thread Meta returns for this customer (or how reading it fails). */

@@ -475,6 +475,9 @@ export function keywordTokens(text: string) {
     .filter((word) => word.length >= 2 && !GENERIC_ROUTE_WORDS.has(word) && !isHomeCityWord(word));
 }
 
+/** «Хоног» (days of stay) in any ending: a length, never a place, even when a trip's name holds «14 хоног». */
+export const DAY_COUNT_WORD = /^(?:хоног|honog)\p{L}*$/u;
+
 export function phoneticKeywordTokens(text: string) {
   return phoneticLatinText(withoutPossessives(text))
     .split(/\s+/)

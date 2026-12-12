@@ -467,9 +467,10 @@ function fromDateOnward(text: string, now: Date): RequestedDepartureScope | null
 }
 
 // "…явж", "…гараад", "…эхлээд": the end of the leaving clause. "…буцдаг", "…ирэх": the coming-back one.
-const LEAVE_VERB_RE = /(?<![\p{L}])(?:яв(?:ж|аад|ах|на|ъя)|гар(?:аад|ч|ах|на)|эхл(?:ээд|эх)|yav(?:j|aad|ah|na)|gar(?:aad|ch|ah|na)|ehl(?:eed|eh))(?![\p{L}])/giu;
+// Latin drops the vowel: «12.10,11 yvaad 16 nd ireh» (live 12-07) was not split, and «16 nd» was lost.
+const LEAVE_VERB_RE = /(?<![\p{L}])(?:яв(?:ж|аад|ах|на|ъя)|гар(?:аад|ч|ах|на)|эхл(?:ээд|эх)|ya?[vw]a?(?:j|aad|ah|na)|gar(?:aad|ch|ah|na)|ehl(?:eed|eh))(?![\p{L}])/giu;
 // "ирэх" before a time word is "next" ("ирэх сард", "ирэх 1 сард"), not "coming back".
-const RETURN_VERB_RE = /(?<![\p{L}])(?:буц\p{L}*|ир(?:эх|нэ|дэг|ж|ээд|сэн)\p{L}*|butsa\p{L}*|ir(?:eh|ne|deg|j|eed)\p{L}*)(?![\p{L}])(?!\s+(?:\d|сар|жил|он|долоо|хоног|sar|jil|on|doloo))/iu;
+const RETURN_VERB_RE = /(?<![\p{L}])(?:буц\p{L}*|ир(?:эх|нэ|дэг|ж|ээд|сэн)\p{L}*|buts\p{L}*|ir(?:eh|ne|deg|j|eed)\p{L}*)(?![\p{L}])(?!\s+(?:\d|сар|жил|он|долоо|хоног|sar|jil|on|doloo))/iu;
 
 /**
  * "12/30-нд явж 1 сарын эхээр буцдаг аялал": two times, the day of leaving and the days of coming
@@ -489,13 +490,21 @@ export function splitReturnClause(text: string): { departureText: string; return
   return { departureText: `${before.slice(0, cut)} ${text.slice(back.index + back[0].length)}`.trim(), returnText: returnText.trim() };
 }
 
-/** When the trip must be back by, read from the return clause ("1 сарын эхээр буцдаг"), or null. */
-export function requestedReturnScope(text: string, now = new Date()): RequestedDepartureScope | null {
+/**
+ * When the trip must be back by, read from the return clause ("1 сарын эхээр буцдаг"), or null. Given the day of
+ * leaving, a bare day («25 нд ирэх») is the first such day on or after it, not after today.
+ */
+export function requestedReturnScope(text: string, now = new Date(), leaveYmd?: string): RequestedDepartureScope | null {
   const split = splitReturnClause(text);
-  return split ? requestedDepartureScope(split.returnText, now) : null;
+  if (!split) return null;
+  const at = leaveYmd && leaveYmd > toYmd(getMongoliaDateParts(now)) ? new Date(`${leaveYmd}T04:00:00Z`) : now;
+  return requestedDepartureScope(split.returnText, at);
 }
 
+/** The days a trip lasts: the stored length first (same rule as tripDurationDays), then its duration text. */
 function tripLengthDays(trip: TravelTrip): number | null {
+  const structured = (trip.extra as Record<string, unknown> | null | undefined)?.duration_days;
+  if (typeof structured === "number" && Number.isInteger(structured) && structured > 0) return structured;
   const text = trip.duration_text || "";
   const days = /(\d{1,2})\s*өдөр/iu.exec(text);
   if (days) return Number(days[1]);
@@ -505,6 +514,33 @@ function tripLengthDays(trip: TravelTrip): number | null {
 
 function shiftYmd(ymd: string, days: number): string {
   return new Date(Date.parse(`${ymd}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+}
+
+/** The day a trip leaving on `departureYmd` comes back (its last day), or null when its length is unknown. */
+export function tripReturnYmd(trip: TravelTrip, departureYmd: string): string | null {
+  const days = tripLengthDays(trip);
+  return days ? shiftYmd(departureYmd, days - 1) : null;
+}
+
+const RETURN_DAY_PHRASE_RE = /(\d{1,2}\s*сарын\s*\d{1,2})\s*-?\s*(?:нд|д)?\s+(?:буцаж\s+)?ирнэ/gu;
+
+/**
+ * «… 2 сарын 10 гараад 2 сарын 15-нд ирнэ»: a trip's computed day of coming back is not a departure. The line
+ * without it, or null when that day is not a real departure on the same line plus the length of one of `trips`.
+ */
+export function withoutVerifiedReturnDays(line: string, trips: TravelTrip[], now = new Date()): string | null {
+  const phrases = [...line.matchAll(RETURN_DAY_PHRASE_RE)];
+  if (!phrases.length) return line;
+  const rest = line.replace(RETURN_DAY_PHRASE_RE, " ");
+  const deps = parseDepartureDateText(rest, now);
+  for (const phrase of phrases) {
+    const ret = parseDepartureDateText(phrase[1], now)[0];
+    if (!ret) return null;
+    const verified = trips.some((trip) => deps.some((dep) => tripReturnYmd(trip, dep) === ret
+      && (trip.departure_dates || []).some((dateText) => tripDateYmds(trip, dateText, now).includes(dep))));
+    if (!verified) return null;
+  }
+  return rest;
 }
 
 export function requestedDepartureScope(text: string, now = new Date()): RequestedDepartureScope | null {
@@ -824,6 +860,8 @@ export function hasDepartureDateAvailabilityIntent(text: string, now = new Date(
   // trip card ("10sar", "9-19 nd"). It used to reach no fast path and the trip
   // card came back as "✈️ … Энэ аялал шууд нислэгтэй" with no dates at all.
   if (isBareDateOrMonthMessage(text)) return true;
+  // «12.10,11 yvaad 16 nd ireh» (live 12-07): a day of leaving and a day of coming back ask for a trip without the word.
+  if ((requestedDate || requestedRange) && requestedReturnScope(text, now)) return true;
   if (requestedRange && MONTH_WEEK_RE.test(text)) {
     // A follow-up such as "<month>'s first two weeks, interested" is the
     // customer's departure preference even without the word "trip".
@@ -1288,6 +1326,104 @@ export function buildTemporalPromptContext(userText: string, now = new Date()): 
   return lines.join(" ");
 }
 
+/** How many days off the asked plan (leaving earlier or later, coming back later) a near alternative may be. */
+const LEAVE_RETURN_NEAR_DAYS = 3;
+const LEAVE_RETURN_MAX_ROWS = 3;
+
+function dayDiff(fromYmd: string, toYmdValue: string): number {
+  return Math.round((Date.parse(`${toYmdValue}T00:00:00Z`) - Date.parse(`${fromYmd}T00:00:00Z`)) / 86_400_000);
+}
+
+function everyDay(startYmd: string, endYmd: string): string[] {
+  const days: string[] = [];
+  for (let ymd = startYmd; ymd <= endYmd; ymd = shiftYmd(ymd, 1)) days.push(ymd);
+  return days;
+}
+
+/** The days the trip must come back in: «25 нд ирэх» is back BY the 25th, «1 сарын эхээр буцдаг» a window. */
+function returnWindow(scope: RequestedDepartureScope | null): { start: string | null; end: string } | null {
+  if (!scope || scope.kind === "unsupported") return null;
+  if (scope.kind === "dates") return scope.dates.length ? { start: null, end: [...scope.dates].sort().at(-1)! } : null;
+  if (scope.kind === "range") return { start: scope.startYmd, end: scope.endYmd };
+  const month = String(scope.month).padStart(2, "0");
+  return { start: `${scope.year}-${month}-01`, end: `${scope.year}-${month}-${String(lastDayOfMonth(scope.year, scope.month)).padStart(2, "0")}` };
+}
+
+type LeaveReturnRow = { trip: TravelTrip; dep: string; ret: string };
+
+/** travelFastPathsPricing AMBIGUOUS_REPLY_MARKER (not imported: that module imports this one). */
+const TRIP_CHOICE_QUESTION = "Аль аяллыг нь сонирхож байна вэ?";
+
+/** `number`: the row's place in a list the customer picks from by number; else a «•» row. */
+function leaveReturnRow(row: LeaveReturnRow, fareOn: AdultFareOnDate, number?: number): string {
+  const price = formatFareForDates(row.trip, [row.dep], fareOn);
+  const lines = [`${number ? `${number}.` : "•"} ${row.trip.route_name}`, `  📅 ${formatCustomerDate(row.dep)} гараад ${formatCustomerDate(row.ret)}-нд ирнэ`];
+  if (price) lines.push(`  💰 Том хүн ${price}`);
+  return lines.join("\n");
+}
+
+/**
+ * «12/20 гараад 25 нд ирэх аялал байна уу» (live 12-07): leave on that day AND be back by the other. The trips that fit,
+ * each with its day of coming back; when none does, the closest real ones (a few days off) said as such; else REFER.
+ * Null hands the question back to the plain departure answer (a named trip with only a weekly or flexible schedule).
+ */
+function leaveReturnReply(input: {
+  leaveYmds: string[]; back: { start: string | null; end: string }; trips: TravelTrip[]; focusTrip: TravelTrip | null; fareOn: AdultFareOnDate; now: Date;
+}): string | null {
+  const { leaveYmds, back, fareOn, now } = input;
+  const todayYmd = toYmd(getMongoliaDateParts(now));
+  const rows: LeaveReturnRow[] = [];
+  for (const trip of input.trips) {
+    if (trip.status !== "active") continue;
+    const deps = new Set((trip.departure_dates || []).flatMap((dateText) => tripDateYmds(trip, dateText, now)));
+    for (const dep of [...deps].sort()) {
+      if (dep < todayYmd) continue;
+      const ret = tripReturnYmd(trip, dep);
+      // The day of coming back is said only when the trip's length is known.
+      if (ret && ret >= dep) rows.push({ trip, dep, ret });
+    }
+  }
+  if (input.focusTrip && !rows.length) return null;
+  const focus = Boolean(input.focusTrip);
+  const perTrip = (list: LeaveReturnRow[], better: (a: LeaveReturnRow, b: LeaveReturnRow) => boolean) => {
+    // One row per trip; about one named trip, one per departure of it.
+    const byTrip = new Map<string, LeaveReturnRow>();
+    for (const row of list) {
+      const key = focus ? row.dep : row.trip.id;
+      const kept = byTrip.get(key);
+      if (!kept || better(row, kept)) byTrip.set(key, row);
+    }
+    return [...byTrip.values()];
+  };
+
+  const fits = perTrip(rows.filter((row) => leaveYmds.includes(row.dep) && row.ret <= back.end && (!back.start || row.ret >= back.start)),
+    (a, b) => a.ret > b.ret || (a.ret === b.ret && a.dep < b.dep))
+    .sort((a, b) => a.dep.localeCompare(b.dep) || b.ret.localeCompare(a.ret));
+  // Several trips are a list the customer picks from by number (review 12-11: «1» under «•» rows got silence).
+  const rowsOf = (list: LeaveReturnRow[]) => {
+    const numbered = !focus && list.length > 1;
+    return { text: list.map((row, index) => leaveReturnRow(row, fareOn, numbered ? index + 1 : undefined)).join("\n\n"),
+      ask: numbered ? `\n\n${TRIP_CHOICE_QUESTION}\nАяллын дугаарыг бичээрэй 😊` : "" };
+  };
+  if (fits.length) {
+    const more = fits.length > LEAVE_RETURN_MAX_ROWS ? `\n\nӨөр ${fits.length - LEAVE_RETURN_MAX_ROWS} сонголт бий.` : "";
+    const shown = rowsOf(fits.slice(0, LEAVE_RETURN_MAX_ROWS));
+    return `${focus ? "Тийм ээ, тохирно 😊" : "Тийм ээ, тохирох аялал байна 😊"}\n\n${shown.text}${more}${shown.ask}`;
+  }
+
+  const depDistance = (dep: string) => Math.min(...leaveYmds.map((leave) => Math.abs(dayDiff(leave, dep))));
+  const offBy = (row: LeaveReturnRow) => depDistance(row.dep) + Math.max(0, dayDiff(back.end, row.ret))
+    + (back.start ? Math.max(0, dayDiff(row.ret, back.start)) : 0);
+  const near = perTrip(rows.filter((row) => offBy(row) <= LEAVE_RETURN_NEAR_DAYS), (a, b) => offBy(a) < offBy(b))
+    .sort((a, b) => offBy(a) - offBy(b) || depDistance(a.dep) - depDistance(b.dep) || a.dep.localeCompare(b.dep))
+    .slice(0, LEAVE_RETURN_MAX_ROWS);
+  if (!near.length) return "REFER";
+  const shown = rowsOf(near);
+  const head = focus ? "Яг таарах гаралт байхгүй байна. Ойролцоо гаралтууд:" : "Яг таарах аялал байхгүй байна. Ойролцоо хувилбарууд:";
+  // No «a consultant will help» line: the phone line under every answer already says a consultant will call.
+  return `${head}\n\n${shown.text}${shown.ask}`;
+}
+
 export function buildDepartureDateAvailabilityReply(input: {
   userText: string;
   trips: TravelTrip[];
@@ -1308,7 +1444,8 @@ export function buildDepartureDateAvailabilityReply(input: {
   // "12/30-нд явж 1 сарын эхээр буцдаг": the day of leaving answers it, not the days of coming back.
   const userText = splitReturnClause(input.userText)?.departureText ?? input.userText;
   const requested = resolveRequestedDate(userText, now);
-  if (!hasDepartureDateAvailabilityIntent(userText, now)) return null;
+  // «… yvaad 16 nd ireh»: the day of coming back is what makes it a trip ask (the leaving clause alone names no trip).
+  if (!hasDepartureDateAvailabilityIntent(userText, now) && !hasDepartureDateAvailabilityIntent(input.userText, now)) return null;
   const focusTrip = input.focusTrip && input.focusTrip.status === "active" ? input.focusTrip : null;
   const scopedTrips = focusTrip ? [focusTrip] : input.trips;
 
@@ -1347,6 +1484,19 @@ export function buildDepartureDateAvailabilityReply(input: {
   if (range === "unsupported") return "REFER";
   const bareDays = explicitDateCandidates(userText, now, "roll-forward", true).length ? null : bareDaysOfMonth(userText, now);
   const listedDays = sharedMonthDayList(userText, now) ?? (bareDays && bareDays.length > 1 ? bareDays : null);
+  // «12.10,11 yvaad 16 nd ireh», «12/20 гараад 25 нд ирэх»: leave on one of these days and be back by the other. Every
+  // trip leaving those days was listed and the day of coming back ignored (live 12-07: a 9-day trip for "back on the 25th").
+  const leaveYmds = listedDays?.length ? listedDays
+    : range && dayDiff(range.startYmd, range.endYmd) <= 6 ? everyDay(range.startYmd, range.endYmd)
+      : !range && requested ? [requested.ymd] : null;
+  if (leaveYmds?.length && splitReturnClause(input.userText)) {
+    const firstLeave = [...leaveYmds].sort()[0];
+    const back = returnWindow(requestedReturnScope(input.userText, now, firstLeave));
+    if (back && back.end >= firstLeave) {
+      const answer = leaveReturnReply({ leaveYmds, back, trips: scopedTrips, focusTrip, fareOn, now });
+      if (answer) return answer;
+    }
+  }
   if (listedDays) {
     if (!listedDays.length) return "REFER";
     const matches = listedDays.flatMap(ymd => findDepartureMatches(scopedTrips, ymd, now).map(match => ({ ymd, trip: match.trip })));
@@ -1384,15 +1534,8 @@ export function buildDepartureDateAvailabilityReply(input: {
     return `Тийм ээ, ${requestedMonth.month} сард гарах аяллууд байна 😊\n\n${options}${extra}\n\nАль чиглэл сонирхож байна вэ?`;
   }
 
-  const leaving = findDepartureMatches(scopedTrips, requested.ymd, now);
-  // "…1 сарын эхээр буцдаг": of the trips leaving that day, the ones back in the time asked. A trip of
-  // unknown length is kept; when none fits, the day's departures are still the answer.
-  const backBy = requestedReturnScope(input.userText, now);
-  const back = backBy ? leaving.filter((match) => {
-    const days = tripLengthDays(match.trip);
-    return days === null || departureMatchesScope(shiftYmd(requested.ymd, days - 1), backBy);
-  }) : leaving;
-  const matches = back.length ? back : leaving;
+  // A day of coming back is answered above (leaveReturnReply), with each trip's own day of return.
+  const matches = findDepartureMatches(scopedTrips, requested.ymd, now);
   const dateLabel = requested.source === "relative"
     ? `${requested.label} буюу ${formatCustomerDate(requested.ymd)}`
     : formatCustomerDate(requested.ymd);

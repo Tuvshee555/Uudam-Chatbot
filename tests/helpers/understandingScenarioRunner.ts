@@ -57,6 +57,25 @@ function datesIn(reply: string, now: number): Array<{ token: string; iso: string
 }
 
 /** The customer's own dates and numbers: a reply may repeat them. */
+/**
+ * «12 сарын 30 гараад 1 сарын 6-нд ирнэ»: a trip's day of coming back, said beside its departure. It is accepted only
+ * when a catalogue trip leaves on that day and lasts exactly that long; any other return day stays in the reply and is
+ * judged as a date like every other.
+ */
+function withoutComputedReturnDays(reply: string): string {
+  return reply.replace(/(\d{1,2}) сарын (\d{1,2}) гараад (\d{1,2}) сарын (\d{1,2})-нд ирнэ/g, (all, dm: string, dd: string, rm: string, rd: string) => {
+    const fits = CATALOGUE.some((entry) => {
+      const days = Number(/(\d{1,2})\s*өдөр/.exec(entry.duration_text || "")?.[1] || 0);
+      return days > 0 && entry.departure_dates.some((date) => {
+        if (Number(date.slice(5, 7)) !== Number(dm) || Number(date.slice(8, 10)) !== Number(dd)) return false;
+        const back = new Date(Date.parse(`${date.slice(0, 10)}T00:00:00Z`) + (days - 1) * 86_400_000);
+        return back.getUTCMonth() + 1 === Number(rm) && back.getUTCDate() === Number(rd);
+      });
+    });
+    return fits ? `${dm} сарын ${dd} гараад` : all;
+  });
+}
+
 function customerNumbers(text: string): { days: Set<string>; amounts: Set<number> } {
   const days = new Set<string>();
   for (const match of text.matchAll(/(\d{1,2})[./](\d{1,2})/g)) days.add(`${Number(match[1])}/${Number(match[2])}`);
@@ -106,7 +125,7 @@ export function judgeTurn(args: { outcome: TurnOutcome; text: string; expect: Ex
       if (!amounts.has(amount) && !mine.amounts.has(amount)) fail("unsupported-claim", `amount ${match[0]} is not a catalogue fare or a sum of fares`);
     }
     const days = allowedDays();
-    for (const date of datesIn(reply, now)) {
+    for (const date of datesIn(withoutComputedReturnDays(reply), now)) {
       if (!days.has(date.day) && !mine.days.has(date.day) && !["2/6", "2/7", "2/8", "2/9"].includes(date.day)) fail("unsupported-claim", `date ${date.token} is not a catalogue departure`);
     }
     const claim = POLICY_CLAIM.exec(reply);

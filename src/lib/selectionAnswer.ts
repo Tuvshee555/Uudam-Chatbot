@@ -80,7 +80,19 @@ function offeredDates(reply: string): { dates: Offered[]; positions: number } {
     let trips = 0;
     for (const line of reply.split("\n")) {
       const named = /^\s*\d{1,2}\.\s+(.+?)\s*$/u.exec(line);
-      if (named) { trip = named[1]; trips += 1; continue; }
+      if (named) {
+        // A one-line row under numbered pictures: «2. <trip> · 12/30, 1/9 · 4,790,000₮» (formatCompactTripRow).
+        const [name, ...details] = named[1].split(/\s+·\s+/u);
+        trip = name;
+        trips += 1;
+        for (const part of details) {
+          if (!/^\d{1,2}\/\d{1,2}(?:,\s*\d{1,2}\/\d{1,2})*$/u.test(part)) continue;
+          for (const match of part.matchAll(/(\d{1,2})\/(\d{1,2})/gu)) {
+            dates.push({ label: `${trip} ${Number(match[1])} сарын ${Number(match[2])}`, month: Number(match[1]), day: Number(match[2]) });
+          }
+        }
+        continue;
+      }
       const listed = /^\s*📅\s*(.+)$/u.exec(line);
       if (!listed || !trip) continue;
       for (const match of listed[1].matchAll(/(\d{1,2})\/(\d{1,2})/gu)) {

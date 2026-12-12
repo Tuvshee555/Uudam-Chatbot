@@ -87,6 +87,7 @@ export const DISCOUNT_KEYWORDS_MN = ["хямдрал", "хямдралтай", "
 export const DISCOUNT_KEYWORDS_EN = ["discount", "promo", "promotion", "special", "deal", "offer", "sale"];
 
 import {
+  DAY_COUNT_WORD,
   GENERIC_REQUEST_WORDS,
   GENERIC_ROUTE_WORDS,
   PROGRAM_QUERY_SIGNALS,
@@ -827,7 +828,7 @@ export function queryNamedPlaces(text: string, trips: TravelTrip[]): { places: s
   const vocabulary = catalogVocabulary(trips);
   // A holiday or "шинэ" (new) in a trip title is not a place the customer named.
   const named = queryPlaceWords(
-    snapMisspelledWords(unique(keywordTokens(withoutHolidayNames(text))), [], vocabulary).words,
+    snapMisspelledWords(withoutBareDayCount(text, trips)(unique(keywordTokens(withoutHolidayNames(text)))), [], vocabulary).words,
     vocabulary,
   );
   return {
@@ -940,6 +941,21 @@ function namesNumberedStart(query: string, routeNorm: string): boolean {
   return prefix.split(" ").length >= 4 && ` ${query} `.includes(` ${prefix} `);
 }
 
+/**
+ * «Хоног» is a length, like «өдөр»: one trip named «… 14 хоног» was the answer to every «хэд хоног вэ» and «5 хоног»
+ * (live replay 2026-12-12). It names a trip only with the number of a length some trip's own name holds («14 хоног»).
+ */
+function withoutBareDayCount(text: string, trips: TravelTrip[]): (words: string[]) => string[] {
+  const asked = [...normText(text).matchAll(/(\d{1,2})\s*(?:хоног|honog)/gu)].map((match) => match[1]);
+  const named = asked.some((days) => trips.some((trip) =>
+    [...normText(trip.route_name).matchAll(/(\d{1,2})\s*хоног/gu)].some((match) => match[1] === days)));
+  if (named) return (words) => words;
+  // «Эхний 7 хоногт», «ирэх долоо хоногийн»: the whole phrase is a time; «эхний» left behind matched one trip's description.
+  const weekWords = new Set([...normText(text).matchAll(/(?:(эхний|сүүлийн|сүүлчийн|дараагийн|дараа|ирэх|энэ)\s+)?(?:\d{1,2}\s+)?(?:(долоо)\s+)?хоног/gu)]
+    .flatMap((match) => [match[1], match[2]]).filter(Boolean).flatMap((word) => [word, phoneticLatinText(word)]));
+  return (words) => words.filter((word) => !DAY_COUNT_WORD.test(word) && !weekWords.has(word));
+}
+
 export function findTripMatches(text: string, trips: TravelTrip[], options?: TripMatchOptions): TripMatch[] {
   // The understanding step already decided this message names no trip.
   if (isNoTripText(text)) return [];
@@ -947,9 +963,10 @@ export function findTripMatches(text: string, trips: TravelTrip[], options?: Tri
   const query = normText(text);
   const queryPhonetic = phoneticLatinText(text);
   const vocabulary = catalogVocabulary(trips);
+  const dropDayCount = withoutBareDayCount(text, trips);
   const { words: queryWords, phoneticWords: queryPhoneticWords } = snapMisspelledWords(
-    splitGluedWords(unique(keywordTokens(text)), trips),
-    unique(phoneticKeywordTokens(text)),
+    splitGluedWords(dropDayCount(unique(keywordTokens(text))), trips),
+    dropDayCount(unique(phoneticKeywordTokens(text))),
     vocabulary,
   );
   const places = queryPlaceWords(queryWords, vocabulary);
@@ -1192,7 +1209,20 @@ export function resolveTripFromUserMessage(
   }
   // "Амралтын өдрүүдээр" means "at the weekend", not a school-holiday trip. A holiday
   // ("шинэ жилийн", "цагаан сарын") is a time: the date paths read it, it names no trip.
-  const text = withoutHolidayNames(website.textWithoutUrls.replace(/амралтын\s+өдр\S*/giu, " "));
+  const typed = website.textWithoutUrls.replace(/амралтын\s+өдр\S*/giu, " ");
+  const text = withoutHolidayNames(typed);
+  // A trip whose own name holds a holiday («… ШИНЭ ОНЫ <place> АЯЛАЛ») typed in full is that trip: with the holiday
+  // words taken out, its name's other words named a sibling, and a pick of it from a list was answered about the
+  // sibling, then held back as ungrounded (live 12-11: one row of a numbered list got silence). Only a long name: a
+  // short «шинэ оны <place> аялал» typed by a customer still asks about the holiday's time.
+  if (text !== typed) {
+    const typedNorm = normText(typed);
+    const named = trips.filter((trip) => canMatchTripStatus(trip, options) && typedNorm.includes(normText(trip.route_name))
+      && normText(withoutHolidayNames(trip.route_name)).split(/\s+/u).filter((word) => word.length > 1).length >= 4);
+    const longest = named.filter((trip) => !named.some((other) => other !== trip
+      && normText(other.route_name).length > normText(trip.route_name).length && normText(other.route_name).includes(normText(trip.route_name))));
+    if (longest.length === 1) return { status: "verified", trip: longest[0], candidates: [] };
+  }
   const connection = resolveViaConnection(text, trips, options);
   if (connection) return connection;
   const allowLooseFallback = options.allowLooseFallback === true;
@@ -1329,7 +1359,7 @@ export function resolveTripFromUserMessage(
   // nothing about WHICH trip, yet it used to count as a route word: no name covered it, so the
   // shared-city test above failed and the top score was returned as "verified" (live
   // 2026-11-13: "<date> гарах <хот>" got the one flight trip of a city with six ground trips).
-  const typedRouteTokens = routeContentTokens(text);
+  const typedRouteTokens = withoutBareDayCount(text, trips)(routeContentTokens(text));
   // A bare number is never a place: it matched digits inside some trip's text and picked that trip.
   // A travel-mode word ("нисэх", "газраар") does say something about WHICH trip, so it stays.
   //
@@ -1936,8 +1966,9 @@ function findLooseTripMatch(text: string, trips: TravelTrip[], options?: { hasBr
   const queryPhonetic = phoneticLatinText(text);
   // Use keywordTokens() so generic route words (газар, нислэг, аялал, хосолсон…)
   // don't act as false-positive boosters and rank the wrong trip higher.
-  const queryKeywords = unique(keywordTokens(text));
-  const queryPhoneticKeywords = unique(phoneticKeywordTokens(text));
+  const dropDayCount = withoutBareDayCount(text, trips);
+  const queryKeywords = dropDayCount(unique(keywordTokens(text)));
+  const queryPhoneticKeywords = dropDayCount(unique(phoneticKeywordTokens(text)));
   // Nothing but generic words ("aylal", "аялал") names no trip. The strict
   // matcher already bails here; without the same check, a bare "aylal" matched
   // one trip whose alias happens to end in "аялал" and got its full card.

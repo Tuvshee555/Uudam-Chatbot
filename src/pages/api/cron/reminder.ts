@@ -7,6 +7,7 @@ import { getTravelBotSettings } from "../../../lib/travelOps";
 import { safeSecretCompare } from "../../../lib/adminAuth";
 import { waitUntil } from "@vercel/functions";
 import { warmTripCards } from "../../../lib/tripCards/warm";
+import { dropOldDrawingClaims } from "../../../lib/tripCards/covers";
 import { flushWebsiteSync } from "../../../lib/websiteTripSync";
 import { pruneErrorLogs } from "../../../lib/errorLogStore";
 import { runDailyHealthCheck } from "../../../lib/dailyHealthCheck";
@@ -31,18 +32,20 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   if (!isCronAuthorized(req)) return res.status(401).json({ error: "unauthorized" });
   // The shared catalogue, website sync, error log, health check and image retries are the primary
   // brand's daily work; a secondary deployment only sends its own customers' reminders (brand.ts).
+  // Every brand keeps its own trip pictures (trip_card_images.brand), so each deployment warms its own: any trip whose
+  // pictures are a week old or lost a passed date is redrawn before customers wake up, and a trip list's numbered
+  // covers (tripCards/listCovers.ts) are ready. listTrips() is also where a trip with every departure date now in the
+  // past gets archived (and the website/bot stop showing it), once a day regardless of traffic.
+  waitUntil(listTrips({ limit: 5000 }).then(async (trips) => {
+    const active = trips.filter((trip) => trip.status === "active").map((trip) => trip.id);
+    await dropOldDrawingClaims();
+    await warmTripCards(active, 30_000, 200_000);
+  }).catch(() => {}));
   if (getBrand().isPrimary) {
     waitUntil(flushWebsiteSync(undefined, 30));
     // Daily cleanup of the error log (7-day retention). Also prunes hourly as
     // errors arrive, but a quiet week would otherwise never trigger that.
     waitUntil(pruneErrorLogs().then(() => {}).catch(() => {}));
-    // listTrips() is where a trip with every departure date now in the past
-    // gets archived (and the website/bot stop showing it) — otherwise that
-    // transition only happens the next time someone messages the bot or opens
-    // the admin. Runs once a day regardless of traffic so a quiet trip doesn't
-    // stay live past its last date just because nobody asked about it.
-    // The same list: any trip whose pictures are a week old or lost a passed date is redrawn before customers wake up.
-    waitUntil(listTrips({ limit: 5000 }).then((trips) => warmTripCards(trips.filter((trip) => trip.status === "active").map((trip) => trip.id), 30_000, 200_000)).catch(() => {}));
     waitUntil(runDailyHealthCheck());
     waitUntil(retryDueCustomerImages(12).then(() => {}).catch(() => {}));
   }

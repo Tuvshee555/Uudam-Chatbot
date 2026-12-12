@@ -18,7 +18,7 @@ export function tripFromRecentMenu(text: string, history: Turn[], trips: TravelT
     if (turn.role !== "assistant" || !/аль\s+аялл/iu.test(turn.text)) continue;
     const rows = turn.text.split(/\r?\n/).flatMap(line => {
       const match = /^\s*(?:[•*\-]\s+|(\d+)[.)]\s+)(.+)$/.exec(line);
-      return match ? [{ ordinal: match[1] ? Number(match[1]) - 1 : null, title: match[2].split(/\s+—\s+/)[0] }] : [];
+      return match ? [{ ordinal: match[1] ? Number(match[1]) - 1 : null, title: match[2].split(/\s+—\s+|\s+·\s+/u)[0] }] : [];
     });
     if (!rows.length) continue;
     // Keep the displayed slots even when a trip was removed or appears twice.

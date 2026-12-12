@@ -35,8 +35,9 @@ export const SECONDARY_WRITABLE_TABLES = new Set([
   "catalogue_fb_attachments",
   "catalogue_held_requests",
   "brand_catalogue_files",
-  // Its own drawn trip pictures (tripCards/store.ts), keyed by brand.
+  // Its own drawn trip pictures and their drawing claims (tripCards/store.ts), keyed by brand.
   "trip_card_images",
+  "trip_card_claims",
 ]);
 
 export type WriteVerdict =

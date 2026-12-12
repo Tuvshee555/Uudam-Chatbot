@@ -1,5 +1,5 @@
 import type { TravelTrip } from "./travelTypes";
-import { parseDepartureDateText } from "./travelDates";
+import { parseDepartureDateText, withoutVerifiedReturnDays } from "./travelDates";
 import { withoutHolidaySpans } from "./holidayCalendar";
 import { BOOKING_WEBSITE_URL } from "./bookingWebsite";
 import { FOLLOW_UP_ALL_TRIPS_WEB_LINE, NEXT_QUESTION_DESTINATION } from "./nextQuestionText";
@@ -327,7 +327,9 @@ export function guardUnverifiedPrices(
 ): string {
   if (candidateTrips.length === 0) return reply;
   const lines = reply.split(/\r?\n/);
-  const allReplyDates = parseDepartureDateText(withoutOwnTripWords(reply, candidateTrips), now);
+  // A trip's day of coming back («… гараад 12 сарын 26-нд ирнэ») is not a departure to price; guardUnverifiedDates checks it.
+  const departureDatesIn = (text: string) => parseDepartureDateText(withoutOwnTripWords(withoutVerifiedReturnDays(text, candidateTrips, now) ?? text, candidateTrips), now);
+  const allReplyDates = departureDatesIn(reply);
   let activeDates = allReplyDates.length === 1 ? allReplyDates : [];
   let activeTrips = candidateTrips;
   const activeHotels = new Map<string, string>();
@@ -340,12 +342,12 @@ export function guardUnverifiedPrices(
       const sectionDates = new Set<string>();
       for (let next = index; next < lines.length; next++) {
         if (next > index && replySectionTrips(lines[next], candidateTrips).length) break;
-        for (const date of parseDepartureDateText(withoutOwnTripWords(lines[next], candidateTrips), now)) sectionDates.add(date);
+        for (const date of departureDatesIn(lines[next])) sectionDates.add(date);
       }
       activeDates = sectionDates.size === 1 ? [...sectionDates] : [];
       activeHotels.clear();
     }
-    const lineDates = parseDepartureDateText(withoutOwnTripWords(line, candidateTrips), now);
+    const lineDates = departureDatesIn(line);
     if (lineDates.length > 0) activeDates = lineDates;
     for (const trip of activeTrips) {
       const hotel = mentionedOfferHotel(trip, line, now);
@@ -395,7 +397,10 @@ export function guardUnverifiedDates(
   for (const line of withoutHolidaySpans(reply).split(/\r?\n/)) {
     const named = replySectionTrips(line, candidateTrips);
     if (named.length) activeTrips = named;
-    const dates = parseDepartureDateText(withoutOwnTripWords(line, candidateTrips), now);
+    // «2 сарын 10 гараад 2 сарын 15-нд ирнэ»: the day of coming back is checked by the trip's length, not as a departure.
+    const checked = withoutVerifiedReturnDays(line, activeTrips, now);
+    if (checked === null) return "REFER";
+    const dates = parseDepartureDateText(withoutOwnTripWords(checked, candidateTrips), now);
     if (dates.length === 0) continue;
     // A truthful denial may repeat a date that is absent from the schedule.
     if (/байхгүй|алга|гарахгүй|хуваарьгүй/i.test(line)) continue;

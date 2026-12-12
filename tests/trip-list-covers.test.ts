@@ -1,0 +1,220 @@
+/**
+ * A trip list with numbered pictures (owner, 2026-12-11): the short list text, the parsers that read its rows back,
+ * the number stamped on a cover, and the picture endpoint's refusals. Invented trips only.
+ */
+import assert from "node:assert/strict";
+import test from "node:test";
+import sharp from "sharp";
+import { displayedClarificationTrips } from "../src/lib/clarificationOptions";
+import { askedSlots } from "../src/lib/nextQuestion";
+import { dayOfOfferedDate } from "../src/lib/selectionAnswer";
+import { AMBIGUOUS_REPLY_MARKER, buildAmbiguousTripReply, compactChoiceFooter, formatCompactTripRow, PICTURE_LIST_MAX, withTripListLayout } from "../src/lib/travelFastPathsPricing";
+import { badgeColours, stampListNumber } from "../src/lib/tripCards/badge";
+import { tripFromRecentMenu } from "../src/lib/tripMenuChoice";
+import { presentAssistantReply } from "../src/lib/chatbotReplyPolicy";
+import { applyTestEnv } from "./helpers/env";
+import { trip } from "./helpers/understandingRoutingFixtures";
+
+applyTestEnv();
+
+const now = new Date("2098-02-01T04:00:00Z");
+const trips = [
+  trip("x1", "ЗЕНТРА НИСЛЭГТЭЙ АЯЛАЛ", ["2098-03-20"], [3_090_000, 2_790_000, null]),
+  trip("x2", "ВЕЛМОРА ХОТЫН АЯЛАЛ", ["2098-03-03", "2098-03-17"], [3_390_000, 2_890_000, null]),
+  trip("x3", "ЛУМИА АРЛЫН АЯЛАЛ", ["2098-03-08"], [4_790_000, 4_490_000, null]),
+  trip("x4", "КОРВИН АЯЛАЛ", ["2098-03-12"], [2_990_000, 2_590_000, null]),
+];
+
+test("the short list: one line per trip, soonest first, every trip shown, a footer that is not the phone ask", () => {
+  const reply = buildAmbiguousTripReply(trips, undefined, { customerText: "аялал", layout: "compact" }, now);
+  assert.equal(reply, [
+    "Аяллууд:",
+    "",
+    "1. ВЕЛМОРА ХОТЫН АЯЛАЛ · 3/3, 3/17 · 3,390,000₮",
+    "2. ЛУМИА АРЛЫН АЯЛАЛ · 3/8 · 4,790,000₮",
+    "3. КОРВИН АЯЛАЛ · 3/12 · 2,990,000₮",
+    "4. ЗЕНТРА НИСЛЭГТЭЙ АЯЛАЛ · 3/20 · 3,090,000₮",
+    "",
+    AMBIGUOUS_REPLY_MARKER,
+    "Аяллын дугаарыг бичээрэй (жишээ нь 2, эсвэл 1, 3) 😊",
+  ].join("\n"));
+  assert.doesNotMatch(reply, /дугаараа/u);
+  assert.ok(!askedSlots(reply).has("next_step"), "the party-and-phone line can still follow");
+  // The card layout is unchanged by default, and inside withTripListLayout the default follows the caller.
+  const cards = buildAmbiguousTripReply(trips, undefined, { customerText: "аялал" }, now);
+  assert.match(cards, /💰[^]*Өөр 1 сонголт бий/u);
+  assert.equal(withTripListLayout("compact", () => buildAmbiguousTripReply(trips, undefined, { customerText: "аялал" }, now)), reply);
+  assert.equal(withTripListLayout("cards", () => buildAmbiguousTripReply(trips, undefined, { customerText: "аялал" }, now)), cards);
+});
+
+test("the short list shows at most ten trips, a child question keeps its labels, and the footer fits the count", () => {
+  const many = Array.from({ length: 12 }, (_, i) => trip(`m${i}`, `ЗЕНТРА АЯЛАЛ ${i + 1}`, [`2098-03-${String(i + 10)}`], [1_000_000 + i, 900_000, null]));
+  const reply = buildAmbiguousTripReply(many, undefined, { customerText: "аялал", layout: "compact" }, now);
+  assert.equal((reply.match(/^\d{1,2}\. /gmu) || []).length, PICTURE_LIST_MAX);
+  assert.match(reply, /Өөр 2 сонголт бий\./u);
+  const child = buildAmbiguousTripReply(trips.slice(0, 2), undefined, { customerText: "хүүхдийн үнэ", layout: "compact" }, now);
+  assert.match(child, /· Хүүхэд 2,890,000₮/u, child);
+  assert.deepEqual(compactChoiceFooter(1), [AMBIGUOUS_REPLY_MARKER]);
+  assert.deepEqual(compactChoiceFooter(2), [AMBIGUOUS_REPLY_MARKER, "1 эсвэл 2 гэж бичээрэй 😊"]);
+  assert.equal(formatCompactTripRow(3, trips[0], { dates: ["2098-03-20", "Ням гараг бүр"], price: "1₮", note: "Суудал дүүрсэн" }, now),
+    "3. ЗЕНТРА НИСЛЭГТЭЙ АЯЛАЛ · 3/20, Ням гараг бүр · 1₮ · Суудал дүүрсэн");
+});
+
+test("the short rows are read back: the list's trips in order, a listed day, and «2-ын хөтөлбөр»", () => {
+  const reply = buildAmbiguousTripReply(trips, undefined, { customerText: "аялал", layout: "compact" }, now);
+  assert.deepEqual(displayedClarificationTrips(reply, trips).map((entry) => entry.id), ["x2", "x3", "x4", "x1"]);
+  const history = [{ role: "user", text: "аялал" }, { role: "assistant", text: reply }];
+  assert.equal(dayOfOfferedDate(history, "12нд"), "КОРВИН АЯЛАЛ 3 сарын 12");
+  assert.equal(dayOfOfferedDate(history, "3 17"), "ВЕЛМОРА ХОТЫН АЯЛАЛ 3 сарын 17");
+  assert.equal(tripFromRecentMenu("2-ын хөтөлбөр", history as never, trips)?.id, "x3");
+});
+
+test("a list cover URL never looks like the trip's own pictures, and the switch turns the list pictures off alone", async () => {
+  // Loaded after the test environment is set: it reads the database settings when loaded.
+  const { tripListCoverUrl, tripListPicturesEnabled } = await import("../src/lib/tripCards/listCovers");
+  const url = tripListCoverUrl("x2", "abcdef0123456789abcd-k1", 4);
+  assert.match(url, /\/api\/trip-cards\?list=4&id=x2&v=abcdef0123456789abcd-k1$/);
+  assert.ok(!url.includes("/api/trip-cards?id=x2&"), "send.ts sentBefore() must not count it");
+  assert.equal(tripListPicturesEnabled({ TRIP_CARDS: "on" } as never), true);
+  assert.equal(tripListPicturesEnabled({ TRIP_CARDS: "on", TRIP_LIST_PICTURES: "off" } as never), false);
+  assert.equal(tripListPicturesEnabled({ TRIP_CARDS: "off" } as never), false);
+});
+
+test("the number is stamped big, gold with a dark figure, on a 1080-wide cover", async () => {
+  const navy = { r: 13, g: 43, b: 78 };
+  const cover = await sharp({ create: { width: 1620, height: 2025, channels: 3, background: navy } }).jpeg().toBuffer();
+  const stamped = await stampListNumber(cover, 7);
+  const { data, info } = await sharp(stamped).raw().toBuffer({ resolveWithObject: true });
+  assert.equal(info.width, 1080);
+  assert.equal(info.height, 1350);
+  const at = (x: number, y: number) => { const i = (y * info.width + x) * info.channels; return { r: data[i], g: data[i + 1], b: data[i + 2] }; };
+  const d = Math.round(1080 * 0.2), margin = Math.round(1080 * 0.035), centre = margin + d / 2;
+  const gold = at(Math.round(centre), Math.round(margin + d * 0.12));
+  assert.ok(Math.abs(gold.r - 0xf2) < 30 && Math.abs(gold.g - 0xb6) < 30 && Math.abs(gold.b - 0x32) < 40, `gold fill: ${JSON.stringify(gold)}`);
+  let dark = 0;
+  for (let y = Math.round(centre - d * 0.2); y < centre + d * 0.2; y += 2) {
+    for (let x = Math.round(centre - d * 0.15); x < centre + d * 0.15; x += 2) { const p = at(x, y); if (p.r < 90 && p.g < 110 && p.b < 140) dark += 1; }
+  }
+  assert.ok(dark > 40, `the figure is drawn in the circle (${dark} dark samples)`);
+  assert.ok(Math.abs(at(1000, 1300).r - navy.r) < 20, "the rest of the cover is untouched");
+  assert.deepEqual(badgeColours(":root{--navy:#0f2140;--gold:#d4a64a}"), { gold: "#d4a64a", navy: "#0f2140" });
+  assert.deepEqual(badgeColours(""), { gold: "#f2b632", navy: "#0d2b4e" });
+  await assert.rejects(stampListNumber(cover, 0));
+});
+
+test("the picture endpoint refuses a list number without a version, or past ten", async () => {
+  const handler = (await import("../src/pages/api/trip-cards")).default;
+  const call = async (query: Record<string, string>) => {
+    let status = 200;
+    const res = { status(code: number) { status = code; return res; }, json() { return res; }, send() { return res; }, setHeader() {} };
+    await handler({ method: "GET", query } as never, res as never);
+    return status;
+  };
+  assert.equal(await call({ list: "3", id: "x2" }), 400, "a list request without v never draws");
+  assert.equal(await call({ list: "11", id: "x2", v: "abcdef0123456789abcd-k1" }), 400);
+  assert.equal(await call({ list: "0", id: "x2", v: "abcdef0123456789abcd-k1" }), 400);
+  assert.equal(await call({ list: "2x", id: "x2", v: "abcdef0123456789abcd-k1" }), 400);
+});
+
+// Loaded after applyTestEnv: the routing module reads the server environment when it loads.
+const routing = () => import("../src/lib/fastPathRouting");
+
+test("several picks at once: only list positions and joiners, never a head count, a day, a date, a price or a phone", async () => {
+  const { parseNumberedChoices } = await routing();
+  const picks: Array<[string, number[] | null]> = [
+    ["4, 7", [4, 7]], ["4 7", [4, 7]], ["4 болон 7", [4, 7]], ["4,7-г", [4, 7]], ["2 ба 5 нь", [2, 5]], ["4 and 7", [4, 7]],
+    ["4, 7 хоёулаа", [4, 7]], ["7, 4", [4, 7]], ["2-р 5-р", [2, 5]], ["1 2 3 4", [1, 2, 3, 4]], ["4 7?", [4, 7]], ["4, 7 👍", [4, 7]],
+    ["4 bolon 7", [4, 7]], ["2 ба 3 сонирхож байна", [2, 3]],
+    ["2 хүн", null], ["4 том хүн 1 хүүхэд", null], ["3 өдөр", null], ["4 5 одтой", null], ["1 2 хүүхэд", null],
+    ["1, 2н бүтэн хөтөлбөрийг үзье", null], ["12/30", null], ["4.7", null], ["2-5", null], ["99112233", null],
+    ["3,390,000", null], ["10:30", null], ["4", null], ["4 4", null], ["0 2", null], ["2 3 хүн", null],
+    // Two bare numbers, the larger first, answer the list's «Хэдэн хүн явахаа бичээд …» as well (2 adults, 1 child).
+    ["2 1", null], ["2, 1", null], ["3 2", null], ["4 1", null], ["2-р 1-р", [1, 2]], ["3 болон 1", [1, 3]],
+  ];
+  for (const [text, expected] of picks) assert.deepEqual(parseNumberedChoices(text), expected, text);
+});
+
+test("several picks belong to the open numbered list: every number a row of it, at most three answered", async () => {
+  const { listMultiPick, MULTI_PICK_LIMIT_REPLY } = await routing();
+  const list = `Аяллууд:\n\n1. A\n2. B\n3. C\n4. D\n\n${AMBIGUOUS_REPLY_MARKER}`;
+  const history = [{ role: "user" as const, text: "аялал" }, { role: "assistant" as const, text: list }];
+  const pending = { candidateTripIds: ["a", "b", "c", "d"], createdAt: Date.now() };
+  assert.deepEqual(listMultiPick("2, 4", history, pending), { positions: [2, 4] });
+  assert.deepEqual(listMultiPick("1 2 3 4", history, pending), { tooMany: [1, 2, 3, 4] });
+  assert.equal(listMultiPick("2, 5", history, pending), null, "row 5 is not on the list");
+  assert.equal(listMultiPick("2, 4", history, null), null, "no open list");
+  assert.equal(listMultiPick("2, 4", history, { candidateTripIds: ["a"], createdAt: Date.now() }), null, "a list of one");
+  assert.equal(listMultiPick("2, 4", [...history, { role: "assistant", text: "Дугаарыг бүртгэлээ." }], pending), null, "the list is not the last word");
+  // The ask for at most three keeps the list open, is sent whole, and never reads as the phone question.
+  assert.ok(MULTI_PICK_LIMIT_REPLY.includes(AMBIGUOUS_REPLY_MARKER));
+  assert.doesNotMatch(MULTI_PICK_LIMIT_REPLY, /дугаараа/u);
+  assert.equal(askedSlots(MULTI_PICK_LIMIT_REPLY).has("next_step"), false);
+  assert.equal(presentAssistantReply({ reply: MULTI_PICK_LIMIT_REPLY, userText: "1 2 3 4", hasPriorReply: true, phoneAlreadyRequested: true }), MULTI_PICK_LIMIT_REPLY);
+});
+
+// ── Review 12-11, second pass: the covers' own send, a trip that never draws, the claims a second brand writes ───────
+test("a list's covers go as ONE album or not at all: refused twice (with and without buttons), never picture by picture", async (context) => {
+  const previous = process.env.TRIP_CARDS;
+  process.env.TRIP_CARDS = "on";
+  const albums: number[] = [];
+  let singles = 0;
+  context.mock.method(globalThis, "fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+    const body = JSON.parse(String(init?.body ?? "{}"));
+    if (body.message?.attachments) albums.push(body.message.attachments.length);
+    else if (body.message?.attachment) singles += 1;
+    return new Response(JSON.stringify({ error: { message: "(#100) Invalid image", code: 100 } }), { status: 400 });
+  });
+  try {
+    const { sendTripListCovers } = await import("../src/lib/tripCards/send");
+    const covers = Array.from({ length: 8 }, (_, i) => ({ tripId: `x${i}`, name: `ЗЕНТРА ${i}`, number: i + 1, url: `https://example.test/api/trip-cards?list=${i + 1}&id=x${i}&v=abcdef0123456789-k1` }));
+    const sent = await sendTripListCovers({ platform: "facebook", senderId: "cover-refused", token: "t", covers, replyRowId: null, buttons: ["1", "2"] });
+    assert.equal(sent, 0);
+    assert.deepEqual(albums, [8, 8], "the album, then the album without buttons");
+    assert.equal(singles, 0, "no loose pictures");
+  } finally {
+    if (previous === undefined) delete process.env.TRIP_CARDS; else process.env.TRIP_CARDS = previous;
+  }
+});
+
+test("warming pictures: a trip whose drawing fails is passed over (the rest are drawn) and skipped next time; two failures in a row stop", async (context) => {
+  const saved = { env: process.env.VERCEL_ENV, cards: process.env.TRIP_CARDS };
+  process.env.VERCEL_ENV = "production";
+  process.env.TRIP_CARDS = "on";
+  const asked: string[] = [];
+  const failing = new Set(["broken", "down-1", "down-2"]);
+  context.mock.method(globalThis, "fetch", async (input: RequestInfo | URL) => {
+    const id = new URL(String(input)).searchParams.get("id") || "";
+    asked.push(id);
+    return failing.has(id) ? new Response("{}", { status: 500 }) : Response.json({ version: "v", count: 2 });
+  });
+  try {
+    const { warmTripCards, warmTripCardsSoon, resetWarmStateForTests } = await import("../src/lib/tripCards/warm");
+    resetWarmStateForTests();
+    await warmTripCards(["broken", "lumia", "zentra"]);
+    assert.deepEqual(asked, ["broken", "lumia", "zentra"], "the trips after the broken one are still drawn");
+    asked.length = 0;
+    await warmTripCards(["broken", "lumia", "zentra"]);
+    assert.deepEqual(asked, ["lumia", "zentra"], "the broken one is skipped for a while");
+    asked.length = 0;
+    await warmTripCards(["down-1", "down-2", "korvin"]);
+    assert.deepEqual(asked, ["down-1", "down-2"], "a server that cannot draw is left alone");
+    // A list's missing covers ask once per few minutes per trip, however many customers see the list.
+    asked.length = 0;
+    warmTripCardsSoon(["velmora"], { debounce: true });
+    warmTripCardsSoon(["velmora"], { debounce: true });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    assert.deepEqual(asked, ["velmora"]);
+  } finally {
+    if (saved.env === undefined) delete process.env.VERCEL_ENV; else process.env.VERCEL_ENV = saved.env;
+    if (saved.cards === undefined) delete process.env.TRIP_CARDS; else process.env.TRIP_CARDS = saved.cards;
+  }
+});
+
+test("a second brand may write its own drawing claims and prune its own pictures", async () => {
+  const { classifyBrandWrite } = await import("../src/lib/brandWriteGuard");
+  for (const sql of [
+    "INSERT INTO trip_card_claims (brand, trip_id, hash) VALUES ($1, $2, $3) ON CONFLICT (brand, trip_id, hash) DO UPDATE SET claimed_at = NOW() RETURNING 1",
+    "DELETE FROM trip_card_claims WHERE brand = $1 AND claimed_at < NOW() - INTERVAL '1 day'",
+    "DELETE FROM trip_card_images WHERE brand = $1 AND NOT (trip_id = ANY($2::text[]))",
+  ]) assert.deepEqual(classifyBrandWrite(sql), { allowed: true }, sql);
+});

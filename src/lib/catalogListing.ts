@@ -13,7 +13,10 @@ import { BOOKING_WEBSITE_URL } from "./bookingCollect";
 import {
   AMBIGUOUS_REPLY_MARKER,
   buildArchivedTripNotice,
+  compactChoiceFooter,
+  formatCompactTripRow,
   formatTripListCard,
+  PICTURE_LIST_MAX,
   tripChoiceFooter,
   filterTripsByTransportIntent,
   formatPassengerMoney,
@@ -38,6 +41,7 @@ import { requestedPassengersFromText, type RequestedPassenger } from "./tripRequ
 import { addDays, bookableDates, daysApart, holidayDatesFor, holidayDatesToShow, todayInUb, tripDays, type ResolvedHoliday } from "./holidayDepartures";
 import { isVerbOrFunctionWord, reportedPlaceIsInMessage, unknownPlaceTokens } from "./placeLikeTokens";
 import type { TravelTrip } from "./travelTypes";
+import { verifyTripReply } from "./tripReplyVerification";
 
 const WHOLE_CATALOG_RE =
   /(?:^|\s)(?:бүх|bvh|buh|bukh|нийт)\s+(?:аял|ayl|ayal)|ямар\s+ямар\s+аял|yamar\s*yamar|(?:^|\s)(?:аяллууд|аялалууд|aylaluud|ayaluud)(?:\s|$)|аяллын\s+жагсаалт|all\s+(?:trips|tours)|ямар\s+аял\p{L}*\s+(?:байгаа|байна|бга|бгаа|бна|бий|гардаг|байдаг|bga|bgaa|bn|bna|baina|baigaa|gardag|baidag)|(?:^|\s)гадаад\s+аял/iu;
@@ -179,11 +183,27 @@ function detailCard(number: number, trip: TravelTrip, now: Date, withLength: boo
   }, now);
 }
 
+/**
+ * The short layout: one line per trip, up to ten, for a list whose numbered cover pictures follow it
+ * (tripCards/listCovers.ts). Set for one synchronous buildCatalogListingReply call, like cheapestFirst; only the
+ * plain trip lists take it (the grouped catalogue and the date and holiday lists keep their layout).
+ */
+let compactLayout = false;
+
+/** «2. <trip> · 3/3, 3/17 · 3,390,000₮»; a row the checker would not pass is the trip's name alone. */
+function compactRow(number: number, trip: TravelTrip, now: Date, withLength: boolean): string {
+  const price = priceDetail(trip, now).replace(/^том хүн(?: \([^)]*\))? /u, "");
+  const row = formatCompactTripRow(number, trip, { duration: withLength ? trip.duration_text : null, dates: nextDepartures(trip, now), price }, now);
+  return row.includes(" · ") && verifyTripReply({ reply: row, trips: [trip], now }) !== row ? `${number}. ${trip.route_name}` : row;
+}
+
 function renderListing(pool: TravelTrip[], heading: string, limit: number, now: Date, grouped = false): Listing {
   const lines = [heading], listed: TravelTrip[] = [];
+  const compact = compactLayout && !grouped;
+  if (compact) limit = Math.max(limit, PICTURE_LIST_MAX);
   const footer = (count: number) => [
     ...(pool.length > count ? ["", `Өөр ${pool.length - count} сонголт бий.${limit > MAX_COMPACT ? ` ${BOOKING_WEBSITE_URL}` : ""}`] : []),
-    "", ...(grouped ? [AMBIGUOUS_REPLY_MARKER] : tripChoiceFooter(count)),
+    "", ...(grouped ? [AMBIGUOUS_REPLY_MARKER] : compact ? compactChoiceFooter(count) : tripChoiceFooter(count)),
   ];
   let previousCategory = "";
   for (const trip of pool.slice(0, limit)) {
@@ -192,7 +212,9 @@ function renderListing(pool: TravelTrip[], heading: string, limit: number, now: 
     // A long grouped catalogue stays one row per trip; a short list gets a card per trip.
     const additions = grouped
       ? [...(category !== previousCategory ? ["", `${category}:`] : []), `• ${trip.route_name}${dates.length ? ` — ${customerDate(dates[0], now)}` : ""}`]
-      : ["", detailCard(listed.length + 1, trip, now, ABOUT_LENGTH.test(heading))];
+      : compact
+        ? [...(listed.length ? [] : [""]), compactRow(listed.length + 1, trip, now, ABOUT_LENGTH.test(heading))]
+        : ["", detailCard(listed.length + 1, trip, now, ABOUT_LENGTH.test(heading))];
     if ([...lines, ...additions, ...footer(listed.length + 1)].join("\n").length > MAX_MESSAGE_CHARS) break;
     lines.push(...additions);
     listed.push(trip);
@@ -651,12 +673,14 @@ function withFlightIntent(text: string): string {
  * The caller must also check that the conversation context does not already
  * identify one trip ("шууд нислэгтэй юу?" after a trip card asks about THAT trip).
  */
-export function buildCatalogListingReply(rawIntentText: string, trips: TravelTrip[], now = new Date()): Listing | null {
+export function buildCatalogListingReply(rawIntentText: string, trips: TravelTrip[], now = new Date(), options: { layout?: "cards" | "compact" } = {}): Listing | null {
   cheapestFirst = CHEAPEST_RE.test(normText(rawIntentText || ""));
+  compactLayout = options.layout === "compact";
   try {
     return catalogListingReply(rawIntentText, trips, now);
   } finally {
     cheapestFirst = false;
+    compactLayout = false;
   }
 }
 

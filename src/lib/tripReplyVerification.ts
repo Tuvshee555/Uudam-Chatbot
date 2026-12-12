@@ -4,7 +4,7 @@ import { guardInventedBookingTerms, guardUnverifiedDates, guardUnverifiedPrices,
 import { tripDurationDays, tripTitleWithMaskedNote } from "./travelFastPathsSearch";
 import { tripTransport, isTripOfferPrice } from "./tripFacts";
 import { normalizeTripOffers, resolveTripOffer, resolveTripOfferFareCard, type PassengerKind } from "./tripOffers";
-import { parseDepartureDateText } from "./travelDates";
+import { parseDepartureDateText, withoutVerifiedReturnDays } from "./travelDates";
 import { withoutHolidaySpans } from "./holidayCalendar";
 import { departureAvailability, departureIsClosed } from "./departureAvailability";
 
@@ -178,7 +178,10 @@ export function verifyTripReply(input: {
       dateSet = [];
     }
     if (isReferReply(guardInventedBookingTerms(line, "", active))) return "REFER";
-    const dates = parseDepartureDateText(withoutOwnTripWords(numbersLine, trips), now);
+    // A trip's day of coming back («… 2 сарын 15-нд ирнэ») must be its departure on this line plus its length.
+    const dateLine = withoutVerifiedReturnDays(numbersLine, active, now);
+    if (dateLine === null) return "REFER";
+    const dates = parseDepartureDateText(withoutOwnTripWords(dateLine, trips), now);
     if (dates.length === 1) { date = dates[0]; dateSet = []; } else if (dates.length > 1) { date = null; dateSet = dates; }
     // A new date heading starts its own block: a package an earlier block named ("Багц: Шинэ жил" under
     // 12/25) is not the package of the next dates (2026-11-11: the next block's fares were refused).

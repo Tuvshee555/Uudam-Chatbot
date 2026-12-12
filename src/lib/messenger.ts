@@ -265,7 +265,7 @@ export const MAX_IMAGES_PER_MESSAGE = 30;
  * Meta downloads every picture before it answers: one took 2-5 s live (2026-12-03). Giving up early would lose the message
  * id, and the thread check would then read the bot's own pictures as a consultant's message (staffTakeover.ts).
  */
-const IMAGES_MESSAGE_TIMEOUT_MS = 30_000;
+export const IMAGES_MESSAGE_TIMEOUT_MS = 30_000;
 
 /** Several pictures as ONE message (Send API `attachments`): Messenger shows them together as an album. */
 export async function sendImagesMessage(recipientId: string, imageUrls: string[], token: string, trace?: UpstreamTraceOptions, buttons: string[] = []) {

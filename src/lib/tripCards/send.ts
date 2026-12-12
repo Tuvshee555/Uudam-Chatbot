@@ -21,6 +21,7 @@ import { recordReplyMediaDelivery } from "../replyMediaPolicy";
 import { isStaffTakeoverSendBlocked } from "../takeoverGuard";
 import { tripsNamedIn } from "../tripGrounding";
 import type { TravelTrip } from "../travelTypes";
+import type { ListCover } from "./listCovers";
 import type { TripCardSet } from "./store";
 
 const PREPARE_TIMEOUT_MS = 25_000;
@@ -60,7 +61,10 @@ export function tripCardUrl(tripId: string, version: string, n: number): string 
   return `${getBrand().botUrl}/api/trip-cards?id=${encodeURIComponent(tripId)}&v=${version}&n=${n}`;
 }
 
-/** Were this trip's pictures (or its link, as a message of ours) sent to the customer: within a day, or ever. */
+/**
+ * Were this trip's pictures (or its link, as a message of ours) sent to the customer: within a day, or ever.
+ * A list's numbered cover (`/api/trip-cards?list=N&id=…`, listCovers.ts) never counts as the trip's pictures.
+ */
 async function sentBefore(senderId: string, trip: TravelTrip, ever: boolean): Promise<boolean> {
   const result = await queryNeon<{ one: number }>(
     `SELECT 1 AS one FROM travel_conversations WHERE sender_id = $1 AND role = 'assistant'
@@ -132,9 +136,15 @@ export async function sendTripCardsForReply(input: {
   firstAsk?: { failTag: string; planTripId?: string | null; staffOwned?: boolean };
   buttons?: string[];
   trace?: { requestId: string; correlationId: string };
+  /**
+   * Epoch ms after which no picture send starts and no drawing is waited for (several picks answered in one turn: a
+   * send must end inside the invocation). The trip's link, a short text, still goes.
+   */
+  notAfter?: number;
 }): Promise<number> {
   const { senderId, token } = input;
   if (input.platform !== "facebook" || !token || !tripCardsEnabled() || isMetaOutboundDisabled()) return 0;
+  const late = () => input.notAfter !== undefined && Date.now() >= input.notAfter;
   const links = websiteTripLinksInText(input.reply).slugs.length;
   const first = links === 0 && input.firstAsk && !input.firstAsk.staffOwned && FIRST_ASK_TAGS.has(input.firstAsk.failTag) ? input.firstAsk : null;
   if (links !== 1 && !first) return 0;
@@ -155,15 +165,10 @@ export async function sendTripCardsForReply(input: {
       linkSent = link;
       recordCounter("webhook.trip_first_link_sent_total", 1, { path: first.failTag });
     } else if (!input.asked && await sentBefore(senderId, trip, false)) return 0;
-    const startedAt = Date.now();
-    const set = await prepareTripCards(trip.id);
-    const preparedMs = Date.now() - startedAt;
-    planned = set.count;
-    recordReplyMediaDelivery("photo", "attempted", planned);
-    const urls = Array.from({ length: set.count }, (_, index) => tripCardUrl(trip.id, set.version, index + 1));
-    const how = await sendPackage(senderId, urls, token, trace, input.buttons, sent);
-    logInfo("webhook.trip_cards_sent", { ...trace, senderHash: hashIdentifier(senderId), tripId: trip.id, count: sent.length, how, preparedMs,
-      totalMs: Date.now() - startedAt });
+    if (late()) {
+      logInfo("webhook.trip_cards_skipped_deadline", { ...trace, senderHash: hashIdentifier(senderId), tripId: trip.id });
+      recordCounter("webhook.trip_cards_skipped_deadline_total", 1, {});
+    } else await sendPrepared(trip);
   } catch (error) {
     // A consultant took over between two pictures: stop quietly, as every other send does.
     if (!isStaffTakeoverSendBlocked(error)) {
@@ -172,11 +177,87 @@ export async function sendTripCardsForReply(input: {
         classification: classifyError(error), message: error instanceof Error ? error.message : String(error) });
     }
   }
+  async function sendPrepared(trip: TravelTrip): Promise<void> {
+    const startedAt = Date.now();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const set = input.notAfter === undefined ? await prepareTripCards(trip.id) : await Promise.race([
+      prepareTripCards(trip.id),
+      new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error("trip_cards_deadline")), Math.max(0, input.notAfter! - Date.now())); }),
+    ]).finally(() => clearTimeout(timer));
+    const preparedMs = Date.now() - startedAt;
+    // Drawn, but too late to start a send that may take Meta's 30 s: nothing (the set is stored for next time).
+    if (late()) throw new Error("trip_cards_deadline");
+    planned = set.count;
+    recordReplyMediaDelivery("photo", "attempted", planned);
+    const urls = Array.from({ length: set.count }, (_, index) => tripCardUrl(trip.id, set.version, index + 1));
+    const how = await sendPackage(senderId, urls, token!, trace, input.buttons, sent);
+    logInfo("webhook.trip_cards_sent", { ...trace, senderHash: hashIdentifier(senderId), tripId: trip.id, count: sent.length, how, preparedMs,
+      totalMs: Date.now() - startedAt });
+  }
   recordReplyMediaDelivery("photo", "sent", sent.length);
   recordReplyMediaDelivery("photo", "failed", planned - sent.length);
   if ((sent.length || linkSent) && input.replyRowId !== null) {
     await queryNeon(`UPDATE travel_conversations SET attachments = COALESCE(attachments, '[]'::jsonb) || $2::jsonb WHERE id = $1`,
       [input.replyRowId, JSON.stringify([...(linkSent ? [{ type: "file", url: linkSent }] : []), ...sent.map((url) => ({ type: "image", url }))])]).catch(() => null);
+  }
+  return sent.length;
+}
+
+/**
+ * A trip list's numbered cover pictures (listCovers.ts), as ONE message after the list's text, with the list's buttons.
+ * Recorded on the list's own row, like a trip's pictures. Never throws: the text already went, and is complete alone.
+ */
+/**
+ * The list's covers as ONE album: refused (4xx), once more without the buttons, then nothing. Never picture by picture:
+ * up to ten loose pictures are the flood the short list replaced, and a missing cover stopped that halfway, leaving
+ * four pictures under eight numbered rows (review 12-11). The list's text is complete alone.
+ */
+async function sendCoverAlbum(senderId: string, urls: string[], token: string, trace: Record<string, string | undefined>, buttons: string[] | undefined, sent: string[]): Promise<string> {
+  const upstream = { ...trace, source: "api.webhook.trip_list_covers" };
+  for (const withButtons of buttons?.length ? [true, false] : [false]) {
+    try {
+      await sendImagesMessage(senderId, urls, token, upstream, withButtons ? buttons : undefined);
+      sent.push(...urls);
+      return withButtons ? "package_buttons" : "package";
+    } catch (error) {
+      if (!(error instanceof UpstreamHttpError) || error.status >= 500 || error.status === 429) throw error;
+      logWarn("webhook.trip_list_covers_refused", { ...trace, withButtons, status: error.status, message: error.message });
+    }
+  }
+  return "refused";
+}
+
+export async function sendTripListCovers(input: {
+  platform: string;
+  senderId: string;
+  token: string | null | undefined;
+  covers: ListCover[];
+  replyRowId: number | null;
+  buttons?: string[];
+  trace?: { requestId: string; correlationId: string };
+}): Promise<number> {
+  const { senderId, token, covers } = input;
+  if (input.platform !== "facebook" || !token || covers.length < 2 || !tripCardsEnabled() || isMetaOutboundDisabled()) return 0;
+  const trace = { requestId: input.trace?.requestId, correlationId: input.trace?.correlationId };
+  const sent: string[] = [];
+  recordReplyMediaDelivery("photo", "attempted", covers.length);
+  try {
+    const how = await sendCoverAlbum(senderId, covers.map((cover) => cover.url), token, trace, input.buttons, sent);
+    logInfo("webhook.trip_list_covers_sent", { ...trace, senderHash: hashIdentifier(senderId), count: sent.length, how,
+      numbers: covers.map((cover) => cover.number).join(",") });
+    recordCounter("webhook.trip_list_covers_sent_total", 1, { how });
+  } catch (error) {
+    if (!isStaffTakeoverSendBlocked(error)) {
+      recordCounter("webhook.trip_list_covers_failed_total", 1, {});
+      logWarn("webhook.trip_list_covers_failed", { ...trace, senderHash: hashIdentifier(senderId), sent: sent.length, planned: covers.length,
+        classification: classifyError(error), message: error instanceof Error ? error.message : String(error) });
+    }
+  }
+  recordReplyMediaDelivery("photo", "sent", sent.length);
+  recordReplyMediaDelivery("photo", "failed", covers.length - sent.length);
+  if (sent.length && input.replyRowId !== null) {
+    await queryNeon(`UPDATE travel_conversations SET attachments = COALESCE(attachments, '[]'::jsonb) || $2::jsonb WHERE id = $1`,
+      [input.replyRowId, JSON.stringify(sent.map((url) => ({ type: "image", url })))]).catch(() => null);
   }
   return sent.length;
 }

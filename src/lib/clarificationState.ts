@@ -24,8 +24,26 @@ export type ClarificationState = {
    * named only the shown trip leaving then, not the hidden one (2026-12-06).
    */
   hiddenTripIds?: string[];
+  /**
+   * Several rows answered at once («1 3» under the list), in the order answered, and the start of the bot's last message
+   * after them. While that message is still the bot's last word the list stays open: «3» is row 3 of the numbered
+   * pictures (not the 3rd date of the last answer), «эхнийх нь» is the first pick and «нөгөөх нь» the other one.
+   */
+  pickedTripIds?: string[];
+  pickedReply?: string;
   createdAt: number;
 };
+
+/** The start of a bot message as {@link ClarificationState.pickedReply} keeps it. */
+export function pickedReplyKey(reply: string): string {
+  return reply.trim().slice(0, 160);
+}
+
+/** The trips picked at once just before, while their answers are still the bot's last word; else null. */
+export function picksOnScreen(state: ClarificationState | null | undefined, lastReply: string | undefined): string[] | null {
+  if (!state?.pickedTripIds?.length || !state.pickedReply || !lastReply) return null;
+  return pickedReplyKey(lastReply) === state.pickedReply ? state.pickedTripIds : null;
+}
 
 // Hours, not minutes. This was 10 minutes, but Messenger customers routinely
 // answer "which of these trips?" much later: one tapped their choice 35 minutes
@@ -60,12 +78,15 @@ export async function setClarificationState(
   senderId: string,
   candidateTripIds: string[],
   hiddenTripIds: string[] = [],
+  picks?: { tripIds: string[]; afterReply: string },
 ): Promise<void> {
-  const shown = candidateTripIds.slice(0, 8);
+  // Up to ten rows: a list with numbered pictures shows that many (tripCards/listCovers.ts).
+  const shown = candidateTripIds.slice(0, 10);
   const hidden = hiddenTripIds.filter((id) => !shown.includes(id)).slice(0, 16);
   const state: ClarificationState = {
     candidateTripIds: shown,
     ...(hidden.length ? { hiddenTripIds: hidden } : {}),
+    ...(picks?.tripIds.length ? { pickedTripIds: picks.tripIds, pickedReply: pickedReplyKey(picks.afterReply) } : {}),
     createdAt: Date.now(),
   };
   const applied = await withRedis("clarification_state.set", async (r) => {

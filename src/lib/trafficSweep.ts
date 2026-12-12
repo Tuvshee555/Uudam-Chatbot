@@ -16,6 +16,7 @@ import { queryNeon } from "./neonDb";
 import { getBrand } from "./brand";
 import { logWarn } from "./observability";
 import { ensureTravelSchema } from "./travelSchema";
+import { warmStaleTripCovers } from "./tripCards/covers";
 
 export const TRAFFIC_SWEEP_MINUTES = 4;
 
@@ -46,6 +47,9 @@ export async function runSweepsIfDue(): Promise<boolean> {
     if (!await claimSweepSlot()) return false;
     await runFollowUpSweep().catch((error) => logWarn("traffic_sweep.follow_up_failed", { message: error instanceof Error ? error.name : "unknown" }));
     await runGetStartedNudgeSweep().catch((error) => logWarn("traffic_sweep.get_started_failed", { message: error instanceof Error ? error.name : "unknown" }));
+    // Trips without a current cover picture get drawn (production only, one at a time, at most 20 s), so the next
+    // trip list goes out with its numbered pictures (tripCards/listCovers.ts).
+    await warmStaleTripCovers().catch(() => {});
     return true;
   } catch {
     return false;

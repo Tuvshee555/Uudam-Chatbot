@@ -23,6 +23,8 @@ import {
   getClarificationState,
   setClarificationState,
   clearClarificationState,
+  picksOnScreen,
+  type ClarificationState,
 } from "./clarificationState";
 import { customerTurn, intentTextOf, joinContextAndTurn, markNoTrip } from "./customerTurn";
 import { unmetNote, unknownRequirementNote, widenedNote, type Understanding } from "./tripUnderstanding";
@@ -50,7 +52,7 @@ import { isKnownGreetingPhrase } from "./greetingPhrases";
 import { SMART_BUTTON_LABEL_LIST } from "./smartButtonLabels";
 import { buildTripRequest, mergeTripSelection, type TripSelection } from "./tripRequest";
 import { getRecentTripIds, getTripSelection, getTripSelectionAgeMs, setTripSelection } from "./tripSelectionState";
-import { contrastCandidates } from "./tripContrast";
+import { contrastCandidates, detectContrastCue } from "./tripContrast";
 import { destinationWords, getConstraintLedger, ledgerCarryFor, recordConstraints } from "./constraintLedger";
 import { pointsBackAtTrip, verdictAgainstAnchor } from "./tripIdentity";
 import { websiteTripLinksInText } from "./bookingWebsite";
@@ -255,6 +257,68 @@ export function parseNumberedChoice(text: string): { index: number; namePrefix: 
   return { index: Number(numbered[1]) - 1, namePrefix };
 }
 
+// ── Several picks at once under a numbered list («4, 7», «4 болон 7», «2 ба 5 нь») ──────────────────────────
+// Owner 2026-12-11: customers look at the numbered pictures and name two or three of them in one message. The
+// model read «4, 7» as it liked (or the turn went silent with a lead). Numbers that are not list positions —
+// a head count «2 хүн», «4 том хүн 1 хүүхэд», a date «12/30», «3 өдөр», a price, a phone number — never pass:
+// every word of the message must be a position, a joiner or a pick filler.
+const MULTI_PICK_POSITION = /^(\d{1,2})(?:-?(?:р|r|дугаар|dugaar|дахь|dahi))?(?:-?(?:г|ийг|ыг|ийн|ын|iig|yg|g|iin))?$/u;
+const MULTI_PICK_JOINERS = new Set([",", "ба", "болон", "бас", "мөн", "and", "ba", "bolon", "bas", "&", "+"]);
+const MULTI_PICK_TAIL = new Set(["хоёул", "хоёулаа", "хоёуланг", "гурвуулаа", "гурвууланг", "hoyuul", "hoyulaa", "hoyulang", "gurvuulaa"]);
+const MULTI_PICK_CASE = /^-?(?:г|ийг|ыг|g|iig)$/u;
+/** At most this many trips are answered in full for one message; more gets one short line asking for 1–3. */
+export const MULTI_PICK_MAX = 3;
+/**
+ * Asked when the customer names more than {@link MULTI_PICK_MAX} rows at once. Carries the list marker so the list
+ * stays the open question (isTripChoiceQuestion), and never says «дугаараа» (that word reads as the phone ask).
+ */
+export const MULTI_PICK_LIMIT_REPLY = `Нэг дор 3 хүртэлх аяллын дэлгэрэнгүйг илгээе.\n${AMBIGUOUS_REPLY_MARKER}\nАяллын дугаарыг бичээрэй (жишээ нь 2, 5) 😊`;
+
+/** «4, 7», «4 7», «4 болон 7», «4,7-г», «2 ба 5 нь», «4 and 7»: two or more distinct list positions, ascending; else null. */
+export function parseNumberedChoices(text: string): number[] | null {
+  const normalized = text.normalize("NFKC").toLowerCase().trim()
+    .replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu, " ").replace(/[\s.!?)]+$/u, "").trim();
+  if (!normalized || /[/:]|\d\s*[.-]\s*\d|\d{3,}/u.test(normalized)) return null;
+  const positions: number[] = [];
+  // A word that only a pick has: a joiner word («болон», «and»), a case or rank ending («4-г», «2-р»), «хоёулаа».
+  let marked = false;
+  for (const token of normalized.replace(/[,，、;]/gu, " , ").split(/\s+/u).filter(Boolean)) {
+    const position = MULTI_PICK_POSITION.exec(token);
+    if (position) { positions.push(Number(position[1])); if (token !== position[1]) marked = true; continue; }
+    if (MULTI_PICK_JOINERS.has(token) || MULTI_PICK_TAIL.has(token) || PICK_FILLER.has(token) || MULTI_PICK_CASE.test(token)) {
+      if (token !== ",") marked = true;
+      continue;
+    }
+    return null;
+  }
+  // Every list ends «Хэдэн хүн явахаа бичээд …»: two bare numbers, the larger first and a party's size («2 1», «2, 1»,
+  // «3 2»), answer that as well as they pick rows. Read as rows 1 and 2 they got two full trip answers and the party
+  // was lost (review 12-11); unread, staff get the message as a lead.
+  if (!marked && positions.length === 2 && positions[0] > positions[1] && positions[0] <= 6) return null;
+  const distinct = [...new Set(positions.filter((n) => n >= 1))].sort((a, b) => a - b);
+  return distinct.length >= 2 ? distinct : null;
+}
+
+/**
+ * Several rows picked from the numbered list the bot just sent: `positions` (1-based, ascending, each a row of the
+ * open list), or `tooMany` past {@link MULTI_PICK_MAX}. Null unless the last reply asked which trip, the open list has
+ * at least two trips, and every number is one of its rows («2 5» under a 3-trip list is not a pick).
+ */
+export function listMultiPick(
+  text: string,
+  history: Array<{ role: "user" | "assistant"; text: string }>,
+  pending: ClarificationState | null,
+): { positions: number[] } | { tooMany: number[] } | null {
+  const picked = parseNumberedChoices(text);
+  const listed = pending?.candidateTripIds.length ?? 0;
+  if (!picked || listed < 2) return null;
+  const last = lastAssistantReply(history);
+  // Also right after several rows were answered: their list stays open (picksOnScreen).
+  if (!last || !(isTripChoiceQuestion(last) || picksOnScreen(pending, last))) return null;
+  if (picked.some((n) => n > listed)) return null;
+  return picked.length > MULTI_PICK_MAX ? { tooMany: picked } : { positions: picked };
+}
+
 /** Trips whose name starts with a (possibly truncated) button title. */
 function tripsNamedByPrefix(prefix: string, pool: TravelTrip[]): TravelTrip[] {
   const wanted = looseNorm(prefix);
@@ -323,7 +387,7 @@ function asksBeyondDate(text: string, trips: TravelTrip[], now: Date): boolean {
 }
 
 /** A reply that asked the customer to pick a trip — the only kind a pending clarification belongs to. */
-function isTripChoiceQuestion(reply: string): boolean {
+export function isTripChoiceQuestion(reply: string): boolean {
   // "Not then; these trips depart on …" keeps those trips in scope: "hoyor sard" right after it
   // asks about them and got silence once the list counted as stale (live replay 2026-10-30).
   // "This trip is full / has ended; these are open": the customer's next words pick from those open trips
@@ -407,6 +471,9 @@ async function routeFastPathTextInner(input: {
     ? storedSelection : null;
   const resolve = (t: string, pool: TravelTrip[]) =>
     resolveTripFromUserMessage(t, pool, { allowLooseFallback: false });
+  // Right after several rows were answered at once («1 3»), the answer of the turn is named: the customer has two or
+  // three trips on screen, and an unnamed «Аль гарах өдрөөр…» read as being about the first of them (review 12-11).
+  let nameFollowUp = false;
   const chose = async (trip: TravelTrip, understanding?: Understanding, pickOnly = false, identified = false): Promise<FastPathRoute> => {
     // Every place the customer names must be in the trip (placeCoverage.ts). A pick by number, or the trip
     // already selected, is the customer's own choice; anything else that leaves a named place out is a
@@ -439,7 +506,7 @@ async function routeFastPathTextInner(input: {
     // trips, a pick by number names none, and a customer back after weeks may not remember. A follow-up
     // on the trip already selected stays compact (2026-10-30).
     return { matchText: joinContextAndTurn(trip.route_name, turn), scopedClarify: null, chosenTripId: trip.id, selection,
-      ...(requestText !== text ? { requestText } : {}), ...(previousSelection?.tripId !== trip.id ? { newTrip: true } : {}) };
+      ...(requestText !== text ? { requestText } : {}), ...(previousSelection?.tripId !== trip.id || nameFollowUp ? { newTrip: true } : {}) };
   };
   // An ended trip becomes the subject (endedTrip.ts): nothing is selected (it cannot be booked), and the reply's
   // own open trips become the offered list once the caller has built it.
@@ -474,6 +541,25 @@ async function routeFastPathTextInner(input: {
       return { matchText: text, scopedClarify: linked.candidates };
     }
     return { matchText: markNoTrip(text), scopedClarify: null };
+  }
+  // --- Several rows were just answered at once («1 3», «4, 7»; webhook multi-pick) ---
+  // The list and its numbered pictures are still on screen: a bare «3» is row 3 (the pending list below, never the 3rd
+  // date of the last answer), «эхнийх нь …» is the first pick, «нөгөөх нь …» the other one. Anything else that names
+  // no trip is about the last trip answered, and its answer names it.
+  const justPicked = picksOnScreen(await getClarificationState(senderId), input.history ? lastAssistantReply(input.history) : undefined);
+  if (justPicked && !parseNumberedChoice(text) && resolve(text, trips).status === "not_found") {
+    const pickedTrips = justPicked.map((id) => trips.find((trip) => trip.id === id)).filter((trip): trip is TravelTrip => Boolean(trip));
+    const cue = detectContrastCue(text);
+    const request = buildTripRequest(text, trips, undefined, now);
+    // «нөгөө 2 хүн» is the same two people, not the other trip.
+    const meant = cue === "first" ? pickedTrips.slice(0, 1)
+      : cue && !request.passengers.length ? pickedTrips.filter((trip) => trip.id !== previousSelection?.tripId) : [];
+    nameFollowUp = true;
+    if (meant.length === 1) return chose(meant[0], undefined, !request.topics.length);
+    if (meant.length > 1) {
+      await setClarificationState(senderId, meant.map((trip) => trip.id));
+      return { matchText: text, scopedClarify: meant };
+    }
   }
   if (tripMenuQuestionIndex(text) !== null) {
     const explicit = resolve(text, trips);

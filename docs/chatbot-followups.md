@@ -442,3 +442,18 @@ list, but the headline counts the verb as a second place when it sounds like the
 ("<Place>, Ордог чиглэлд аялах боломжтой аяллууд"). The trips listed and their prices are right; only the
 headline wording is off. Seen in a local replay on the live catalogue (mock model) while checking new
 trips; not fixed in that change because it is reply wording (needs `npm run gate` and one `qa:live` run).
+
+## P2-9 — Numbered list pictures and several picks at once — OPEN items (2026-12-12)
+
+Shipped: a 2–10 trip list is one short line per trip plus one message of numbered cover pictures, «4, 7» answers
+each picked row, and a typed day of leaving and coming back gives the trips that fit or the closest real ones.
+
+- **Facebook only, and only drawn covers.** Instagram, the demo page, and a list with fewer than two stored covers
+  keep the longer text list. `TRIP_LIST_PICTURES=off` turns only the list pictures off.
+- **After several picks an unnamed follow-up («үнэ хэд вэ») is about the last trip answered**, and names it.
+- **«2 1» under a list is not answered** (two rows, or two adults and one child): staff get the lead.
+- **Four or more numbers** get one line asking for at most three.
+- **Stored pictures grow.** `trip_card_images` rows are only cleaned after 30 days; a shorter cleanup deletes rows in the
+  live database, so it waits for the owner's decision.
+- **No real-model check of this change.** The one `qa:live` run on 2026-12-12 met an OpenAI account with no credit, so
+  its replies came from the rules alone. Run it again when the account has credit.

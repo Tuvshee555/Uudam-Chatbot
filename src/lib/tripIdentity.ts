@@ -11,7 +11,7 @@
  */
 import type { TravelTrip } from "./travelTypes";
 import { getAliases } from "./travelFastPathsSearch";
-import { keywordTokens, normText, phoneticLatinText, phoneticTokenMatches } from "./travelTextNorm";
+import { DAY_COUNT_WORD, keywordTokens, normText, phoneticLatinText, phoneticTokenMatches } from "./travelTextNorm";
 import { hasReferentialHint } from "./contextualText";
 import { withoutHolidayNames } from "./holidayCalendar";
 import { isAttributeWord } from "./travelModeWords";
@@ -32,7 +32,7 @@ function wordsOf(text: string): string[] {
 export function identityWordsOf(text: string): string[] {
   const out: string[] = [];
   for (const word of wordsOf(text)) {
-    if (word.length < 3 || isAttributeWord(word) || keywordTokens(word).length === 0) continue;
+    if (word.length < 3 || isAttributeWord(word) || DAY_COUNT_WORD.test(word) || keywordTokens(word).length === 0) continue;
     const phonetic = phoneticLatinText(word);
     if (phonetic.length >= 3 && !out.includes(phonetic)) out.push(phonetic);
   }

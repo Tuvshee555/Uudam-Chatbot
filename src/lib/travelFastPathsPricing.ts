@@ -1670,10 +1670,26 @@ export function formatAlternativeTripLine(trip: TravelTrip, duration: string, no
   return details && verifyTripReply({ reply: line, trips: [trip], now }) !== line ? `• ${trip.route_name}` : line;
 }
 
+/**
+ * The layout every list built inside `build` takes when its caller names none: a builder deep in the fast paths
+ * (buildStructuredTripReply) can then be asked for its list either way. One synchronous call, like catalogListing's
+ * cheapestFirst.
+ */
+let defaultListLayout: "cards" | "compact" = "cards";
+export function withTripListLayout<T>(layout: "cards" | "compact", build: () => T): T {
+  const previous = defaultListLayout;
+  defaultListLayout = layout;
+  try {
+    return build();
+  } finally {
+    defaultListLayout = previous;
+  }
+}
+
 export function buildAmbiguousTripReply(
   trips: TravelTrip[],
   heading?: string,
-  options: { askToChoose?: boolean; customerText?: string } = {},
+  options: { askToChoose?: boolean; customerText?: string; layout?: "cards" | "compact" } = {},
   now = new Date(),
 ) {
   // The asked time is read without the trips' own names: "… 1,2,3-р сарын аялал хэзээ" is no question about March
@@ -1685,11 +1701,13 @@ export function buildAmbiguousTripReply(
   const inScope = scope ? trips.filter(trip => upcomingDepartures(trip, now).some(date => departureMatchesScope(date, scope))) : trips;
   const text = options.customerText || "";
   const full = FULL_LIST_RE.test(text);
-  const limit = full ? MAX_LISTED_TRIPS : MAX_COMPACT_TRIPS;
+  const compact = (options.layout ?? defaultListLayout) === "compact";
+  const limit = compact ? PICTURE_LIST_MAX : full ? MAX_LISTED_TRIPS : MAX_COMPACT_TRIPS;
   // A list that cannot show every trip shows the soonest-leaving ones: customers pick by date, and the matcher's
   // order among equally fitting trips is arbitrary (2026-12-09: an island's list showed three late departures
   // and hid the soonest ones under «Өөр 5 сонголт бий»). A list that shows them all keeps its order.
-  const candidates = inScope.length > limit ? soonestFirst(inScope, scope, now) : inScope;
+  // Under numbered pictures the list is always soonest-first: the pictures follow the rows' order.
+  const candidates = compact || inScope.length > limit ? soonestFirst(inScope, scope, now) : inScope;
   const asksPrice = /үнэ|үнэтэй|хэд|price|une|vne|hed/i.test(text);
   const asksAdult = /том\s*хүн|adult|tom\s*hun/i.test(text);
   const asksChild = /хүүх|child|huuh|huvh/i.test(text);
@@ -1697,6 +1715,38 @@ export function buildAmbiguousTripReply(
   const shown = candidates.slice(0, limit)
     .map((trip) => ({ trip, listed: listedFaresAndDates(trip, now, scope, holiday) }))
     .filter(({ listed }) => !listed.outsideScope);
+  if (compact) {
+    // One short line per trip: the numbered cover pictures sent after the text carry the rest (owner, 2026-12-11).
+    const rows = shown.map(({ trip, listed }, index) => {
+      const currency = trip.currency || "MNT";
+      const from = !listed.fares && listed.fromAdult ? formatPassengerMoney(listed.fromAdult, currency) : null;
+      const adult = formatPassengerMoney(listed.fares?.adult, currency) || (from ? `${from}-аас` : null);
+      const child = formatPassengerMoney(listed.fares?.child, currency);
+      // A child or infant question keeps the passenger labels: a bare figure would read as the adult fare.
+      const fare = asksChild || asksInfant
+        ? [
+          asksAdult && adult ? `Том хүн ${adult}` : "",
+          asksChild && child ? `Хүүхэд ${child}` : "",
+          asksInfant && (adult || child) ? `Нярай ${formatPassengerMoney(listed.fares?.infant, currency) || INFANT_FARE_ASK}` : "",
+        ].filter(Boolean).join(" · ")
+        : adult;
+      const row = formatCompactTripRow(index + 1, trip, {
+        duration: ASKS_LENGTH.test(askedTime) ? trip.duration_text : null,
+        dates: listed.dates.slice(0, scope?.kind === "dates" ? scope.dates.length : 2),
+        price: fare || null,
+        note: listed.soldOut ? "Суудал дүүрсэн" : "",
+      }, now);
+      return row.includes(" · ") && verifyTripReply({ reply: row, trips: [trip], now }) !== row ? `${index + 1}. ${trip.route_name}` : row;
+    });
+    if (!rows.length) return "REFER";
+    return [
+      heading || "Аяллууд:",
+      "",
+      rows.join("\n"),
+      ...(candidates.length > rows.length ? ["", `Өөр ${candidates.length - rows.length} сонголт бий.`] : []),
+      ...(options.askToChoose === false ? [] : ["", ...compactChoiceFooter(rows.length)]),
+    ].join("\n");
+  }
   const cards = shown.map(({ trip, listed }, index) => {
     const currency = trip.currency || "MNT";
     const fromText = !listed.fares && listed.fromAdult ? formatPassengerMoney(listed.fromAdult, currency) : null;
@@ -1774,6 +1824,39 @@ export function formatTripListCard(
     details.dates?.length ? `📅 ${details.dates.map((date) => /^\d{4}-\d{2}-\d{2}$/.test(date) ? shortDate(date, now) : date).join(", ")}` : "",
     details.note || "",
   ].filter(Boolean).join("\n");
+}
+
+/** The most trips a list shows when their numbered pictures follow it (tripCards/listCovers.ts). */
+export const PICTURE_LIST_MAX = 10;
+
+/**
+ * One trip of a list whose numbered cover pictures follow it, on ONE line: «2. <trip> · 12/30, 1/9 · 4,790,000₮».
+ * No emoji and no passenger label: the picture shows the rest. The «N. name» start keeps every list parser working
+ * (displayedClarificationTrips, offeredDates, tripFromRecentMenu split the details off at « · »).
+ */
+export function formatCompactTripRow(
+  number: number,
+  trip: TravelTrip,
+  details: { duration?: string | null; dates?: string[]; price?: string | null; note?: string },
+  now = new Date(),
+): string {
+  return [
+    `${number}. ${trip.route_name}`,
+    details.duration?.trim() || "",
+    (details.dates || []).map((date) => /^\d{4}-\d{2}-\d{2}$/.test(date) ? shortDate(date, now) : date).join(", "),
+    details.price || "",
+    details.note || "",
+  ].filter(Boolean).join(" · ");
+}
+
+/**
+ * The question under a list with numbered pictures. Never «дугаараа»: that word reads as the phone-number ask
+ * (nextQuestion.ts next_step), which would then drop the party-and-phone line the reply still needs.
+ */
+export function compactChoiceFooter(count: number): string[] {
+  if (count < 2) return [AMBIGUOUS_REPLY_MARKER];
+  if (count === 2) return tripChoiceFooter(2);
+  return [AMBIGUOUS_REPLY_MARKER, "Аяллын дугаарыг бичээрэй (жишээ нь 2, эсвэл 1, 3) 😊"];
 }
 
 /** The question under a numbered list, with how to answer it. */
