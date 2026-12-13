@@ -28,6 +28,10 @@ export type AskOpenAIOptions = {
   openaiModel?: string;
   preferOpenAI?: boolean;
   skipOpenAIFallback?: boolean;
+  /** What the provider may keep between calls (see anthropicChat.ts): same text sent, a twentieth of the price. */
+  cacheBefore?: string;
+  cacheTtl?: "5m" | "1h";
+  cacheFirstPart?: boolean;
 };
 
 export type OpenAIPart =
@@ -102,6 +106,9 @@ export async function askOpenAIParts(
     correlationId: options?.correlationId,
     model: options?.openaiModel || options?.model,
     systemText: options?.systemInstruction,
+    cacheBefore: options?.cacheBefore,
+    cacheTtl: options?.cacheTtl,
+    cacheFirstPart: options?.cacheFirstPart,
     onFailure: (info) => { failure = info; },
   });
 

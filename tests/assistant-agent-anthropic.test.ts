@@ -86,7 +86,7 @@ test("one call: auto tool choice, medium effort, the cached prefix, the fallback
   assert.deepEqual(result.message.tool_calls, [{ id: "toolu_9", type: "function", function: { name: "get_trip", arguments: "{\"trip_id\":\"t-alpha\"}" } }]);
   assert.deepEqual(result.message.raw, blocks);
   assert.equal(result.message.content, null);
-  assert.deepEqual(result.usage, { prompt_tokens: 10_500, completion_tokens: 80, total_tokens: 10_580, cached_tokens: 9_000 });
+  assert.deepEqual(result.usage, { prompt_tokens: 10_500, completion_tokens: 80, total_tokens: 10_580, cached_tokens: 9_000, cache_write_tokens: 300, cache_write_1h_tokens: 0 });
 });
 
 test("failures keep the loop's kinds: a rejected key, a rate limit, an empty balance, a decline the fallback could not rescue", async () => {

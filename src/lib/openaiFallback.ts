@@ -61,6 +61,10 @@ export async function askOpenAIChatParts(
     onFailure?: (failure: { kind: AiFailureKind; code?: string; message: string }) => void;
     /** On Claude: the text where the changing part of the prompt starts; the head before it is cached. */
     cacheBefore?: string;
+    /** On Claude: how long that head stays cached. Five minutes (default) for bursts, an hour for customer chat. */
+    cacheTtl?: "5m" | "1h";
+    /** On Claude: the first text part is the same on every call of a burst (the file reader's guide): cached. */
+    cacheFirstPart?: boolean;
     /** Internal: Claude already failed this call; OpenAI is the backup (no second hand-off). */
     openaiBackup?: boolean;
   },

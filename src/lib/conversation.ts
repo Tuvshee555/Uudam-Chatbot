@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { FOCUS_HEADER, focusKnowledgeBase, tripsNamedInRecentMessages } from "./aiTripContext";
+import { catalogueAndFocus, FOCUS_HEADER, tripsNamedInRecentMessages } from "./aiTripContext";
 import { buildTemporalPromptContext } from "./travelDates";
 import { dbGetConversationRows, dbGetHistory, dbAppendMessage, type ChatAttachment, type ConversationRow, type HistoryRow } from "./travelDb";
 import { CHATBOT_REPLY_RULES } from "./chatbotReplyPolicy";
@@ -86,6 +86,12 @@ export type BuildPromptOptions = {
   replyLanguage?: "mn" | "en";
 };
 
+/**
+ * Where the part of the prompt that differs per brand and per message starts: everything before it (the trip
+ * catalogue) is the same for every customer of both bots and is cached by the provider (anthropicChat.ts cacheBefore).
+ */
+export const AFTER_CATALOGUE = "\n\nBusiness name: ";
+
 export function hasAskedForPhone(history: ChatMessage[]): boolean {
   return history.some(
     (message) =>
@@ -112,7 +118,10 @@ export function buildPromptParts(options: BuildPromptOptions): { system: string;
   // compete with the current request and inflated every model call.
   const recentHistory = history.slice(-12);
 
-  lines.push(systemPrompt.trim());
+  // The company's name is under «Business name» after the catalogue: with it up here the two bots could not
+  // share one cached prompt (the rules and the catalogue are the same for both).
+  const companyName = typeof business?.name === "string" ? business.name.trim() : "";
+  lines.push(companyName ? systemPrompt.trim().split(companyName).join("the company in «Business name»") : systemPrompt.trim());
   lines.push("");
 
   lines.push("Reply rules:");
@@ -234,25 +243,27 @@ export function buildPromptParts(options: BuildPromptOptions): { system: string;
   // The catalog comes before anything that changes per message (the clock, memory, the
   // chat), for the same prompt-cache reason as the rules above.
   const context: string[] = [];
-  context.push(`Business name: ${business?.name || "N/A"}`);
-  context.push("");
-
   context.push("Context:");
+  let focus = "";
 
   if (typeof business?.knowledgeBase === "string") {
     // Every trip as an index line, then full detail for the trips this message is about
     // (see aiTripContext.ts).
-    context.push(
-      focusKnowledgeBase(business.knowledgeBase, [
-        ...(relevantTripNames || []),
-        ...tripsNamedInRecentMessages(business.knowledgeBase, [...recentHistory, { text: userText }]),
-      ]),
-    );
+    const parts = catalogueAndFocus(business.knowledgeBase, [
+      ...(relevantTripNames || []),
+      ...tripsNamedInRecentMessages(business.knowledgeBase, [...recentHistory, { text: userText }]),
+    ]);
+    context.push(parts.catalogue);
+    focus = parts.focus;
   } else {
     context.push(JSON.stringify(business?.knowledgeBase || {}));
   }
 
+  // AFTER_CATALOGUE: a blank line, then this line.
   context.push("");
+  context.push(`Business name: ${business?.name || "N/A"}`);
+  context.push("");
+  if (focus) context.push(focus, "");
 
   context.push("Rules for this conversation:");
   context.push(...conversationRules);

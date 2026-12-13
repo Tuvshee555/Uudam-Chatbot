@@ -655,6 +655,8 @@ async function requestProposalFromModel(opts: {
       preferOpenAI: true,
       openaiModel: opts.instruction ? OPENAI_INSTRUCTION_MODEL : OPENAI_FILE_PARSE_MODEL,
       maxOutputTokens: 16_384,
+      // The guide and the trip list are the same for every part of an upload and for the next file.
+      cacheFirstPart: true,
     },
   );
 
@@ -748,6 +750,23 @@ async function requestProposalFromPrompt(opts: {
   return parsed ? normalizeProposal(parsed) : proposalFallbackFromRawText(result.text);
 }
 
+/**
+ * A saved trip in the list the file reader matches a new file against: no empty fields, the currency only when
+ * it is not the usual one, and no departure that has passed. The list was 24,000 tokens of every file read.
+ */
+export function condensedTrip(trip: TravelTrip, createdOrder?: number, now = new Date()) {
+  const today = new Date(now.getTime() + 8 * 3_600_000).toISOString().slice(0, 10);
+  const fields = {
+    id: trip.id, category: trip.category, operator_name: trip.operator_name, route_name: trip.route_name, status: trip.status,
+    seats_left: trip.seats_left, seats_total: trip.seats_total, has_food: trip.has_food,
+    adult_price: trip.adult_price, child_price: trip.child_price, currency: trip.currency === "MNT" ? null : trip.currency,
+    duration_text: trip.duration_text,
+    departure_dates: trip.departure_dates.filter((date) => !/^\d{4}-\d{2}-\d{2}$/.test(date.trim()) || date.trim() >= today),
+    ...(createdOrder ? { created_at: trip.created_at, created_order: createdOrder } : {}),
+  };
+  return Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== null && value !== undefined && value !== "" && !(Array.isArray(value) && !value.length)));
+}
+
 /** One trip as the model should see it when an instruction is about it: every fact it may need. */
 export function focusTripDetail(trip: TravelTrip, now = new Date()) {
   const groups = Array.isArray(trip.extra?.price_groups) ? (trip.extra.price_groups as unknown[]) : [];
@@ -836,23 +855,7 @@ async function createProposal(opts: {
   const condensedTrips = instructionMode
     // The guide carries the likely trips in full; the rest of the catalogue only has to be findable by name.
     ? tripsInCreatedOrder.map((trip) => ({ id: trip.id, route_name: trip.route_name, status: trip.status, next_departure: trip.departure_dates[0] ?? null }))
-    : tripsInCreatedOrder.map((trip) => ({
-    id: trip.id,
-    category: trip.category,
-    operator_name: trip.operator_name,
-    route_name: trip.route_name,
-    status: trip.status,
-    seats_left: trip.seats_left,
-    seats_total: trip.seats_total,
-    has_food: trip.has_food,
-    adult_price: trip.adult_price,
-    child_price: trip.child_price,
-    currency: trip.currency,
-    duration_text: trip.duration_text,
-    departure_dates: trip.departure_dates,
-    created_at: trip.created_at,
-    created_order: isMissingTripName(trip.route_name) ? ++unnamedOrder : undefined,
-  }));
+    : tripsInCreatedOrder.map((trip) => condensedTrip(trip, isMissingTripName(trip.route_name) ? ++unnamedOrder : undefined));
   // Full trips are passed to validation so alias/fuzzy matching can use
   // extra.aliases and other fields when resolving AI-generated match targets.
 
@@ -1883,21 +1886,7 @@ export async function reviseAIRequest(
     return { ok: true, proposal: settled, request_id: requestId, requires_confirmation: Boolean(settled.needs_confirmation) };
   }
 
-  const condensedTrips = trips.map((trip) => ({
-    id: trip.id,
-    category: trip.category,
-    operator_name: trip.operator_name,
-    route_name: trip.route_name,
-    status: trip.status,
-    seats_left: trip.seats_left,
-    seats_total: trip.seats_total,
-    has_food: trip.has_food,
-    adult_price: trip.adult_price,
-    child_price: trip.child_price,
-    currency: trip.currency,
-    duration_text: trip.duration_text,
-    departure_dates: trip.departure_dates,
-  }));
+  const condensedTrips = trips.map((trip) => condensedTrip(trip));
 
   const prompt = buildProposalRevisionGuide({
     instruction: row.instruction,

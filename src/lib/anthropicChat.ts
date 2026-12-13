@@ -25,6 +25,7 @@ import { anthropicFailure } from "./assistantAgent/anthropicTools";
 import { fixMojibake } from "./encoding";
 import { logError, logInfo, logWarn, recordCounter } from "./observability";
 import type { OpenAIPart, OpenAIResult } from "./openaiProvider";
+import { rememberWarmPrefix, touchWarmPrefixes } from "./promptKeepWarm";
 
 export const CLAUDE_SMART_DEFAULT = "claude-sonnet-5-5";
 export const CLAUDE_FAST_DEFAULT = "claude-haiku-5-5";
@@ -53,6 +54,8 @@ export type ClaudeCallOptions = {
    * same conversation read it at a tenth of the price. Ignored when the text is not found.
    */
   cacheBefore?: string;
+  cacheTtl?: "5m" | "1h";
+  cacheFirstPart?: boolean;
   /** Internal: the fast model is already the second try. */
   alternateModelAttempted?: boolean;
 };
@@ -120,8 +123,9 @@ export function claudeCallShape(model: string, source: string, maxOutputTokens: 
 const IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/gif", "image/webp"]);
 
 /** The bot's parts as Messages API content: text, images, PDFs; the fixed head cached (cacheBefore). */
-export function toClaudeContent(parts: OpenAIPart[], cacheBefore?: string): Anthropic.ContentBlockParam[] {
+export function toClaudeContent(parts: OpenAIPart[], cacheBefore?: string, cache: { ttl?: "5m" | "1h"; firstPart?: boolean } = {}): Anthropic.ContentBlockParam[] {
   const blocks: Anthropic.ContentBlockParam[] = [];
+  const cacheControl = { type: "ephemeral" as const, ...(cache.ttl === "1h" ? { ttl: "1h" as const } : {}) };
   let cached = false;
   for (const part of parts) {
     if ("inlineData" in part) {
@@ -133,10 +137,11 @@ export function toClaudeContent(parts: OpenAIPart[], cacheBefore?: string): Anth
     const at = !cached && cacheBefore ? part.text.indexOf(cacheBefore) : -1;
     if (at > 0) {
       cached = true;
-      blocks.push({ type: "text", text: part.text.slice(0, at), cache_control: { type: "ephemeral" } });
+      blocks.push({ type: "text", text: part.text.slice(0, at), cache_control: cacheControl });
       blocks.push({ type: "text", text: part.text.slice(at) });
       continue;
     }
+    if (cache.firstPart && part === parts[0] && part.text) { blocks.push({ type: "text", text: part.text, cache_control: cacheControl }); continue; }
     if (part.text) blocks.push({ type: "text", text: part.text });
   }
   return blocks;
@@ -166,6 +171,15 @@ function client(): Anthropic {
   return shared;
 }
 
+/** Restarts the hour of the cached prompts that are about to expire (promptKeepWarm.ts). No answer is asked for. */
+export async function keepClaudeCacheWarm(now = Date.now()): Promise<number> {
+  if (!claudeEnabled()) return 0;
+  return touchWarmPrefixes(async (prefix) => {
+    const { usage } = await client().messages.create({ ...prefix, max_tokens: 0 }, { timeout: 20_000, maxRetries: 0 });
+    return { cacheRead: usage.cache_read_input_tokens ?? 0, cacheWrite: usage.cache_creation_input_tokens ?? 0 };
+  }, now);
+}
+
 /**
  * One bot AI call on Claude. The same contract as askOpenAIChatParts: the reply text and usage,
  * or null after onFailure was told why. Nothing came back (empty or declined) is "REFER": no
@@ -176,8 +190,10 @@ export async function askClaudeChatParts(parts: OpenAIPart[], options: ClaudeCal
   const source = options.source || "unknown";
   const shape = claudeCallShape(model, source, options.maxOutputTokens);
   const system = [options.systemText?.trim(), options.jsonMode ? JSON_RULE : ""].filter(Boolean).join("\n\n");
-  const content = toClaudeContent(parts, options.cacheBefore);
+  const content = toClaudeContent(parts, options.cacheBefore, { ttl: options.cacheTtl, firstPart: options.cacheFirstPart });
   if (!content.length) return null;
+  // The fixed rules cached for an hour: paid once, then read at a twentieth of the price.
+  const systemBlocks = system ? { system: [{ type: "text" as const, text: system, cache_control: { type: "ephemeral" as const, ttl: "1h" as const } }] } : {};
   const startedAt = Date.now();
   const timeoutMs = options.timeoutMs ?? 60_000;
   const abort = new AbortController();
@@ -188,8 +204,7 @@ export async function askClaudeChatParts(parts: OpenAIPart[], options: ClaudeCal
     response = await client().messages.stream({
       model,
       max_tokens: shape.maxTokens,
-      // The fixed rules cached for an hour: paid once, then read at a tenth of the price.
-      ...(system ? { system: [{ type: "text" as const, text: system, cache_control: { type: "ephemeral" as const, ttl: "1h" as const } }] } : {}),
+      ...systemBlocks,
       messages: [{ role: "user", content }],
       thinking: shape.thinking,
       output_config: { effort: shape.effort },
@@ -226,7 +241,13 @@ export async function askClaudeChatParts(parts: OpenAIPart[], options: ClaudeCal
   const promptTokens = response.usage.input_tokens + cacheRead + cacheWrite;
   const usage = { prompt_tokens: promptTokens, completion_tokens: response.usage.output_tokens, total_tokens: promptTokens + response.usage.output_tokens };
   recordCounter("ai.claude_success_total", 1, { model, source });
-  recordAiUsage({ model, source, usage: { prompt_tokens: usage.prompt_tokens, completion_tokens: usage.completion_tokens, cached_tokens: cacheRead } });
+  recordAiUsage({ model, source, usage: { prompt_tokens: usage.prompt_tokens, completion_tokens: usage.completion_tokens, cached_tokens: cacheRead,
+    cache_write_tokens: cacheWrite, cache_write_1h_tokens: response.usage.cache_creation?.ephemeral_1h_input_tokens ?? 0 } });
+  const head = options.cacheTtl === "1h" ? content.findIndex((block) => "cache_control" in block && block.cache_control) : -1;
+  if (head >= 0 && !options.alternateModelAttempted) {
+    void rememberWarmPrefix(source, { model, ...systemBlocks, messages: [{ role: "user", content: content.slice(0, head + 1) }], thinking: shape.thinking, output_config: { effort: shape.effort } }, startedAt)
+      .then((tokens) => { if (tokens) recordAiUsage({ model, source: "cache_keep_warm", usage: { prompt_tokens: tokens, completion_tokens: 0, cached_tokens: tokens } }); });
+  }
   logInfo("ai.claude_success", { source, model, durationMs: Date.now() - startedAt, usage, cacheRead, cacheWrite, stop: response.stop_reason });
   return { text: fixMojibake(answer), usage };
 }

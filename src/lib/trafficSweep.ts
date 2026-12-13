@@ -20,6 +20,7 @@ import { clearNudgeDue, nudgeIsDue, setNudgeDue } from "./nudgeDue";
 import { notesConfigured } from "./sharedNotes";
 import { getTravelBotSettings } from "./travelDb";
 import { getBrand } from "./brand";
+import { keepClaudeCacheWarm } from "./anthropicChat";
 import { logWarn } from "./observability";
 import { ensureTravelSchema } from "./travelSchema";
 import { warmStaleTripCovers } from "./tripCards/covers";
@@ -114,7 +115,7 @@ export async function runSweepsIfDue(options: { quiet?: boolean } = {}): Promise
 /** Called once per webhook request, after its work: keeps the sweeps alive past the response on Vercel. */
 export function scheduleSweepsFromTraffic(options: { quiet?: boolean } = {}): void {
   if (trafficSweepDisabledByEnv()) return;
-  const work = runSweepsIfDue(options);
+  const work = Promise.all([runSweepsIfDue(options), keepClaudeCacheWarm().catch(() => 0)]);
   try {
     waitUntil(work);
   } catch {

@@ -102,11 +102,25 @@ export function tripsNamedInRecentMessages(
 // Departure dates were a third of the index (2,400 of 7,500 tokens, 2026-11-02). Date questions
 // are answered from the data before the model is reached, and a focused trip keeps every date.
 const INDEX_DEPARTURES = 6;
+const INFANT_NOT_GIVEN = "Infant price: not given";
+
+/** «2026 оны 12 сарын 13 (2026-12-13)» and «12/13 (2026-12-13)» say one date twice: the year-month-day alone is kept. */
+function oneDate(text: string): string {
+  const match = text.match(/^(.*?)\s*\((\d{4})-(\d{2})-(\d{2})\)$/u);
+  // Any other word («Лхагва гараг») says something the date does not.
+  if (!match || /\p{L}/u.test(match[1].replace(/оны|сарын|өдөр/gu, ""))) return text;
+  const [, label, year, month, day] = match;
+  const said = (label.match(/\d+/g) || []).map(Number).join("-");
+  const full = [year, month, day].map(Number);
+  return said === full.join("-") || said === full.slice(1).join("-") ? `${year}-${month}-${day}` : text;
+}
 
 function summaryField(field: string): string {
+  // What to say for a fare the trip does not give was repeated on most lines; it stands once above the list.
+  if (field.startsWith(`${INFANT_NOT_GIVEN} — `)) return INFANT_NOT_GIVEN;
   if (field.split(":")[0].trim() !== "Departure dates") return field;
-  const dates = field.slice(field.indexOf(":") + 1).trim().split(/,\s+/);
-  if (dates.length <= INDEX_DEPARTURES) return field;
+  const dates = field.slice(field.indexOf(":") + 1).trim().split(/,\s+/).map(oneDate);
+  if (dates.length <= INDEX_DEPARTURES) return `Departure dates: ${dates.join(", ")}`;
   return `Departure dates: ${dates.slice(0, INDEX_DEPARTURES).join(", ")} (+${dates.length - INDEX_DEPARTURES} more dates)`;
 }
 
@@ -134,18 +148,43 @@ function focusedLine(line: string): string {
 }
 
 /**
+ * The category list names every trip a second time (2,000 tokens, 2026-12-13); each trip's own line already
+ * carries its name and category. A list with a name the trips do not have is left as it is.
+ */
+function categoriesWithoutNames(before: string[], names: Set<string>): string[] {
+  const start = before.findIndex((line) => line.trim() === "Trip categories:");
+  if (start < 0) return before;
+  return before.map((line, index) => {
+    const at = line.indexOf(": ");
+    if (index <= start || !line.startsWith("- ") || at < 0) return line;
+    return line.slice(at + 2).split("; ").every((name) => names.has(normalizeName(name))) ? line.slice(0, at) : line;
+  });
+}
+
+/**
+ * The same text in its two parts: the catalogue (identical for every customer, so the provider's prompt
+ * cache can hold it) and the full detail of the trips this message is about ("" when there are none).
+ */
+export function catalogueAndFocus(knowledgeBase: string, focusNames: string[]): { catalogue: string; focus: string } {
+  const { before, entries, after } = splitModules(knowledgeBase);
+  if (!entries.length) return { catalogue: knowledgeBase, focus: "" };
+  const byName = new Map(entries.map((entry) => [normalizeName(entry.name), entry]));
+  const focused = [...new Set(focusNames.map(normalizeName).filter((name) => byName.has(name)))].slice(0, MAX_FOCUSED_TRIPS);
+  const lines = entries.map(summaryLine);
+  const infantRule = entries.flatMap((entry) => entry.lines.join(" ").split(" | ")).find((field) => field.startsWith(`${INFANT_NOT_GIVEN} — `));
+  const head = categoriesWithoutNames(before, new Set(byName.keys()));
+  const catalogue = [...head, ...(infantRule ? [`(${infantRule.trim()})`] : []), ...lines, ...after].join("\n");
+  // A focused trip keeps every line of its text as written (a checkup trip's test list).
+  const detail = focused.map((name) => byName.get(name)!.lines.map(focusedLine).join("\n").replace(/\s+$/, ""));
+  return { catalogue, focus: detail.length ? `${FOCUS_HEADER}\n${detail.join("\n")}` : "" };
+}
+
+/**
  * The knowledge base with every trip as an index line, followed by full detail
  * for `focusNames` (in the order given, at most MAX_FOCUSED_TRIPS). With no
  * names, every trip is an index line and no focus section is added.
  */
 export function focusKnowledgeBase(knowledgeBase: string, focusNames: string[]): string {
-  const { before, entries, after } = splitModules(knowledgeBase);
-  if (!entries.length) return knowledgeBase;
-  const byName = new Map(entries.map((entry) => [normalizeName(entry.name), entry]));
-  const focused = [...new Set(focusNames.map(normalizeName).filter((name) => byName.has(name)))].slice(0, MAX_FOCUSED_TRIPS);
-  const catalogue = [...before, ...entries.map(summaryLine), ...after].join("\n");
-  if (!focused.length) return catalogue;
-  // A focused trip keeps every line of its text as written (a checkup trip's test list).
-  const detail = focused.map((name) => byName.get(name)!.lines.map(focusedLine).join("\n").replace(/\s+$/, ""));
-  return `${catalogue}\n\n${FOCUS_HEADER}\n${detail.join("\n")}`;
+  const { catalogue, focus } = catalogueAndFocus(knowledgeBase, focusNames);
+  return focus ? `${catalogue}\n\n${focus}` : catalogue;
 }

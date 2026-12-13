@@ -10,7 +10,7 @@ import {
   rateLimitAsync,
 } from "../../lib/rateLimit";
 import { readBusinessData } from "../../lib/businessData";
-import { appendMessage as appendConversationMessage, buildPromptParts, getHistory, hasAskedForPhone } from "../../lib/conversation";
+import { AFTER_CATALOGUE, appendMessage as appendConversationMessage, buildPromptParts, getHistory, hasAskedForPhone } from "../../lib/conversation";
 import { buildContextualUserText } from "../../lib/contextualText";
 import { isLikelyCatalogMaintenanceText } from "../../lib/customerTextClassification";
 import { isKnownGreetingPhrase, isThanksOnly, MID_CONVERSATION_GREETING_REPLY, THANKS_REPLY } from "../../lib/greetingPhrases";
@@ -1097,6 +1097,7 @@ export default async function handler(
           systemInstruction: systemInstructionText,
           openaiModel: replyModel(),
           preferOpenAI: true,
+          cacheBefore: AFTER_CATALOGUE, cacheTtl: "1h",
         });
         aiReplyText = result.text;
       } catch (error) {
@@ -1109,6 +1110,7 @@ export default async function handler(
             correlationId: trace.correlationId,
             model: replyModel(),
             systemText: systemInstructionText,
+            cacheBefore: AFTER_CATALOGUE, cacheTtl: "1h",
           });
           fallbackText = fallback?.text?.trim() || "";
         } catch {

@@ -134,7 +134,10 @@ export function tripKnowledgeModule(rawTrip: TravelTrip, now = new Date()): Prog
   // price-group dates that are not real departures) before the model sees them.
   const trip = sanitizeTripForCustomers(rawTrip);
   const details: string[] = [];
-  const closedDates = departureAvailability(trip).filter(departureIsClosed);
+  // A closed date that has passed is no news to anybody (a weekly trip carried months of them).
+  const today = new Date(now.getTime() + 8 * 3_600_000).toISOString().slice(0, 10);
+  const isoDay = (date: string) => /^\d{4}-\d{2}-\d{2}/.test(date);
+  const closedDates = departureAvailability(trip).filter((row) => departureIsClosed(row) && !(isoDay(row.date) && row.date.slice(0, 10) < today));
   if (closedDates.length) details.push(`Unavailable departures (do not offer booking): ${closedDates.map((row) => `${row.date}: ${row.status === "SOLD_OUT" || row.seatsLeft === 0 ? "суудал дүүрсэн" : row.status}`).join(", ")}. Other dates retain their own availability.`);
   // Category is the transport differentiator (газрын / шууд нислэгтэй /
   // хосолсон) — without it the bot cannot distinguish the three "<хот>"
@@ -163,7 +166,7 @@ export function tripKnowledgeModule(rawTrip: TravelTrip, now = new Date()): Prog
     }
     const annotated = futureDepartureDates.map((dateText) => {
       const ymd = resolvedMap.get(dateText);
-      return ymd ? `${dateText} (${ymd})` : dateText;
+      return ymd && ymd !== dateText.trim() ? `${dateText} (${ymd})` : dateText;
     });
     details.push(`Departure dates: ${annotated.join(", ")}`);
   }

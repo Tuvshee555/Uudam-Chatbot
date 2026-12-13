@@ -16,7 +16,10 @@ export function understandingModel(trace?: { requestId?: string; correlationId?:
       model: understandingModelName(),
       source: "trip_understanding",
       // On Claude the date and catalogue head (the same all day) is cached; the conversation follows it.
+      // For an hour: customers write 5 to 60 minutes apart, so the five-minute cache was paid for again on
+      // more than half the messages (measured 2026-12-13).
       cacheBefore: "\nConversation so far:",
+      cacheTtl: "1h",
       requestId: trace?.requestId,
       correlationId: trace?.correlationId,
     });

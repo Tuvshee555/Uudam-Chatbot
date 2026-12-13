@@ -14,7 +14,7 @@ import { getRecentTripIds, getTripSelection, setTripSelection } from "../../lib/
 import { groundedTripIds, tripsNamedIn, ungroundedTripInReply, type GroundingContext } from "../../lib/tripGrounding";
 import { isLikelyCatalogMaintenanceText } from "../../lib/customerTextClassification";
 import { readBusinessData } from "../../lib/businessData";
-import { appendMessage, buildPromptParts, getHistory, hasAskedForPhone } from "../../lib/conversation";
+import { AFTER_CATALOGUE, appendMessage, buildPromptParts, getHistory, hasAskedForPhone } from "../../lib/conversation";
 import { queryNeon } from "../../lib/neonDb";
 import { dbRemoveFailedAttemptRows } from "../../lib/travelSessionDb";
 import { buildContextualUserText, isLikelyContextDependentText } from "../../lib/contextualText";
@@ -2312,6 +2312,7 @@ async function handleMessageTurn(
       preferOpenAI: true,
       // Replies average a few dozen tokens; the cap only stops a runaway generation's cost.
       maxOutputTokens: REPLY_MAX_OUTPUT_TOKENS,
+      cacheBefore: AFTER_CATALOGUE, cacheTtl: "1h",
     });
     aiReply = result.text;
   } catch (error) {
@@ -2328,6 +2329,7 @@ async function handleMessageTurn(
         model: replyModel(),
         systemText: promptParts.system,
         maxOutputTokens: REPLY_MAX_OUTPUT_TOKENS,
+        cacheBefore: AFTER_CATALOGUE, cacheTtl: "1h",
       });
       fallbackText = fallback?.text?.trim() || "";
       if (!fallbackText) fallbackError = "retry returned no text";

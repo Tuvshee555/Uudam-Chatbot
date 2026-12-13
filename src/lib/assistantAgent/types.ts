@@ -51,7 +51,7 @@ export type ToolDefinition = {
 
 export type ChatResult = {
   message: { content: string | null; tool_calls?: ToolCall[]; raw?: unknown };
-  usage: { prompt_tokens: number; completion_tokens: number; total_tokens?: number; cached_tokens?: number };
+  usage: { prompt_tokens: number; completion_tokens: number; total_tokens?: number; cached_tokens?: number; cache_write_tokens?: number; cache_write_1h_tokens?: number };
   finishReason?: string;
 };
 

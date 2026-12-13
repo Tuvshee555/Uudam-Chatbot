@@ -174,7 +174,7 @@ export function buildProposalGuide(condensedTrips: unknown): string {
     "- Сайн жишээ: { \"text\": \"\\\"<Аяллын нэр>\\\"-ыг шинэ аялал болгон нэмэх үү, эсвэл одоо байгааг шинэчлэх үү?\", \"severity\": \"blocker\", \"type\": \"duplicate_route\" }",
     "- Муу жишээ (БҮҮ): { \"text\": \"...-д том хүний үнэ хүүхдийн үнэ-өөс өндөр байна.\", \"severity\": \"blocker\" } — ЭНЭ НЬ ХЭВИЙН, blocker болгохгүй.",
     "",
-    `Одоогийн trips (JSON): ${JSON.stringify(condensedTrips)}`,
+    `Одоогийн trips (JSON; байхгүй талбар = мэдээлэлгүй, currency байхгүй = MNT, өнгөрсөн огноо ороогүй): ${JSON.stringify(condensedTrips)}`,
   ].join("\n");
 }
 

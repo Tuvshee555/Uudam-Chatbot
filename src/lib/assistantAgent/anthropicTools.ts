@@ -96,7 +96,8 @@ export function fromAnthropicMessage(response: Anthropic.Beta.BetaMessage): Chat
   const prompt = usage.input_tokens + cacheRead + cacheWrite;
   return {
     message: { content: text || null, ...(calls.length ? { tool_calls: calls } : {}), raw: response.content },
-    usage: { prompt_tokens: prompt, completion_tokens: usage.output_tokens, total_tokens: prompt + usage.output_tokens, cached_tokens: cacheRead },
+    usage: { prompt_tokens: prompt, completion_tokens: usage.output_tokens, total_tokens: prompt + usage.output_tokens, cached_tokens: cacheRead,
+      cache_write_tokens: cacheWrite, cache_write_1h_tokens: usage.cache_creation?.ephemeral_1h_input_tokens ?? 0 },
     finishReason: response.stop_reason ?? undefined,
   };
 }

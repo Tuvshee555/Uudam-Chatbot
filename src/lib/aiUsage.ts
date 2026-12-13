@@ -7,7 +7,9 @@ import type { ReadinessIssue } from "./readiness";
 const queryNeon: typeof QueryNeon = async (...args) => (await import("./neonDb")).queryNeon(...args);
 
 /** `cached_tokens`: the part of prompt_tokens OpenAI served from its prompt cache. */
-export type AiUsage = { prompt_tokens: number; completion_tokens: number; total_tokens?: number; cached_tokens?: number };
+export type AiUsage = { prompt_tokens: number; completion_tokens: number; total_tokens?: number; cached_tokens?: number;
+  /** Claude bills what it writes to its cache above the input price: 1.25× for five minutes, 2× for an hour. */
+  cache_write_tokens?: number; cache_write_1h_tokens?: number };
 
 /**
  * Estimated USD per million tokens [input, output, cached input]. An estimate for spend
@@ -20,7 +22,7 @@ const PRICE_PER_MILLION_USD: Record<string, [number, number, number]> = {
   "gpt-4.1": [2, 8, 0.5],
   "gpt-4.1-mini": [0.4, 1.6, 0.1],
   "gpt-4.1-nano": [0.1, 0.4, 0.025],
-  // Claude for the admin assistant (anthropicTools.ts); a cache write costs 1.25× input and is counted here at input price.
+  // Claude; cache writes are added by estimateCostUsd.
   "claude-sonnet-5-5": [2, 10, 0.1],
   "claude-opus-5-5": [4, 20, 0.2],
   // Up to 100K-token prompts (each agent call stays under it); cached reads estimated at a tenth.
@@ -32,7 +34,11 @@ export function estimateCostUsd(model: string, usage: AiUsage): number | null {
   const price = PRICE_PER_MILLION_USD[model] ?? PRICE_PER_MILLION_USD[base];
   if (!price) return null;
   const cached = Math.min(Math.max(usage.cached_tokens ?? 0, 0), usage.prompt_tokens);
-  return ((usage.prompt_tokens - cached) * price[0] + cached * price[2] + usage.completion_tokens * price[1]) / 1_000_000;
+  // Until 2026-12-13 cache writes were counted at the plain input price, so the table showed less than the bill.
+  const written = Math.max(usage.cache_write_tokens ?? 0, 0);
+  const writtenForAnHour = Math.min(Math.max(usage.cache_write_1h_tokens ?? 0, 0), written);
+  const writeExtra = (writtenForAnHour * 1 + (written - writtenForAnHour) * 0.25) * price[0];
+  return ((usage.prompt_tokens - cached) * price[0] + writeExtra + cached * price[2] + usage.completion_tokens * price[1]) / 1_000_000;
 }
 
 /**
