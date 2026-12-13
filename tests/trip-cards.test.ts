@@ -169,7 +169,8 @@ test("the last picture is the trip's own photos: those the programme does not sh
   assert.deepEqual(content.gallery, ["https://example.test/beach.jpg", "https://example.test/night.jpg", "https://example.test/day1.jpg"]);
   const photos = Object.fromEntries([...shots].map((url) => [url, "data:image/jpeg;base64,AA"]));
   const html = tripCardsHtml(content, { regular: "", bold: "", logo: "", photos, brandCss: "", asOf: "2098.01.10" });
-  assert.match(html, /Аяллын зургууд/u);
+  // The photo page is photos alone since the v3 design (owner, 2026-12-13): no heading over them.
+  assert.match(html, /<section class="card gallery"><div class="body grid g3">/u);
   assert.equal((html.match(/class="shot"/g) || []).length, 3);
   // A trip with only its cover photo gets no photo page: it would repeat the cover.
   assert.deepEqual(buildTripCardContent(trip({ photo_urls: ["https://example.test/velmor.jpg"], extra: { itinerary_days: [] } }), { now: NOW }).gallery, []);

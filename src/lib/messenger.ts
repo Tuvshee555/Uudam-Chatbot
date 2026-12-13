@@ -211,26 +211,37 @@ export async function sendQuickReplies(
   ), trace?.deliveryKey);
 }
 
+/** Meta's limit for one message of cards. */
+export const MAX_CAROUSEL_CARDS = 10;
+
+export type CarouselCard = {
+  imageUrl: string;
+  title?: string;
+  subtitle?: string;
+  /** Opened when the picture is tapped. */
+  link?: string;
+  /** Comes back as a postback carrying `payload`. */
+  button?: { title: string; payload: string };
+};
+
 /**
- * Send several images as ONE swipeable gallery (generic template carousel)
- * instead of separate image bubbles. Each card shows a photo and optional
- * title. Up to 10 cards. Standard pages_messaging permission — no extra
- * approval. URLs must be publicly accessible HTTPS.
- *
- * This is the closest Messenger offers to "send all photos together": instead
- * of N separate image messages, the customer sees one horizontally-scrollable
- * card row.
+ * One swipeable row of cards (generic template): a square picture each, with an optional title, a line under it and a
+ * button. Standard pages_messaging permission. Picture addresses must be public HTTPS.
  */
 export async function sendImageCarousel(
   recipientId: string,
-  cards: Array<{ imageUrl: string; title?: string; subtitle?: string }>,
+  cards: CarouselCard[],
   token: string,
   trace?: UpstreamTraceOptions,
+  /** Tappable chips under the cards: a short title each, and the text the tap sends. */
+  chips: Array<{ title: string; payload: string }> = [],
 ) {
-  const elements = cards.slice(0, 10).map((card) => ({
+  const elements = cards.slice(0, MAX_CAROUSEL_CARDS).map((card) => ({
     title: (card.title || " ").slice(0, 80),
     ...(card.subtitle ? { subtitle: card.subtitle.slice(0, 80) } : {}),
     image_url: toMessengerImageUrl(card.imageUrl),
+    ...(card.link ? { default_action: { type: "web_url", url: card.link, webview_height_ratio: "full" } } : {}),
+    ...(card.button ? { buttons: [{ type: "postback", title: card.button.title.slice(0, 20), payload: card.button.payload.slice(0, 1000) }] } : {}),
   }));
   await postToMessenger(
     graphMessagesEndpoint(token),
@@ -246,10 +257,12 @@ export async function sendImageCarousel(
             elements,
           },
         },
+        ...(chips.length ? { quick_replies: chips.slice(0, 11).map((chip) => ({ content_type: "text", title: quickReplyTitle(chip.title), payload: chip.payload.slice(0, 1000) })) } : {}),
         metadata: BOT_MESSAGE_METADATA,
       },
     },
     trace,
+    Math.max(IMAGES_MESSAGE_TIMEOUT_MS, env.metaApiTimeoutMs),
   );
 }
 

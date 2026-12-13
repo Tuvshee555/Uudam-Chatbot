@@ -9,7 +9,7 @@ import { displayedClarificationTrips } from "../src/lib/clarificationOptions";
 import { askedSlots } from "../src/lib/nextQuestion";
 import { dayOfOfferedDate } from "../src/lib/selectionAnswer";
 import { AMBIGUOUS_REPLY_MARKER, buildAmbiguousTripReply, compactChoiceFooter, formatCompactTripRow, PICTURE_LIST_MAX, withTripListLayout } from "../src/lib/travelFastPathsPricing";
-import { badgeColours, stampListNumber, standInCover } from "../src/lib/tripCards/badge";
+import { listPhotoOf, photoOfVersion, photoVersion, squarePhoto } from "../src/lib/tripCards/listPhoto";
 import { tripFromRecentMenu } from "../src/lib/tripMenuChoice";
 import { presentAssistantReply } from "../src/lib/chatbotReplyPolicy";
 import { applyTestEnv } from "./helpers/env";
@@ -82,85 +82,116 @@ test("a list cover URL never looks like the trip's own pictures, and the switch 
   assert.equal(tripListPicturesEnabled({ TRIP_CARDS: "off" } as never), false);
 });
 
-test("a list whose drawn covers are not ready still goes with a numbered picture of every trip", async () => {
-  // 2026-12-12: an edit or a passed date makes a drawn cover stale, and the list went out as bare text.
-  const { chooseTripListLayout } = await import("../src/lib/tripCards/listCovers");
-  const { photoVersion } = await import("../src/lib/tripCards/covers");
-  const open = trips.map((entry) => ({ ...entry, photo_urls: [`https://photos.invalid/${entry.id}.jpg`],
-    extra: { ...entry.extra, website_published: true, website_slug: `trip-${entry.id}` } }));
+/** A trip customers can open on the website, with one photo of its own. */
+const onWebsite = (entry: (typeof trips)[number]) => ({ ...entry, duration_text: "8 өдөр 7 шөнө", photo_urls: [`https://photos.invalid/${entry.id}.jpg`],
+  extra: { ...entry.extra, website_published: true, website_slug: `trip-${entry.id}` } });
+
+test("a list becomes one short line and a card per row: photo, «N. name», the row's price, the length and the dates", async () => {
+  const { chooseTripListLayout, listAsCards, listCardPick, LIST_CARD_BUTTON } = await import("../src/lib/tripCards/listCovers");
+  const open = trips.map(onWebsite);
   const before = process.env.TRIP_CARDS;
   process.env.TRIP_CARDS = "on";
   const list = (of: typeof trips) => chooseTripListLayout({ trips: of, platform: "facebook", token: "t", staffOwned: false, now,
     build: (layout) => buildAmbiguousTripReply(of, undefined, { customerText: "аялал", layout }, now) });
   try {
     const { covers, displayed, body } = await list(open);
-    assert.deepEqual(covers?.map((cover) => [cover.number, cover.tripId]), [[1, "x2"], [2, "x3"], [3, "x4"], [4, "x1"]]);
     assert.deepEqual(displayed.map((entry) => entry.id), ["x2", "x3", "x4", "x1"]);
-    assert.ok(covers!.every((cover) => cover.url.includes(`?list=${cover.number}&id=${cover.tripId}&v=photo-`)));
-    assert.match(body, /^1\. ВЕЛМОРА ХОТЫН АЯЛАЛ · 3,390,000₮$/mu, "the short rows, as the pictures are numbered");
-    // No public website page, or no photo: no picture, today's richer text.
+    assert.ok(covers!.every((cover, i) => cover.number === i + 1 && cover.url.includes(`?list=${i + 1}&id=${cover.tripId}&v=photo-`)));
+    const { intro, cards } = listAsCards(body, covers!)!;
+    assert.equal(intro, "4 аялал байна 👇");
+    assert.equal(cards[0].title, "1. ВЕЛМОРА ХОТЫН АЯЛАЛ");
+    assert.equal(cards[0].subtitle, "3,390,000₮ · 8 өдөр 7 шөнө · 3/3, 3/17");
+    assert.match(cards[0].link ?? "", /\/trips\/trip-x2$/u);
+    assert.deepEqual(cards[0].button, { title: LIST_CARD_BUTTON, payload: "1. ВЕЛМОРА ХОТЫН АЯЛАЛ" });
+    assert.ok(LIST_CARD_BUTTON.length <= 20, "Meta's limit for a button");
+    // Never a card for a row the checker dropped, and never a list with a row missing.
+    assert.equal(listAsCards(body.replace(/^2\. .*$/mu, ""), covers!), null);
+    assert.equal(listAsCards(body, covers!.slice(1)), null);
+    // A price the checker took off the row is not on the card either.
+    assert.equal(listAsCards(body.replace(" · 3,390,000₮", ""), covers!)!.cards[0].subtitle, "8 өдөр 7 шөнө · 3/3, 3/17");
+    // The button's own word is never the customer's message; any other postback is read as before.
+    assert.equal(listCardPick({ title: LIST_CARD_BUTTON, payload: "2. ЛУМИА АРЛЫН АЯЛАЛ" }), "2. ЛУМИА АРЛЫН АЯЛАЛ");
+    assert.equal(listCardPick({ title: "Холбогдох", payload: "HUMAN" }), null);
+    // No public website page, or no photo: today's richer text.
     assert.equal((await list(open.map((entry) => ({ ...entry, photo_urls: [] })))).covers, null);
     assert.equal((await list(open.map((entry) => ({ ...entry, extra: {} })))).covers, null);
   } finally {
     if (before === undefined) delete process.env.TRIP_CARDS; else process.env.TRIP_CARDS = before;
   }
-  assert.notEqual(photoVersion(open[0], now), photoVersion({ ...open[0], photo_urls: ["https://photos.invalid/new.jpg"] }, now), "a new photo is a new address");
-  assert.match(photoVersion(open[0], now) ?? "", /^[a-z0-9-]{10,60}$/, "the endpoint's version format");
 });
 
-test("the stand-in cover is the trip's card: photo, name, length, price, dates and phone, whole with or without a photo", async () => {
-  const { cardContentOf, photoVersion } = await import("../src/lib/tripCards/covers");
-  const photo = await sharp({ create: { width: 900, height: 600, channels: 3, background: { r: 200, g: 60, b: 40 } } }).jpeg().toBuffer();
-  const open = { ...trips[1], duration_text: "8 өдөр 7 шөнө", photo_urls: ["https://photos.invalid/x2.jpg"],
-    extra: { ...trips[1].extra, website_published: true, website_slug: "trip-x2" } };
-  const facts = { ...cardContentOf(open, null, now), phones: ["9900 0000"] };
-  assert.equal(facts.headline?.price, "3,390,000₮");
-  assert.equal(facts.dates, "3/3, 3/17");
+test("a card's two lines fit Meta's 80 characters: dates are dropped from the end, the price never", async () => {
+  const { coversOf, listAsCards } = await import("../src/lib/tripCards/listCovers");
+  const dates = Array.from({ length: 9 }, (_, i) => `2098-03-${String(10 + i)}`);
+  const open = [trips[0], trips[1]].map((entry) => ({ ...onWebsite(entry), departure_dates: dates, route_name: `${entry.route_name} – ${"ЗЕНТРА ВЕЛМОРА ".repeat(6).trim()}` }));
+  const covers = coversOf(open, now)!;
+  const body = (rows: string[][]) => [`🎄 Өвлийн аяллууд:`, "", ...rows.flatMap((row) => [...row, ""]), "Өөр 3 сонголт бий.", "", `${AMBIGUOUS_REPLY_MARKER} Дугаарыг нь бичээрэй 😊`].join("\n");
+  const { intro, cards } = listAsCards(body(open.map((entry, i) => [`${i + 1}. ${entry.route_name}`, "💰 Том хүн 3,390,000₮ · Хүүхэд 2,890,000₮", "📅 3 сарын 10, 3 сарын 11", "✅ Өвлийн баярын өдрүүдийг хамарна"])), covers)!;
+  assert.equal(intro, "🎄 Өвлийн аяллууд\nӨөр 3 сонголт бий. 👇");
+  for (const card of cards) assert.ok(card.title!.length <= 80 && card.subtitle!.length <= 80, `${card.title} / ${card.subtitle}`);
+  assert.equal(cards[0].subtitle, "Том хүн 3,390,000₮ · Хүүхэд 2,890,000₮ · 8 өдөр 7 шөнө · 3/10, 3/11");
+  // A row without dates of its own shows the trip's, as many as fit.
+  assert.match(listAsCards(body(open.map((entry, i) => [`${i + 1}. ${entry.route_name} · 3,390,000₮`])), covers)!.cards[0].subtitle!, /^3,390,000₮ · 8 өдөр 7 шөнө · 3\/10, 3\/11.* …$/u);
+  // A full trip says so first, and offers no dates.
+  assert.equal(listAsCards(body(open.map((entry, i) => [`${i + 1}. ${entry.route_name} · 3,390,000₮ · Суудал дүүрсэн`])), covers)!.cards[0].subtitle, "Суудал дүүрсэн · 3,390,000₮ · 8 өдөр 7 шөнө");
+});
+
+test("an answer that lists trips as blocks becomes numbered cards; one that repeats a trip, or names one, stays text", async () => {
+  const { blocksAsCardList, listAsCards } = await import("../src/lib/tripCards/listCovers");
+  const open = trips.map(onWebsite);
+  const block = (i: number, date: string) => `• ${open[i].route_name}\n📅 ${date}\n💰 Том хүн 3,090,000₮`;
+  const text = `Тийм ээ, 3 сард гарах аяллууд байна 😊\n\n${block(1, "3 сарын 3")}\n\n${block(2, "3 сарын 8")}\n\nАль чиглэл сонирхож байна вэ?`;
+  const list = blocksAsCardList(text, open, now)!;
+  assert.deepEqual(list.displayed.map((entry) => entry.id), ["x2", "x3"]);
+  assert.match(list.reply, /^1\. ВЕЛМОРА[^]*^2\. ЛУМИА[^]*Дугаарыг нь бичээрэй/mu);
+  const { intro, cards } = listAsCards(list.reply, list.covers)!;
+  assert.equal(intro, "Тийм ээ, 3 сард гарах аяллууд байна 😊 👇");
+  assert.deepEqual(cards.map((card) => card.subtitle), ["3,090,000₮ · 8 өдөр 7 шөнө · 3/3", "3,090,000₮ · 8 өдөр 7 шөнө · 3/8"]);
+  const oneLine = `Тийм ээ, 3 сарын 12-нд гарах аялал байна 😊\n\n• ${open[0].route_name} (том хүн 3,090,000₮, 4 суудал)\n• ${open[3].route_name} (том хүн 2,990,000₮)`;
+  const short = blocksAsCardList(oneLine, open, now)!;
+  assert.deepEqual(listAsCards(short.reply, short.covers)!.cards.map((card) => card.subtitle),
+    ["3,090,000₮ · 8 өдөр 7 шөнө · 3/12 · 4 суудал", "2,990,000₮ · 8 өдөр 7 шөнө · 3/12"], "the asked day, not the trip's other days");
+  const later = blocksAsCardList(`3 сард гарах аялал алга байна. Дараа нь гарах аяллууд:\n\n• 4 сарын 2 — ${open[0].route_name}\n• 4 сарын 5 — ${open[1].route_name}`, open, now)!;
+  assert.deepEqual(listAsCards(later.reply, later.covers)!.cards.map((card) => card.subtitle), ["8 өдөр 7 шөнө · 4/2", "8 өдөр 7 шөнө · 4/5"]);
+  assert.equal(blocksAsCardList(`${block(1, "3 сарын 3")}\n\n${block(1, "3 сарын 17")}`, open, now), null);
+  assert.equal(blocksAsCardList(block(1, "3 сарын 3"), open, now), null);
+  assert.equal(blocksAsCardList("• Зочид буудал\n• Өглөөний цай", open, now), null);
+});
+
+test("a card's photo is the trip's own, square, with nothing on it; another photo is another address; unreadable is the logo, never nothing", async () => {
+  const two = { photo_urls: ["https://photos.invalid/a.jpg", "https://photos.invalid/b.jpg"] };
+  assert.equal(listPhotoOf(two), two.photo_urls[0]);
+  assert.equal(listPhotoOf(two, new Set([two.photo_urls[0]])), two.photo_urls[1], "a sister trip showed the first one");
+  assert.equal(listPhotoOf(two, new Set(two.photo_urls)), two.photo_urls[0]);
+  assert.equal(listPhotoOf({ photo_urls: ["http://photos.invalid/a.jpg"] }), null);
+  assert.match(photoVersion(two.photo_urls[0]), /^[a-z0-9-]{10,60}$/, "the endpoint's version format");
+  assert.notEqual(photoVersion(two.photo_urls[0]), photoVersion(two.photo_urls[1]));
+  assert.equal(photoOfVersion(two, photoVersion(two.photo_urls[1])), two.photo_urls[1]);
+  assert.equal(photoOfVersion(two, "photo-0000000000000000"), two.photo_urls[0], "a photo replaced since");
+  const red = { r: 200, g: 60, b: 40 };
+  const photo = await sharp({ create: { width: 900, height: 600, channels: 3, background: red } }).jpeg().toBuffer();
   const look = async (jpeg: Buffer) => {
     const { data, info } = await sharp(jpeg).raw().toBuffer({ resolveWithObject: true });
-    const at = (x: number, y: number) => { const i = (y * info.width + x) * info.channels; return [data[i], data[i + 1], data[i + 2]]; };
-    let gold = 0;
-    for (let y = 400; y < 1200; y += 3) for (let x = 40; x < 1000; x += 3) { const [r, g, b] = at(x, y); if (r > 200 && g > 140 && g < 210 && b < 100) gold += 1; }
-    return { size: [info.width, info.height], top: at(900, 150), body: at(1060, 1150), foot: at(1070, 1330), gold };
+    return { size: [info.width, info.height], at: (x: number, y: number) => [...data.subarray((y * info.width + x) * info.channels, (y * info.width + x) * info.channels + 3)] };
   };
-  const card = await look(await standInCover(photo, facts));
-  assert.deepEqual(card.size, [1080, 1350]);
-  assert.ok(card.top[0] > 180 && card.top[1] < 90, `the photo on top: ${JSON.stringify(card)}`);
-  assert.ok(card.body[0] < 40 && card.foot[0] > 240, `the facts on the brand's colour, the white foot: ${JSON.stringify(card)}`);
-  assert.ok(card.gold > 300, `the price in gold (${card.gold} samples)`);
-  assert.ok((await look(await standInCover(photo, { ...facts, headline: null }))).gold < 20, "no readable fare: no price");
+  const square = await look(await squarePhoto(photo, null));
+  assert.deepEqual(square.size, [1080, 1080]);
+  for (const [x, y] of [[40, 40], [540, 540], [1040, 1040], [40, 1040]]) assert.ok(square.at(x, y)[0] > 180 && square.at(x, y)[1] < 80, "only the photo");
+  const logo = await sharp({ create: { width: 200, height: 200, channels: 3, background: red } }).png().toBuffer();
   for (const bad of [null, Buffer.from("not a picture")]) {
-    const plain = await look(await standInCover(bad, facts));
-    assert.deepEqual(plain.size, [1080, 1350]);
-    assert.ok(plain.top[0] < 50 && plain.gold > 300, "never no picture: one missing picture loses the whole list's");
+    const plain = await look(await squarePhoto(bad, logo));
+    assert.deepEqual(plain.size, [1080, 1080]);
+    assert.ok(plain.at(10, 10)[1] > 250 && plain.at(540, 540)[1] < 100, "the logo on white");
   }
-  // The longest names and markup characters still fit.
-  assert.deepEqual((await look(await standInCover(photo, { ...facts, title: "ЗЕНТРА <НИСЛЭГ> & ВЕЛМОРА – ".repeat(6), dates: "3/3, 3/17, 3/24, 3/31, 4/7, 4/14 …" }))).size, [1080, 1350]);
-  // A changed price or date is a new address: a kept picture never shows the old one.
-  assert.notEqual(photoVersion(open, now), photoVersion({ ...open, departure_dates: ["2098-03-17"] }, now));
-  assert.notEqual(photoVersion(open, now), photoVersion({ ...open, adult_price: 3_590_000 }, now));
+  assert.deepEqual((await look(await squarePhoto(null, null))).size, [1080, 1080]);
 });
 
-test("the number is stamped big, gold with a dark figure, on a 1080-wide cover", async () => {
-  const navy = { r: 13, g: 43, b: 78 };
-  const cover = await sharp({ create: { width: 1620, height: 2025, channels: 3, background: navy } }).jpeg().toBuffer();
-  const stamped = await stampListNumber(cover, 7);
-  const { data, info } = await sharp(stamped).raw().toBuffer({ resolveWithObject: true });
-  assert.equal(info.width, 1080);
-  assert.equal(info.height, 1350);
-  const at = (x: number, y: number) => { const i = (y * info.width + x) * info.channels; return { r: data[i], g: data[i + 1], b: data[i + 2] }; };
-  const d = Math.round(1080 * 0.2), margin = Math.round(1080 * 0.035), centre = margin + d / 2;
-  const gold = at(Math.round(centre), Math.round(margin + d * 0.12));
-  assert.ok(Math.abs(gold.r - 0xf2) < 30 && Math.abs(gold.g - 0xb6) < 30 && Math.abs(gold.b - 0x32) < 40, `gold fill: ${JSON.stringify(gold)}`);
-  let dark = 0;
-  for (let y = Math.round(centre - d * 0.2); y < centre + d * 0.2; y += 2) {
-    for (let x = Math.round(centre - d * 0.15); x < centre + d * 0.15; x += 2) { const p = at(x, y); if (p.r < 90 && p.g < 110 && p.b < 140) dark += 1; }
-  }
-  assert.ok(dark > 40, `the figure is drawn in the circle (${dark} dark samples)`);
-  assert.ok(Math.abs(at(1000, 1300).r - navy.r) < 20, "the rest of the cover is untouched");
-  assert.deepEqual(badgeColours(":root{--navy:#0f2140;--gold:#d4a64a}"), { gold: "#d4a64a", navy: "#0f2140" });
-  assert.deepEqual(badgeColours(""), { gold: "#f2b632", navy: "#0d2b4e" });
-  await assert.rejects(stampListNumber(cover, 0));
+test("the page is subscribed to button taps unless Meta says it is", async () => {
+  const { missingPageFields, PAGE_FIELDS } = await import("../src/lib/messengerSubscription");
+  assert.equal(missingPageFields(["messages", "messaging_postbacks", "message_echoes", "messaging_referrals"]), null);
+  assert.deepEqual(missingPageFields(null), PAGE_FIELDS, "not readable: subscribe again");
+  assert.deepEqual(missingPageFields(["feed", "messages"])?.slice(0, 2), ["feed", "messages"], "what is on stays on");
+  assert.ok(missingPageFields(["messages"])?.includes("messaging_postbacks"));
 });
 
 test("the picture endpoint refuses a list number without a version, or past ten", async () => {
@@ -214,27 +245,22 @@ test("several picks belong to the open numbered list: every number a row of it, 
 });
 
 // ── Review 12-11, second pass: the covers' own send, a trip that never draws, the claims a second brand writes ───────
-test("a list's covers go as ONE album or not at all: refused twice (with and without buttons), never picture by picture", async (context) => {
-  const previous = process.env.TRIP_CARDS;
-  process.env.TRIP_CARDS = "on";
-  const albums: number[] = [];
-  let singles = 0;
-  context.mock.method(globalThis, "fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+test("a list's cards go as ONE message: refused, once more without the chips, then the caller is told; a server error is not repeated", async (context) => {
+  const asked: Array<{ cards: number; chips: number }> = [];
+  let status = 400;
+  context.mock.method(globalThis, "fetch", async (_input: RequestInfo | URL, init?: RequestInit) => {
     const body = JSON.parse(String(init?.body ?? "{}"));
-    if (body.message?.attachments) albums.push(body.message.attachments.length);
-    else if (body.message?.attachment) singles += 1;
-    return new Response(JSON.stringify({ error: { message: "(#100) Invalid image", code: 100 } }), { status: 400 });
+    asked.push({ cards: body.message?.attachment?.payload?.elements?.length ?? 0, chips: body.message?.quick_replies?.length ?? 0 });
+    return new Response(JSON.stringify({ error: { message: "(#100) Invalid template", code: 100 } }), { status });
   });
-  try {
-    const { sendTripListCovers } = await import("../src/lib/tripCards/send");
-    const covers = Array.from({ length: 8 }, (_, i) => ({ tripId: `x${i}`, name: `ЗЕНТРА ${i}`, number: i + 1, url: `https://example.test/api/trip-cards?list=${i + 1}&id=x${i}&v=abcdef0123456789-k1` }));
-    const sent = await sendTripListCovers({ platform: "facebook", senderId: "cover-refused", token: "t", covers, replyRowId: null, buttons: ["1", "2"] });
-    assert.equal(sent, 0);
-    assert.deepEqual(albums, [8, 8], "the album, then the album without buttons");
-    assert.equal(singles, 0, "no loose pictures");
-  } finally {
-    if (previous === undefined) delete process.env.TRIP_CARDS; else process.env.TRIP_CARDS = previous;
-  }
+  const { sendTripListCards } = await import("../src/lib/tripCards/send");
+  const cards = Array.from({ length: 8 }, (_, i) => ({ imageUrl: `https://example.test/${i}.jpg`, title: `${i + 1}. ЗЕНТРА`, button: { title: "Дэлгэрэнгүй", payload: `${i + 1}. ЗЕНТРА` } }));
+  assert.equal(await sendTripListCards({ senderId: "cards-refused", token: "t", cards }), false);
+  assert.deepEqual(asked, [{ cards: 8, chips: 8 }, { cards: 8, chips: 0 }]);
+  asked.length = 0;
+  status = 500;
+  assert.equal(await sendTripListCards({ senderId: "cards-refused", token: "t", cards }), false);
+  assert.equal(asked.length, 1);
 });
 
 test("warming pictures: a trip whose drawing fails is passed over (the rest are drawn) and skipped next time; two failures in a row stop", async (context) => {

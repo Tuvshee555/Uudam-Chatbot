@@ -35,9 +35,10 @@ test("a trip name is read in normal letters; words that are written in capitals 
 test("a trip list on a phone: normal letters, one short line per trip, one question", async (context) => {
   const { harness, say, close } = await chat(context);
   try {
+    harness.refuseCards(); // The list as text: what goes out when its cards cannot (listCovers.ts).
     await say("ph1", "Велмора аялал");
     const sent = harness.rawSends.filter((send) => send.senderId === "ph1").map((send) => send.text);
-    const list = sent[0] ?? "";
+    const list = sent.at(-1) ?? "";
     assert.match(list, /^1\. Велмора арлын аялал – Нэг Калдара · 1,000,000₮$/mu, list);
     assert.doesNotMatch(sent.join("\n"), /[А-ЯӨҮЁ]{4,}/u, `no shouting: ${sent.join("\n")}`);
     assert.equal((list.match(/Дугаарыг нь бичээрэй/gu) || []).length, 1, list);
@@ -49,8 +50,8 @@ test("the rows carry their dates only when the customer asked about time", async
   const { harness, say, close } = await chat(context);
   try {
     await say("ph2", "3 сард Велмора аялал байна уу");
-    const list = harness.rawSends.find((send) => send.senderId === "ph2")?.text ?? "";
-    assert.match(list, /3\/10|3 сарын 10/u, list);
+    const cards = harness.carousels.find((sent) => sent.senderId === "ph2")?.cards ?? [];
+    assert.match(cards.map((card) => card.subtitle).join("\n"), /3\/10|3 сарын 10/u, JSON.stringify(cards));
   } finally { await close(); }
 });
 

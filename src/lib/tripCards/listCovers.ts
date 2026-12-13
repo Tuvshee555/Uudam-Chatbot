@@ -1,30 +1,99 @@
 /**
- * A trip list with numbered pictures (owner, 2026-12-11: "customers look at the pictures, not the text"). When the bot
- * answers with a list of 2–10 trips, each listed trip's cover picture (the first of its trip cards) follows the text in
- * ONE message, stamped with the trip's number in the list; the text itself is then one short line per trip.
+ * A trip list as swipeable cards (owner, 2026-12-11: "customers look at the pictures, not the text"; 2026-12-13: the text
+ * list beside the pictures is "extra", and the pictures with facts drawn on them were ugly). A list of 2–10 trips goes out
+ * as one short line and ONE message of cards: each has the trip's own photo, «3. <trip>», its price, length and dates as
+ * Messenger's text, and a button that picks it.
  *
- * The numbers are stamped when Meta fetches the picture (/api/trip-cards?list=N, badge.ts), from the list made right
- * now, so nothing is kept by hand. Nothing is drawn on the customer's turn: a trip whose drawn cover is not ready
- * goes with a stand-in showing the same facts ({@link photoVersion}), and its cover is drawn in
- * the background for the next list. (Every edit or passed date makes a drawn cover stale: on 2026-12-12 fewer than
- * half were current, and most lists went out as bare text.) Pictures off, or fewer than two trips
- * with a picture, gives today's richer text; the choice is made BEFORE anything is sent, so text and pictures agree.
+ * The numbered list text is still built, checked against the trips' data and STORED as the bot's message, because every
+ * next answer («2», «4, 7», «28нд») is read against its rows; the cards are made from the checked rows, so no price is
+ * on a card that the checker removed from the text. The text itself is sent only when the cards cannot go
+ * (Instagram, pictures off, a consultant's chat, fewer than two photos, Meta refusing them).
  */
 import { getBrand } from "../brand";
 import { displayedClarificationTrips } from "../clarificationOptions";
 import { isMetaOutboundDisabled } from "../metaOutboundKillSwitch";
-import { AMBIGUOUS_REPLY_MARKER, isPassengerCountOnly, PICTURE_LIST_MAX } from "../travelFastPathsPricing";
+import { AMBIGUOUS_REPLY_MARKER, compactChoiceFooter, isPassengerCountOnly, PICTURE_LIST_MAX } from "../travelFastPathsPricing";
 import { normText } from "../travelTextNorm";
 import type { TravelTrip } from "../travelTypes";
 import { upcomingDepartures } from "../tripFareBlock";
-import { photoVersion, storedCoverVersionsInTime } from "./covers";
+import { publishedTripWebsiteLink } from "../bookingWebsite";
+import type { CarouselCard } from "../messenger";
+import { buildTripCardContent } from "./content";
+import { listPhotoOf, photoVersion } from "./listPhoto";
 import { tripCardsEnabled } from "./send";
-import { warmTripCardsSoon } from "./warm";
 
 export { PICTURE_LIST_MAX };
 
-/** One numbered cover: `number` is the trip's row in the list text. */
-export type ListCover = { tripId: string; name: string; number: number; url: string };
+/** One listed trip's card: `number` is its row in the list text; `link` its website page. */
+export type ListCover = { tripId: string; name: string; number: number; url: string; link: string | null; duration: string; dates: string };
+
+/** The one button on a list card. A tap arrives as a postback whose payload is the row («3. <trip>»), like a tapped number. */
+export const LIST_CARD_BUTTON = "Дэлгэрэнгүй";
+const PICK_PAYLOAD = /^\d{1,2}\.\s\S/u;
+/** What a tapped card button says: the row it picks, never the button's own word. */
+export function listCardPick(postback: { title?: unknown; payload?: unknown } | null | undefined): string | null {
+  const payload = typeof postback?.payload === "string" ? postback.payload.trim() : "";
+  return postback?.title === LIST_CARD_BUTTON && PICK_PAYLOAD.test(payload) ? payload : null;
+}
+
+/** Meta's limit for a card's title and for the line under it. */
+const CARD_TEXT_MAX = 80;
+const short = (value: string) => value.length <= CARD_TEXT_MAX ? value : `${value.slice(0, CARD_TEXT_MAX - 1).trimEnd()}…`;
+
+const ROW = /^\d{1,2}\.\s/u;
+const DAY = /(?<!\d)\d{1,2}\/\d{1,2}(?!\d)/u;
+
+/**
+ * «3,290,000₮ · 9 өдөр 8 шөнө · 12/14, 12/16 …»: the row's own price first, then the length, then as many dates as fit,
+ * then a note («Суудал дүүрсэн» stands before all of it). The row's own dates win over the trip's: they are the ones asked about.
+ */
+function cardLine(details: string[], cover: ListCover): string {
+  const isPrice = (part: string) => /[₮\d]{4}|₮/u.test(part) && !DAY.test(part);
+  const soldOut = details.filter((part) => part === "Суудал дүүрсэн");
+  const prices = details.filter(isPrice).map((part, _, all) => all.length === 1 ? part.replace(/^том хүн(?: \([^)]*\))? /iu, "") : part);
+  const dated = details.filter((part) => DAY.test(part) && !isPrice(part));
+  const lasts = details.filter((part) => !DAY.test(part) && !isPrice(part) && /өдөр|шөнө|хоног/iu.test(part) && /\d/u.test(part));
+  const notes = details.filter((part) => ![...soldOut, ...dated, ...lasts].includes(part) && !isPrice(part));
+  const join = (...parts: string[]) => parts.filter(Boolean).join(" · ");
+  let line = join(...soldOut, ...prices, lasts[0] ?? cover.duration);
+  const dates = (soldOut.length ? "" : dated[0] ?? cover.dates).replace(/\s*…$/u, "").split(", ").filter(Boolean);
+  const more = !dated.length && cover.dates.endsWith("…");
+  for (let count = dates.length; count > 0; count--) {
+    const next = join(line, dates.slice(0, count).join(", ") + (count < dates.length || more ? " …" : ""));
+    if (next.length <= CARD_TEXT_MAX) { line = next; break; }
+  }
+  for (const note of notes) if (join(line, note).length <= CARD_TEXT_MAX) line = join(line, note);
+  return short(line);
+}
+
+/**
+ * The checked list text as what the customer sees: the cards, and the short line before them (the list's own heading or
+ * note, and how many more trips there are). Null when a row of the text has no card or a card lost its row: the list
+ * then goes out as text, whole.
+ */
+export function listAsCards(reply: string, covers: ListCover[]): { intro: string; cards: CarouselCard[] } | null {
+  const lines = reply.split("\n").map((line) => line.trim());
+  const starts = lines.flatMap((line, at) => ROW.test(line) ? [at] : []);
+  if (starts.length < 2 || starts.length !== covers.length) return null;
+  // A row is one line («2. <trip> · 1,000₮») or a name with its facts on the lines under it, up to a blank line.
+  const endOf = (start: number) => { let end = start + 1; while (end < lines.length && lines[end] && !ROW.test(lines[end])) end += 1; return end; };
+  const cards = covers.flatMap((cover): CarouselCard[] => {
+    const head = `${cover.number}. ${cover.name}`;
+    const start = starts.find((at) => lines[at] === head || lines[at].startsWith(`${head} · `));
+    if (start === undefined) return [];
+    const facts = [...lines[start].slice(head.length).split(" · "), ...lines.slice(start + 1, endOf(start)).flatMap((line) => line.split(" · "))]
+      .map((part) => part.replace(/^[^\p{L}\p{N}]+/u, "").replace(/(\d{1,2}) сарын (\d{1,2})/gu, "$1/$2").trim()).filter(Boolean);
+    return [{ imageUrl: cover.url, title: short(head), subtitle: cardLine(facts, cover) || undefined,
+      link: cover.link ?? undefined, button: { title: LIST_CARD_BUTTON, payload: head } }];
+  });
+  if (cards.length !== starts.length) return null;
+  const before = lines.slice(0, starts[0]).filter((line) => line && line !== PLAIN_HEADING);
+  const after = lines.slice(endOf(starts[starts.length - 1])).filter((line) => line && !line.includes(AMBIGUOUS_REPLY_MARKER));
+  const intro = [...(before.length ? before : [`${starts.length} аялал байна`]), ...after].map((line) => line.replace(/:$/u, ""));
+  return { intro: `${intro.join("\n")} 👇`, cards };
+}
+/** The heading of a list that has nothing else to say (travelFastPathsPricing buildAmbiguousTripReply). */
+const PLAIN_HEADING = "Аяллууд:";
 
 /** A one-line row of the short list (travelFastPathsPricing formatCompactTripRow). */
 const COMPACT_ROW = /^\d{1,2}\.\s.+ · /mu;
@@ -110,29 +179,71 @@ export async function chooseTripListLayout(input: {
   // The same list again under the short one («2 том хүн 1 хүүхэд», «2 хүн 99112233»): its numbered pictures are on
   // screen, so its rows keep their numbers, whoever owns the chat now. A phone number used to switch it to the long
   // three-row list: the stored list shrank to three, and «6» from a picture still on screen got the list again (12-11).
-  // No new pictures; the party alone gets one short line, not the same rows again.
+  // The party alone gets one short line; asked again in words, the cards come again (the rows are never on screen).
+  const mayShow = mayShowCards(input);
   if (input.platform === "facebook" && shortListOnScreen(input.previousReply)) {
     const open = compact();
     if (open && samePending(open.displayed.map((trip) => trip.id))) {
-      return { body: input.customerText && partyOrPhoneOnly(input.customerText) ? SHORT_LIST_REASK : open.body, displayed: open.displayed, covers: null, kept: true };
+      const reask = Boolean(input.customerText && partyOrPhoneOnly(input.customerText));
+      return { body: reask ? SHORT_LIST_REASK : open.body, displayed: open.displayed, covers: reask || !mayShow ? null : coversOf(open.displayed, input.now), kept: true };
     }
   }
-  if (input.platform !== "facebook" || !input.token || input.staffOwned || !tripListPicturesEnabled()) return cards();
+  if (!mayShow) return cards();
   const open = compact();
   if (!open) return cards();
   const { body, displayed } = open;
   const ids = displayed.map((trip) => trip.id);
-  // The same list again right under the long list: the long list stays. Once something else was said, it is a new
-  // question and gets its pictures: the open list is remembered for six hours, and a customer asking again in that
-  // time got bare text (2026-12-12).
-  if (samePending(ids) && (input.previousReply ?? "").includes(AMBIGUOUS_REPLY_MARKER)) return cards();
-  const versions = await storedCoverVersionsInTime(ids, input.now);
-  const covers = displayed.flatMap((trip, index): ListCover[] => {
-    const version = versions.get(trip.id) ?? photoVersion(trip, input.now);
-    return version ? [{ tripId: trip.id, name: trip.route_name, number: index + 1, url: tripListCoverUrl(trip.id, version, index + 1) }] : [];
+  // The party alone, right under a list whose rows are text: that list's own layout stays. Anything else is a question
+  // that gets its cards: the open list is remembered for six hours, and a customer asking again in that time got bare
+  // text (2026-12-12).
+  if (samePending(ids) && (input.previousReply ?? "").includes(AMBIGUOUS_REPLY_MARKER) && partyOrPhoneOnly(input.customerText ?? "")) return cards();
+  const covers = coversOf(displayed, input.now);
+  return covers ? { body, displayed, covers } : cards();
+}
+
+/** A card for every listed trip, in the rows' order; null when fewer than two of them have a photo to show. */
+export function coversOf(displayed: TravelTrip[], now = new Date()): ListCover[] | null {
+  const taken = new Set<string>();
+  let photos = 0;
+  const covers = displayed.map((trip, index): ListCover => {
+    const link = publishedTripWebsiteLink(trip) || null;
+    const photo = link ? listPhotoOf(trip, taken) : null;
+    if (photo) { photos += 1; taken.add(photo); }
+    const { duration, dates } = buildTripCardContent(trip, { now });
+    // Without a photo the address still gives a picture: the brand's logo (listPhoto.ts).
+    return { tripId: trip.id, name: trip.route_name, number: index + 1, url: tripListCoverUrl(trip.id, photoVersion(photo ?? "none"), index + 1), link, duration, dates };
   });
-  const missing = ids.filter((id) => !versions.has(id));
-  // Drawn after the response, for the next list (production only; never delays this text).
-  if (missing.length) warmTripCardsSoon(missing, { debounce: true });
-  return covers.length < 2 ? cards() : { body, displayed, covers };
+  return photos < 2 ? null : covers;
+}
+
+/** May this conversation get trip cards at all (Facebook, pictures on, no consultant in it)? */
+export const mayShowCards = (input: { platform: string; token?: string | null; staffOwned: boolean }): boolean =>
+  input.platform === "facebook" && Boolean(input.token) && !input.staffOwned && tripListPicturesEnabled();
+
+/**
+ * An answer that lists trips as blocks («3 сард гарах аяллууд байна: • <trip> / 📅 … / 💰 …») as a numbered list with its
+ * cards: a screenful of text otherwise (2026-12-13). Its rows get numbers, so «2» or a tapped card picks one. Null for
+ * anything but 2–10 different trips, each one block.
+ */
+export function blocksAsCardList(reply: string, trips: TravelTrip[], now = new Date()): { reply: string; displayed: TravelTrip[]; covers: ListCover[] } | null {
+  const displayed: TravelTrip[] = [];
+  const lines: string[] = [];
+  for (const line of reply.split("\n")) {
+    const bullet = /^(?:•|\d{1,2}\.)\s+(.+)$/u.exec(line.trim())?.[1];
+    if (bullet === undefined) { lines.push(line); continue; }
+    // «<trip>», «<trip> (том хүн 1,000,000₮, 4 суудал)» or «3 сарын 20 — <trip>».
+    const trip = trips.filter((entry) => bullet.includes(entry.route_name)).sort((a, b) => b.route_name.length - a.route_name.length)[0];
+    if (!trip || displayed.includes(trip)) return null;
+    const [before, after] = [bullet.slice(0, bullet.indexOf(trip.route_name)), bullet.slice(bullet.indexOf(trip.route_name) + trip.route_name.length)];
+    const day = /^(\d{1,2} сарын \d{1,2}) — $/u.exec(before)?.[1], inner = /^ \((.+)\)$/u.exec(after)?.[1];
+    if ((before && !day) || (after && !inner)) return null;
+    displayed.push(trip);
+    const asked = inner ? /(\d{1,2} сарын \d{1,2})-нд гарах/u.exec(reply)?.[1] : undefined;
+    lines.push([`${displayed.length}. ${trip.route_name}`, ...(inner ? inner.split(/,\s/u) : []), day ?? asked].filter(Boolean).join(" · "));
+  }
+  if (displayed.length < 2 || displayed.length > PICTURE_LIST_MAX) return null;
+  const covers = coversOf(displayed, now);
+  if (!covers) return null;
+  const body = lines.filter((line) => line.trim() !== "Аль чиглэл сонирхож байна вэ?" && !line.includes(AMBIGUOUS_REPLY_MARKER)).join("\n").replace(/\n{3,}/gu, "\n\n").trim();
+  return { reply: [body, "", ...compactChoiceFooter(displayed.length)].join("\n"), displayed, covers };
 }

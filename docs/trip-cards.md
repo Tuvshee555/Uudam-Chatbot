@@ -20,12 +20,19 @@ trips, a hand-off, a booking or a payment reply, and never for a customer a cons
 answer's own text does not change; the link is kept on the reply's row as a file attachment. The last picture carries the
 reply's buttons again. A drawing that fails or takes over 25 s means no pictures; the text and link have already gone.
 
-**Trip lists** (owner, 2026-12-11/12). A list of 2-10 trips is one short line per trip plus ONE message of numbered
-pictures (`listCovers.ts`). A trip whose drawn cover is current goes with that cover; any other goes at once with a
-stand-in showing the same facts (photo, name, length, price, dates, phone: `badge.ts` `standInCover`, made without the
-browser when Meta fetches it), while its cover is drawn in the background. The turn waits up to 8 s for the stored covers
-(`covers.ts` `COVER_LOOKUP_MS`; 1.5 s was too short on a server that had just started); a slow lookup is logged as
-`trip_cards.cover_lookup_slow`. `TRIP_LIST_PICTURES=off` turns the list pictures off alone.
+**Trip lists** (owner, 2026-12-11/13). A list of 2-10 trips is one short line («7 аялал байна 👇») plus ONE row of
+swipeable cards (`listCovers.ts` `listAsCards`, `send.ts` `sendTripListCards`): the trip's own photo with nothing drawn
+on it, «number. name», price, length and dates, and a «Дэлгэрэнгүй» button. Number chips sit under the cards. The full
+text list is checked for facts as before and stored on the reply's row, but the customer does not get it twice; it is
+sent as text only when Messenger refuses the cards or fewer than two trips have a photo. The photo is served by
+`/api/trip-cards?list=N&id=...&v=photo-...` (`listPhoto.ts`, 1080x1080, no browser). `TRIP_LIST_PICTURES=off` goes back to
+text lists alone.
+
+**Button taps** reach the bot only when the page is subscribed to `messaging_postbacks`. `messengerSubscription.ts`
+checks this once a day in production and subscribes the page again when it is missing (log: `messenger.page_subscription`).
+
+**Style** (v3, 2026-12-13): full photo cover with a soft shade for the text, white pages, thin lines, names not in
+capitals, small logo and phone at the foot. Changing the look: raise `TRIP_CARD_DESIGN` in `content.ts`.
 
 | File | Does |
 | --- | --- |

@@ -3,7 +3,6 @@
  * webhook reads this before it decides whether a trip list goes out with numbered pictures (listCovers.ts). Light on
  * purpose: never imports render.ts or store.ts, which pull in the browser that draws.
  */
-import { createHash } from "node:crypto";
 import { publishedTripWebsiteLink } from "../bookingWebsite";
 import { getBrand } from "../brand";
 import { parsePhones } from "../catalogue/contact";
@@ -21,19 +20,6 @@ export function cardContentOf(trip: TravelTrip, settings: { extra?: unknown } | 
   const phones = parsePhones(getBrand().contactPhones || contactSettingsOf(settings?.extra).phones);
   return buildTripCardContent(trip, { phones, now });
 }
-
-/**
- * The `v` of a trip's stand-in cover: the same facts as the drawn one, made without the browser when Meta fetches it
- * (badge.ts standInCover, /api/trip-cards). Null for a trip with no photo or no public website page. It changes with
- * every fact the picture shows, so a kept picture never shows an old price, date or photo.
- */
-export function photoVersion(trip: TravelTrip, now = new Date()): string | null {
-  if (!trip.photo_urls?.some((url) => url.startsWith("https://")) || !publishedTripWebsiteLink(trip)) return null;
-  const { hero, title, duration, headline, dates } = buildTripCardContent(trip, { now });
-  if (!hero) return null;
-  return `${PHOTO_VERSION_PREFIX}${createHash("sha256").update(JSON.stringify(["v2", hero, title, duration, headline, dates])).digest("hex").slice(0, 16)}`;
-}
-export const PHOTO_VERSION_PREFIX = "photo-";
 
 /**
  * tripId -> the version of its stored, CURRENT cover (drawn from the trip as it is now). A trip whose data changed

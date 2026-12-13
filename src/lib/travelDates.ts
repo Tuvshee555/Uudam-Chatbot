@@ -1535,7 +1535,7 @@ export function buildDepartureDateAvailabilityReply(input: {
     }
     const extra =
       new Set(monthMatches.map((match) => match.trip.id)).size > 5
-        ? " Бусад хувилбар ч байгаа тул чиглэлээ хэлбэл нарийвчлаад өгье."
+        ? "\n\nБусад хувилбар ч байгаа тул чиглэлээ хэлбэл нарийвчлаад өгье."
         : "";
     return `Тийм ээ, ${requestedMonth.month} сард гарах аяллууд байна 😊\n\n${options}${extra}\n\nАль чиглэл сонирхож байна вэ?`;
   }
@@ -1560,7 +1560,7 @@ export function buildDepartureDateAvailabilityReply(input: {
   if (matches.length > 0) {
     const shown = matches.slice(0, 4).map((match) => `• ${formatTripSummary(match, requested.ymd, fareOn)}`).join("\n");
     const extra =
-      matches.length > 4 ? ` Нийт ${matches.length} аялал таарч байна.` : "";
+      matches.length > 4 ? `\n\nНийт ${matches.length} аялал таарч байна.` : "";
     if (focusTrip) {
       return `Тийм ээ, ${tripPhrase(focusTrip)} ${dateLabel}-нд гарна 😊\n\n${shown}`;
     }

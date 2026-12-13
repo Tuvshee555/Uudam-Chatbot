@@ -23,6 +23,7 @@ import { getBrand } from "./brand";
 import { logWarn } from "./observability";
 import { ensureTravelSchema } from "./travelSchema";
 import { warmStaleTripCovers } from "./tripCards/covers";
+import { ensurePageSubscriptions } from "./messengerSubscription";
 
 export const TRAFFIC_SWEEP_MINUTES = 4;
 
@@ -99,8 +100,10 @@ export async function runSweepsIfDue(options: { quiet?: boolean } = {}): Promise
     if (!await ensureTravelSchema()) return false;
     if (!await claimSweepSlot()) return false;
     await runNudgeSweeps();
-    // Trips without a current cover picture get drawn (production only, one at a time, at most 20 s), so the next
-    // trip list goes out with its numbered pictures (tripCards/listCovers.ts).
+    // Once a day: the page still reports button taps (messengerSubscription.ts).
+    await ensurePageSubscriptions();
+    // Trips whose pictures are out of date get drawn (production only, one at a time, at most 20 s), so a customer
+    // who asks about one does not wait for them.
     await warmStaleTripCovers().catch(() => {});
     return true;
   } catch {

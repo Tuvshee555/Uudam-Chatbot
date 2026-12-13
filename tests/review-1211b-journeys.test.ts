@@ -121,6 +121,8 @@ const pictureIsland = () => [
 ];
 // Date-less since 2026-12-12 (the dates are on the numbered picture; on a phone they wrapped every row).
 const COMPACT_ROW = /^\d{1,2}\. .+ · .+₮/gmu;
+/** The list as the bot keeps it: under the cards its checked rows are stored, not sent (listCovers.ts). */
+const listOf = (reply: { history: Array<{ role: string; text: string }> }) => reply.history.filter((row) => row.role === "assistant").at(-1)?.text ?? "";
 const PHONE_INVITE = /утасны дугаараа бичээрэй/iu;
 
 async function pictureHarness(context: TestContext) {
@@ -138,7 +140,7 @@ async function pictureHarness(context: TestContext) {
   return { harness, say, picturesOf, listed, rowTrip };
 }
 
-test("a list of 8 trips with drawn covers: short rows, then ONE message of 8 numbered covers; «2» still brings that trip's link and pictures", async (context: TestContext) => {
+test("a list of 8 trips is one short line and ONE set of 8 cards; its rows are stored, and a tapped card, «2» or a chip picks the row", async (context: TestContext) => {
   const { harness, say, picturesOf, listed, rowTrip } = await pictureHarness(context);
   harness.catalog(pictureIsland());
   harness.storeTripCovers(pictureIsland().map((entry) => entry.id));
@@ -149,24 +151,40 @@ test("a list of 8 trips with drawn covers: short rows, then ONE message of 8 num
       ["pic1s", "Велмора", { certainty: "several", place: "Велмора", topics: [], trips: ["T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8"] } as never],
     ] as const) {
       const first = await say(sender, ask, model);
-      const list = first.sends[0]?.text ?? "";
+      const list = listOf(first);
       assert.equal((list.match(COMPACT_ROW) || []).length, 8, `eight one-line rows: ${list}`);
+      // 2026-12-13, the owner on the list sent beside its pictures: "extra". One short line, no rows, no second question.
+      assert.deepEqual(first.sends.map((send) => send.text), ["8 аялал байна 👇"]);
+      const carousel = harness.carousels.filter((sent) => sent.senderId === sender);
+      assert.equal(carousel.length, 1, "one message");
+      for (const [index, card] of carousel[0].cards.entries()) {
+        const row = list.split("\n").find((line) => line.startsWith(`${index + 1}. `))!;
+        const shown = pictureIsland().find((entry) => entry.id === rowTrip(list, index + 1))!;
+        assert.equal(card.title, `${index + 1}. ${shown.route_name}`, card.title);
+        assert.equal(card.subtitle.split(" · ")[0], row.split(" · ").at(-1), "the checked row's price first");
+        assert.match(card.subtitle, /\d{1,2}\/\d{1,2}/u, `its dates: ${card.subtitle}`);
+        assert.match(card.link ?? "", new RegExp(`/trips/${shown.id}$`));
+      }
+      assert.deepEqual(carousel[0].chips.map((chip) => chip.title), ["1", "2", "3", "4", "5", "6", "7", "8"]);
       assert.doesNotMatch(list, /Өөр \d+ сонголт|💰|📅|⏳/u, `nothing hidden, no card lines: ${list}`);
       assert.match(list, /Дугаарыг нь бичээрэй/u, list);
       assert.doesNotMatch(list.split("\n").filter((line) => !PHONE_INVITE.test(line)).join("\n"), /дугаараа бич/u, `the footer is not read as the phone ask: ${list}`);
-      assert.match(textOf(first.sends), PHONE_INVITE, `the party-and-phone line stays: ${textOf(first.sends)}`);
+      assert.doesNotMatch(list, PHONE_INVITE, "what was not sent is not stored as said");
       const pictures = picturesOf(sender);
       assert.equal(pictures.length, 8, `eight covers: ${JSON.stringify(pictures)}`);
       assert.equal(new Set(pictures.map((image) => image.message)).size, 1, "one message");
       assert.deepEqual(pictures.map((image) => listed(image.url).list), ["1", "2", "3", "4", "5", "6", "7", "8"]);
       for (const [index, image] of pictures.entries()) assert.equal(listed(image.url).id, rowTrip(list, index + 1), `picture ${index + 1} is the trip on row ${index + 1}`);
-      assert.ok(pictures[0].quickReplies > 0, "the list's buttons ride on the pictures");
+      assert.ok(pictures[0].quickReplies > 0, "the number chips ride on the cards");
       const row = first.history.filter((entry) => entry.role === "assistant").at(-1)!;
       assert.equal(row.text, list, "the list stays the bot's last message");
       assert.equal(row.attachments.length, 8, "the covers are recorded on the list's own row");
       assert.equal(first.leads.length, 0);
 
-      const second = await say(sender, "2");
+      // A tapped card says its row, never the button's word.
+      const tapped = carousel[0].cards[1].payload;
+      const second = sender === "pic1" ? await say(sender, "2")
+        : await harness.turn(sender, "tap", model, undefined, { platform: "facebook", postback: { title: "Дэлгэрэнгүй", payload: tapped } });
       const picked = pictureIsland().find((entry) => entry.id === rowTrip(list, 2))!;
       assert.match(second.sends[0]?.text ?? "", new RegExp(picked.route_name.replace(/[–-]/gu, ".")), `row 2 is answered: ${textOf(second.sends)}`);
       assert.match(textOf(second.sends), new RegExp(`/trips/${picked.id}\\b`), "its own link follows (a list cover is not its pictures)");
@@ -178,20 +196,27 @@ test("a list of 8 trips with drawn covers: short rows, then ONE message of 8 num
   }
 });
 
-test("covers drawn for only some trips: the short list keeps every row, the pictures skip the missing numbers; one cover alone is today's list", async (context: TestContext) => {
+test("trips without a photo keep their card (the logo stands in); fewer than two photos is today's text list", async (context: TestContext) => {
   const { harness, say, picturesOf, listed } = await pictureHarness(context);
   const five = pictureIsland().filter((entry) => ["pd", "pe", "pf", "pg", "pb"].includes(entry.id));
   harness.catalog(five);
   try {
-    await context.test("rows 1, 3 and 4 drawn", async () => {
+    await context.test("three of five have a photo", async () => {
       harness.storeTripCovers(["pd", "pf", "pg"]);
-      const { sends } = await say("pic2", "Велмора аялал");
-      const list = sends[0]?.text ?? "";
+      const list = listOf(await say("pic2", "Велмора аялал"));
       assert.equal((list.match(COMPACT_ROW) || []).length, 5, list);
-      assert.deepEqual(picturesOf("pic2").map((image) => listed(image.url).list), ["1", "3", "4"]);
-      assert.deepEqual(picturesOf("pic2").map((image) => listed(image.url).id), ["pd", "pf", "pg"]);
+      assert.deepEqual(picturesOf("pic2").map((image) => listed(image.url).list), ["1", "2", "3", "4", "5"], "no row without a card");
+      assert.equal(new Set(picturesOf("pic2").map((image) => new URL(image.url).searchParams.get("v"))).size, 4, "each photo its own address");
     });
-    await context.test("one cover only: the card list, no pictures", async () => {
+    await context.test("Meta refuses the cards: the list goes as text, whole, and is what is stored", async () => {
+      harness.refuseCards();
+      const refused = await say("pic2r", "Велмора аялал");
+      harness.refuseCards(false);
+      assert.equal(((refused.sends.at(-1)?.text ?? "").match(COMPACT_ROW) || []).length, 5, textOf(refused.sends));
+      assert.equal(listOf(refused), refused.sends.at(-1)?.text);
+      assert.deepEqual(picturesOf("pic2r"), []);
+    });
+    await context.test("one photo only: the card list, no pictures", async () => {
       harness.catalog(five.filter((entry) => entry.id !== "pf" && entry.id !== "pg"));
       const { sends } = await say("pic3", "Велмора аялал");
       const list = sends[0]?.text ?? "";
@@ -216,13 +241,13 @@ test("under the short list: a day picks the trip leaving then, «2-ын хөтө
   harness.storeTripCovers(pictureIsland().map((entry) => entry.id));
   try {
     for (const [sender, pick] of [["pic5", "12нд"], ["pic6", "3 12"]] as const) {
-      const list = (await say(sender, "Велмора аялал")).sends[0]?.text ?? "";
+      const list = listOf(await say(sender, "Велмора аялал"));
       assert.match(list, COMPACT_ROW, list);
       const said = textOf((await say(sender, pick)).sends);
       assert.match(said, /ВЕЛМОРА АРЛЫН ГЭР БҮЛИЙН АЯЛАЛ/u, `«${pick}»: the one listed trip leaving 3/12: ${said}`);
       assert.match(said, /3 сарын 12/u, said);
     }
-    const list = (await say("pic7", "Велмора аялал")).sends[0]?.text ?? "";
+    const list = listOf(await say("pic7", "Велмора аялал"));
     assert.match(list, COMPACT_ROW, list);
     const second = rowTrip(list, 2)!;
     const program = await say("pic7", "2-ын хөтөлбөр");
@@ -230,23 +255,24 @@ test("under the short list: a day picks the trip leaving then, «2-ын хөтө
     assert.match(textOf(program.sends), new RegExp(`/trips/${second}\\b`), textOf(program.sends));
 
     const before = picturesOf("pic8").length;
-    assert.match((await say("pic8", "Велмора аялал")).sends[0]?.text ?? "", COMPACT_ROW);
+    assert.match(listOf(await say("pic8", "Велмора аялал")), COMPACT_ROW);
     const covers = picturesOf("pic8").length;
     assert.equal(covers - before, 8);
     const again = await say("pic8", "Велмора аялал");
-    assert.match(again.sends[0]?.text ?? "", COMPACT_ROW, "the same short list keeps its numbers");
-    assert.equal(picturesOf("pic8").length, covers, "the same list asked again: no second set of pictures");
+    assert.match(listOf(again), COMPACT_ROW, "the same short list keeps its numbers");
+    // Until 2026-12-13 the rows were on screen and came again as text. Now the cards are the list, so they come again.
+    assert.equal(picturesOf("pic8").length, covers + 8, "the same list asked again: its cards");
     const party = await say("pic8", "2 том хүн 1 хүүхэд");
     assert.ok(party.sends.length > 0, "answered");
     assert.equal(party.leads.length, 0);
-    assert.equal(picturesOf("pic8").length, covers, "a head count under the list: no second set of pictures");
+    assert.equal(picturesOf("pic8").length, covers + 8, "a head count under the list: no second set of pictures");
 
     // Something else answered in between (the owner's own retest, 12-12): the list asked for again brings its pictures.
-    assert.match((await say("pic9", "Велмора аялал")).sends[0]?.text ?? "", COMPACT_ROW);
+    assert.match(listOf(await say("pic9", "Велмора аялал")), COMPACT_ROW);
     const other = textOf((await say("pic9", "сайн байна уу")).sends);
     assert.doesNotMatch(other, COMPACT_ROW, `another answer, not the list: ${other}`);
     const sent = picturesOf("pic9").length;
-    assert.match((await say("pic9", "Велмора аялал")).sends[0]?.text ?? "", COMPACT_ROW, "the short list again");
+    assert.match(listOf(await say("pic9", "Велмора аялал")), COMPACT_ROW, "the short list again");
     assert.equal(picturesOf("pic9").length, sent + 8, "with its pictures");
   } finally {
     delete process.env.TRIP_CARDS;
@@ -259,8 +285,7 @@ test("a catalogue list («шууд нислэгтэй аялал байна уу
   harness.catalog(pictureIsland());
   harness.storeTripCovers(pictureIsland().map((entry) => entry.id));
   try {
-    const first = await say("pic9", "шууд нислэгтэй аялал байна уу");
-    const list = first.sends[0]?.text ?? "";
+    const list = listOf(await say("pic9", "шууд нислэгтэй аялал байна уу"));
     assert.equal((list.match(COMPACT_ROW) || []).length, 4, `the four direct-flight trips, one line each: ${list}`);
     assert.doesNotMatch(list, /ДАМЖИН|ГАЗАР НИСЛЭГ|НОРВЕЛ ХОТООС/u, list);
     assert.deepEqual(picturesOf("pic9").map((image) => listed(image.url).list), ["1", "2", "3", "4"]);
@@ -289,7 +314,7 @@ test("«4, 7» under the short list: trip 4 then trip 7, each with its own link 
   harness.catalog(pictureIsland());
   harness.storeTripCovers(pictureIsland().map((entry) => entry.id));
   try {
-    const list = (await say("mp1", "Велмора аялал")).sends[0]?.text ?? "";
+    const list = listOf(await say("mp1", "Велмора аялал"));
     assert.match(list, COMPACT_ROW, list);
     const [four, seven] = [tripOnRow(list, 4), tripOnRow(list, 7)];
     const covers = picturesOf("mp1").length;
@@ -313,7 +338,7 @@ test("«4, 7» under the short list: trip 4 then trip 7, each with its own link 
     for (const [index, ask] of ["4 7", "4 болон 7", "4,7-г", "4 ба 7 нь", "4 and 7", "4, 7 хоёулаа"].entries()) {
       await context.test(`«${ask}»`, async () => {
         const sender = `mp1-${index}`;
-        const shown = (await say(sender, "Велмора аялал")).sends[0]?.text ?? "";
+        const shown = listOf(await say(sender, "Велмора аялал"));
         const picked = await say(sender, ask);
         const text = textOf(picked.sends);
         const where = (name: string) => text.search(nameRe(name));
@@ -333,7 +358,7 @@ test("«1 2 3 4»: one short line asks for at most three, the list stays open, t
   harness.catalog(pictureIsland());
   harness.storeTripCovers(pictureIsland().map((entry) => entry.id));
   try {
-    const list = (await say("mp2", "Велмора аялал")).sends[0]?.text ?? "";
+    const list = listOf(await say("mp2", "Велмора аялал"));
     assert.match(list, COMPACT_ROW, list);
     const covers = picturesOf("mp2").length;
     const many = await say("mp2", "1 2 3 4");
@@ -358,7 +383,7 @@ test("«1 2 3 4»: one short line asks for at most three, the list stays open, t
     for (const [index, words] of ["2 хүн", "4 том хүн 1 хүүхэд", "3 өдөр", "99112233"].entries()) {
       await context.test(`«${words}» under the list is not a pick`, async () => {
         const sender = `mp2-${index}`;
-        assert.match((await say(sender, "Велмора аялал")).sends[0]?.text ?? "", COMPACT_ROW);
+        assert.match(listOf(await say(sender, "Велмора аялал")), COMPACT_ROW);
         const before = picturesOf(sender).length;
         const reply = await say(sender, words);
         const text = textOf(reply.sends);
@@ -377,7 +402,7 @@ test("«2, 3» under today's card list (no pictures): both trips are answered, n
   const say = (sender: string, text: string) => harness.turn(sender, text, { unavailable: true });
   harness.catalog(pictureIsland());
   try {
-    const list = (await say("mp3", "Велмора аялал")).sends[0]?.text ?? "";
+    const list = listOf(await say("mp3", "Велмора аялал"));
     assert.match(list, /💰[^]*Өөр 5 сонголт бий/u, `today's card list, three shown: ${list}`);
     const shown = list.split("\n").flatMap((line) => /^\d\.\s/u.test(line) ? [tripOnRow(list, Number(line[0]))] : []);
     assert.equal(shown.length, 3, list);
@@ -392,9 +417,18 @@ test("«2, 3» under today's card list (no pictures): both trips are answered, n
       const reply = await say("mp3b", "2 5");
       assert.ok((textOf(reply.sends).match(/\/trips\//gu) || []).length <= 1, textOf(reply.sends));
     });
+    // Live replay, 2026-12-13: silence here, for row 5 is not among the three shown.
+    await context.test("«5 3 iig hari»: row 3 is answered, and the customer is told there is no row 5", async () => {
+      const rows = listOf(await say("mp3d", "Велмора аялал"));
+      const reply = await say("mp3d", "5 3 iig hari");
+      const said = textOf(reply.sends);
+      assert.match(said, /1–3 хүртэл байгаа тул 5 дугаар байхгүй/u, said);
+      assert.match(said, nameRe(tripOnRow(rows, 3).route_name), said);
+      assert.equal(reply.leads.length, 0, said);
+    });
     await context.test("«2 3» is the listed 2/3 departure, not rows 2 and 3", async () => {
       harness.catalog(pictureIsland().map((entry) => entry.id === "pd" ? { ...entry, departure_dates: ["2098-02-03", ...entry.departure_dates] } : entry));
-      const shownList = (await say("mp3c", "Велмора аялал")).sends[0]?.text ?? "";
+      const shownList = listOf(await say("mp3c", "Велмора аялал"));
       assert.match(shownList, /📅 2\/3/u, shownList);
       const reply = await say("mp3c", "2 3");
       assert.equal(reply.selection?.tripId, "pd", textOf(reply.sends));
@@ -412,24 +446,38 @@ const ROW_LINE = new RegExp(COMPACT_ROW.source, "mu");
 // ── Review of the numbered list, several picks and the leave/return answer (12-11, second pass) ────────────────────────
 // Each journey below reproduces a confirmed review finding on invented trips; each failed on the code before its fix.
 
-test("«2 1» under the short list (2 adults, 1 child: the list's own last line asks the party) is not rows 1 and 2: no trip answers, staff get it", async (context: TestContext) => {
-  const { harness, say, picturesOf } = await pictureHarness(context);
+test("«2 1» under a text list that asks how many go (2 adults, 1 child) is not rows 1 and 2: no trip answers, staff get it", async (context: TestContext) => {
+  const harness = await conversationGateHarness(context);
   harness.catalog(pictureIsland());
-  harness.storeTripCovers(pictureIsland().map((entry) => entry.id));
   try {
     for (const [index, words] of ["2 1", "2, 1", "3 2"].entries()) {
       const sender = `hc1-${index}`;
-      const list = await say(sender, "Велмора аялал");
-      assert.match(list.sends[0]?.text ?? "", ROW_LINE);
+      const list = await harness.turn(sender, "Велмора аялал", { unavailable: true }, undefined, { platform: "facebook" });
       assert.match(textOf(list.sends), PHONE_INVITE, "the list asks how many people go");
-      const covers = picturesOf(sender).length;
       // The model reads nothing in it either (it was never asked before the multi-pick read it as rows).
-      const reply = await say(sender, words, {});
+      const reply = await harness.turn(sender, words, {}, undefined, { platform: "facebook" });
       const said = textOf(reply.sends);
       assert.equal(reply.sends.length, 0, `«${words}»: silence: ${said}`);
-      assert.doesNotMatch(said, /\/trips\//u, `«${words}»: no trip answered: ${said}`);
-      assert.equal(picturesOf(sender).length, covers, `«${words}»: no trip's pictures`);
       assert.ok(reply.leads.length >= 1, `«${words}»: staff get the message`);
+    }
+  } finally {
+    await harness.close();
+  }
+});
+
+// Owner's own test, 2026-12-13: seven trips on screen, «5 3 iig hari» ("show 5 and 3"), and the bot said nothing.
+test("«5 3 iig hari» under the cards answers rows 3 and 5; so does «5 3», for the cards ask only which trip", async (context: TestContext) => {
+  const { harness, say } = await pictureHarness(context);
+  harness.catalog(pictureIsland());
+  harness.storeTripCovers(pictureIsland().map((entry) => entry.id));
+  try {
+    for (const [index, words] of ["5 3 iig hari", "5 3", "3, 5-ыг үзүүлээч", "5 3 medeelel ugooch"].entries()) {
+      const sender = `sh1-${index}`;
+      const list = listOf(await say(sender, "Велмора аялал"));
+      const [third, fifth] = [tripOnRow(list, 3), tripOnRow(list, 5)];
+      const reply = await say(sender, words, {});
+      assert.match(textOf(reply.sends), new RegExp(`/trips/${third.id}\\b[^]*/trips/${fifth.id}\\b`, "u"), `«${words}»: ${textOf(reply.sends)}`);
+      assert.equal(reply.leads.length, 0, `«${words}»: answered, no hand-off`);
     }
   } finally {
     delete process.env.TRIP_CARDS;
@@ -443,7 +491,7 @@ test("under the short list «2 хүн 99112233» keeps the same numbered list (o
   harness.storeTripCovers(pictureIsland().map((entry) => entry.id));
   try {
     for (const [sender, party] of [["sl1", "2 хүн 99112233"], ["sl2", "2 том хүн 1 хүүхэд"], ["sl3", "2 хүн"]] as const) {
-      const list = (await say(sender, "Велмора аялал")).sends[0]?.text ?? "";
+      const list = listOf(await say(sender, "Велмора аялал"));
       assert.equal((list.match(COMPACT_ROW) || []).length, 8, list);
       const covers = picturesOf(sender).length;
       const reply = await say(sender, party);
@@ -472,7 +520,7 @@ test("«1 3» then «эхнийх нь хэдэн өдөр вэ» is row 1's len
   harness.storeTripCovers(island.map((entry) => entry.id));
   const onRow = (list: string, n: number) => island.find((entry) => entry.id === tripOnRow(list, n).id)!;
   try {
-    const list = (await say("fp1", "Велмора аялал")).sends[0]?.text ?? "";
+    const list = listOf(await say("fp1", "Велмора аялал"));
     assert.match(list, ROW_LINE, list);
     const [first, third] = [onRow(list, 1), onRow(list, 3)];
     assert.equal((await say("fp1", "1 3")).selection?.tripId, third.id);
@@ -483,13 +531,13 @@ test("«1 3» then «эхнийх нь хэдэн өдөр вэ» is row 1's len
     assert.match(said, new RegExp(first.duration_text!), `its own length: ${said}`);
     assert.doesNotMatch(said, new RegExp(third.duration_text!), said);
 
-    assert.match((await say("fp2", "Велмора аялал")).sends[0]?.text ?? "", ROW_LINE);
+    assert.match(listOf(await say("fp2", "Велмора аялал")), ROW_LINE);
     await say("fp2", "1 3");
     const other = await say("fp2", "нөгөөх нь");
     assert.equal(other.selection?.tripId, first.id, `the other pick: ${textOf(other.sends)}`);
     assert.match(textOf(other.sends), nameRe(first.route_name), textOf(other.sends));
 
-    assert.match((await say("fp3", "Велмора аялал")).sends[0]?.text ?? "", ROW_LINE);
+    assert.match(listOf(await say("fp3", "Велмора аялал")), ROW_LINE);
     await say("fp3", "1, 2");
     const row = await say("fp3", "3");
     assert.equal(row.selection?.tripId, third.id, `row 3 of the list: ${textOf(row.sends)}`);
@@ -510,7 +558,7 @@ test("«хэд хоног вэ» is about the trip on screen, never the one trip
   harness.storeTripCovers(island.map((entry) => entry.id));
   const onRow = (list: string, n: number) => island.find((entry) => entry.id === tripOnRow(list, n).id)!;
   try {
-    const list = (await say("hn1", "Велмора аялал")).sends[0]?.text ?? "";
+    const list = listOf(await say("hn1", "Велмора аялал"));
     const [first, second] = [onRow(list, 1), onRow(list, 2)];
     await say("hn1", "1, 2");
     const other = await say("hn1", "нөгөөх нь хэд хоног вэ");
@@ -545,7 +593,7 @@ test("a trip whose name holds «ШИНЭ ОНЫ» is answered when its row is pi
   harness.catalog(trips);
   harness.storeTripCovers(trips.map((entry) => entry.id));
   try {
-    const list = (await say("nh1", "Велмора аялал")).sends[0]?.text ?? "";
+    const list = listOf(await say("nh1", "Велмора аялал"));
     const row = list.split("\n").find((line) => line.includes(holidayName))?.match(/^(\d)\./u)?.[1];
     assert.ok(row, list);
     const picked = await say("nh1", row!);
@@ -623,7 +671,7 @@ test("several picks never wait for a drawing: a picked trip whose pictures are n
   // Every cover is drawn but one: the list goes out with its pictures, and row 7's set is the one missing.
   harness.storeTripCovers(pictureIsland().map((entry) => entry.id));
   try {
-    const list = (await say("nd1", "Велмора аялал")).sends[0]?.text ?? "";
+    const list = listOf(await say("nd1", "Велмора аялал"));
     assert.match(list, ROW_LINE, list);
     const [four, seven] = [tripOnRow(list, 4), tripOnRow(list, 7)];
     const keep = pictureIsland().map((entry) => entry.id).filter((id) => id !== seven.id);
@@ -641,31 +689,23 @@ test("several picks never wait for a drawing: a picked trip whose pictures are n
   }
 });
 
-// Last in the file: the catalogue read is cached for a few seconds of the mocked clock, and these trips carry photos.
-test("no cover drawn (every trip was just edited): a list goes with each trip's stand-in picture; drawn ones are waited for on a slow server (12-12)", async (context: TestContext) => {
-  const { harness, say, picturesOf, listed, rowTrip } = await pictureHarness(context);
-  harness.catalog(pictureIsland().map((entry) => ({ ...entry, photo_urls: [`https://photos.invalid/${entry.id}.jpg`] })));
-  harness.clearTripCovers();
+test("two trips that share their first photo show two different ones, and a date list goes out as cards with the asked dates", async (context: TestContext) => {
+  const { harness, say, picturesOf } = await pictureHarness(context);
+  const shared = "https://photos.invalid/shared.jpg";
+  harness.catalog(pictureIsland().map((entry) => ({ ...entry, photo_urls: [shared, `https://photos.invalid/${entry.id}.jpg`] })));
   context.mock.timers.tick(60_000);
   try {
-    const { sends } = await say("photo1", "Велмора аялал");
-    const list = sends[0]?.text ?? "";
-    const rows = (list.match(COMPACT_ROW) || []).length;
-    assert.equal(rows, pictureIsland().length, list);
-    const pictures = picturesOf("photo1").map((image) => listed(image.url));
-    assert.deepEqual(pictures.map((picture) => [picture.list, picture.id]), Array.from({ length: rows }, (_, i) => [String(i + 1), rowTrip(list, i + 1)]));
-    assert.ok(picturesOf("photo1").every((image) => /&v=photo-[0-9a-f]{16}$/.test(image.url)), JSON.stringify(picturesOf("photo1")));
-    assert.equal(new Set(picturesOf("photo1").map((image) => image.message)).size, 1, "one message");
+    await say("photo1", "Велмора аялал");
+    const versions = picturesOf("photo1").map((image) => new URL(image.url).searchParams.get("v"));
+    assert.equal(versions.length, 8);
+    assert.equal(new Set(versions).size, 8, `no photo twice in one list: ${versions.join()}`);
+    assert.ok(versions.every((version) => /^photo-[0-9a-f]{16}$/.test(version ?? "")), versions.join());
 
-    // The owner's own test the same day: every cover WAS drawn, the server had just started, the lookup was given up
-    // after 1.5 s and seven stand-ins went out. A lookup this slow is waited for.
-    harness.storeTripCovers(pictureIsland().map((entry) => entry.id));
-    harness.slowTripCovers(2_500);
-    context.mock.timers.tick(60_000);
-    const slow = (await say("slow1", "Велмора аялал")).sends[0]?.text ?? "";
-    assert.equal((slow.match(COMPACT_ROW) || []).length, rows, slow);
-    assert.equal(picturesOf("slow1").length, rows);
-    assert.ok(picturesOf("slow1").every((image) => /-fixturecover$/.test(image.url)), `the drawn covers: ${JSON.stringify(picturesOf("slow1"))}`);
+    const dated = await say("photo2", "3 сард гарах аялал байна уу");
+    const cards = harness.carousels.find((sent) => sent.senderId === "photo2")?.cards ?? [];
+    assert.equal(cards.length, 7, `every trip leaving in March, not three: ${textOf(dated.sends)}`);
+    assert.ok(cards.every((card) => /₮.* · 3\/\d/u.test(card.subtitle)), cards.map((card) => card.subtitle).join("\n"));
+    assert.match(textOf(dated.sends), /^[^\n]*3 сард[^\n]*👇$/u, textOf(dated.sends));
   } finally {
     delete process.env.TRIP_CARDS;
     await harness.close();

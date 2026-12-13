@@ -32,7 +32,7 @@ export async function renderTripCards(content: TripCardContent, now = new Date()
   const dayPhotos = [...new Set(content.days.flatMap((day) => day.photo && day.photo !== content.hero ? [day.photo] : []))];
   const [regular, bold, logo, ...photos] = await Promise.all([
     file("public/fonts/NotoSans-Regular.ttf"), file("public/fonts/NotoSans-Bold.ttf"), file(brand.posterLogoPath),
-    content.hero ? photoData(content.hero, 1620, 1200) : null,
+    content.hero ? photoData(content.hero, 1620, 2025) : null,
     ...dayPhotos.map((url) => photoData(url, 1476, 630)),
     ...content.gallery.map((url) => photoData(url, 1560, 1300)),
   ]);

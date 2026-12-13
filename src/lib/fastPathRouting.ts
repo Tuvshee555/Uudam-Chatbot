@@ -267,6 +267,9 @@ const MULTI_PICK_POSITION = /^(\d{1,2})(?:-?(?:р|r|дугаар|dugaar|дахь
 const MULTI_PICK_JOINERS = new Set([",", "ба", "болон", "бас", "мөн", "and", "ba", "bolon", "bas", "&", "+"]);
 const MULTI_PICK_TAIL = new Set(["хоёул", "хоёулаа", "хоёуланг", "гурвуулаа", "гурвууланг", "hoyuul", "hoyulaa", "hoyulang", "gurvuulaa"]);
 const MULTI_PICK_CASE = /^-?(?:г|ийг|ыг|g|iig)$/u;
+// «5 3 iig hari», «2, 4-ийг үзүүлээч», «3 5 ilgeegeech»: the asked-for look, with the rows. Unknown, the pick went to the
+// model, which had nothing to say, and the customer met silence (owner's own test, 2026-12-13).
+const MULTI_PICK_SHOW = /^(?:хар(?:и|ий|ъя|ья|ах|уул\p{L}*)|har(?:i|ii|ya|ah|uul\p{L}*)|үз(?:ье|ий|эх|үүл\p{L}*)|[uv]z(?:ye|ii|iy|eh|[uv][uv]l\p{L}*)|явуул\p{L}*|ya?v(?:uul|ul)\p{L}*|илгээ\p{L}*|ilgee\p{L}*|өг(?:өөч|нө|өөрэй)?|[ou]g(?:ooch|uuch|noo)?|мэдээл\p{L}*|medeel\p{L}*|дэлгэрэнгүй\p{L}*|delgerengu?i\p{L}*|авья|awya|awii|хэрэгтэй|heregtei)$/u;
 /** At most this many trips are answered in full for one message; more gets one short line asking for 1–3. */
 export const MULTI_PICK_MAX = 3;
 /**
@@ -278,7 +281,7 @@ export const MULTI_PICK_LIMIT_REPLY = `Нэг дор 3 хүртэлх аяллы
 export const notOnListLine = (numbers: number[], count: number): string => `Жагсаалт 1–${count} хүртэл байгаа тул ${numbers.join(", ")} дугаар байхгүй 🙂 Бусдыг нь илгээе.`;
 
 /** «4, 7», «4 7», «4 болон 7», «4,7-г», «2 ба 5 нь», «4 and 7»: two or more distinct list positions, ascending; else null. */
-export function parseNumberedChoices(text: string): number[] | null {
+export function parseNumberedChoices(text: string, partyAsked = true): number[] | null {
   const normalized = text.normalize("NFKC").toLowerCase().trim()
     .replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu, " ").replace(/[\s.!?)]+$/u, "").trim();
   if (!normalized || /[/:]|\d\s*[.-]\s*\d|\d{3,}/u.test(normalized)) return null;
@@ -288,16 +291,16 @@ export function parseNumberedChoices(text: string): number[] | null {
   for (const token of normalized.replace(/[,，、;]/gu, " , ").split(/\s+/u).filter(Boolean)) {
     const position = MULTI_PICK_POSITION.exec(token);
     if (position) { positions.push(Number(position[1])); if (token !== position[1]) marked = true; continue; }
-    if (MULTI_PICK_JOINERS.has(token) || MULTI_PICK_TAIL.has(token) || PICK_FILLER.has(token) || MULTI_PICK_CASE.test(token)) {
+    if (MULTI_PICK_JOINERS.has(token) || MULTI_PICK_TAIL.has(token) || PICK_FILLER.has(token) || MULTI_PICK_SHOW.test(token) || MULTI_PICK_CASE.test(token)) {
       if (token !== ",") marked = true;
       continue;
     }
     return null;
   }
-  // Every list ends «Хэдэн хүн явахаа бичээд …»: two bare numbers, the larger first and a party's size («2 1», «2, 1»,
+  // A list sent as text also asks «Хэдэн хүн явах вэ?» (its cards do not: `partyAsked`). There two bare numbers, the larger first and a party's size («2 1», «2, 1»,
   // «3 2»), answer that as well as they pick rows. Read as rows 1 and 2 they got two full trip answers and the party
   // was lost (review 12-11); unread, staff get the message as a lead.
-  if (!marked && positions.length === 2 && positions[0] > positions[1] && positions[0] <= 6) return null;
+  if (partyAsked && !marked && positions.length === 2 && positions[0] > positions[1] && positions[0] <= 6) return null;
   const distinct = [...new Set(positions.filter((n) => n >= 1))].sort((a, b) => a - b);
   return distinct.length >= 2 ? distinct : null;
 }
@@ -314,7 +317,7 @@ export function listMultiPick(
   history: Array<{ role: "user" | "assistant"; text: string }>,
   pending: ClarificationState | null,
 ): { positions: number[]; missing?: number[] } | { tooMany: number[] } | null {
-  const picked = parseNumberedChoices(text);
+  const picked = parseNumberedChoices(text, /хэдэн\s+хүн|хэдүүлээ/iu.test(history.findLast((message) => message.role === "assistant")?.text ?? ""));
   const listed = pending?.candidateTripIds.length ?? 0;
   if (!picked || listed < 2) return null;
   const last = lastAssistantReply(history);
@@ -323,7 +326,10 @@ export function listMultiPick(
   const missing = picked.filter((n) => n > listed);
   if (missing.length) {
     const positions = picked.filter((n) => n <= listed);
-    return picked.length >= 3 && positions.length >= 2 && positions.length <= MULTI_PICK_MAX ? { positions, missing } : null;
+    // «5 3 iig hari» under three rows: the asked-for look makes it a pick, so row 3 is answered and 5 named as missing.
+    const asksToSee = text.normalize("NFKC").toLowerCase().split(/[\s,.!?]+/u).some((word) => MULTI_PICK_SHOW.test(word));
+    const enough = asksToSee ? positions.length >= 1 : picked.length >= 3 && positions.length >= 2;
+    return enough && positions.length <= MULTI_PICK_MAX ? { positions, missing } : null;
   }
   return picked.length > MULTI_PICK_MAX ? { tooMany: picked } : { positions: picked };
 }

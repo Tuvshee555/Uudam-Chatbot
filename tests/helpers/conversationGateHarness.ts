@@ -46,6 +46,9 @@ export async function conversationGateHarness(context: TestContext, options: {
   const history: HistoryRow[] = [], leads: LeadRow[] = [], sends: Array<{ senderId: string; text: string }> = [];
   // Pictures sent by URL (tripCards/send.ts), kept apart from the text sends every journey reads.
   // `message` numbers the Send API call, so a test can tell one package from pictures sent one by one.
+  /** Trip lists sent as swipeable cards, in order. */
+  const carousels: Array<{ senderId: string; cards: Array<{ title: string; subtitle: string; url: string; link: string | null; payload: string }>; chips: Array<{ title: string; payload: string }> }> = [];
+  let refusingCards = false;
   const images: Array<{ senderId: string; url: string; quickReplies: number; message: number }> = [];
   let imageMessages = 0;
   const pauses = new Map<string, { paused: boolean; expires_at: string | null; pause_reason: string }>();
@@ -94,6 +97,7 @@ export async function conversationGateHarness(context: TestContext, options: {
   const sendMetadata: Array<{ senderId: string; metadata: string | null; quickReplies: string[] }> = [];
   // Trips whose current cover picture is drawn and stored (trip_card_images, read by tripCards/covers.ts).
   const storedCovers = new Set<string>();
+  const withPhotos = (trips: FixtureTrip[]) => trips.map((trip) => storedCovers.has(trip.id) && !trip.photo_urls?.length ? { ...trip, photo_urls: [`https://photos.invalid/${trip.id}.jpg`] } : trip);
   let coverLookupMs = 0;
   const result = (rows: unknown[] = []) => ({ rows, rowCount: rows.length });
   /** Waits (real time, up to 2 s) until fire-and-forget writes make `done` true. Only Date is mocked. */
@@ -216,9 +220,9 @@ export async function conversationGateHarness(context: TestContext, options: {
         && (!releasedAt || Date.parse(staffAt) > Date.parse(releasedAt))), assigned: false, open }]);
     }
     if (/SELECT[\s\S]*FROM travel_trip_entries/i.test(sql)) {
-      if (/WHERE\s+id\s*=\s*\$1/i.test(sql)) return result(catalog.filter(trip => trip.id === sender));
+      if (/WHERE\s+id\s*=\s*\$1/i.test(sql)) return result(withPhotos(catalog.filter(trip => trip.id === sender)));
       if (params[1] === "archived") return result(catalog.filter(trip => trip.status === "archived"));
-      return result(catalog);
+      return result(withPhotos(catalog));
     }
     if (/SELECT[\s\S]*FROM travel_bot_settings/i.test(sql)) return result([{
       business_name: "Fixture agency", system_prompt: "Use catalog facts only", handoff_enabled: true,
@@ -384,6 +388,16 @@ export async function conversationGateHarness(context: TestContext, options: {
       for (const part of pictures) {
         images.push({ senderId: String(body.recipient?.id || ""), url: String(part.payload?.url || ""), quickReplies: body.message.quick_replies?.length ?? 0, message: imageMessages });
       }
+      // A trip list's cards (listCovers.ts): the customer reads each card's title and line; the photo is fetched by Meta.
+      const cards = body.message?.attachment?.payload?.elements as Array<{ title: string; subtitle?: string; image_url: string; default_action?: { url: string }; buttons?: Array<{ payload: string }> }> | undefined;
+      if (cards) {
+        if (refusingCards) return new Response(JSON.stringify({ error: { message: "(#100) Invalid template", code: 100 } }), { status: 400 });
+        const senderId = String(body.recipient?.id || "");
+        imageMessages += 1;
+        carousels.push({ senderId, cards: cards.map((card) => ({ title: withSavedNames(card.title), subtitle: card.subtitle ?? "", url: card.image_url, link: card.default_action?.url ?? null, payload: card.buttons?.[0]?.payload ?? "" })),
+          chips: (body.message.quick_replies ?? []).map((reply: { title: string; payload: string }) => ({ title: reply.title, payload: reply.payload })) });
+        for (const card of cards) images.push({ senderId, url: card.image_url, quickReplies: body.message.quick_replies?.length ?? 0, message: imageMessages });
+      }
       if (body.message?.text) {
         rawSends.push({ senderId: String(body.recipient?.id || ""), text: body.message.text });
         sends.push({ senderId: String(body.recipient?.id || ""), text: withSavedNames(body.message.text) });
@@ -414,12 +428,12 @@ export async function conversationGateHarness(context: TestContext, options: {
     return status;
   };
   const turn = async (senderId: string, text: string, model: ModelOverride = {}, eventId = `gate-event-${++serial}`,
-    options: { platform?: "facebook" | "instagram"; signSecret?: string; postback?: boolean } = {}) => {
+    options: { platform?: "facebook" | "instagram"; signSecret?: string; postback?: boolean | { title: string; payload: string } } = {}) => {
     override = model;
     const beforeSend = sends.length, beforeLead = leads.length, beforeModel = models.length, beforeAnswerModel = answerModels.length;
     // A button tap: no message, no mid — only the postback's title (webhook derives the text).
     const event = options.postback
-      ? { sender: { id: senderId }, recipient: { id: "1234567890" }, timestamp: Date.now(), postback: { title: text, payload: text } }
+      ? { sender: { id: senderId }, recipient: { id: "1234567890" }, timestamp: Date.now(), postback: typeof options.postback === "object" ? options.postback : { title: text, payload: text } }
       : { sender: { id: senderId }, recipient: { id: "1234567890" }, timestamp: Date.now(), message: { mid: eventId, text } };
     // Facebook (the configured fixture page): the bot reads the Messenger thread before replying.
     const payload = options.platform === "facebook"
@@ -454,7 +468,9 @@ export async function conversationGateHarness(context: TestContext, options: {
     await followUpCron.default(req as never, res as never);
     return { status, body, sends: sends.slice(beforeSend) };
   };
-  return { turn, demoTurn, rawSends, history, leads, models, blockedNetwork, logs, runFollowUpCron, images,
+  return { turn, demoTurn, rawSends, history, leads, models, blockedNetwork, logs, runFollowUpCron, images, carousels,
+    /** Meta refuses every set of cards (a bad picture address, a changed rule). */
+    refuseCards(refuse = true) { refusingCards = refuse; },
     /** The follow-up columns of travel_senders for this customer (followUp.ts). */
     followUpState(senderId: string) { return followUps.get(senderId) ?? null; },
     getStartedState(senderId: string) { return getStarted.get(senderId) ?? null; },
@@ -465,7 +481,7 @@ export async function conversationGateHarness(context: TestContext, options: {
     /** Meta rejects every message to this customer (as the over-long replies of 2026-10-24). */
     failSends(senderId: string, failing = true) { if (failing) failingRecipients.add(senderId); else failingRecipients.delete(senderId); },
     catalog(value: FixtureTrip[]) { catalog = value; webhook.resetWebhookStateForTests(); },
-    /** These trips' current cover pictures are drawn and stored, so a list of them can go out with numbered pictures. */
+    /** These trips have a photo, and their own pictures are drawn and stored: a list of them goes out as cards. */
     storeTripCovers(ids: string[]) { for (const id of ids) storedCovers.add(id); },
     /** No trip's pictures are stored any more. */
     clearTripCovers() { storedCovers.clear(); },

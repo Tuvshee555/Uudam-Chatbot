@@ -187,10 +187,13 @@ function detailCard(number: number, trip: TravelTrip, now: Date, withLength: boo
 
 /**
  * The short layout: one line per trip, up to ten, for a list whose numbered cover pictures follow it
- * (tripCards/listCovers.ts). Set for one synchronous buildCatalogListingReply call, like cheapestFirst; only the
- * plain trip lists take it (the grouped catalogue and the date and holiday lists keep their layout).
+ * (tripCards/listCovers.ts). Set for one synchronous buildCatalogListingReply call, like cheapestFirst. The date and
+ * holiday lists keep their own rows, with the dates asked about, and only show up to ten of them; the grouped catalogue
+ * never takes it.
  */
 let compactLayout = false;
+/** How many rows a date or holiday list shows: every one that fits on a set of cards, else `limit`. */
+const rowLimit = (limit: number) => compactLayout ? Math.max(limit, PICTURE_LIST_MAX) : limit;
 
 /** «2. <trip> · 3/3, 3/17 · 3,390,000₮»; a row the checker would not pass is the trip's name alone. */
 function compactRow(number: number, trip: TravelTrip, now: Date, withLength: boolean, withDates: boolean): string {
@@ -411,7 +414,7 @@ function whenListing(pool: TravelTrip[], when: When, now: Date, limit = MAX_COMP
   const website = when.newYear ? ["", `Бүх аяллыг эндээс харна уу: ${BOOKING_WEBSITE_URL}`] : [];
   const footer = (count: number) => [...(rows.length > count ? ["", `Өөр ${rows.length - count} аялал бий.${limit > MAX_COMPACT && !when.newYear ? ` ${BOOKING_WEBSITE_URL}` : ""}`] : []),
     ...website, "", ...tripChoiceFooter(count)];
-  for (const { trip, dates } of rows.slice(0, limit)) {
+  for (const { trip, dates } of rows.slice(0, rowLimit(limit))) {
     const price = priceDetail(trip, now, when.scope && dates.length === 1 ? dates[0] : undefined);
     const shownDates = dates.slice(0, when.scope?.kind === "dates" ? when.scope.dates.length : limit > MAX_COMPACT ? 4 : 2);
     const card = formatTripListCard(listed.length + 1, trip, {
@@ -519,7 +522,7 @@ export function holidayWindowListing(input: { pool: TravelTrip[]; resolution: Re
     const listed: TravelTrip[] = [];
     const footer = (count: number) => [...(list.length > count ? ["", `Өөр ${list.length - count} сонголт бий.`] : []), ...footerLead,
       ...(input.choice === false ? [] : ["", ...tripChoiceFooter(count)])];
-    for (const { trip, dates, note: line } of list.slice(0, limit)) {
+    for (const { trip, dates, note: line } of list.slice(0, rowLimit(limit))) {
       const price = priceDetail(trip, now, dates.length === 1 ? dates[0] : undefined);
       const shownDates = dates.slice(0, limit > MAX_COMPACT ? 4 : 2);
       const card = [formatTripListCard(listed.length + 1, trip, {

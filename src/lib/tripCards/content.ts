@@ -10,11 +10,12 @@
  */
 import { createHash } from "node:crypto";
 import { brandText, getBrand } from "../brand";
+import { readableTripName } from "../tripNameText";
 import { adultFaresOf, buildFarePriceLines, buildFareSection, shortDate } from "../tripFareBlock";
 import type { TravelTrip } from "../travelTypes";
 
 /** Bump when the design changes, so every stored picture is drawn again. */
-export const TRIP_CARD_DESIGN = "v2";
+export const TRIP_CARD_DESIGN = "v3";
 
 export type PriceRow = { label: string; value: string };
 export type PriceGroup = { heading: string; rows: PriceRow[]; notes: string[] };
@@ -108,7 +109,7 @@ export function buildTripCardContent(trip: TravelTrip, options: { phones?: strin
   const limit = rawDays.length > 8 ? 150 : 190;
   const days = rawDays.flatMap((item, index): TripCardDay[] => {
     const row = item && typeof item === "object" ? item as Record<string, unknown> : { description: item };
-    const title = clean(row.title) || clean(row.route);
+    const title = readableTripName(clean(row.title) || clean(row.route)).replace(/([–—-]\s+)(\p{Ll})/gu, (_, dash: string, first: string) => dash + first.toUpperCase());
     const text = dayExcerpt(clean(row.description) || clean(row.summary), limit);
     const day = typeof row.day === "number" ? row.day : typeof row.day_number === "number" ? row.day_number : index + 1;
     return title || text ? [{ day, title, text, photo: httpsUrl(row.photo) }] : [];
@@ -122,7 +123,7 @@ export function buildTripCardContent(trip: TravelTrip, options: { phones?: strin
     ...[...dayPhotos].filter((url) => url !== photos[0])].filter((url, i, all) => all.indexOf(url) === i).slice(0, GALLERY_PHOTOS);
   return {
     tripId: trip.id,
-    title: clean(trip.route_name),
+    title: readableTripName(clean(trip.route_name)),
     duration: clean(trip.duration_text),
     headline: sells && amounts.length
       ? { label: "Том хүн", price: `${Math.min(...amounts).toLocaleString("en-US")}${currency}${amounts.length > 1 ? "-өөс" : ""}` } : null,

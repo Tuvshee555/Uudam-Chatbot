@@ -83,10 +83,10 @@ import { hasDepartureDateAvailabilityIntent, requestedDepartureScope, requestedR
 import { AMBIGUOUS_REPLY_MARKER, appendLeadCaptureCta, buildAmbiguousPassengerTotalReply, buildAmbiguousTripReply, buildArchivedTripNotice, buildBudgetReply, buildClarificationButtons, buildCompareReply, buildDiscountReply, buildPriceObjectionReply, buildProgramOrStructuredReply, buildSeatsReply, buildSmartButtons, buildStandalonePriceLookupReply, buildBarePriceOrBudgetReply, isBarePriceMessage, buildStructuredTripReply, buildDateQuestionReply, buildGroupSizeReply, largeGroupSize, hasBudgetIntent, hasCompareIntent, hasDiscountIntent, hasSeatsIntent, hasStandalonePriceLookupIntent, hasProgramIntent, isGenericTripRequest, isStructuredTripQuestion, resolveTripFromUserMessage, sanitizeTripForCustomers, buildSoldOutPrecedenceReply, withoutHiddenTrips, } from "../../lib/travelFastPaths";
 import { buildHandoffReplyWithContact, claimSeasonSend, extractTripPhotosForReply, getActiveSeason, GREETING_BUTTONS, hasTripPhotoIntent, isFirstMessage, isGreetingButton, matchSeasonByText, resolveGoodbyeContactText, resolveGoodbyeEnabled, resolveGreetingConfig, resolveSeasons, sampleWelcomePhotos, } from "../../lib/welcomeFlow";
 import { handlePhotoOnlyMode } from "../../lib/webhookPhotoOnly";
-import { sendTripCardsForReply, sendTripListCovers, startTripCards, tripCardsEnabled } from "../../lib/tripCards/send";
+import { recordRowPictures, sendTripCardsForReply, sendTripListCards, startTripCards, tripCardsEnabled } from "../../lib/tripCards/send";
 import { storedCoverVersionsInTime } from "../../lib/tripCards/covers";
 import { warmTripCardsSoon } from "../../lib/tripCards/warm";
-import { chooseTripListLayout, departuresByTripName, shortListOnScreen, tripListPicturesEnabled, type ListCover } from "../../lib/tripCards/listCovers";
+import { blocksAsCardList, chooseTripListLayout, departuresByTripName, listAsCards, listCardPick, mayShowCards, shortListOnScreen, tripListPicturesEnabled, type ListCover } from "../../lib/tripCards/listCovers";
 import { withTripListLayout } from "../../lib/travelFastPathsPricing";
 import {
   scheduleAttachmentDocumentPipeline,
@@ -507,6 +507,9 @@ async function handleMessageTurn(
   const questionContext = () => ({ senderId, platform, customerText: text, history, trips: getGroundingTrips,
     staffOwned: waitingForConsultant || pauseAfterContactCapture,
     isExistingCustomer: async () => (existingCustomer ??= await dbHasRecentStaffMessage(senderId)) });
+  /** A text that lists several trips goes out as their cards where it can (tripCards/listCovers.ts). */
+  const cardsInstead = (reply: string, trips: TravelTrip[]) =>
+    mayShowCards({ platform, token, staffOwned: waitingForConsultant || pauseAfterContactCapture }) ? blocksAsCardList(reply, trips) : null;
   const deliverFastPathReply = async (input: {
     reply: string;
     failTag: string;
@@ -520,7 +523,7 @@ async function handleMessageTurn(
     verifyConfiguredFacts?: boolean;
     /** Trips outside the open catalogue whose own facts the reply quotes (an ended trip's last date). */
     verifyAlsoWith?: TravelTrip[];
-    /** A trip list's numbered cover pictures, sent as one message after its text (tripCards/listCovers.ts). */
+    /** A trip list's cards: they go out instead of its text, which is stored (tripCards/listCovers.ts). */
     listCovers?: ListCover[];
   }) => {
     const presented = input.decision?.reply ?? presentAssistantReply({ reply: input.reply, userText: text,
@@ -576,14 +579,25 @@ async function handleMessageTurn(
     noteInbound((outcome) => { outcome.route = input.failTag; });
     // A trip answer that asks nothing gets the next question; the reply arms the follow-up (replyQuestion.ts).
     const asked = await planReplyQuestion({ ...questionContext(), failTag: input.failTag, reply, decisionOutcome: input.decision?.outcome });
-    reply = asked.reply;
+    // A trip list goes out as one short line and swipeable cards. Its checked text is what is stored, without the
+    // party-and-phone line: the list turn asks one thing, which trip.
+    const listCards = input.listCovers && platform === "facebook" && token && !withInfantAskButton(reply).length ? listAsCards(reply, input.listCovers) : null;
+    if (!listCards) reply = asked.reply;
     recordReplyPresentation({ reply, userText: text, path: "webhook_code", latencyMs: Date.now() - replyStartedAt });
     if (!pick || pick.picturesBy > 0) startTripCards({ platform, tripId: input.decision?.plan.tripId, failTag: input.failTag });
     await assertLockHealthy();
-    let delivered: boolean;
+    let delivered = false;
+    let cardPictures: string[] = [];
+    if (listCards && await sendPlatformMessage(platform, senderId, listCards.intro, token, pageId, igUserId, trace, { allowFallback: false })) {
+      delivered = await sendTripListCards({ senderId, token: token!, cards: listCards.cards, trace });
+      if (delivered) cardPictures = listCards.cards.map((card) => card.imageUrl);
+      else reply = asked.reply;
+    }
     // A fare whose infant price is not given leads with «Нярайн үнэ тодруулах» (infantFareAsk.ts).
     const buttons = withInfantAskButton(reply, input.buttons || []).slice(0, replyPreferences(text).full ? 10 : 3);
-    if (token && buttons.length > 0) {
+    if (delivered) {
+      // The cards went: the list's text is only stored.
+    } else if (token && buttons.length > 0) {
       try {
         if (platform === "facebook") {
           await sendQuickReplies(senderId, reply, buttons, token, {
@@ -653,10 +667,7 @@ async function handleMessageTurn(
       });
     }
     await settleFollowUp(senderId, asked);
-    // Awaited, under the conversation lock: the customer's «2» is read after the pictures are recorded. Only the
-    // numbers the delivered text still shows on their rows go (a row cut by the checker loses its picture).
-    const listCovers = (input.listCovers || []).filter((cover) => reply.split("\n").some((line) => line.startsWith(`${cover.number}. ${cover.name}`)));
-    if (listCovers.length >= 2) await sendTripListCovers({ platform, senderId, token, covers: listCovers, replyRowId, buttons, trace });
+    await recordRowPictures(replyRowId, cardPictures);
     const linkSent = input.afterDeliver ? await input.afterDeliver() : undefined;
     await sendTripCardsForReply({ platform, senderId, reply: linkSent ? `${reply}\n${linkSent}` : reply, token, trips: getGroundingTrips, replyRowId, buttons, trace,
       asked: getReplyMediaPolicy(text, reply).allowed || asksForTripInfo(text),
@@ -1610,10 +1621,12 @@ async function handleMessageTurn(
       const backBy = buildDateQuestionReply(intentText, await getFastPathText(), scoped);
       if (backBy) {
         const safe = backBy === "REFER" ? backBy : appendLeadCaptureCta(enforceWebsiteForPayment(sanitizeAssistantReply(backBy)), phoneAlreadyRequested);
-        const listedTrips = safe.includes(AMBIGUOUS_REPLY_MARKER) ? displayedClarificationTrips(safe, scoped) : [];
+        const cards = cardsInstead(safe, scoped);
+        const listedTrips = cards?.displayed ?? (safe.includes(AMBIGUOUS_REPLY_MARKER) ? displayedClarificationTrips(safe, scoped) : []);
         if (listedTrips.length >= 2) await setClarificationState(senderId, listedTrips.map((trip) => trip.id));
         await deliverFastPathReply({
-          reply: safe,
+          reply: cards?.reply ?? safe,
+          listCovers: cards?.covers,
           failTag: "date_availability_reply",
           catalogTripIds: scoped.map((trip) => trip.id),
           rememberSource: "api.webhook.date_fast_path",
@@ -1774,7 +1787,7 @@ async function handleMessageTurn(
             pendingIds: groundingPending?.candidateTripIds, previousReply, customerText: text,
             build: (layout) => layout === "compact" ? compact.reply : cards.reply,
           });
-          if (plan.kept) listing = { ...compact, reply: plan.body };
+          if (plan.kept) { listing = { ...compact, reply: plan.body }; catalogCovers = plan.covers ?? undefined; }
           else if (plan.body === compact.reply && plan.displayed.map((trip) => trip.id).join() === compact.listed.map((trip) => trip.id).join()) {
             listing = compact;
             catalogCovers = plan.covers ?? undefined;
@@ -1906,10 +1919,12 @@ async function handleMessageTurn(
         phoneAlreadyRequested,
       );
       // A numbered list of trips («12/20 гараад 25 нд ирэх»: the closest trips) is a «which trip?» question: «1» picks row 1.
-      const listedTrips = safeDateReply.includes(AMBIGUOUS_REPLY_MARKER) ? displayedClarificationTrips(safeDateReply, routed.scopedClarify || trips) : [];
+      const cards = cardsInstead(safeDateReply, routed.scopedClarify || trips);
+      const listedTrips = cards?.displayed ?? (safeDateReply.includes(AMBIGUOUS_REPLY_MARKER) ? displayedClarificationTrips(safeDateReply, routed.scopedClarify || trips) : []);
       if (listedTrips.length >= 2) await setClarificationState(senderId, listedTrips.map((trip) => trip.id));
       await deliverFastPathReply({
-        reply: safeDateReply,
+        reply: cards?.reply ?? safeDateReply,
+        listCovers: cards?.covers,
         failTag: "date_availability_reply",
         catalogTripIds: tripsNamedIn(dateAvailabilityReply, routed.scopedClarify || trips).map(trip => trip.id),
         rememberSource: "api.webhook.date_fast_path",
@@ -3102,11 +3117,11 @@ export default async function handler(
               // customer tapping Get Started got nothing. Treat the button
               // title (or payload) as the customer's message.
               const postbackText =
-                typeof event?.postback?.title === "string" && event.postback.title.trim()
+                listCardPick(event?.postback) ?? (typeof event?.postback?.title === "string" && event.postback.title.trim()
                   ? event.postback.title.trim()
                   : typeof event?.postback?.payload === "string"
                     ? event.postback.payload.trim()
-                    : "";
+                    : "");
               // A tapped quick reply: the payload is our full label; the text is
               // Messenger's 20-character title ("1. <name cut off>...").
               const quickReplyPayload =
