@@ -52,3 +52,30 @@ test("a child-age follow-up does not drop the adults already supplied", () => {
   const selection = mergeTripSelection("one", request, previous);
   assert.deepEqual(selection.passengers, [{ kind: "adult", count: 2 }, { kind: "child", count: 1, age: 6 }]);
 });
+
+// Live 2026-12-13: families who wrote their children as «охин», «хүү» or a comma list of ages got silence.
+test("a girl, a boy and a comma list of ages are travellers of their own beside the counted adults", () => {
+  const read = (text: string) => { const request = buildTripRequest(text, [], undefined, now); return request.unsupportedPassengerSelection ? "unread" : request.passengers; };
+  const adults = (count: number) => ({ kind: "adult", count });
+  const aged = (age: number) => ({ kind: age < 2 ? "infant" : age < 12 ? "child" : "adult", count: 1, age });
+  for (const text of ["8 nas ohin 12 nas ohin 2 tom hun", "8 nas ohin / 12 nas ohin / 2 tom hun", "8 нас охин 12 нас охин 2 том хүн"]) {
+    assert.deepEqual(read(text), [adults(2), aged(8), aged(12)], text);
+  }
+  assert.deepEqual(read("2 том хүн, 14 настай охин, 9 настай хүү"), [adults(2), aged(14), aged(9)]);
+  assert.deepEqual(read("2 tom hun 13 nastai huu"), [adults(2), aged(13)]);
+  assert.deepEqual(read("14,7,2 nastai huuhduud uniin medeelel"), [aged(14), aged(7), aged(2)]);
+  assert.deepEqual(read("2 том хүн 6,9 настай хүүхэд"), [adults(2), aged(6), aged(9)]);
+  // Still never guessed: an adult's own age, a year and a half, a number that may be a half, and «хүү» as bank interest.
+  for (const text of ["2 том хүн 35 настай", "3 том хүн 16 настай 1", "2 том хүн 1,5 настай хүүхэд", "2 том хүн 3,5 настай хүүхэд", "банкны хүү хэд вэ 2 том хүн 30 настай"]) {
+    assert.equal(read(text), "unread", text);
+  }
+});
+
+test("counts written after their words are not moved to the next word", () => {
+  const read = (text: string) => buildTripRequest(text, [], undefined, now).passengers;
+  assert.deepEqual(read("том хүн 3 хүүхэд 2"), [{ kind: "adult", count: 3 }, { kind: "child", count: 2 }]);
+  assert.deepEqual(read("tom hun 2, huuhed 1 nyarai 1"), [{ kind: "adult", count: 2 }, { kind: "child", count: 1 }, { kind: "infant", count: 1 }]);
+  assert.deepEqual(read("том хүн 2 хүүхэд 2 (10, 7 настай)"), [{ kind: "adult", count: 2 }, { kind: "child", count: 1, age: 10 }, { kind: "child", count: 1, age: 7 }]);
+  assert.deepEqual(read("том хүн 2 хүүхэд 5 настай"), [{ kind: "adult", count: 2 }, { kind: "child", count: 1, age: 5 }]);
+  assert.deepEqual(read("2 том хүн 2 хүүхэд 1 нярай"), [{ kind: "adult", count: 2 }, { kind: "child", count: 2 }, { kind: "infant", count: 1 }]);
+});

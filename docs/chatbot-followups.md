@@ -4,6 +4,20 @@ Open customer-experience failures confirmed by conversation replay. Each one sta
 the test suite where possible, until a journey proves it fixed. Evidence: `docs/chatbot-forensic-audit.md`,
 `docs/chatbot-conversation-quality.md`.
 
+## 2026-12-13 — 21 days of hand-off leads read for what the bot left unanswered (journeys in `tests/review-1213-journeys.test.ts`, `tests/trip-request.test.ts`)
+
+Fixed (each with a test that fails without it):
+- A question staff saved an answer to (Settings → «Түгээмэл асуулт (FAQ)») is answered word for word with no model call when the customer's message is that question letter for letter (`savedAnswers.ts`). Facebook's suggested-question buttons arrive that way: one such button about paying by loan got silence 9 times in three days. A saved question under four words never takes a message.
+- «2» typed after the bot asked «Аль аялал вэ?» under its own numbered list got silence: the list was forgotten when the message before it was read as "no trip meant". The list is kept while the bot is asking which trip.
+- Families written as «8 nas ohin / 12 nas ohin / 2 tom hun», «2 том хүн, 14 настай охин, 9 настай хүү», «14,7,2 настай хүүхдүүд», «2 том хүн 6,9 настай хүүхэд» were left unread (silence + lead): a girl or boy after an age is a traveller of their own, and a comma list of whole ages is a list (`parsePassengerText`). «1,5 настай», «3,5 настай» and an adult's own age are still never guessed.
+- «том хүн 3 хүүхэд 2» was priced as three children and no adult (the count was given to the next word); counts written after their words are now read where they stand.
+- A party message with «охин», «хүү», «ба» needs no model call under a chosen trip.
+
+Open:
+- Seven customers' FIRST message was a bare «3» or «2» (mostly the second brand, 12-11/12-12): some Facebook auto-message or ad offers numbered choices the bot cannot see. Needs the page's automated messages checked by the owner.
+- «Хүүхдийн насны хязгаар ямар байна вэ?» (a suggested-question button) with no trip in the conversation has no saved answer; staff can save one.
+- «4» after an unnumbered date list ending «Өөр 4 сонголт бий», and «3» after «Захиалах бол утасны дугаараа үлдээгээрэй» (probably a party size) still go to staff.
+
 ## 2026-12-11 — real chats 12-06 .. 12-11 (journeys in `tests/review-1211-journeys.test.ts`)
 
 Fixed (each with a journey that fails without it):

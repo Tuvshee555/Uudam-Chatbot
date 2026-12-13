@@ -32,7 +32,8 @@ import {
 import { adultCountAnswer, dayOfOfferedDate, mayNameADay, optionChosenByNumber } from "../../lib/selectionAnswer";
 import { programOfferAccepted } from "../../lib/programOffer";
 import { scheduleSweepsFromTraffic } from "../../lib/trafficSweep";
-import { listMultiPick, MULTI_PICK_LIMIT_REPLY, notOnListLine, parseNumberedChoice, routeFastPathText, type FastPathRoute } from "../../lib/fastPathRouting";
+import { savedAnswerFor } from "../../lib/savedAnswers";
+import { isTripChoiceQuestion, listMultiPick, MULTI_PICK_LIMIT_REPLY, notOnListLine, parseNumberedChoice, routeFastPathText, type FastPathRoute } from "../../lib/fastPathRouting";
 import { tripUnderstandingEnabled, understandTripMessage } from "../../lib/tripUnderstanding";
 import { asksCommercialTerm, classifyMessageNeed, extractNeedConstraints, isSocialMessage } from "../../lib/messageNeed";
 import { dispatchNeed, needModelMode } from "../../lib/needDispatch";
@@ -66,7 +67,7 @@ import { buildContactReply, contactSettingsOf, isAddressRequest, isPhoneRequest,
 import { detectStaffTakeover, fetchThreadMessages, markStaffReply, takeoverRisk, type TakeoverCheck } from "../../lib/staffTakeover";
 import { isStaffTakeoverSendBlocked } from "../../lib/takeoverGuard";
 import { classifyEcho, echoEnforcementEnabled, recordEchoEvent, verifyHumanEcho, type EchoVerdict } from "../../lib/echoObserver";
-import { asksForTripInfo, AI_OUTAGE_HANDOFF_REPLY, BANK_ACCOUNT_REQUEST_REPLY, enforcePaymentNeverSelfConfirmed, enforceWebsiteForPayment, extractButtons, guardInventedBookingTerms, guardInventedCommercialClaims, guardUnverifiedDates, guardUnverifiedPrices, hasBankAccountRequest, hasPaymentClaimIntent, isReferReply, PAYMENT_VERIFICATION_DEFERRAL_REPLY, reconcilePhotoAttachmentReply, rewriteRepeatedGenericClarifier, sanitizeAssistantReply, shouldSilenceNoDataReply, stripRepeatedGreeting, whichTripClarifyReply } from "../../lib/reply";
+import { asksForTripInfo, isWhichTripQuestion, AI_OUTAGE_HANDOFF_REPLY, BANK_ACCOUNT_REQUEST_REPLY, enforcePaymentNeverSelfConfirmed, enforceWebsiteForPayment, extractButtons, guardInventedBookingTerms, guardInventedCommercialClaims, guardUnverifiedDates, guardUnverifiedPrices, hasBankAccountRequest, hasPaymentClaimIntent, isReferReply, PAYMENT_VERIFICATION_DEFERRAL_REPLY, reconcilePhotoAttachmentReply, rewriteRepeatedGenericClarifier, sanitizeAssistantReply, shouldSilenceNoDataReply, stripRepeatedGreeting, whichTripClarifyReply } from "../../lib/reply";
 import { findWrongTripReference } from "../../lib/tripConsistency";
 import { autoHandoffSender, markGetStarted, pauseBookedCustomer, pauseBot, pauseReason, trackSender } from "../../lib/pause";
 import { BOOKED_STATUS_HEADING, bookedFollowupReply, bookedStatusTurn, followupLeadLine, isBookingStatusQuestion } from "../../lib/bookedFollowup";
@@ -673,6 +674,11 @@ async function handleMessageTurn(
       });
     }
     await settleFollowUp(senderId, asked);
+    // «Аль аялал вэ?» asked under a numbered list is about that list: a number typed next picks from it. Reading the
+    // message as "no trip meant" had dropped the list, and «2» got silence (live 12-11).
+    if (isWhichTripQuestion(input.reply) && groundingPending?.candidateTripIds.length && lastBotReply && isTripChoiceQuestion(lastBotReply)) {
+      await setClarificationState(senderId, groundingPending.candidateTripIds, groundingPending.hiddenTripIds ?? []);
+    }
     await recordRowPictures(replyRowId, cardPictures);
     const linkSent = input.afterDeliver ? await input.afterDeliver() : undefined;
     await sendTripCardsForReply({ platform, senderId, reply: linkSent ? `${reply}\n${linkSent}` : reply, token, trips: getGroundingTrips, replyRowId, buttons, trace,
@@ -1236,6 +1242,14 @@ async function handleMessageTurn(
     handoff: botSettings.handoff_enabled ? performHandoff : undefined,
     deliver: (input) => deliverFastPathReply(input), captureLead: (input) => captureLead(input),
   });
+  // A question staff saved an answer to, in the same words (a Facebook question button): their answer, word for word,
+  // before the need gate and before any model (savedAnswers.ts).
+  const savedAnswer = !pick && !attachmentReply ? savedAnswerFor(textBeforeNegation, knowledge.faq) : null;
+  if (savedAnswer) {
+    await storeCustomerText();
+    await deliverFastPathReply({ reply: savedAnswer, failTag: "saved_answer", rememberSource: "api.webhook.saved_answer", counter: "webhook.saved_answer_total" });
+    return;
+  }
   if (needHit && (await dispatchFor(needHit, "rule"))) return;
   // A group staff already hold (an open business-group lead from the last day): the customer's next messages
   // ("шууд X руу, өөр юу ч үзэхгүй", a head count, a month) belong on that lead, not to a trip answer

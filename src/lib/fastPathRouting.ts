@@ -1157,7 +1157,7 @@ async function routeFastPathTextInner(input: {
   const passengerWords = text.toLowerCase().replace(/[^\p{L}]+/gu, " ").trim().split(/\s+/);
   const onlyPassengerQuestion = Boolean(followupRequest?.passengers.length) && passengerWords.every((word) =>
     // "одоо 3 том хүн болсон" (now three adults): a change to the party (held-out 2026-11-02).
-    /^(?:том|хүн|хүүхэд|хүүхдүүд|нярай|настай|сартай|нийт|үнэ|хэд|хэдэн|төгрөг|вэ|ве|бид|явбал|байна|бна|бол|нэг|одоо|болсон|болчихсон|болно|нэмэгдсэн|нэмэгдлээ|хасагдсан|tom|hun|huuhed|nyarai|nastai|nas|niit|une|hed|heden|ve|odoo|bolson|bolno|nemegdsen|hasagdsan|adult|adults|child|children|infant|infants|years?|months?|old|total|price|how|much|for|and|with|now)$/iu.test(word));
+    /^(?:том|хүн|хүүхэд|хүүхдүүд|охин|охид|хүү|нярай|настай|нас|сартай|ба|болон|нийт|үнэ|хэд|хэдэн|төгрөг|вэ|ве|бид|явбал|байна|бна|бол|нэг|одоо|болсон|болчихсон|болно|нэмэгдсэн|нэмэгдлээ|хасагдсан|tom|hun|huuhed|huuhduud|ohin|okhin|huu|nyarai|nastai|nas|ba|bolon|niit|une|hed|heden|ve|odoo|bolson|bolno|nemegdsen|hasagdsan|adult|adults|child|children|infant|infants|years?|months?|old|total|price|how|much|for|and|with|now)$/iu.test(word));
   if (previousSelection && direct.status === "not_found" && !isKnownGreetingPhrase(text)
     && (tappedOwnButton || Boolean(followupRequest?.hotel) || onlyPassengerQuestion
       || (isLikelyContextDependentText(text) && Boolean(followupRequest?.topics.length)))) {

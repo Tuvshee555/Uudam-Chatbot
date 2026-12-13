@@ -60,6 +60,11 @@ export function asksForTripInfo(text: string): boolean {
   return TRIP_WORD.test(text) && INFO_WORD.test(text);
 }
 
+/** The bot's own «which trip?» question, in either language. */
+export function isWhichTripQuestion(reply: string): boolean {
+  return [WHICH_TRIP_CLARIFY_REPLY, WHICH_TRIP_CLARIFY_REPLY_EN].includes(reply.trim());
+}
+
 export function whichTripClarifyReply(text: string): string {
   if (asksForTripInfo(text)) return TRIP_INFO_REPLY;
   const english = !/[\u0400-\u04FF]/.test(text) && /\b(?:you|your|the|about|can|could|tell|ad|ads|please|info|information|details|hello|hi|how|much|price|tour|trip|travel)\b/i.test(text);

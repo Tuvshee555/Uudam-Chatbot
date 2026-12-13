@@ -69,3 +69,90 @@ test("a trip picked from a list brings its page again, also when the page came e
     await harness.close();
   }
 });
+
+// Facebook's suggested-question buttons send one sentence letter for letter. «Can I pay by loan?» arrived nine times in
+// three days and was met with silence (a staff lead each time), while staff typed the same answer by hand.
+test("a question staff saved an answer to gets that answer word for word, with no model call; other wording and a short saved question do not", async (context: TestContext) => {
+  const harness = await conversationGateHarness(context);
+  harness.catalog([trip("l1", "ЛУМИА ХОТЫН АЯЛАЛ", ["2098-02-10"], [1_900_000, 1_700_000, null])]);
+  const question = "Аяллын төлбөрийг хэсэгчлэн эсвэл зээлээр төлж болох уу?";
+  const answer = "Болно. Кардан, Вэлмор аппаар хувааж төлөх боломжтой.";
+  const leadsOf = (sender: string) => harness.leads.filter((lead) => lead.sender_id === sender);
+  try {
+    // Nothing saved: the bot does not know, says nothing, and staff get the question (the rule that stays).
+    const before = await harness.turn("faq0", question, { unavailable: true });
+    assert.deepEqual(before.sends, [], "no saved answer: silence");
+    assert.equal(leadsOf("faq0").length, 1, "and a staff lead");
+
+    harness.settings({ faq: [{ question, answer }, { question: "Үнэ хэд вэ?", answer: "Үнэ аялал бүрд өөр." }] });
+    for (const [index, typed] of [question, "аяллын төлбөрийг хэсэгчлэн эсвэл зээлээр төлж болох уу", "  Аяллын төлбөрийг хэсэгчлэн, эсвэл зээлээр төлж болох уу ?? "].entries()) {
+      const tapped = await harness.turn(`faq${index + 1}`, typed, { unavailable: true });
+      assert.deepEqual(tapped.sends.map((send) => send.text), [answer], `«${typed}»: the staff's own words`);
+      assert.equal(tapped.modelCalls, 0, "no model was asked");
+      assert.equal(leadsOf(`faq${index + 1}`).length, 0, "answered: no hand-off lead");
+    }
+    // A short saved question never takes a message: «үнэ хэд вэ» under a trip is that trip's price.
+    await harness.turn("faq9", "Лумиа аялал", { unavailable: true });
+    const price = textOf((await harness.turn("faq9", "Үнэ хэд вэ?", { unavailable: true })).sends);
+    assert.doesNotMatch(price, /аялал бүрд өөр/u, price);
+    assert.match(price, /1,900,000/u, price);
+  } finally {
+    harness.settings({});
+    await harness.close();
+  }
+});
+
+// Live 12-11: «what trips are there» → a numbered list; «Medeelel» → «Аль аялал вэ?»; «2» → silence. The model had read
+// «Medeelel» as "no trip meant", which dropped the list the bot's own question was about.
+for (const [label, reading] of [["no trip meant", { certainty: "none", intent: "other", topics: [] }], ["a catalogue ask", { certainty: "none", intent: "catalog" }], ["a trip ask", { certainty: "none", intent: "trip" }]] as const) {
+  test(`«2» after «Medeelel» → «Аль аялал вэ?» picks row 2 of the list above it (the model read it as ${label})`, async (context: TestContext) => {
+    const harness = await conversationGateHarness(context);
+    harness.catalog(["ЛУМИА ХОТЫН АЯЛАЛ", "КОРВИН АЯЛАЛ", "ВЭЛМОР ЭРГИЙН АЯЛАЛ", "НОРВЕЛ ХОТЫН АЯЛАЛ", "КАЛДОР ХОТЫН АЯЛАЛ"]
+      .map((name, index) => trip(`t${index}`, name, [`2098-02-1${index}`], [1_900_000 + index * 100_000, 1_700_000, null])));
+    const say = (text: string, model: Parameters<typeof harness.turn>[2]) => harness.turn("which", text, model, undefined, { platform: "facebook" });
+    try {
+      const list = textOf((await say("Yamar yamar aylal bgan", { certainty: "none", intent: "catalog" } as never)).sends);
+      const second = /2\. ([^\n·]+)/u.exec(list)?.[1].trim();
+      assert.ok(second, list);
+      assert.equal(textOf((await say("Medeelel", reading as never)).sends).trim(), "Аль аялал вэ?");
+      const picked = await say("2", reading as never);
+      assert.ok(textOf(picked.sends).includes(second), `row 2 (${second}), not silence: «${textOf(picked.sends)}»`);
+      assert.equal(picked.leads.length, 0, "answered: no hand-off");
+    } finally {
+      await harness.close();
+    }
+  });
+}
+
+// A number with no list above it still means nothing to the bot: silence and a staff lead (unchanged).
+test("«Аль аялал вэ?» with no list above it: a number typed next is still not a pick", async (context: TestContext) => {
+  const harness = await conversationGateHarness(context);
+  harness.catalog([trip("l1", "ЛУМИА ХОТЫН АЯЛАЛ", ["2098-02-10"], [1_900_000, 1_700_000, null]), trip("k", "КОРВИН АЯЛАЛ", ["2098-02-16"], [2_500_000, 2_300_000, null])]);
+  try {
+    const none = { certainty: "none", intent: "other", topics: [] } as never;
+    assert.equal(textOf((await harness.turn("nolist", "Medeelel", none)).sends).trim(), "Аль аялал вэ?");
+    const number = await harness.turn("nolist", "2", none);
+    assert.deepEqual(number.sends, []);
+    assert.equal(number.leads.length, 1);
+  } finally {
+    await harness.close();
+  }
+});
+
+// Live 12-13: under a trip a family wrote «8 nas ohin / 12 nas ohin / 2 tom hun» (girls of 8 and 12, two adults) and got
+// silence: «охин» was not a child word, so the 12 was taken for an adult's own age and the party was left unread.
+test("a family written as «N nas ohin … 2 tom hun» under a trip gets its total, not silence", async (context: TestContext) => {
+  const harness = await conversationGateHarness(context);
+  harness.catalog([trip("f", "КОРВИН ХОТЫН АЯЛАЛ", ["2098-02-16"], [3_000_000, 2_000_000, 500_000])]);
+  try {
+    for (const [index, words] of ["8 nas ohin / 12 nas ohin / 2 tom hun", "2 том хүн, 14 настай охин, 9 настай хүү", "том хүн 3 хүүхэд 1"].entries()) {
+      await harness.turn(`fam${index}`, "korvin hotiin aylal", { unavailable: true });
+      const { sends, leads } = await harness.turn(`fam${index}`, words, { unavailable: true });
+      const said = textOf(sends);
+      assert.match(said, /11,000,000₮/u, `three adult fares and one child fare for «${words}»: «${said}»`);
+      assert.equal(leads.length, 0, "answered, so no hand-off");
+    }
+  } finally {
+    await harness.close();
+  }
+});

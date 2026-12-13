@@ -59,8 +59,19 @@ export function parseRequestedPassengers(value: unknown): RequestedPassenger[] {
   });
 }
 
+const PARTY_WORD = "том\\s*хүн|tom\\s*hun|хүүхэд|huuhed|нярай|nyarai";
+/** A traveller word with its count after it; never an age, a date or the first number of a list of ages. */
+const WORD_THEN_COUNT = `(?:${PARTY_WORD})\\s*[:-]?\\s*\\d{1,2}(?![\\d./:]|\\s*,\\s*\\d|\\s*-?\\s*(?:р\\s|нас|nas|сар|sar|өдөр|udur|хоног|honog|шөнө|shunu|цаг|tsag)|\\s*(?:ба|ba|болон|bolon|and)\\s*\\d)`;
+const WORD_THEN_COUNT_CHAIN = new RegExp(`(?<![\\p{L}\\d]|\\d\\s+)${WORD_THEN_COUNT}(?:\\s*[,;]?\\s*${WORD_THEN_COUNT})+`, "giu");
+const WORD_THEN_COUNT_PAIR = new RegExp(`(${PARTY_WORD})\\s*[:-]?\\s*(\\d{1,2})\\s*[,;]?\\s*`, "giu");
+
 function parsePassengerText(text: string): { passengers: RequestedPassenger[]; unsupported: boolean } {
-  text = canonicalPartyWords(text);
+  text = canonicalPartyWords(text)
+    // «том хүн 3 хүүхэд 2», «tom hun 2, huuhed 1 nyarai 1»: every count stands after its word. Read as written it gave
+    // three children and no adult, so the counts are put before their words first.
+    .replace(WORD_THEN_COUNT_CHAIN, (chain) => chain.replace(WORD_THEN_COUNT_PAIR, "$2 $1, "))
+    // «том хүн 2 хүүхэд 5 настай»: the same before a child's age.
+    .replace(/(?<![\p{L}\d]|\d\s+)(том\s*хүн|tom\s*hun)\s*[:-]?\s*(\d{1,2})\s*,?\s*(?=(?:хүүхэд|huuhed|нярай|nyarai)\s*[:-]?\s*\(?\s*\d)/giu, "$2 $1, ");
   const result: RequestedPassenger[] = [];
   let unsupported = false;
   // "2 om" is "2 tom" with its first letter lost (typed on a phone); only right after a count.
@@ -106,15 +117,20 @@ function parsePassengerText(text: string): { passengers: RequestedPassenger[]; u
     const hasCountedAdults = result.some(row => row.kind === "adult");
     const beforeAge = text.slice(0, match.index);
     const afterAge = text.slice((match.index || 0) + match[0].length);
-    const childAfterAge = /^\s*(?:(?:\d+|нэг|one)\s+)?(?:хүүх|huuhe|child|нярай|nyarai|infant)/iu.test(afterAge);
+    // «12 нас охин», «13 настай хүү»: a girl or a boy of that age is a traveller of her or his own (live 12-13: beside
+    // «2 том хүн» the 12 was taken for an adult's age and the whole party was left unread).
+    const childAfterAge = /^\s*(?:(?:\d+|нэг|one)\s+)?(?:хүүх|huuhe|child|нярай|nyarai|infant|охин|охид|хөвгүүн|хүү(?!\p{L}))/iu.test(afterAge);
     const ageUnit = /сартай|month/i.test(match[2]) ? "month" : "year";
     const hasAdultAge = parts.some(part => Number(part) / (ageUnit === "month" ? 12 : 1) >= 12);
     const adultAge = /^\s*(?:том\s*хүн|том|adult(?:s)?|tom\s*hun)(?!\p{L})/iu.test(afterAge)
       || hasAdultAge && !childAfterAge && /(?:том\s*хүн|том|adult(?:s)?|tom\s*hun)\s*[,;:]?\s*(?:(?:нь|is|are|aged|and|болон|ба)\s*)?$/iu.test(beforeAge);
     // A counted adult's age does not establish an additional traveler. The
     // parser cannot bind a shared age to counted adults without guessing.
-    if (hasCountedAdults && (adultAge || hasAdultAge && !/хүүх|huuhe|child|нярай|nyarai|infant/iu.test(text))) unsupported = true;
-    if (/\d,\d/.test(match[1]) && childCount !== parts.length) { unsupported = true; continue; }
+    if (hasCountedAdults && (adultAge || hasAdultAge && !childAfterAge && !/хүүх|huuhe|child|нярай|nyarai|infant/iu.test(text))) unsupported = true;
+    // «14,7,2 настай»: three or more whole numbers are a list of ages, never a decimal.
+    // Two are a list too («6,9 настай») unless the second is a 5: «1,5 настай» is a year and a half.
+    const plainList = parts.every((part) => /^\d{1,2}$/.test(part)) && (parts.length >= 3 || parts.length === 2 && parts[1] !== "5");
+    if (/\d,\d/.test(match[1]) && childCount !== parts.length && !plainList) { unsupported = true; continue; }
     for (const part of parts) {
       const age = Number(part);
       if (!Number.isFinite(age) || age < 0 || age > (ageUnit === "month" ? 1440 : 120)) unsupported = true;

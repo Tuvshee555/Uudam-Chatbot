@@ -592,5 +592,9 @@ export function canonicalPartyWords(text: string): string {
   return text
     .replace(/(?<!\p{L})t[oу]m\s*h[uvү]n(?!\p{L})/giu, "том хүн")
     .replace(/(?<!\p{L})(?:h[uvү]{1,2}h?e?d|h[uvү]{2}hd|хүүхд|хvvхэд|хуухэд)(?!\p{L})/giu, "хүүхэд")
-    .replace(/(?<!\p{L})(?:ny?a?rai|niarai|nyalh|nialh|нялх|нярйа)(?!\p{L})/giu, "нярай");
+    .replace(/(?<!\p{L})(?:ny?a?rai|niarai|nyalh|nialh|нялх|нярйа)(?!\p{L})/giu, "нярай")
+    // «8 nas ohin», «14,7,2 nastai huuhduud»: a girl, a boy (only right after an age) and "children".
+    .replace(/(?<!\p{L})h[uvү]{2}hd[uvү]{2}d(?!\p{L})/giu, "хүүхдүүд")
+    .replace(/(?<!\p{L})o(?:k?h)in(?!\p{L})/giu, "охин")
+    .replace(/((?:nas(?:tai|nii|ny)?|нас(?:тай|ны)?)\s+)h[uvү]{2}(?!\p{L})/giu, "$1хүү");
 }
