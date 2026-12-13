@@ -186,7 +186,7 @@ function detailCard(number: number, trip: TravelTrip, now: Date, withLength: boo
 }
 
 /**
- * The short layout: one line per trip, up to ten, for a list whose numbered cover pictures follow it
+ * The short layout: one line per trip, up to ten, for a list whose numbered pages follow it
  * (tripCards/listCovers.ts). Set for one synchronous buildCatalogListingReply call, like cheapestFirst. The date and
  * holiday lists keep their own rows, with the dates asked about, and only show up to ten of them; the grouped catalogue
  * never takes it.

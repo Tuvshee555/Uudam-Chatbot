@@ -35,7 +35,8 @@ test("a trip name is read in normal letters; words that are written in capitals 
 test("a trip list on a phone: normal letters, one short line per trip, one question", async (context) => {
   const { harness, say, close } = await chat(context);
   try {
-    harness.refuseCards(); // The list as text: what goes out when its cards cannot (listCovers.ts).
+    harness.refuseAlbums(); // The list as text: what goes out when neither its pages nor its cards can (listCovers.ts).
+    harness.refuseCards();
     await say("ph1", "Велмора аялал");
     const sent = harness.rawSends.filter((send) => send.senderId === "ph1").map((send) => send.text);
     const list = sent.at(-1) ?? "";
@@ -49,6 +50,7 @@ test("a trip list on a phone: normal letters, one short line per trip, one quest
 test("the rows carry their dates only when the customer asked about time", async (context) => {
   const { harness, say, close } = await chat(context);
   try {
+    harness.refuseAlbums(); // A page holds every date; the swipeable cards behind it show the asked ones.
     await say("ph2", "3 сард Велмора аялал байна уу");
     const cards = harness.carousels.find((sent) => sent.senderId === "ph2")?.cards ?? [];
     assert.match(cards.map((card) => card.subtitle).join("\n"), /3\/10|3 сарын 10/u, JSON.stringify(cards));

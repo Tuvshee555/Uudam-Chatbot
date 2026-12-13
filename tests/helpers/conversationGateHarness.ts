@@ -49,6 +49,12 @@ export async function conversationGateHarness(context: TestContext, options: {
   /** Trip lists sent as swipeable cards, in order. */
   const carousels: Array<{ senderId: string; cards: Array<{ title: string; subtitle: string; url: string; link: string | null; payload: string }>; chips: Array<{ title: string; payload: string }> }> = [];
   let refusingCards = false;
+  /** Trip lists sent as one album of the trips' numbered pages, in order (tripCards/listPages.ts). */
+  const albums: Array<{ senderId: string; urls: string[]; chips: Array<{ title: string; payload: string }> }> = [];
+  let refusingAlbums = false;
+  let drawingFails = false;
+  /** The trips whose page was asked to be drawn (or read) by the webhook. */
+  const drawn: string[] = [];
   const images: Array<{ senderId: string; url: string; quickReplies: number; message: number }> = [];
   let imageMessages = 0;
   const pauses = new Map<string, { paused: boolean; expires_at: string | null; pause_reason: string }>();
@@ -95,7 +101,7 @@ export async function conversationGateHarness(context: TestContext, options: {
   const threadHooks = new Map<string, () => void>();
   // The metadata each Messenger send carried (the bot's own marker makes the takeover guard apply).
   const sendMetadata: Array<{ senderId: string; metadata: string | null; quickReplies: string[] }> = [];
-  // Trips whose current cover picture is drawn and stored (trip_card_images, read by tripCards/covers.ts).
+  // Trips whose current page is drawn and stored (trip_card_images, read by tripCards/covers.ts).
   const storedCovers = new Set<string>();
   const withPhotos = (trips: FixtureTrip[]) => trips.map((trip) => storedCovers.has(trip.id) && !trip.photo_urls?.length ? { ...trip, photo_urls: [`https://photos.invalid/${trip.id}.jpg`] } : trip);
   let coverLookupMs = 0;
@@ -106,7 +112,7 @@ export async function conversationGateHarness(context: TestContext, options: {
   };
   const query = async (sql: string, params: unknown[] = []) => {
     const sender = String(params[0] ?? "");
-    // The stored-cover lookup: [brand, ids[], hashes[]], aligned by index; a stored trip's version starts with its hash.
+    // The stored-page lookup: [brand, ids[], hashes[]], aligned by index; a stored trip's version starts with its hash.
     if (/FROM trip_card_images/i.test(sql) && Array.isArray(params[1]) && Array.isArray(params[2])) {
       const ids = params[1] as string[], hashes = params[2] as string[];
       if (coverLookupMs) await new Promise((resolve) => setTimeout(resolve, coverLookupMs));
@@ -378,10 +384,19 @@ export async function conversationGateHarness(context: TestContext, options: {
       }));
       return Response.json(script ? { data: [{ messages: { data: messages } }] } : { data: [] });
     }
-    if (url.includes("/api/trip-cards?id=")) return Response.json({ version: "fixture-1", count: 2 });
+    if (url.includes("/api/trip-cards?id=")) {
+      drawn.push(new URL(url).searchParams.get("id") ?? "");
+      return drawingFails ? new Response("{}", { status: 500 }) : Response.json({ version: "fixture-1" });
+    }
     if (/^https:\/\/graph\.(?:facebook|instagram)\.com\//.test(url)) {
       if (failingRecipients.has(String(body.recipient?.id || ""))) {
         return new Response(JSON.stringify({ error: { message: "(#100) Length of param message[text] must be less than or equal to 2000", code: 100 } }), { status: 400 });
+      }
+      const album = (body.message?.attachments ?? []) as Array<{ payload?: { url?: string } }>;
+      if (album.length) {
+        if (refusingAlbums) return new Response(JSON.stringify({ error: { message: "(#100) Failed to fetch the file from the url", code: 100 } }), { status: 400 });
+        albums.push({ senderId: String(body.recipient?.id || ""), urls: album.map((part) => String(part.payload?.url || "")),
+          chips: (body.message.quick_replies ?? []).map((reply: { title: string; payload: string }) => ({ title: reply.title, payload: withSavedNames(reply.payload) })) });
       }
       const pictures = [body.message?.attachment, ...(body.message?.attachments || [])].filter((part) => part?.type === "image");
       if (pictures.length) imageMessages += 1;
@@ -468,9 +483,13 @@ export async function conversationGateHarness(context: TestContext, options: {
     await followUpCron.default(req as never, res as never);
     return { status, body, sends: sends.slice(beforeSend) };
   };
-  return { turn, demoTurn, rawSends, history, leads, models, blockedNetwork, logs, runFollowUpCron, images, carousels,
+  return { turn, demoTurn, rawSends, history, leads, models, blockedNetwork, logs, runFollowUpCron, images, carousels, albums, drawn,
     /** Meta refuses every set of cards (a bad picture address, a changed rule). */
     refuseCards(refuse = true) { refusingCards = refuse; },
+    /** Meta refuses every album of pages. */
+    refuseAlbums(refuse = true) { refusingAlbums = refuse; },
+    /** No page can be drawn now (the drawing server is down). */
+    failDrawing(fail = true) { drawingFails = fail; },
     /** The follow-up columns of travel_senders for this customer (followUp.ts). */
     followUpState(senderId: string) { return followUps.get(senderId) ?? null; },
     getStartedState(senderId: string) { return getStarted.get(senderId) ?? null; },
@@ -481,11 +500,11 @@ export async function conversationGateHarness(context: TestContext, options: {
     /** Meta rejects every message to this customer (as the over-long replies of 2026-10-24). */
     failSends(senderId: string, failing = true) { if (failing) failingRecipients.add(senderId); else failingRecipients.delete(senderId); },
     catalog(value: FixtureTrip[]) { catalog = value; webhook.resetWebhookStateForTests(); },
-    /** These trips have a photo, and their own pictures are drawn and stored: a list of them goes out as cards. */
+    /** These trips have a photo, and their page is drawn and stored: a list of them goes out as one album of pages. */
     storeTripCovers(ids: string[]) { for (const id of ids) storedCovers.add(id); },
-    /** No trip's pictures are stored any more. */
+    /** No trip's page is stored any more. */
     clearTripCovers() { storedCovers.clear(); },
-    /** How long (real time) the stored-cover lookup takes: a server that has just started. */
+    /** How long (real time) the stored-page lookup takes: a server that has just started. */
     slowTripCovers(ms: number) { coverLookupMs = ms; },
     /** Owner-entered settings the bot reads (faq, special_offers, discount_policies ...); the 5 s settings cache is expired. */
     settings(value: Record<string, unknown>) { settingsOverride = value; context.mock.timers.tick(6_000); },

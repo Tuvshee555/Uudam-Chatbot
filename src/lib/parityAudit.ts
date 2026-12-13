@@ -570,7 +570,7 @@ export function botDifferences(botTrip: TravelTrip, now: Date, refusedAnswers: s
   const card: string[] | null = buildFareSection(botTrip, now);
   const upcoming = upcomingDepartures(botTrip, now);
   const reason = () => !upcoming.length ? "no upcoming dated departure"
-    : onSaleFareGroups(botTrip, upcoming.slice(0, 16), now).length ? "price rows are named packages the shared card does not print"
+    : onSaleFareGroups(botTrip, upcoming, now).length ? "price rows are named packages the shared card does not print"
       : "no upcoming date has a fare the resolver can price";
   if (!card?.length) {
     out.push(difference("bot", 2, "bot_no_card", "Ботын нэгдсэн үнийн карт гарахгүй", "the bot has no shared fare card and falls back to the old raw-field price text", [reason()]));

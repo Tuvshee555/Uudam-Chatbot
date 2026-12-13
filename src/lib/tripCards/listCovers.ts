@@ -1,12 +1,12 @@
 /**
- * A trip list as swipeable cards (owner, 2026-12-11: "customers look at the pictures, not the text"; 2026-12-13: the text
- * list beside the pictures is "extra", and the pictures with facts drawn on them were ugly). A list of 2–10 trips goes out
- * as one short line and ONE message of cards: each has the trip's own photo, «3. <trip>», its price, length and dates as
- * Messenger's text, and a button that picks it.
+ * A trip list as pictures (owner, 2026-12-11: "customers look at the pictures, not the text"; 2026-12-13: the text list
+ * beside the pictures is "extra"). A list of 2–10 trips goes out as one short line and ONE message: every trip's page with
+ * its number on it (listPages.ts). When a page is not ready, or Meta refuses the album, the message is swipeable cards:
+ * each has the trip's own photo, «3. <trip>», its price, length and dates as Messenger's text, and a button that picks it.
  *
  * The numbered list text is still built, checked against the trips' data and STORED as the bot's message, because every
  * next answer («2», «4, 7», «28нд») is read against its rows; the cards are made from the checked rows, so no price is
- * on a card that the checker removed from the text. The text itself is sent only when the cards cannot go
+ * on a card that the checker removed from the text. The text itself is sent only when no picture can go
  * (Instagram, pictures off, a consultant's chat, fewer than two photos, Meta refusing them).
  */
 import { getBrand } from "../brand";
@@ -18,7 +18,7 @@ import type { TravelTrip } from "../travelTypes";
 import { upcomingDepartures } from "../tripFareBlock";
 import { publishedTripWebsiteLink } from "../bookingWebsite";
 import type { CarouselCard } from "../messenger";
-import { buildTripCardContent } from "./content";
+import { cardFactsOf } from "./content";
 import { listPhotoOf, photoVersion } from "./listPhoto";
 import { tripCardsEnabled } from "./send";
 
@@ -89,9 +89,11 @@ export function listAsCards(reply: string, covers: ListCover[]): { intro: string
   if (cards.length !== starts.length) return null;
   const before = lines.slice(0, starts[0]).filter((line) => line && line !== PLAIN_HEADING);
   const after = lines.slice(endOf(starts[starts.length - 1])).filter((line) => line && !line.includes(AMBIGUOUS_REPLY_MARKER));
-  const intro = [...(before.length ? before : [`${starts.length} аялал байна`]), ...after].map((line) => line.replace(/:$/u, ""));
-  return { intro: `${intro.join("\n")} 👇`, cards };
+  const said = [...(before.length ? before : [`${starts.length} аялал байна.`]), ...after].map((line) => line.replace(/:$/u, ""));
+  return { intro: `${said.join("\n")}${before.length || after.length ? "\n" : " "}${HOW_TO_PICK}`, cards };
 }
+/** The pictures carry their number and everything else; this says what to do with it (never «дугаараа», see below). */
+const HOW_TO_PICK = "Сонирхсоныхоо дугаарыг бичээрэй 👇";
 /** The heading of a list that has nothing else to say (travelFastPathsPricing buildAmbiguousTripReply). */
 const PLAIN_HEADING = "Аяллууд:";
 
@@ -201,7 +203,7 @@ export async function chooseTripListLayout(input: {
   return covers ? { body, displayed, covers } : cards();
 }
 
-/** A card for every listed trip, in the rows' order; null when fewer than two of them have a photo to show. */
+/** A picture for every listed trip, in the rows' order; null when fewer than two of them have a photo to show. */
 export function coversOf(displayed: TravelTrip[], now = new Date()): ListCover[] | null {
   const taken = new Set<string>();
   let photos = 0;
@@ -209,9 +211,8 @@ export function coversOf(displayed: TravelTrip[], now = new Date()): ListCover[]
     const link = publishedTripWebsiteLink(trip) || null;
     const photo = link ? listPhotoOf(trip, taken) : null;
     if (photo) { photos += 1; taken.add(photo); }
-    const { duration, dates } = buildTripCardContent(trip, { now });
     // Without a photo the address still gives a picture: the brand's logo (listPhoto.ts).
-    return { tripId: trip.id, name: trip.route_name, number: index + 1, url: tripListCoverUrl(trip.id, photoVersion(photo ?? "none"), index + 1), link, duration, dates };
+    return { tripId: trip.id, name: trip.route_name, number: index + 1, url: tripListCoverUrl(trip.id, photoVersion(photo ?? "none"), index + 1), link, ...cardFactsOf(trip, now) };
   });
   return photos < 2 ? null : covers;
 }

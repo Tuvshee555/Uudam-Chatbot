@@ -1,7 +1,7 @@
 /**
- * Which trips' cover pictures (the first trip card) are already drawn and stored, without drawing anything: the
- * webhook reads this before it decides whether a trip list goes out with numbered pictures (listCovers.ts). Light on
- * purpose: never imports render.ts or store.ts, which pull in the browser that draws.
+ * Which trips' pages are already drawn and stored, without drawing anything: the webhook reads this before a trip list
+ * goes out as an album of them (listPages.ts). Light on purpose: never imports render.ts or store.ts, which pull in the
+ * browser that draws.
  */
 import { publishedTripWebsiteLink } from "../bookingWebsite";
 import { getBrand } from "../brand";
@@ -21,10 +21,12 @@ export function cardContentOf(trip: TravelTrip, settings: { extra?: unknown } | 
   return buildTripCardContent(trip, { phones, now });
 }
 
+/** A page drawn without its photo (the photo host was down) counts for an hour only, then it is drawn again. */
+export const LASTING_PAGE = "(complete OR created_at > NOW() - INTERVAL '1 hour')";
+
 /**
- * tripId -> the version of its stored, CURRENT cover (drawn from the trip as it is now). A trip whose data changed
- * since its pictures were drawn is absent. Any age counts: the cover carries no «as of» date. Never throws; an
- * unreadable table is an empty map (the list then goes out as today's text).
+ * tripId -> the version of its stored, CURRENT page (drawn from the trip as it is now). A trip whose data changed since
+ * its page was drawn is absent. Never throws; an unreadable table is an empty map (the list then goes out as cards).
  */
 export async function storedCoverVersions(tripIds: string[], now = new Date()): Promise<Map<string, string>> {
   const found = new Map<string, string>();
@@ -39,7 +41,7 @@ export async function storedCoverVersions(tripIds: string[], now = new Date()): 
     const ids = [...hashes.keys()];
     const result = await queryNeon<{ trip_id: string; version: string }>(
       `SELECT DISTINCT ON (trip_id) trip_id, version FROM trip_card_images
-        WHERE brand = $1 AND idx = 1 AND trip_id = ANY($2::text[]) AND split_part(version, '-', 1) = ANY($3::text[])
+        WHERE brand = $1 AND idx = 1 AND trip_id = ANY($2::text[]) AND split_part(version, '-', 1) = ANY($3::text[]) AND ${LASTING_PAGE}
         ORDER BY trip_id, created_at DESC`, [getBrand().key, ids, ids.map((id) => hashes.get(id)!)]);
     for (const row of result?.rows ?? []) {
       if (row.version.startsWith(`${hashes.get(row.trip_id)}-`)) found.set(row.trip_id, row.version);
@@ -73,8 +75,8 @@ export async function storedCoverVersionsInTime(tripIds: string[], now = new Dat
 }
 
 /**
- * Draws the pictures of active published trips that have no current cover, one at a time within 20 s, so a list's
- * pictures are normally ready. Production only (the traffic sweep calls it at most every few minutes). Never throws.
+ * Draws the active published trips that have no current page, one at a time within 20 s, so a list's pages are normally
+ * ready. Production only (the traffic sweep calls it at most every few minutes). Never throws.
  */
 export async function warmStaleTripCovers(now = new Date()): Promise<void> {
   if (process.env.VERCEL_ENV !== "production" || !tripCardsEnabled()) return;

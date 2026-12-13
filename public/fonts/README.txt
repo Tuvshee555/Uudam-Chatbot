@@ -1,6 +1,7 @@
-Fonts bundled for server-side PDF rendering (poster PDFs and the corporate catalogue).
+Fonts bundled for server-side rendering (poster PDFs, the corporate catalogue, the trip pages of the bot).
 
-All files are Noto fonts from the Noto Project (https://github.com/notofonts), licensed under the
+The Noto fonts are from the Noto Project (https://github.com/notofonts); Manrope is Copyright 2019 The
+Manrope Project Authors (https://github.com/googlefonts/manrope). All are licensed under the
 SIL Open Font License 1.1 - see OFL.txt in this folder. Embedding them in generated PDFs is permitted
 by that license. They are never served to web pages; the renderers read them from disk and embed
 subsets in the PDF.
@@ -12,6 +13,7 @@ subsets in the PDF.
   NotoSerif-LightItalic.ttf catalogue standfirsts and the cover invitation
   NotoSerif-Regular.ttf    catalogue reading-size serif (contents titles, dates)
   NotoSerif-Italic.ttf     catalogue standfirst lines and the "no price" wording
+  Manrope.ttf              the trip pages sent in Messenger (variable, 200-800)
 
 Glyph coverage was checked for the Cyrillic letters used in Mongolian (including Ө ө Ү ү) and the
-tugrik sign. tests/catalogue-render.test.ts re-checks it from the font files themselves.
+tugrik sign. tests/catalogue-render.test.ts and tests/trip-page.test.ts re-check it from the font files themselves.

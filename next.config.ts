@@ -13,6 +13,7 @@ const CATALOGUE_RENDER_FILES = [
   "./public/fonts/*.ttf",
   "./public/poster/uudam-logo.jpg",
   "./public/poster/magnai-logo.jpg",
+  "./public/poster/*-mark.png",
   "./node_modules/@sparticuz/chromium/bin/**",
   "./node_modules/playwright-core/browsers.json",
   "./node_modules/playwright-core/package.json",

@@ -1,6 +1,7 @@
 /**
  * Owner, 2026-12-03: "send the link and images the first time they ask". Through the signed webhook, with invented trips:
- * the answer about one trip is followed by its link and pictures once; a list never is; the next short answer still works.
+ * the answer about one trip is followed by its link and its one page (2026-12-13) once; a list never is; the next short
+ * answer still works.
  */
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -13,7 +14,7 @@ const trip = (id: string, name: string, alias: string, slug: string | null) => (
   extra: { customer_visible: true, aliases: [alias], age_rules: { adult: "12+ нас", child: "2-11 нас", infant: "0-23 сар" }, ...(slug ? { website_slug: slug, website_published: true } : {}) },
 } as unknown as FixtureTrip);
 
-test("the first answer about a trip brings its link and pictures", async (context) => {
+test("the first answer about a trip brings its link and its page", async (context) => {
   const harness = await conversationGateHarness(context, { env: { TRIP_CARDS: "on" } });
   process.env.TRIP_CARDS = "on";
   harness.catalog([trip("velmor", "ВЭЛМОР ДАЛАЙН ЭРГИЙН АЯЛАЛ", "Вэлмор", "velmor"), trip("norvel", "НОРВЕЛ ХОТЫН АЯЛАЛ", "Норвел", "norvel"), trip("kaldor", "КАЛДОР ХОТЫН АЯЛАЛ", "Калдор", null)]);
@@ -22,21 +23,21 @@ test("the first answer about a trip brings its link and pictures", async (contex
   const picturesOf = (sender: string) => harness.images.filter((image) => image.senderId === sender);
   const LINK = /https:\/\/uudamtravel\.mn\/trips\/velmor$/;
   try {
-    await context.test("a price question: the answer, then the link, then the pictures, once", async () => {
+    await context.test("a price question: the answer, then the link, then the trip's one page, once", async () => {
       const first = await say("first-price", "ВЭЛМОР ДАЛАЙН ЭРГИЙН АЯЛАЛ үнэ хэд вэ", { certainty: "one", tripId: "T1", topics: ["price"] });
       assert.match(first.sends[0].text, /1,391,000₮/);
       assert.doesNotMatch(first.sends[0].text, /\/trips\//, "the answer itself is unchanged");
       assert.match(first.sends.at(-1)!.text, LINK);
-      assert.deepEqual(picturesOf("first-price").map((image) => new URL(image.url).searchParams.get("n")), ["1", "2"]);
-      assert.equal(new Set(picturesOf("first-price").map((image) => image.message)).size, 1, "one message with both pictures");
+      // Owner, 2026-12-13: "only one page for each trip", where five to eight pictures followed before.
+      assert.deepEqual(picturesOf("first-price").map((image) => new URL(image.url).searchParams.get("n")), ["1"]);
       const last = first.history.filter((row) => row.role === "assistant").at(-1)!;
       assert.match(last.text, /1,391,000₮/, "the bot's last stored message is still its answer");
-      assert.equal(last.attachments.length, 3, "the link and two pictures sit on the answer's row");
+      assert.equal(last.attachments.length, 2, "the link and the page sit on the answer's row");
 
       const second = await say("first-price", "ВЭЛМОР ДАЛАЙН ЭРГИЙН АЯЛАЛ хэзээ гарах вэ", { certainty: "one", tripId: "T1", topics: ["dates"] });
       assert.ok(second.sends.length > 0);
       assert.ok(second.sends.every((send) => !LINK.test(send.text)), "never twice for the same trip");
-      assert.equal(picturesOf("first-price").length, 2);
+      assert.equal(picturesOf("first-price").length, 1);
     });
     await context.test("a trip without a website page, and a list of trips, bring nothing", async () => {
       const unpublished = await say("first-kaldor", "КАЛДОР ХОТЫН АЯЛАЛ үнэ хэд вэ", { certainty: "one", tripId: "T3", topics: ["price"] });
@@ -52,7 +53,7 @@ test("the first answer about a trip brings its link and pictures", async (contex
       const known = await say("first-staff", "ВЭЛМОР ДАЛАЙН ЭРГИЙН АЯЛАЛ үнэ хэд вэ", { certainty: "one", tripId: "T1", topics: ["price"] });
       assert.match(known.sends[0].text, /1,391,000₮/, "the bot still answers");
       assert.match(known.sends.at(-1)!.text, LINK);
-      assert.equal(picturesOf("first-staff").length, 2);
+      assert.equal(picturesOf("first-staff").length, 1);
     });
     await context.test("Instagram gets the answer alone", async () => {
       const instagram = await say("first-ig", "ВЭЛМОР ДАЛАЙН ЭРГИЙН АЯЛАЛ үнэ хэд вэ", { certainty: "one", tripId: "T1", topics: ["price"] }, "instagram");

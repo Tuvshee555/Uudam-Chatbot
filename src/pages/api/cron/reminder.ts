@@ -35,8 +35,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   // The shared catalogue, website sync, error log, health check and image retries are the primary
   // brand's daily work; a secondary deployment only sends its own customers' reminders (brand.ts).
   // Every brand keeps its own trip pictures (trip_card_images.brand), so each deployment warms its own: any trip whose
-  // pictures are a week old or lost a passed date is redrawn before customers wake up, and a trip list's numbered
-  // covers (tripCards/listCovers.ts) are ready. listTrips() is also where a trip with every departure date now in the
+  // page changed (a date passed overnight) is redrawn before customers wake up, so a trip list finds every page ready
+  // (tripCards/listPages.ts). listTrips() is also where a trip with every departure date now in the
   // past gets archived (and the website/bot stop showing it), once a day regardless of traffic.
   waitUntil(listTrips({ limit: 5000 }).then(async (trips) => {
     const active = trips.filter((trip) => trip.status === "active").map((trip) => trip.id);

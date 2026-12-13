@@ -86,6 +86,7 @@ import { handlePhotoOnlyMode } from "../../lib/webhookPhotoOnly";
 import { recordRowPictures, sendTripCardsForReply, sendTripListCards, startTripCards, tripCardsEnabled } from "../../lib/tripCards/send";
 import { storedCoverVersionsInTime } from "../../lib/tripCards/covers";
 import { warmTripCardsSoon } from "../../lib/tripCards/warm";
+import { listPageUrls } from "../../lib/tripCards/listPages";
 import { blocksAsCardList, chooseTripListLayout, departuresByTripName, listAsCards, listCardPick, mayShowCards, shortListOnScreen, tripListPicturesEnabled, type ListCover } from "../../lib/tripCards/listCovers";
 import { withTripListLayout } from "../../lib/travelFastPathsPricing";
 import {
@@ -289,6 +290,9 @@ async function handleMessageTurn(
     return;
   }
   const turnStartedAt = Date.now();
+  // Every picture send must START early enough to finish (Meta's 30 s) inside the invocation's 60 s, counted from
+  // when the invocation began: a message drained from the queue may start its turn tens of seconds in.
+  const picturesBy = (trace?.invokedAt ?? turnStartedAt) + 60_000 - IMAGES_MESSAGE_TIMEOUT_MS - 2_000;
   const {
     msg_count: senderMsgCount,
     prev_msg_at: prevMsgAt,
@@ -579,8 +583,8 @@ async function handleMessageTurn(
     noteInbound((outcome) => { outcome.route = input.failTag; });
     // A trip answer that asks nothing gets the next question; the reply arms the follow-up (replyQuestion.ts).
     const asked = await planReplyQuestion({ ...questionContext(), failTag: input.failTag, reply, decisionOutcome: input.decision?.outcome });
-    // A trip list goes out as one short line and swipeable cards. Its checked text is what is stored, without the
-    // party-and-phone line: the list turn asks one thing, which trip.
+    // A trip list goes out as one short line and each trip's page, numbered, in one album (else as swipeable cards). Its
+    // checked text is what is stored, without the party-and-phone line: the list turn asks one thing, which trip.
     const listCards = input.listCovers && platform === "facebook" && token && !withInfantAskButton(reply).length ? listAsCards(reply, input.listCovers) : null;
     if (!listCards) reply = asked.reply;
     recordReplyPresentation({ reply, userText: text, path: "webhook_code", latencyMs: Date.now() - replyStartedAt });
@@ -588,10 +592,12 @@ async function handleMessageTurn(
     await assertLockHealthy();
     let delivered = false;
     let cardPictures: string[] = [];
+    // Looked up while the short line is on its way.
+    const pages = listCards ? listPageUrls(input.listCovers!, picturesBy) : null;
     if (listCards && await sendPlatformMessage(platform, senderId, listCards.intro, token, pageId, igUserId, trace, { allowFallback: false })) {
-      delivered = await sendTripListCards({ senderId, token: token!, cards: listCards.cards, trace });
-      if (delivered) cardPictures = listCards.cards.map((card) => card.imageUrl);
-      else reply = asked.reply;
+      cardPictures = await sendTripListCards({ senderId, token: token!, cards: listCards.cards, pages: await pages, trace });
+      delivered = cardPictures.length > 0;
+      if (!delivered) reply = asked.reply;
     }
     // A fare whose infant price is not given leads with «Нярайн үнэ тодруулах» (infantFareAsk.ts).
     const buttons = withInfantAskButton(reply, input.buttons || []).slice(0, replyPreferences(text).full ? 10 : 3);
@@ -1260,9 +1266,6 @@ async function handleMessageTurn(
     if (multi.missing?.length) await deliverFastPathReply({ reply: notOnListLine(multi.missing, listed.length), failTag: "multi_pick_missing",
       rememberSource: "api.webhook.multi_pick_missing" });
     recordCounter("webhook.multi_pick_total", 1, { picks: String(multi.positions.length) });
-    // Every picture send must START early enough to finish (Meta's 30 s) inside the invocation's 60 s, counted from
-    // when the invocation began: a message drained from the queue may start its turn tens of seconds in.
-    const picturesBy = (trace?.invokedAt ?? turnStartedAt) + 60_000 - IMAGES_MESSAGE_TIMEOUT_MS - 2_000;
     // Nothing is drawn while the customer waits for the next row's text: a trip whose picture set is not stored yet
     // gets its link only (its set is drawn after the response, for next time).
     const pickedIds = multi.positions.map((position) => listed[position - 1]).filter(Boolean);
@@ -1691,7 +1694,7 @@ async function handleMessageTurn(
       if (group) await captureLead({ kind: "handoff", contactPhone: detectedPhone || "",
         context: `${group} хүний групп аялал сонирхож байна (жагсаалтаас аяллаа сонгоогүй) — группийн үнийг тооцож холбогдоно уу.` });
       const scoped = routed.scopedClarify;
-      // A plain «which trip?» list may go out short, with each trip's numbered cover picture after it (listCovers.ts).
+      // A plain «which trip?» list may go out short, with each trip's numbered page after it (listCovers.ts).
       // Under the short list a party's totals are not the answer either: its numbered rows stay (listCovers.ts).
       const previousReply = history.findLast((message) => message.role === "assistant")?.text;
       const laidOut = !routed.informationalAlternatives && (!totalReply || shortListOnScreen(previousReply)) ? await chooseTripListLayout({
@@ -1773,7 +1776,7 @@ async function handleMessageTurn(
       listing.authoritative === true ||
       resolveTripFromUserMessage(await getFastPathText(), await getTrips(), { allowLooseFallback: false }).status === "not_found"
     )) {
-      // A plain list may go out short instead, with each trip's numbered cover picture after it (listCovers.ts). One
+      // A plain list may go out short instead, with each trip's numbered page after it (listCovers.ts). One
       // listing is used whole: its text, rows, clarification state and buttons.
       let catalogCovers: ListCover[] | undefined;
       const previousReply = history.findLast((message) => message.role === "assistant")?.text;
@@ -2169,7 +2172,7 @@ async function handleMessageTurn(
           allowLooseFallback: false,
         })
       : null;
-    // The same list may go out short, with each trip's numbered cover picture after it (tripCards/listCovers.ts).
+    // The same list may go out short, with each trip's numbered page after it (tripCards/listCovers.ts).
     const structuredList = structuredResolution?.status === "ambiguous" ? await chooseTripListLayout({
       trips: structuredResolution.candidates, platform, token, staffOwned: waitingForConsultant || pauseAfterContactCapture,
       pendingIds: groundingPending?.candidateTripIds, previousReply: history.findLast((message) => message.role === "assistant")?.text, customerText: text,

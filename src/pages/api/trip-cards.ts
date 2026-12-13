@@ -1,9 +1,10 @@
 /**
- * A trip's phone pictures (src/lib/tripCards).
- *   GET ?id=<trip>            -> { version, count }; draws them when the trip changed
+ * A trip's page for a phone (src/lib/tripCards).
+ *   GET ?id=<trip>            -> { version }; draws the page when the trip changed
  *   GET ?id=<trip>&v=..&n=1   -> that JPEG, as Messenger fetches it
- *   GET ?list=4&id=<trip>&v=photo-.. -> the photo of the trip's card in a trip list (tripCards/listCovers.ts): the trip's
- *                                 own photo, square, nothing drawn on it (listPhoto.ts).
+ *   GET ?list=4&id=<trip>&v=..       -> the same page with its number in a trip list on it (tripCards/listPages.ts)
+ *   GET ?list=4&id=<trip>&v=photo-.. -> the photo of the trip's swipeable card: the trip's own photo, square, nothing
+ *                                 drawn on it (listPhoto.ts).
  * Public like the trip's own website page, and only for trips that have one.
  */
 import { readFile } from "node:fs/promises";
@@ -14,7 +15,8 @@ import { publishedTripWebsiteLink } from "@/lib/bookingWebsite";
 import { getBrand } from "@/lib/brand";
 import { defaultImageFetcher } from "@/lib/catalogue/render/images";
 import { listTrips } from "@/lib/travelDb";
-import { photoOfVersion, squarePhoto } from "@/lib/tripCards/listPhoto";
+import { stampListNumber } from "@/lib/tripCards/listNumber";
+import { PHOTO_VERSION_PREFIX, photoOfVersion, squarePhoto } from "@/lib/tripCards/listPhoto";
 import { ensureTripCards, readTripCard } from "@/lib/tripCards/store";
 
 export const config = { maxDuration: 60 };
@@ -23,13 +25,21 @@ const one = (value: string | string[] | undefined) => (typeof value === "string"
 const VERSION = /^[a-z0-9-]{10,60}$/;
 /** travelFastPathsPricing PICTURE_LIST_MAX: a list with pictures shows at most ten trips. */
 const LIST_MAX = 10;
-// Meta fetches each list photo once or twice, and the same trips are listed all day: the square JPEG is kept.
-const squares = new Map<string, Buffer>();
-const SQUARES_KEEP = 24;
+// Meta fetches each picture of a list once or twice, and the same trips are listed all day: the finished JPEG is kept.
+const listed = new Map<string, Buffer>();
+const LISTED_KEEP = 40;
 const PHOTO_WAIT_MS = 7_000;
 
+type ListPicture = { jpeg: Buffer; lasting: boolean } | null;
+
+/** The trip's stored page with its number on it. */
+async function numberedPage(id: string, version: string, number: number): Promise<ListPicture> {
+  const page = await readTripCard(id, version, 1);
+  return page && { jpeg: await stampListNumber(page, number), lasting: true };
+}
+
 /** The card photo of an open trip customers can open on the website. `lasting`: its photo could be read. */
-async function listPhoto(id: string, version: string): Promise<{ jpeg: Buffer; lasting: boolean } | null> {
+async function listPhoto(id: string, version: string): Promise<ListPicture> {
   const trip = (await listTrips({ status: "active", limit: 5000 })).find((entry) => entry.id === id);
   if (!trip) return null;
   const url = publishedTripWebsiteLink(trip) ? photoOfVersion(trip, version) : null;
@@ -57,15 +67,16 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const number = Number(list);
     if (!VERSION.test(version) || !/^\d{1,2}$/.test(list) || number < 1 || number > LIST_MAX) return res.status(400).json({ error: "Bad picture" });
     try {
-      const key = `${id}:${version}`;
-      let jpeg = squares.get(key);
+      const isPhoto = version.startsWith(PHOTO_VERSION_PREFIX);
+      const key = isPhoto ? `${id}:${version}` : `${id}:${version}:${number}`;
+      let jpeg = listed.get(key);
       let lasting = true;
       if (!jpeg) {
-        const made = await listPhoto(id, version);
+        const made = isPhoto ? await listPhoto(id, version) : await numberedPage(id, version, number);
         if (!made) return res.status(404).json({ error: "Picture not found" });
         ({ jpeg, lasting } = made);
-        if (lasting) squares.set(key, jpeg);
-        if (squares.size > SQUARES_KEEP) squares.delete(squares.keys().next().value!);
+        if (lasting) listed.set(key, jpeg);
+        if (listed.size > LISTED_KEEP) listed.delete(listed.keys().next().value!);
       }
       res.setHeader("Content-Type", "image/jpeg");
       res.setHeader("Content-Length", String(jpeg.length));

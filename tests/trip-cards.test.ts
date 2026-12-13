@@ -1,6 +1,6 @@
 /**
  * Owner, 2026-12-02: older customers do not open the website link, so a reply that links ONE trip is followed by that
- * trip's large-text pictures. Trip names, prices and dates here are invented.
+ * trip's picture. Since 2026-12-13 it is one page with everything on it. Trip names, prices and dates here are invented.
  */
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -26,40 +26,118 @@ function trip(fields: Partial<TravelTrip> = {}): TravelTrip {
   };
 }
 const NOW = new Date("2098-01-10T04:00:00Z");
+const load = async () => ({ ...await import("../src/lib/tripCards/content"), ...await import("../src/lib/tripFareBlock") });
+type Page = import("../src/lib/tripCards/content").TripCardContent;
+/** «3/17, 3/24: 1,100,000₮ · 900,000₮», one line per price row of the page. */
+const rowsOf = (page: Page) => page.fares.map((row) => [
+  row.months.map((month) => month.days.map((day) => `${month.year ? `${month.year}.` : ""}${month.month}/${day}`).join(", ")).join(", ") + ":",
+  [row.adult, row.child].map((price) => price ? price.amount + (price.from ? "-өөс" : "") : "—").join(" · "), row.sale].filter(Boolean).join(" "));
 
-test("the pictures print the bot's own fare lines, never a second price", async () => {
-  const { buildTripCardContent } = await import("../src/lib/tripCards/content");
-  const { buildFareSection } = await import("../src/lib/tripFareBlock");
-  const content = buildTripCardContent(trip(), { now: NOW });
-  const printed = content.prices.flatMap((group) => group.rows.map((row) => `• ${row.label}: ${row.value}`));
-  const spoken = buildFareSection(trip(), NOW).filter((line) => line.startsWith("• "));
-  assert.ok(spoken.length > 0);
-  assert.deepEqual(printed, spoken);
-  assert.equal(content.headline?.price, "1,100,000₮");
-  assert.deepEqual(content.days.map((day) => day.day), [1, 2]);
+test("the page prints the bot's own fares, never a second price", async () => {
+  const { buildTripCardContent, buildFareSection } = await load();
+  const page = buildTripCardContent(trip(), { now: NOW, phones: ["7700-0000"] });
+  assert.deepEqual(rowsOf(page), ["3/17: 1,100,000₮ · 900,000₮"]);
+  const spoken = buildFareSection(trip(), NOW).join("\n");
+  for (const row of page.fares) for (const price of [row.adult, row.child]) assert.ok(spoken.includes(price!.amount), price!.amount);
+  assert.equal(page.priceLabel, "Том хүн");
+  assert.equal(page.title, "Вэлмор – Кардан аялал");
+  assert.equal(page.duration, "8 өдөр 7 шөнө");
+  assert.deepEqual([page.phones, page.dates, page.soldOut], [["7700-0000"], [], false]);
 });
 
-test("a trip with no fare prints no price at all", async () => {
-  const { buildTripCardContent } = await import("../src/lib/tripCards/content");
-  const content = buildTripCardContent(trip({ adult_price: null, child_price: null }), { now: NOW });
-  assert.equal(content.headline, null);
-  assert.deepEqual(content.prices, []);
+test("a trip with no fare prints no price, only its dates; a full one says so, with neither", async () => {
+  const { buildTripCardContent } = await load();
+  const unknown = buildTripCardContent(trip({ adult_price: null, child_price: null }), { now: NOW });
+  assert.deepEqual([unknown.fares, unknown.dates, unknown.soldOut], [[], [{ year: "", month: "3", days: ["17"] }], false]);
+  const closed = (status: string) => trip({ extra: { ...trip().extra, website_departure_availability: [{ date: "2098-03-17", status, seatsLeft: 0 }] } });
+  const full = buildTripCardContent(closed("SOLD_OUT"), { now: NOW });
+  assert.deepEqual([full.fares, full.dates, full.soldOut], [[], [], true]);
 });
 
-test("every hotel's prices stay under their own date, hotel and package", async () => {
-  const { priceGroupsOf } = await import("../src/lib/tripCards/content");
-  const groups = priceGroupsOf(["💰 Үнэ:", "", "3/17:", "Буудал: Алтан · ганцаараа боломжгүй", "Багц: А", "• Том хүн: 1,000,000₮", "",
-    "Буудал: Мөнгөн", "Багц: Б", "• Том хүн: 2,000,000₮", "", "3/24:", "• Том хүн: 3,000,000₮", "", "📅 Гарах өдрүүд:", "3/17, 3/24"]);
-  assert.deepEqual(groups.map((group) => [group.heading, group.rows[0]?.value ?? group.notes[0]]), [
-    ["3/17 · Буудал: Алтан · ганцаараа боломжгүй · Багц: А", "1,000,000₮"],
-    ["3/17 · Буудал: Мөнгөн · Багц: Б", "2,000,000₮"],
-    ["3/24", "3,000,000₮"],
-    ["Гарах өдрүүд", "3/17, 3/24"],
+// Live 2026-12-13: a trip with seventeen departures, most of them closed, showed only its first ones: a limit of sixteen
+// dates counted the closed ones too.
+test("every open date is on the page and in the bot's answer, however many closed ones come before it", async () => {
+  const { buildTripCardContent, buildFarePriceLines, adultFaresOf } = await load();
+  const dates = Array.from({ length: 22 }, (_, i) => `2098-03-${String(i + 5).padStart(2, "0")}`);
+  const busy = trip({ departure_dates: dates, extra: { ...trip().extra,
+    website_departure_availability: dates.map((date, i) => ({ date, status: i < 18 ? "SOLD_OUT" : "OPEN", seatsLeft: null })) } });
+  assert.deepEqual(buildFarePriceLines(busy, NOW).onSale, dates.slice(18));
+  assert.deepEqual(rowsOf(buildTripCardContent(busy, { now: NOW })), ["3/23, 3/24, 3/25, 3/26: 1,100,000₮ · 900,000₮"]);
+  assert.deepEqual(adultFaresOf(busy, NOW).flatMap((fare) => fare.dates), dates.slice(18));
+  const wide = trip({ departure_dates: dates });
+  assert.equal(buildTripCardContent(wide, { now: NOW }).fares[0].months[0].days.length, 22, "none is left out");
+});
+
+// Live 2026-12-13: the pictures were made from the saved trip, the answers from the cleaned one. A price row left over
+// from a departure staff had taken off showed that date, at the trip's old base price.
+test("a departure staff took off is not on the page, and a saved trip and a cleaned one make the same page", async () => {
+  const { buildTripCardContent, tripCardHash } = await load();
+  const { sanitizeTripForCustomers } = await import("../src/lib/travelFastPathsSearch");
+  const saved = trip({ extra: { ...trip().extra, price_groups: [
+    { label: "3 сарын 17", dates: ["2098-03-17"], adult_price: 1_300_000, child_price: 1_000_000 },
+    { label: "3 сарын 24", dates: ["2098-03-24"] },
+  ] } });
+  const page = buildTripCardContent(saved, { now: NOW });
+  assert.deepEqual(rowsOf(page), ["3/17: 1,300,000₮ · 1,000,000₮"]);
+  assert.equal(tripCardHash(page), tripCardHash(buildTripCardContent(sanitizeTripForCustomers(saved), { now: NOW })));
+});
+
+test("one date at several prices shows the lowest with «-өөс» and says what it depends on; dates at one price share a row", async () => {
+  const { buildTripCardContent } = await load();
+  const hotels = trip({ departure_dates: ["2098-03-17", "2098-03-24", "2098-04-07"], extra: { ...trip().extra, price_groups: [
+    ...["2098-03-17", "2098-03-24"].flatMap((date) => [
+      { label: "Үнэ", dates: [date], hotel: "Алтан Тал", adult_price: 1_500_000, child_price: 1_200_000 },
+      { label: "Үнэ", dates: [date], hotel: "Мөнгөн Тал", adult_price: 1_400_000, child_price: 1_200_000 }]),
+    { label: "Үнэ", dates: ["2098-04-07"], hotel: "Алтан Тал", adult_price: 1_600_000, child_price: 1_300_000 },
+  ] } });
+  const page = buildTripCardContent(hotels, { now: NOW });
+  assert.deepEqual(rowsOf(page), ["3/17, 3/24: 1,400,000₮-өөс · 1,200,000₮", "4/7: 1,600,000₮ · 1,300,000₮"]);
+  assert.equal(page.dependsOn, "Үнэ буудлаас хамаарна");
+  assert.equal(buildTripCardContent(trip(), { now: NOW }).dependsOn, "", "one price depends on nothing");
+});
+
+test("a date on sale has its own row with the sale, and the regular fare stays on the others", async () => {
+  const { buildTripCardContent } = await load();
+  const { DEALS_KEY } = await import("../src/lib/departureDeals");
+  const sale = trip({ departure_dates: ["2098-03-17", "2098-03-24"], extra: { ...trip().extra, [DEALS_KEY]: [
+    { date: "2098-03-24", regular_adult_price: 1_100_000, regular_child_price: 900_000, sale_adult_price: 990_000, sale_child_price: null, featured: false }] } });
+  const rows = rowsOf(buildTripCardContent(sale, { now: NOW }));
+  assert.equal(rows[0], "3/17: 1,100,000₮ · 900,000₮");
+  assert.match(rows[1], /^3\/24: 990,000₮ · 900,000₮ .*10%/u);
+});
+
+test("the child's ages are one band when the bands meet, and a baby's price is said only when it is known", async () => {
+  const { buildTripCardContent } = await load();
+  const bands = (passenger_prices: unknown[], infant_price: number | null = null) => buildTripCardContent(trip({ child_price: null, infant_price, extra: { ...trip().extra,
+    price_groups: [{ label: "Үнэ", dates: ["2098-03-17"], adult_price: 1_100_000, passenger_prices }] } }), { now: NOW });
+  const two = bands([{ label: "Хүүхэд", age_range: "2-5 нас", price: 700_000 }, { label: "Хүүхэд", age_range: "6-11.99 нас", price: 900_000 }]);
+  assert.equal(two.childAges, "2–11 нас");
+  assert.deepEqual(two.fares[0].child, { amount: "700,000₮", from: true });
+  assert.equal(bands([{ label: "Хүүхэд", age_range: "2-5 нас", price: 700_000 }, { label: "Хүүхэд", age_range: "9-11 нас", price: 900_000 }]).childAges, "", "a gap: no band is true");
+  assert.equal(two.infant, "", "nobody told the baby's price: the page says nothing");
+  assert.equal(bands([{ label: "Нярай", age_range: "0-23 сар", price: 250_000 }]).infant, "250,000₮");
+});
+
+test("the programme is one short line a day: equal days once, «Өдөр 3» replaced by what happens, no arrows, no capitals", async () => {
+  const { buildTripCardContent } = await load();
+  const days = (itinerary_days: unknown[]) => buildTripCardContent(trip({ extra: { ...trip().extra, itinerary_days } }), { now: NOW }).days;
+  assert.deepEqual(days([
+    { day: 1, title: "ВЭЛМОР ХОТ → КАРДАН", description: "Хотоор алхана." },
+    { day: 2, title: "Кардан нуур", description: "Завиар явна." },
+    { day: 3, title: "Кардан нуур", description: "Чөлөөт өдөр." },
+    { day: 4, title: "Өдөр 4", description: "Нуурын эргийн музей үзнэ. Дараа нь нуурын эргээр удаан алхаж, орой нь галын дэргэд сууна." },
+    { day: 5, title: "", description: "" },
+  ]), [
+    { from: 1, to: 1, title: "Вэлмор хот – Кардан" },
+    { from: 2, to: 3, title: "Кардан нуур" },
+    { from: 4, to: 4, title: "Нуурын эргийн музей үзнэ" },
   ]);
+  const long = days([{ day: 1, title: "Өдөр 1", description: "нуурын эргээр алхана ".repeat(20) }])[0].title;
+  assert.ok(long.length <= 60 && long.endsWith("…"), long);
 });
 
-test("a long day keeps whole sentences; a changed price changes the pictures' version", async () => {
-  const { buildTripCardContent, dayExcerpt, tripCardHash } = await import("../src/lib/tripCards/content");
+test("a long text keeps whole sentences; a changed price changes the page's version", async () => {
+  const { buildTripCardContent, dayExcerpt, tripCardHash } = await load();
   assert.equal(dayExcerpt("Хотоор алхана. Музей үзнэ. Дараа нь нуур руу явна.", 30), "Хотоор алхана. Музей үзнэ.");
   assert.match(dayExcerpt("үг ".repeat(100), 50), /^.{1,50}$/u);
   const hash = (fields: Partial<TravelTrip>) => tripCardHash(buildTripCardContent(trip(fields), { now: NOW }));
@@ -79,55 +157,41 @@ test("pictures follow exactly one open trip's link", async () => {
   assert.equal(tripCardsEnabled({ NODE_ENV: "production", VERCEL_ENV: "production", TRIP_CARDS: "off" }), false);
 });
 
-test("sending: one message with every picture; refused ones fall back; a failed drawing never fails the turn", async (context) => {
+test("sending: the trip's one page with the reply's buttons on it; a refusal, a server error or a failed drawing never fails the turn", async (context) => {
   const { sendTripCardsForReply } = await import("../src/lib/tripCards/send");
   process.env.TRIP_CARDS = "on";
   type Picture = { payload: { url: string } };
   const messages: Array<{ attachment?: Picture; attachments?: Picture[]; quick_replies?: unknown[]; metadata: string }> = [];
-  let drawing = 200;
-  let refuse: (message: (typeof messages)[number]) => number = () => 0;
+  let drawing = 200, meta = 200;
   context.mock.method(globalThis, "fetch", async (input: unknown, init?: RequestInit) => {
-    if (String(input).includes("/api/trip-cards")) return new Response(JSON.stringify({ version: "abc-1", count: 3 }), { status: drawing });
+    if (String(input).includes("/api/trip-cards")) return new Response(JSON.stringify({ version: "abc-1" }), { status: drawing });
     assert.match(String(input), /^https:\/\/graph\.facebook\.com\//);
-    const message = JSON.parse(String(init?.body)).message;
-    const refused = refuse(message);
-    if (refused) return new Response("{}", { status: refused });
-    messages.push(message);
-    return new Response(JSON.stringify({ message_id: "m" }), { status: 200 });
+    messages.push(JSON.parse(String(init?.body)).message);
+    return new Response(JSON.stringify({ message_id: "m" }), { status: meta });
   });
+  const link = "Вэлмор\nhttps://uudamtravel.mn/trips/velmor-kardan";
   const send = (reply: string, platform = "facebook") => sendTripCardsForReply({ platform, senderId: "cards-sender", reply, token: "test-token",
     trips: async () => [trip()], replyRowId: null, asked: true, buttons: ["Захиалах"] });
   try {
-    assert.equal(await send("Вэлмор\nhttps://uudamtravel.mn/trips/velmor-kardan"), 3);
-    // Owner, 2026-12-03: "one full package of photo", never one by one.
-    const numbers = (pictures: Picture[]) => pictures.map((picture) => new URL(picture.payload.url).searchParams.get("n"));
+    assert.equal(await send(link), true);
+    // Owner, 2026-12-13: "only one page for each trip ... everything in one photo".
     assert.equal(messages.length, 1);
-    assert.deepEqual(numbers(messages[0].attachments!), ["1", "2", "3"]);
-    assert.equal(messages[0].quick_replies?.length, 1);
-    const link = "Вэлмор\nhttps://uudamtravel.mn/trips/velmor-kardan";
-    // Meta refuses the buttons beside several pictures: still one package.
+    assert.match(messages[0].attachment!.payload.url, /\/api\/trip-cards\?id=velmor-1&v=abc-1&n=1$/u);
+    assert.equal(messages[0].quick_replies?.length, 1, "Messenger drops the reply's buttons once a picture follows: it carries them");
+    assert.equal(messages[0].metadata, "uudam-bot-message", "an untagged echo would pause the bot");
+    // Refused, or nobody can tell whether it arrived: never a second picture.
+    for (const status of [400, 500]) {
+      messages.length = 0;
+      meta = status;
+      assert.equal(await send(link), false);
+      assert.equal(messages.length, 1);
+    }
+    meta = 200;
     messages.length = 0;
-    refuse = (message) => message.attachments && message.quick_replies ? 400 : 0;
-    assert.equal(await send(link), 3);
-    assert.deepEqual(messages.map((message) => [message.attachments?.length, message.quick_replies]), [[3, undefined]]);
-    // Meta refuses packages altogether: one by one, buttons on the last picture only.
-    messages.length = 0;
-    refuse = (message) => message.attachments ? 400 : 0;
-    assert.equal(await send(link), 3);
-    assert.deepEqual(numbers(messages.map((message) => message.attachment!)), ["1", "2", "3"]);
-    assert.deepEqual(messages.map((message) => message.quick_replies?.length ?? 0), [0, 0, 1]);
-    // A server error may mean the package arrived: no second set.
-    const before = messages.length;
-    refuse = () => 500;
-    assert.equal(await send(link), 0);
-    assert.equal(messages.length, before);
-    refuse = () => 0;
-    assert.ok(messages.every((message) => message.metadata === "uudam-bot-message"), "an untagged echo would pause the bot");
-    messages.length = 0;
-    assert.equal(await send("Вэлмор 1,100,000₮"), 0);
-    assert.equal(await send("https://uudamtravel.mn/trips/velmor-kardan", "instagram"), 0);
+    assert.equal(await send("Вэлмор 1,100,000₮"), false);
+    assert.equal(await send(link, "instagram"), false);
     drawing = 500;
-    assert.equal(await send("https://uudamtravel.mn/trips/velmor-kardan"), 0);
+    assert.equal(await send(link), false);
     assert.deepEqual(messages, []);
   } finally {
     delete process.env.TRIP_CARDS;
@@ -153,25 +217,9 @@ test("first ask: an answer about one trip without a link brings the link and the
   context.mock.method(globalThis, "fetch", async (input: unknown) => { calls.push(String(input)); return new Response("{}", { status: 200 }); });
   try {
     assert.equal(await sendTripCardsForReply({ platform: "facebook", senderId: "first-ask", reply: card, token: "test-token", trips: async () => trips, replyRowId: 7,
-      asked: false, firstAsk: { failTag: "price_lookup_fast_path" } }), 0);
+      asked: false, firstAsk: { failTag: "price_lookup_fast_path" } }), false);
     assert.deepEqual(calls, []);
   } finally {
     delete process.env.TRIP_CARDS;
   }
-});
-
-// Owner, 2026-12-11: the last picture shows the place — the trip's own website photos, so the customer sees it is real.
-test("the last picture is the trip's own photos: those the programme does not show first, never the cover twice", async () => {
-  const { buildTripCardContent } = await import("../src/lib/tripCards/content");
-  const { tripCardsHtml } = await import("../src/lib/tripCards/html");
-  const shots = ["https://example.test/velmor.jpg", "https://example.test/beach.jpg", "https://example.test/day1.jpg", "https://example.test/night.jpg"];
-  const content = buildTripCardContent(trip({ photo_urls: shots }), { now: NOW });
-  assert.deepEqual(content.gallery, ["https://example.test/beach.jpg", "https://example.test/night.jpg", "https://example.test/day1.jpg"]);
-  const photos = Object.fromEntries([...shots].map((url) => [url, "data:image/jpeg;base64,AA"]));
-  const html = tripCardsHtml(content, { regular: "", bold: "", logo: "", photos, brandCss: "", asOf: "2098.01.10" });
-  // The photo page is photos alone since the v3 design (owner, 2026-12-13): no heading over them.
-  assert.match(html, /<section class="card gallery"><div class="body grid g3">/u);
-  assert.equal((html.match(/class="shot"/g) || []).length, 3);
-  // A trip with only its cover photo gets no photo page: it would repeat the cover.
-  assert.deepEqual(buildTripCardContent(trip({ photo_urls: ["https://example.test/velmor.jpg"], extra: { itinerary_days: [] } }), { now: NOW }).gallery, []);
 });

@@ -1,6 +1,6 @@
 /**
- * A trip list with numbered pictures (owner, 2026-12-11): the short list text, the parsers that read its rows back,
- * the number stamped on a cover, and the picture endpoint's refusals. Invented trips only.
+ * A trip list as pictures (owner, 2026-12-11): the short list text, the parsers that read its rows back, the album of
+ * numbered pages and the swipeable cards behind it, and the picture endpoint's refusals. Invented trips only.
  */
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -98,7 +98,8 @@ test("a list becomes one short line and a card per row: photo, «N. name», the 
     assert.deepEqual(displayed.map((entry) => entry.id), ["x2", "x3", "x4", "x1"]);
     assert.ok(covers!.every((cover, i) => cover.number === i + 1 && cover.url.includes(`?list=${i + 1}&id=${cover.tripId}&v=photo-`)));
     const { intro, cards } = listAsCards(body, covers!)!;
-    assert.equal(intro, "4 аялал байна 👇");
+    assert.equal(intro, "4 аялал байна. Сонирхсоныхоо дугаарыг бичээрэй 👇");
+    assert.doesNotMatch(intro, /дугаараа/u, "that word reads as the phone ask");
     assert.equal(cards[0].title, "1. ВЕЛМОРА ХОТЫН АЯЛАЛ");
     assert.equal(cards[0].subtitle, "3,390,000₮ · 8 өдөр 7 шөнө · 3/3, 3/17");
     assert.match(cards[0].link ?? "", /\/trips\/trip-x2$/u);
@@ -127,7 +128,7 @@ test("a card's two lines fit Meta's 80 characters: dates are dropped from the en
   const covers = coversOf(open, now)!;
   const body = (rows: string[][]) => [`🎄 Өвлийн аяллууд:`, "", ...rows.flatMap((row) => [...row, ""]), "Өөр 3 сонголт бий.", "", `${AMBIGUOUS_REPLY_MARKER} Дугаарыг нь бичээрэй 😊`].join("\n");
   const { intro, cards } = listAsCards(body(open.map((entry, i) => [`${i + 1}. ${entry.route_name}`, "💰 Том хүн 3,390,000₮ · Хүүхэд 2,890,000₮", "📅 3 сарын 10, 3 сарын 11", "✅ Өвлийн баярын өдрүүдийг хамарна"])), covers)!;
-  assert.equal(intro, "🎄 Өвлийн аяллууд\nӨөр 3 сонголт бий. 👇");
+  assert.equal(intro, "🎄 Өвлийн аяллууд\nӨөр 3 сонголт бий.\nСонирхсоныхоо дугаарыг бичээрэй 👇");
   for (const card of cards) assert.ok(card.title!.length <= 80 && card.subtitle!.length <= 80, `${card.title} / ${card.subtitle}`);
   assert.equal(cards[0].subtitle, "Том хүн 3,390,000₮ · Хүүхэд 2,890,000₮ · 8 өдөр 7 шөнө · 3/10, 3/11");
   // A row without dates of its own shows the trip's, as many as fit.
@@ -145,7 +146,7 @@ test("an answer that lists trips as blocks becomes numbered cards; one that repe
   assert.deepEqual(list.displayed.map((entry) => entry.id), ["x2", "x3"]);
   assert.match(list.reply, /^1\. ВЕЛМОРА[^]*^2\. ЛУМИА[^]*Дугаарыг нь бичээрэй/mu);
   const { intro, cards } = listAsCards(list.reply, list.covers)!;
-  assert.equal(intro, "Тийм ээ, 3 сард гарах аяллууд байна 😊 👇");
+  assert.equal(intro, "Тийм ээ, 3 сард гарах аяллууд байна 😊\nСонирхсоныхоо дугаарыг бичээрэй 👇");
   assert.deepEqual(cards.map((card) => card.subtitle), ["3,090,000₮ · 8 өдөр 7 шөнө · 3/3", "3,090,000₮ · 8 өдөр 7 шөнө · 3/8"]);
   const oneLine = `Тийм ээ, 3 сарын 12-нд гарах аялал байна 😊\n\n• ${open[0].route_name} (том хүн 3,090,000₮, 4 суудал)\n• ${open[3].route_name} (том хүн 2,990,000₮)`;
   const short = blocksAsCardList(oneLine, open, now)!;
@@ -255,11 +256,45 @@ test("a list's cards go as ONE message: refused, once more without the chips, th
   });
   const { sendTripListCards } = await import("../src/lib/tripCards/send");
   const cards = Array.from({ length: 8 }, (_, i) => ({ imageUrl: `https://example.test/${i}.jpg`, title: `${i + 1}. ЗЕНТРА`, button: { title: "Дэлгэрэнгүй", payload: `${i + 1}. ЗЕНТРА` } }));
-  assert.equal(await sendTripListCards({ senderId: "cards-refused", token: "t", cards }), false);
+  assert.deepEqual(await sendTripListCards({ senderId: "cards-refused", token: "t", cards }), [], "nothing went: the caller sends the text");
   assert.deepEqual(asked, [{ cards: 8, chips: 8 }, { cards: 8, chips: 0 }]);
   asked.length = 0;
   status = 500;
-  assert.equal(await sendTripListCards({ senderId: "cards-refused", token: "t", cards }), false);
+  assert.deepEqual(await sendTripListCards({ senderId: "cards-refused", token: "t", cards }), []);
+  assert.equal(asked.length, 1);
+});
+
+// Owner, 2026-12-13: "only one page for each trip ... when we send nine photos we send everything beside it".
+test("a list's pages go as ONE album with the number chips; what Meta refuses goes without them, then as cards; an unknown end sends nothing more", async (context) => {
+  type Sent = { pages: number; cards: number; chips: Array<{ title: string; payload: string }> };
+  const asked: Sent[] = [];
+  let answer: (sent: Sent) => number = () => 200;
+  context.mock.method(globalThis, "fetch", async (_input: RequestInfo | URL, init?: RequestInit) => {
+    const message = JSON.parse(String(init?.body ?? "{}")).message ?? {};
+    const sent: Sent = { pages: message.attachments?.length ?? 0, cards: message.attachment?.payload?.elements?.length ?? 0,
+      chips: (message.quick_replies ?? []).map((chip: { title: string; payload: string }) => ({ title: chip.title, payload: chip.payload })) };
+    asked.push(sent);
+    return new Response(JSON.stringify({ message_id: "m" }), { status: answer(sent) });
+  });
+  const { sendTripListCards } = await import("../src/lib/tripCards/send");
+  const cards = Array.from({ length: 9 }, (_, i) => ({ imageUrl: `https://example.test/photo-${i}.jpg`, title: `${i + 1}. ЗЕНТРА`, button: { title: "Дэлгэрэнгүй", payload: `${i + 1}. ЗЕНТРА` } }));
+  const pages = cards.map((_, i) => `https://example.test/page-${i}.jpg`);
+  const send = () => sendTripListCards({ senderId: "pages", token: "t", cards, pages });
+  assert.deepEqual(await send(), pages);
+  assert.deepEqual(asked.map((sent) => [sent.pages, sent.cards, sent.chips.length]), [[9, 0, 9]], "one message");
+  assert.deepEqual(asked[0].chips[2], { title: "3", payload: "3. ЗЕНТРА" }, "a tapped chip says its row");
+  asked.length = 0;
+  answer = (sent) => sent.pages && sent.chips.length ? 400 : 200;
+  assert.deepEqual(await send(), pages);
+  assert.deepEqual(asked.map((sent) => [sent.pages, sent.chips.length]), [[9, 9], [9, 0]]);
+  asked.length = 0;
+  answer = (sent) => sent.pages ? 400 : 200;
+  assert.deepEqual(await send(), cards.map((card) => card.imageUrl), "the cards, with their own photos");
+  assert.deepEqual(asked.map((sent) => [sent.pages, sent.cards]), [[9, 0], [9, 0], [0, 9]]);
+  // A server error may mean the album arrived: not a second list of pictures under it.
+  asked.length = 0;
+  answer = () => 500;
+  assert.deepEqual(await send(), []);
   assert.equal(asked.length, 1);
 });
 
@@ -272,7 +307,7 @@ test("warming pictures: a trip whose drawing fails is passed over (the rest are 
   context.mock.method(globalThis, "fetch", async (input: RequestInfo | URL) => {
     const id = new URL(String(input)).searchParams.get("id") || "";
     asked.push(id);
-    return failing.has(id) ? new Response("{}", { status: 500 }) : Response.json({ version: "v", count: 2 });
+    return failing.has(id) ? new Response("{}", { status: 500 }) : Response.json({ version: "v" });
   });
   try {
     const { warmTripCards, warmTripCardsSoon, resetWarmStateForTests } = await import("../src/lib/tripCards/warm");

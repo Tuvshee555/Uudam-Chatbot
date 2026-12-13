@@ -1716,7 +1716,7 @@ export function buildAmbiguousTripReply(
     .map((trip) => ({ trip, listed: listedFaresAndDates(trip, now, scope, holiday) }))
     .filter(({ listed }) => !listed.outsideScope);
   if (compact) {
-    // One short line per trip: the numbered cover pictures sent after the text carry the rest (owner, 2026-12-11).
+    // One short line per trip: the numbered pages sent after the text carry the rest (owner, 2026-12-11).
     const rows = shown.map(({ trip, listed }, index) => {
       const currency = trip.currency || "MNT";
       const from = !listed.fares && listed.fromAdult ? formatPassengerMoney(listed.fromAdult, currency) : null;
@@ -1831,7 +1831,7 @@ export function formatTripListCard(
 export const PICTURE_LIST_MAX = 10;
 
 /**
- * One trip of a list whose numbered cover pictures follow it, on ONE line: «2. <trip> · 12/30, 1/9 · 4,790,000₮».
+ * One trip of a list whose numbered pages follow it, on ONE line: «2. <trip> · 12/30, 1/9 · 4,790,000₮».
  * No emoji and no passenger label: the picture shows the rest. The «N. name» start keeps every list parser working
  * (displayedClarificationTrips, offeredDates, tripFromRecentMenu split the details off at « · »).
  */

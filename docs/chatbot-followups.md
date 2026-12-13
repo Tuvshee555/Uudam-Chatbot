@@ -445,11 +445,11 @@ trips; not fixed in that change because it is reply wording (needs `npm run gate
 
 ## P2-9 — Numbered list pictures and several picks at once — OPEN items (2026-12-12)
 
-Shipped: a 2–10 trip list is one short line plus one row of swipeable photo cards (2026-12-13, see `trip-cards.md`),
+Shipped: a 2–10 trip list is one short line plus one album of the trips' pages, numbered (2026-12-13, see `trip-cards.md`),
 «4, 7» answers each picked row, and a typed day of leaving and coming back gives the trips that fit or the closest real ones.
 
 - **Facebook only.** Instagram, the demo page, and a list with fewer than two trip photos keep the text list.
-  `TRIP_LIST_PICTURES=off` turns only the cards off.
+  `TRIP_LIST_PICTURES=off` turns only the pictures off.
 - **After several picks an unnamed follow-up («үнэ хэд вэ») is about the last trip answered**, and names it.
 - **«2 1» under a list is not answered** (two rows, or two adults and one child): staff get the lead.
 - **Four or more numbers** get one line asking for at most three.

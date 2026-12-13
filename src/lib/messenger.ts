@@ -176,12 +176,14 @@ export async function sendTypingOn(
 
 export { quickReplyTitle };
 
-function quickRepliesOf(labels: string[]) {
-  return labels.slice(0, 11).map((label) => ({
-    content_type: "text",
-    title: quickReplyTitle(label),
-    payload: label.slice(0, 1000),
-  }));
+/** A tappable chip: its short title, and the text the tap sends («3» -> «3. <trip>»). A plain text is both. */
+export type Chip = string | { title: string; payload: string };
+
+function quickRepliesOf(chips: Chip[]) {
+  return chips.slice(0, 11).map((chip) => {
+    const { title, payload } = typeof chip === "string" ? { title: chip, payload: chip } : chip;
+    return { content_type: "text", title: quickReplyTitle(title), payload: payload.slice(0, 1000) };
+  });
 }
 
 /**
@@ -233,8 +235,7 @@ export async function sendImageCarousel(
   cards: CarouselCard[],
   token: string,
   trace?: UpstreamTraceOptions,
-  /** Tappable chips under the cards: a short title each, and the text the tap sends. */
-  chips: Array<{ title: string; payload: string }> = [],
+  chips: Chip[] = [],
 ) {
   const elements = cards.slice(0, MAX_CAROUSEL_CARDS).map((card) => ({
     title: (card.title || " ").slice(0, 80),
@@ -257,7 +258,7 @@ export async function sendImageCarousel(
             elements,
           },
         },
-        ...(chips.length ? { quick_replies: chips.slice(0, 11).map((chip) => ({ content_type: "text", title: quickReplyTitle(chip.title), payload: chip.payload.slice(0, 1000) })) } : {}),
+        ...(chips.length ? { quick_replies: quickRepliesOf(chips) } : {}),
         metadata: BOT_MESSAGE_METADATA,
       },
     },
@@ -281,7 +282,7 @@ export const MAX_IMAGES_PER_MESSAGE = 30;
 export const IMAGES_MESSAGE_TIMEOUT_MS = 30_000;
 
 /** Several pictures as ONE message (Send API `attachments`): Messenger shows them together as an album. */
-export async function sendImagesMessage(recipientId: string, imageUrls: string[], token: string, trace?: UpstreamTraceOptions, buttons: string[] = []) {
+export async function sendImagesMessage(recipientId: string, imageUrls: string[], token: string, trace?: UpstreamTraceOptions, buttons: Chip[] = []) {
   await postToMessenger(
     graphMessagesEndpoint(token),
     {
@@ -321,5 +322,6 @@ export async function sendImageMessage(
       },
     },
     trace,
+    Math.max(IMAGES_MESSAGE_TIMEOUT_MS, env.metaApiTimeoutMs),
   );
 }

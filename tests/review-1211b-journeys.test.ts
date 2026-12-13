@@ -105,8 +105,9 @@ test("a trip's day of coming back in a reply must be its departure plus its leng
 
 // ── Numbered trip pictures under a trip list (owner, 2026-12-11) ──────────────────────────────────────────────────────
 // Live 12-11: «<island>» got «Аяллууд: 1. … ⏳ … 💰 … 📅 … 2. … 3. … Өөр 5 сонголт бий.» The owner: too much to read,
-// customers look at the pictures. A list of 2–10 trips whose cover pictures are drawn now goes out as one short line per
-// trip, then ONE message with each trip's cover stamped with its number in the list.
+// customers look at the pictures. Since 12-13 ("we just send everything in one photo") a list of 2–10 trips goes out as one
+// short line and ONE album: each trip's page, with its number in the list on it (listPages.ts). Swipeable cards with the
+// trip's photo stand behind it, for when a page is not ready or Meta refuses the album.
 const coverDays = Array.from({ length: 5 }, (_, i) => day(i + 1, `ӨДӨР ${i + 1}`, `Хөтөлбөр ${i + 1} (invented).`));
 const published = (slug: string, transport: string) => ({ extra: { transport_type: transport, aliases: [], itinerary_days: coverDays, website_slug: slug, website_published: true } });
 const pictureIsland = () => [
@@ -140,10 +141,88 @@ async function pictureHarness(context: TestContext) {
   return { harness, say, picturesOf, listed, rowTrip };
 }
 
-test("a list of 8 trips is one short line and ONE set of 8 cards; its rows are stored, and a tapped card, «2» or a chip picks the row", async (context: TestContext) => {
+/** «8 аялал байна. …»: the one line before the pictures, the same over the pages and over the cards. */
+const LIST_LINE = "8 аялал байна. Сонирхсоныхоо дугаарыг бичээрэй 👇";
+
+test("a list of 8 trips is one short line and ONE album of 8 numbered pages; its rows are stored, and «2» or a chip picks the row", async (context: TestContext) => {
   const { harness, say, picturesOf, listed, rowTrip } = await pictureHarness(context);
   harness.catalog(pictureIsland());
   harness.storeTripCovers(pictureIsland().map((entry) => entry.id));
+  try {
+    for (const [sender, ask, model] of [
+      ["pages1", "Велмора аялал", { unavailable: true }],
+      ["pages1s", "Велмора", { certainty: "several", place: "Велмора", topics: [], trips: ["T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8"] } as never],
+    ] as const) {
+      const first = await say(sender, ask, model);
+      const list = listOf(first);
+      assert.equal((list.match(COMPACT_ROW) || []).length, 8, `eight one-line rows are stored: ${list}`);
+      assert.deepEqual(first.sends.map((send) => send.text), [LIST_LINE]);
+      const album = harness.albums.filter((sent) => sent.senderId === sender);
+      assert.equal(album.length, 1, "one message");
+      assert.deepEqual(harness.carousels.filter((sent) => sent.senderId === sender), [], "not the cards too");
+      assert.deepEqual(album[0].urls.map((url) => listed(url).list), ["1", "2", "3", "4", "5", "6", "7", "8"]);
+      for (const [index, url] of album[0].urls.entries()) {
+        assert.equal(listed(url).id, rowTrip(list, index + 1), `page ${index + 1} is the trip on row ${index + 1}`);
+        assert.match(new URL(url).searchParams.get("v") ?? "", /-fixturecover$/u, "its current page, not its bare photo");
+      }
+      assert.deepEqual(album[0].chips.map((chip) => chip.title), ["1", "2", "3", "4", "5", "6", "7", "8"]);
+      const second = pictureIsland().find((entry) => entry.id === rowTrip(list, 2))!;
+      assert.equal(album[0].chips[1].payload, `2. ${second.route_name}`, "a tapped chip says its row");
+      const row = first.history.filter((entry) => entry.role === "assistant").at(-1)!;
+      assert.deepEqual([row.text, row.attachments.length, first.leads.length], [list, 8, 0], "the list stays the bot's last message, with its pages on its row");
+
+      const picked = await say(sender, sender === "pages1" ? "2" : album[0].chips[1].payload);
+      assert.match(picked.sends[0]?.text ?? "", new RegExp(second.route_name.replace(/[–-]/gu, ".")), `row 2 is answered: ${textOf(picked.sends)}`);
+      assert.match(textOf(picked.sends), new RegExp(`/trips/${second.id}\\b`), "its own link follows (a page in a list is not its picture)");
+      assert.deepEqual(picturesOf(sender).slice(8).map((image) => [listed(image.url).id, listed(image.url).n]), [[second.id, "1"]], "and its page, whole");
+    }
+  } finally {
+    delete process.env.TRIP_CARDS;
+    await harness.close();
+  }
+});
+
+test("a page that is not drawn yet is drawn while the customer waits; when it cannot be, or Meta refuses the album, the swipeable cards go", async (context: TestContext) => {
+  const { harness, say, listed } = await pictureHarness(context);
+  harness.catalog(pictureIsland().map((entry) => ({ ...entry, photo_urls: [`https://photos.invalid/${entry.id}.jpg`] })));
+  const missing = ["pb", "pg"];
+  harness.storeTripCovers(pictureIsland().map((entry) => entry.id).filter((id) => !missing.includes(id)));
+  const sentTo = (sender: string) => ({ albums: harness.albums.filter((sent) => sent.senderId === sender), carousels: harness.carousels.filter((sent) => sent.senderId === sender) });
+  try {
+    await say("wait1", "Велмора аялал");
+    const { albums, carousels } = sentTo("wait1");
+    assert.deepEqual([albums.length, albums[0]?.urls.length, carousels.length], [1, 8, 0], "the whole list, as pages");
+    assert.deepEqual([...harness.drawn].sort(), missing, "only the two that were missing were drawn");
+    assert.deepEqual(albums[0].urls.filter((url) => missing.includes(listed(url).id ?? "")).map((url) => new URL(url).searchParams.get("v")), ["fixture-1", "fixture-1"]);
+
+    harness.failDrawing();
+    const failed = await say("wait2", "Велмора аялал");
+    assert.deepEqual([sentTo("wait2").albums.length, sentTo("wait2").carousels[0]?.cards.length], [0, 8], "never a list with a trip missing");
+    assert.deepEqual(failed.sends.map((send) => send.text), [LIST_LINE]);
+
+    harness.failDrawing(false);
+    harness.refuseAlbums();
+    const refused = await say("wait3", "Велмора аялал");
+    assert.deepEqual([sentTo("wait3").albums.length, sentTo("wait3").carousels[0]?.cards.length], [0, 8]);
+    assert.deepEqual(refused.sends.map((send) => send.text), [LIST_LINE], "one line, whatever pictures follow");
+
+    // More than two to draw: nobody waits that long, the cards go at once.
+    harness.refuseAlbums(false);
+    harness.clearTripCovers();
+    harness.drawn.length = 0;
+    await say("wait4", "Велмора аялал");
+    assert.deepEqual([sentTo("wait4").albums.length, sentTo("wait4").carousels[0]?.cards.length, harness.drawn.length], [0, 8, 0]);
+  } finally {
+    delete process.env.TRIP_CARDS;
+    await harness.close();
+  }
+});
+
+test("without the pages a list of 8 trips is the same short line and ONE set of 8 cards; its rows are stored, and a tapped card, «2» or a chip picks the row", async (context: TestContext) => {
+  const { harness, say, picturesOf, listed, rowTrip } = await pictureHarness(context);
+  harness.catalog(pictureIsland());
+  harness.storeTripCovers(pictureIsland().map((entry) => entry.id));
+  harness.refuseAlbums();
   try {
     for (const [sender, ask, model] of [
       ["pic1", "Велмора аялал", { unavailable: true }],
@@ -154,7 +233,7 @@ test("a list of 8 trips is one short line and ONE set of 8 cards; its rows are s
       const list = listOf(first);
       assert.equal((list.match(COMPACT_ROW) || []).length, 8, `eight one-line rows: ${list}`);
       // 2026-12-13, the owner on the list sent beside its pictures: "extra". One short line, no rows, no second question.
-      assert.deepEqual(first.sends.map((send) => send.text), ["8 аялал байна 👇"]);
+      assert.deepEqual(first.sends.map((send) => send.text), [LIST_LINE]);
       const carousel = harness.carousels.filter((sent) => sent.senderId === sender);
       assert.equal(carousel.length, 1, "one message");
       for (const [index, card] of carousel[0].cards.entries()) {
@@ -188,7 +267,7 @@ test("a list of 8 trips is one short line and ONE set of 8 cards; its rows are s
       const picked = pictureIsland().find((entry) => entry.id === rowTrip(list, 2))!;
       assert.match(second.sends[0]?.text ?? "", new RegExp(picked.route_name.replace(/[–-]/gu, ".")), `row 2 is answered: ${textOf(second.sends)}`);
       assert.match(textOf(second.sends), new RegExp(`/trips/${picked.id}\\b`), "its own link follows (a list cover is not its pictures)");
-      assert.deepEqual(picturesOf(sender).slice(8).map((image) => [listed(image.url).id, listed(image.url).n]), [[picked.id, "1"], [picked.id, "2"]]);
+      assert.deepEqual(picturesOf(sender).slice(8).map((image) => [listed(image.url).id, listed(image.url).n]), [[picked.id, "1"]]);
     }
   } finally {
     delete process.env.TRIP_CARDS;
@@ -200,6 +279,7 @@ test("trips without a photo keep their card (the logo stands in); fewer than two
   const { harness, say, picturesOf, listed } = await pictureHarness(context);
   const five = pictureIsland().filter((entry) => ["pd", "pe", "pf", "pg", "pb"].includes(entry.id));
   harness.catalog(five);
+  harness.refuseAlbums(); // The cards behind the pages.
   try {
     await context.test("three of five have a photo", async () => {
       harness.storeTripCovers(["pd", "pf", "pg"]);
@@ -260,8 +340,8 @@ test("under the short list: a day picks the trip leaving then, «2-ын хөтө
     assert.equal(covers - before, 8);
     const again = await say("pic8", "Велмора аялал");
     assert.match(listOf(again), COMPACT_ROW, "the same short list keeps its numbers");
-    // Until 2026-12-13 the rows were on screen and came again as text. Now the cards are the list, so they come again.
-    assert.equal(picturesOf("pic8").length, covers + 8, "the same list asked again: its cards");
+    // Until 2026-12-13 the rows were on screen and came again as text. Now the pictures are the list, so they come again.
+    assert.equal(picturesOf("pic8").length, covers + 8, "the same list asked again: its pictures");
     const party = await say("pic8", "2 том хүн 1 хүүхэд");
     assert.ok(party.sends.length > 0, "answered");
     assert.equal(party.leads.length, 0);
@@ -324,7 +404,7 @@ test("«4, 7» under the short list: trip 4 then trip 7, each with its own link 
     assert.ok(at(four.route_name) >= 0 && at(seven.route_name) > at(four.route_name), `trip 4 first, then trip 7: ${said}`);
     assert.match(said, new RegExp(`/trips/${four.id}\\b[^]*/trips/${seven.id}\\b`, "u"), `each trip's own link, in order: ${said}`);
     assert.deepEqual(picturesOf("mp1").slice(covers).map((image) => [listed(image.url).id, listed(image.url).n]),
-      [[four.id, "1"], [four.id, "2"], [seven.id, "1"], [seven.id, "2"]], "each trip's full picture set, trip 4 first");
+      [[four.id, "1"], [seven.id, "1"]], "each trip's page, trip 4 first");
     assert.equal(both.selection?.tripId, seven.id, "the trip at the bottom of the chat is the one selected");
     assert.equal(both.leads.length, 0, "answered, no hand-off");
     const userRows = both.history.filter((row) => row.role === "user").map((row) => row.text);
@@ -705,7 +785,7 @@ test("two trips that share their first photo show two different ones, and a date
     const cards = harness.carousels.find((sent) => sent.senderId === "photo2")?.cards ?? [];
     assert.equal(cards.length, 7, `every trip leaving in March, not three: ${textOf(dated.sends)}`);
     assert.ok(cards.every((card) => /₮.* · 3\/\d/u.test(card.subtitle)), cards.map((card) => card.subtitle).join("\n"));
-    assert.match(textOf(dated.sends), /^[^\n]*3 сард[^\n]*👇$/u, textOf(dated.sends));
+    assert.match(textOf(dated.sends), /^[^\n]*3 сард[^\n]*\nСонирхсоныхоо дугаарыг бичээрэй 👇$/u, textOf(dated.sends));
   } finally {
     delete process.env.TRIP_CARDS;
     await harness.close();

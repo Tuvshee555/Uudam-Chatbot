@@ -1,0 +1,48 @@
+/**
+ * A trip's number in a list, put on its page when Meta fetches it (listPages.ts): the same stored page is «3» in one
+ * list and «7» in another. It stands at the right of the first line, over the name, and each page carries that line's
+ * height itself (a note in the JPEG), because a trip with much to say begins higher.
+ *
+ * The figures are outlines of the page's own font (Manrope Bold, OFL), so no font setup is needed: a fraction of a second.
+ */
+import sharp from "sharp";
+import { PAGE_WIDTH, type Box } from "./html";
+
+const SIZE = 124;
+const RIGHT = 60;
+const UNITS = 2000;
+const CAP_HEIGHT = 1440;
+/** Width and outline of 0–9, the baseline at 0, y downwards. */
+const FIGURES: Array<[number, string]> = [
+  [1316, "M658 30Q505 30 388 -36Q271 -101 206 -218Q140 -335 140 -488V-952Q140 -1105 206 -1222Q271 -1339 388 -1404Q505 -1470 658 -1470Q811 -1470 928 -1404Q1044 -1339 1110 -1222Q1176 -1105 1176 -952V-488Q1176 -335 1110 -218Q1044 -101 928 -36Q811 30 658 30ZM658 -199Q734 -199 796 -235Q858 -272 894 -333Q930 -395 930 -471V-970Q930 -1047 894 -1108Q858 -1170 796 -1206Q734 -1243 658 -1243Q582 -1243 520 -1206Q458 -1170 422 -1108Q386 -1047 386 -970V-471Q386 -395 422 -333Q458 -272 520 -235Q582 -199 658 -199Z"],
+  [876, "M390 0V-1177L120 -1012V-1278L390 -1440H636V0Z"],
+  [1191, "M100 -2 100 -212 716 -761Q788 -825 816 -882Q844 -939 844 -992Q844 -1064 813 -1121Q782 -1177 728 -1210Q673 -1243 602 -1243Q527 -1243 470 -1208Q412 -1174 380 -1117Q348 -1060 350 -994H102Q102 -1138 167 -1245Q231 -1352 344 -1411Q458 -1470 607 -1470Q745 -1470 855 -1408Q965 -1347 1028 -1238Q1091 -1130 1091 -989Q1091 -886 1063 -816Q1035 -746 980 -687Q924 -628 842 -556L405 -169L383 -229H1091V-2Z"],
+  [1163, "M552 27Q444 27 348 -15Q252 -57 181 -134Q111 -211 80 -316L313 -379Q338 -293 405 -247Q471 -200 551 -201Q622 -201 678 -234Q734 -267 766 -323Q798 -380 798 -450Q798 -557 729 -629Q660 -701 551 -701Q518 -701 487 -692Q455 -683 426 -667L316 -857L800 -1271L821 -1213H136V-1440H1019V-1212L630 -838L628 -909Q759 -900 851 -836Q944 -772 993 -671Q1043 -570 1043 -450Q1043 -314 976 -206Q910 -98 798 -36Q687 27 552 27Z"],
+  [1217, "M738 0V-238H100V-463L561 -1440H836L375 -463H738V-838H982V-463H1117V-238H982V0Z"],
+  [1172, "M567 30Q457 30 362 -15Q267 -61 198 -141Q130 -221 100 -327L332 -389Q346 -331 384 -289Q421 -247 472 -224Q522 -201 576 -201Q646 -201 704 -235Q762 -269 796 -327Q830 -384 830 -454Q830 -524 795 -581Q761 -639 703 -673Q645 -706 576 -706Q493 -706 439 -676Q384 -646 355 -612L149 -678L193 -1440H975V-1214H322L412 -1299L380 -769L336 -823Q392 -874 466 -899Q540 -924 609 -924Q744 -924 849 -862Q953 -801 1013 -695Q1072 -589 1072 -454Q1072 -319 1002 -209Q932 -100 817 -35Q703 30 567 30Z"],
+  [1243, "M638 30Q497 30 384 -37Q272 -103 206 -221Q140 -339 140 -492V-930Q140 -1094 206 -1215Q271 -1336 390 -1402Q508 -1468 665 -1468Q774 -1468 872 -1431Q970 -1395 1046 -1315L872 -1146Q834 -1191 779 -1217Q725 -1243 665 -1243Q581 -1243 518 -1203Q455 -1164 421 -1100Q386 -1036 386 -963V-724L342 -772Q404 -844 491 -885Q578 -925 673 -925Q809 -925 913 -863Q1017 -802 1077 -695Q1137 -589 1137 -453Q1137 -318 1068 -209Q1000 -99 887 -35Q774 30 638 30ZM638 -201Q708 -201 766 -234Q824 -268 858 -326Q893 -383 893 -453Q893 -523 859 -581Q825 -639 768 -673Q710 -708 640 -708Q570 -708 512 -673Q454 -639 420 -581Q386 -523 386 -453Q386 -385 419 -327Q453 -270 511 -235Q568 -201 638 -201Z"],
+  [1067, "M213 0 709 -1212H80V-1440H967V-1212L473 0Z"],
+  [1225, "M611 30Q468 30 357 -28Q246 -86 183 -189Q120 -292 120 -425Q120 -544 175 -646Q230 -748 336 -809L331 -732Q248 -795 203 -878Q157 -960 157 -1063Q157 -1187 215 -1278Q274 -1369 376 -1420Q478 -1470 611 -1470Q744 -1470 847 -1420Q949 -1369 1007 -1278Q1066 -1187 1066 -1063Q1066 -960 1023 -878Q979 -796 891 -730L890 -808Q994 -749 1049 -647Q1105 -544 1105 -425Q1105 -292 1041 -189Q978 -86 866 -28Q755 30 611 30ZM611 -197Q717 -197 784 -255Q850 -313 850 -425Q850 -537 784 -596Q718 -654 611 -654Q505 -654 440 -596Q375 -537 375 -425Q375 -313 440 -255Q505 -197 611 -197ZM611 -883Q700 -883 755 -927Q811 -972 811 -1063Q811 -1154 755 -1199Q700 -1243 611 -1243Q523 -1243 467 -1199Q412 -1154 412 -1063Q412 -972 467 -927Q523 -883 611 -883Z"],
+  [1243, "M605 -1468Q746 -1468 859 -1402Q972 -1335 1037 -1217Q1103 -1100 1103 -947V-508Q1103 -345 1038 -224Q972 -102 854 -36Q736 30 578 30Q469 30 372 -7Q275 -45 198 -123L371 -292Q410 -247 465 -221Q519 -196 578 -196Q662 -196 725 -235Q788 -275 823 -339Q858 -402 858 -475V-714L901 -666Q840 -594 753 -554Q666 -513 570 -513Q435 -513 330 -575Q226 -637 166 -743Q107 -850 107 -985Q107 -1120 175 -1230Q243 -1339 357 -1404Q470 -1468 605 -1468ZM605 -1238Q535 -1238 477 -1204Q419 -1170 385 -1113Q351 -1055 351 -985Q351 -915 384 -857Q418 -799 476 -765Q533 -731 603 -731Q673 -731 731 -765Q789 -799 823 -857Q858 -915 858 -985Q858 -1053 824 -1111Q790 -1168 733 -1203Q675 -1238 605 -1238Z"],
+];
+
+const NOTE = "list-number-baseline:";
+/** Where a page keeps room for its number, and the note that says so. */
+export function numberPlace(baseline: number): { box: Box; note: string } {
+  const cap = (SIZE * CAP_HEIGHT) / UNITS;
+  return { box: { x: PAGE_WIDTH - RIGHT - 130, y: baseline - cap, w: 130, h: cap }, note: `${NOTE}${Math.round(baseline)}` };
+}
+
+export async function stampListNumber(page: Buffer, number: number): Promise<Buffer> {
+  if (!Number.isInteger(number) || number < 1 || number > 99) throw new Error("bad_list_number");
+  const { width = PAGE_WIDTH, height = 1, exif } = await sharp(page).metadata();
+  const noted = new RegExp(`${NOTE}(\\d{2,4})`).exec(exif?.toString("latin1") ?? "");
+  const baseline = noted ? Number(noted[1]) : 560;
+  const scale = SIZE / UNITS;
+  const figures = [...String(number)].map((digit) => FIGURES[Number(digit)]);
+  let x = PAGE_WIDTH - RIGHT - figures.reduce((sum, [advance]) => sum + advance * scale, 0) + 4;
+  const paths = figures.map(([advance, outline]) => { const path = `<path transform="translate(${x.toFixed(1)} ${baseline}) scale(${scale})" d="${outline}"/>`; x += advance * scale; return path; }).join("");
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${PAGE_WIDTH} ${(height / width) * PAGE_WIDTH}">
+<defs><filter id="s" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="9"/></filter></defs><g fill="#000" opacity=".4" filter="url(#s)">${paths}</g><g fill="#fff">${paths}</g></svg>`;
+  return sharp(page).composite([{ input: Buffer.from(svg) }]).jpeg({ quality: 90, chromaSubsampling: "4:4:4" }).toBuffer();
+}

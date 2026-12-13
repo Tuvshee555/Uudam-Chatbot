@@ -1,15 +1,15 @@
 /**
- * The drawn trip pictures, kept in Neon per brand and content hash: a trip is drawn once, then served from here until
- * its data changes. A set drawn without all its photos (the photo host was down) is drawn again after an hour, any
- * other after a week, so the "as of" date on the price pictures stays recent.
+ * The drawn trip pages, kept in Neon per brand and content hash: a trip is drawn once, then served from here until its
+ * data changes. A page drawn without its photo (the photo host was down) is drawn again after an hour. Until 2026-12-13
+ * a trip had several pictures (`idx` 1..`total`); now it has one, and the old sets stay readable until they age out.
  */
 import { publishedTripWebsiteLink } from "../bookingWebsite";
 import { getBrand } from "../brand";
 import { queryNeon } from "../neonDb";
 import { getTravelBotSettings, listTrips } from "../travelDb";
 import { tripCardHash } from "./content";
-import { cardContentOf } from "./covers";
-import { renderTripCards } from "./render";
+import { cardContentOf, LASTING_PAGE } from "./covers";
+import { renderTripPage } from "./render";
 
 let tableReady: Promise<boolean> | null = null;
 function ensureTable(): Promise<boolean> {
@@ -30,11 +30,11 @@ const CLAIM_SECONDS = 90;
 const CLAIM_WAIT_MS = 20_000;
 
 async function storedSet(brand: string, tripId: string, hash: string): Promise<TripCardSet | null> {
-  const stored = await queryNeon<{ version: string; total: number }>(
-    `SELECT version, total FROM trip_card_images WHERE brand = $1 AND trip_id = $2 AND version LIKE $3 AND idx = 1
-       AND created_at > NOW() - (CASE WHEN complete THEN INTERVAL '7 days' ELSE INTERVAL '1 hour' END)
+  const stored = await queryNeon<{ version: string }>(
+    `SELECT version FROM trip_card_images WHERE brand = $1 AND trip_id = $2 AND version LIKE $3 AND idx = 1
+       AND ${LASTING_PAGE}
      ORDER BY created_at DESC LIMIT 1`, [brand, tripId, `${hash}-%`]);
-  return stored?.rows[0] ? { version: stored.rows[0].version, count: stored.rows[0].total } : null;
+  return stored?.rows[0] ? { version: stored.rows[0].version } : null;
 }
 
 /**
@@ -50,11 +50,11 @@ async function claimDrawing(brand: string, tripId: string, hash: string): Promis
   return !claimed || claimed.rows.length > 0;
 }
 
-export type TripCardSet = { version: string; count: number };
+export type TripCardSet = { version: string };
 
 const inFlight = new Map<string, Promise<TripCardSet | null>>();
 
-/** The current pictures of a trip customers can open on the website; null for any other trip. Draws them when needed. */
+/** The current page of a trip customers can open on the website; null for any other trip. Draws it when needed. */
 export async function ensureTripCards(tripId: string, now = new Date()): Promise<TripCardSet | null> {
   const [trips, settings] = await Promise.all([listTrips({ status: "active", limit: 5000 }), getTravelBotSettings()]);
   const trip = trips.find((entry) => entry.id === tripId);
@@ -81,25 +81,23 @@ export async function ensureTripCards(tripId: string, now = new Date()): Promise
     // Stored by another instance between the first look and the claim.
     const drawnMeanwhile = await storedSet(brand.key, tripId, hash);
     if (drawnMeanwhile) return drawnMeanwhile;
-    let rendered: Awaited<ReturnType<typeof renderTripCards>>;
+    let page: Awaited<ReturnType<typeof renderTripPage>>;
     try {
-      rendered = await renderTripCards(content, now);
+      page = await renderTripPage(content);
     } catch (error) {
       // The claim goes with a failed drawing, so the next caller may try (warm.ts skips a trip that keeps failing).
       await queryNeon(`DELETE FROM trip_card_claims WHERE brand = $1 AND trip_id = $2 AND hash = $3`, [brand.key, tripId, hash]).catch(() => null);
       throw error;
     }
-    const { images, complete } = rendered;
-    if (!images.length) return null;
     // A redraw of the same content gets its own version, so a URL always means one picture.
     const version = `${hash}-${now.getTime().toString(36)}`;
-    const values = images.map((_, i) => `($1,$2,$3,${i + 1},$4,$5,$${i + 6})`).join(",");
-    const saved = await queryNeon(`INSERT INTO trip_card_images (brand, trip_id, version, idx, total, complete, jpeg) VALUES ${values}
-      ON CONFLICT DO NOTHING`, [brand.key, tripId, version, images.length, complete, ...images]);
+    const saved = await queryNeon(`INSERT INTO trip_card_images (brand, trip_id, version, idx, total, complete, jpeg) VALUES ($1,$2,$3,1,1,$4,$5)
+      ON CONFLICT DO NOTHING`, [brand.key, tripId, version, page.complete, page.jpeg]);
     if (!saved) return null;
-    // Old sets stay a month for the admin's conversation view.
-    await queryNeon(`DELETE FROM trip_card_images WHERE brand = $1 AND trip_id = $2 AND created_at < NOW() - INTERVAL '30 days'`, [brand.key, tripId]).catch(() => null);
-    return { version, count: images.length };
+    // Old pages stay a month for the admin's conversation view; those without their photo a day, for one is drawn every hour.
+    await queryNeon(`DELETE FROM trip_card_images WHERE brand = $1 AND trip_id = $2
+        AND created_at < NOW() - (CASE WHEN complete THEN INTERVAL '30 days' ELSE INTERVAL '1 day' END)`, [brand.key, tripId]).catch(() => null);
+    return { version };
   })().finally(() => inFlight.delete(key));
   inFlight.set(key, job);
   return job;

@@ -312,7 +312,7 @@ export function adultFaresOf(trip: TravelTrip, now = new Date()): AdultFare[] {
       if (amount !== null) found.push({ trip, label: line.slice(2, line.lastIndexOf(":")), amount, dates, schedule });
     }
   };
-  const dated = upcomingDepartures(trip, now).slice(0, 16);
+  const dated = upcomingDepartures(trip, now);
   if (dated.length) {
     for (const group of onSaleFareGroups(trip, dated, now)) add(group.lines, group.dates, null);
     return found;
@@ -383,7 +383,8 @@ export function upcomingDepartures(trip: TravelTrip, now = new Date()): string[]
 export function buildFarePriceLines(trip: TravelTrip, now = new Date()): FareBlock {
   const regular = normalizeTripOffers(trip, now).filter((offer) => offer.source !== "discount");
   if (!regular.some((offer) => offer.dates.length > 0)) return undatedFareBlock(trip, now);
-  const upcoming = upcomingDepartures(trip, now).slice(0, 16);
+  // Every date: a limit of 16 counted the closed ones too, and the open ones after them were never shown (2026-12-13).
+  const upcoming = upcomingDepartures(trip, now);
   if (!upcoming.length) return NO_FARE;
   const groups = onSaleFareGroups(trip, upcoming, now);
   if (!groups.length) {

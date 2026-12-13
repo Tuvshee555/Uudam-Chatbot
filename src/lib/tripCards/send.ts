@@ -1,17 +1,18 @@
 /**
- * "Both" (owner, 2026-12-02): when a reply gives the customer ONE trip's website page, that trip's pictures follow it.
+ * "Both" (owner, 2026-12-02): when a reply gives the customer ONE trip's website page, that trip's picture follows it:
+ * one page with everything on it since 2026-12-13 (content.ts), a set of five to eight pictures before.
  *
  * Since 2026-12-03 (owner: "send the link and images the first time they ask") an answer about one trip that carries no
- * link is followed by the link and the pictures too, once per customer and trip. The answer's own text never changes:
+ * link is followed by the link and the picture too, once per customer and trip. The answer's own text never changes:
  * the link is a message of its own after it.
  *
  * The text is already delivered when this runs, and nothing here may fail the turn: a drawing that is late or broken
- * only means no pictures this time. The pictures are recorded ON the reply's own row, never as a row of their own:
+ * only means no picture this time. The picture is recorded ON the reply's own row, never as a row of its own:
  * the next short answer ("2", "за") is read against the bot's last message, which must stay the reply's text.
  */
 import { publishedTripWebsiteLink, tripsForWebsiteReference, websiteTripLinksInText } from "../bookingWebsite";
 import { getBrand } from "../brand";
-import { sendImageCarousel, sendImageMessage, sendImagesMessage, sendTextMessage, type CarouselCard } from "../messenger";
+import { sendImageCarousel, sendImageMessage, sendImagesMessage, sendTextMessage, type CarouselCard, type Chip } from "../messenger";
 import { isMetaOutboundDisabled } from "../metaOutboundKillSwitch";
 import { queryNeon } from "../neonDb";
 import { FOLLOW_UP_TRIP_WEB_LINE } from "../nextQuestionText";
@@ -56,13 +57,14 @@ export function tripAnsweredAbout(reply: string, failTag: string, planTripId: st
   return trip.status === "active" && publishedTripWebsiteLink(trip) ? trip : null;
 }
 
-export function tripCardUrl(tripId: string, version: string, n: number): string {
-  return `${getBrand().botUrl}/api/trip-cards?id=${encodeURIComponent(tripId)}&v=${version}&n=${n}`;
+export function tripCardUrl(tripId: string, version: string): string {
+  return `${getBrand().botUrl}/api/trip-cards?id=${encodeURIComponent(tripId)}&v=${version}&n=1`;
 }
 
 /**
  * Were this trip's pictures (or its link, as a message of ours) sent to the customer: within a day, or ever.
- * A list card's photo (`/api/trip-cards?list=N&id=…`, listCovers.ts) never counts as the trip's pictures.
+ * A trip's page in a list (`/api/trip-cards?list=N&id=…`, listPages.ts) does not count: small among nine others, it
+ * still comes whole, with its link, when the customer picks the trip.
  */
 async function sentBefore(senderId: string, trip: TravelTrip, ever: boolean): Promise<boolean> {
   const result = await queryNeon<{ one: number }>(
@@ -76,8 +78,8 @@ async function sentBefore(senderId: string, trip: TravelTrip, ever: boolean): Pr
 
 const preparing = new Map<string, { at: number; set: Promise<TripCardSet> }>();
 
-/** The trip's picture set, drawn if needed. Asked for while the text is still on its way, the same request is reused. */
-function prepareTripCards(tripId: string): Promise<TripCardSet> {
+/** The trip's page, drawn if needed. Asked for while the text is still on its way, the same request is reused. */
+export function prepareTripCards(tripId: string): Promise<TripCardSet> {
   const running = preparing.get(tripId);
   if (running && Date.now() - running.at < PREPARE_TIMEOUT_MS) return running.set;
   const set = (async () => {
@@ -89,49 +91,42 @@ function prepareTripCards(tripId: string): Promise<TripCardSet> {
   return set;
 }
 
-/** Draws the pictures of the trip an answer is about while its text is being sent, so they follow sooner. Never throws. */
+/** Draws the page of the trip an answer is about while its text is being sent, so it follows sooner. Never throws. */
 export function startTripCards(input: { platform: string; tripId: string | null | undefined; failTag: string }): void {
   if (input.platform !== "facebook" || !input.tripId || !FIRST_ASK_TAGS.has(input.failTag) || !tripCardsEnabled() || isMetaOutboundDisabled()) return;
   prepareTripCards(input.tripId).catch(() => {});
 }
 
 /**
- * All pictures as one message (owner, 2026-12-03: "one full package"). Meta documents several images in a message but not
- * quick replies beside them, so a refusal is retried without the buttons, then picture by picture. Only a refusal (4xx)
- * is retried: after a timeout or a 5xx the pictures may have arrived, and a second set is worse than none.
+ * Several pictures as one message (owner, 2026-12-03: "one full package"). Meta documents several images in a message but
+ * not quick replies beside them, so a refusal is retried without the chips. Null when Meta refuses both. Only a refusal
+ * (4xx) is retried: after a timeout or a 5xx (thrown) the pictures may have arrived, and a second set is worse than none.
  */
-async function sendPackage(senderId: string, urls: string[], token: string, trace: Record<string, string | undefined>, buttons: string[] | undefined, sent: string[]): Promise<string> {
-  const upstream = { ...trace, source: "api.webhook.trip_cards" };
-  if (urls.length > 1) {
-    for (const withButtons of buttons?.length ? [true, false] : [false]) {
-      try {
-        await sendImagesMessage(senderId, urls, token, upstream, withButtons ? buttons : undefined);
-        sent.push(...urls);
-        return withButtons ? "package_buttons" : "package";
-      } catch (error) {
-        if (!(error instanceof UpstreamHttpError) || error.status >= 500 || error.status === 429) throw error;
-        logWarn("webhook.trip_cards_package_refused", { ...trace, withButtons, status: error.status, message: error.message });
-      }
+async function sendAlbum(senderId: string, urls: string[], token: string, trace: Record<string, string | undefined>, chips: Chip[] = []): Promise<"package_buttons" | "package" | null> {
+  for (const withChips of chips.length ? [true, false] : [false]) {
+    try {
+      await sendImagesMessage(senderId, urls, token, trace, withChips ? chips : undefined);
+      return withChips ? "package_buttons" : "package";
+    } catch (error) {
+      if (!(error instanceof UpstreamHttpError) || error.status >= 500 || error.status === 429) throw error;
+      logWarn("webhook.trip_cards_package_refused", { ...trace, withButtons: withChips, status: error.status, message: error.message });
     }
   }
-  for (const [index, url] of urls.entries()) {
-    await sendImageMessage(senderId, url, token, upstream, index === urls.length - 1 ? buttons : undefined);
-    sent.push(url);
-  }
-  return "one_by_one";
+  return null;
 }
 
+/** Follows a delivered reply with its trip's link (the first time) and page. True when the page went. Never throws. */
 export async function sendTripCardsForReply(input: {
   platform: string;
   senderId: string;
   reply: string;
   token: string | null | undefined;
   trips: () => Promise<TravelTrip[]>;
-  /** The stored row of the reply the pictures belong to. */
+  /** The stored row of the reply the picture belongs to. */
   replyRowId: number | null;
   /** The customer asked for pictures or the programme in so many words. */
   asked: boolean;
-  /** Lets an answer without a link bring the link and the pictures, the first time (see the top of this file). */
+  /** Lets an answer without a link bring the link and the picture, the first time (see the top of this file). */
   firstAsk?: { failTag: string; planTripId?: string | null; staffOwned?: boolean };
   buttons?: string[];
   trace?: { requestId: string; correlationId: string };
@@ -140,39 +135,39 @@ export async function sendTripCardsForReply(input: {
    * send must end inside the invocation). The trip's link, a short text, still goes.
    */
   notAfter?: number;
-}): Promise<number> {
+}): Promise<boolean> {
   const { senderId, token } = input;
-  if (input.platform !== "facebook" || !token || !tripCardsEnabled() || isMetaOutboundDisabled()) return 0;
+  if (input.platform !== "facebook" || !token || !tripCardsEnabled() || isMetaOutboundDisabled()) return false;
   const late = () => input.notAfter !== undefined && Date.now() >= input.notAfter;
   const links = websiteTripLinksInText(input.reply).slugs.length;
   const first = links === 0 && input.firstAsk && !input.firstAsk.staffOwned && FIRST_ASK_TAGS.has(input.firstAsk.failTag) ? input.firstAsk : null;
-  if (links !== 1 && !first) return 0;
+  if (links !== 1 && !first) return false;
   const trace = { requestId: input.trace?.requestId, correlationId: input.trace?.correlationId };
-  const sent: string[] = [];
+  let pageSent: string | null = null;
   let linkSent: string | null = null;
-  let planned = 0;
+  let attempted = false;
   try {
     const trips = await input.trips();
     const trip = first ? tripAnsweredAbout(input.reply, first.failTag, first.planTripId, trips) : tripLinkedInReply(input.reply, trips);
-    if (!trip) return 0;
+    if (!trip) return false;
     if (first) {
       // Not held back by an old consultant message (owner's own test, 2026-12-03: the Page's automatic greeting counted as
       // one). While a consultant really has the conversation the bot is paused, and every send passes the takeover guard.
-      if (await sentBefore(senderId, trip, true)) return 0;
+      if (await sentBefore(senderId, trip, true)) return false;
       const link = publishedTripWebsiteLink(trip)!;
       await sendTextMessage(senderId, `${FOLLOW_UP_TRIP_WEB_LINE} ${link}`, token, { ...trace, source: "api.webhook.trip_first_link" });
       linkSent = link;
       recordCounter("webhook.trip_first_link_sent_total", 1, { path: first.failTag });
-    } else if (!input.asked && await sentBefore(senderId, trip, false)) return 0;
+    } else if (!input.asked && await sentBefore(senderId, trip, false)) return false;
     if (late()) {
       logInfo("webhook.trip_cards_skipped_deadline", { ...trace, senderHash: hashIdentifier(senderId), tripId: trip.id });
       recordCounter("webhook.trip_cards_skipped_deadline_total", 1, {});
     } else await sendPrepared(trip);
   } catch (error) {
-    // A consultant took over between two pictures: stop quietly, as every other send does.
+    // A consultant took over between the text and the picture: stop quietly, as every other send does.
     if (!isStaffTakeoverSendBlocked(error)) {
       recordCounter("webhook.trip_cards_failed_total", 1, {});
-      logWarn("webhook.trip_cards_failed", { ...trace, senderHash: hashIdentifier(senderId), sent: sent.length, planned,
+      logWarn("webhook.trip_cards_failed", { ...trace, senderHash: hashIdentifier(senderId),
         classification: classifyError(error), message: error instanceof Error ? error.message : String(error) });
     }
   }
@@ -186,44 +181,66 @@ export async function sendTripCardsForReply(input: {
     const preparedMs = Date.now() - startedAt;
     // Drawn, but too late to start a send that may take Meta's 30 s: nothing (the set is stored for next time).
     if (late()) throw new Error("trip_cards_deadline");
-    planned = set.count;
-    recordReplyMediaDelivery("photo", "attempted", planned);
-    const urls = Array.from({ length: set.count }, (_, index) => tripCardUrl(trip.id, set.version, index + 1));
-    const how = await sendPackage(senderId, urls, token!, trace, input.buttons, sent);
-    logInfo("webhook.trip_cards_sent", { ...trace, senderHash: hashIdentifier(senderId), tripId: trip.id, count: sent.length, how, preparedMs,
-      totalMs: Date.now() - startedAt });
+    attempted = true;
+    const url = tripCardUrl(trip.id, set.version);
+    await sendImageMessage(senderId, url, token!, { ...trace, source: "api.webhook.trip_cards" }, input.buttons);
+    pageSent = url;
+    logInfo("webhook.trip_cards_sent", { ...trace, senderHash: hashIdentifier(senderId), tripId: trip.id, preparedMs, totalMs: Date.now() - startedAt });
   }
-  recordReplyMediaDelivery("photo", "sent", sent.length);
-  recordReplyMediaDelivery("photo", "failed", planned - sent.length);
-  if ((sent.length || linkSent) && input.replyRowId !== null) {
+  recordReplyMediaDelivery("photo", "attempted", attempted ? 1 : 0);
+  recordReplyMediaDelivery("photo", "sent", pageSent ? 1 : 0);
+  recordReplyMediaDelivery("photo", "failed", attempted && !pageSent ? 1 : 0);
+  if ((pageSent || linkSent) && input.replyRowId !== null) {
     await queryNeon(`UPDATE travel_conversations SET attachments = COALESCE(attachments, '[]'::jsonb) || $2::jsonb WHERE id = $1`,
-      [input.replyRowId, JSON.stringify([...(linkSent ? [{ type: "file", url: linkSent }] : []), ...sent.map((url) => ({ type: "image", url }))])]).catch(() => null);
+      [input.replyRowId, JSON.stringify([...(linkSent ? [{ type: "file", url: linkSent }] : []), ...(pageSent ? [{ type: "image", url: pageSent }] : [])])]).catch(() => null);
   }
-  return sent.length;
+  return pageSent !== null;
 }
 
 /**
- * A trip list as ONE message of swipeable cards (listCovers.ts), after its short line. Refused (4xx) with the number
- * chips, it goes once more without them. False when it did not go or nobody can tell: the caller then sends the list as
- * text, so the customer always has the list. Never throws.
+ * A trip list as ONE message, after its short line: the trips' numbered pages as an album (`pages`, listPages.ts), else
+ * swipeable cards (listCovers.ts). What Meta refuses (4xx) with the number chips goes once more without them, and a
+ * refused album becomes the cards. Returns the pictures that went; none when nothing went or nobody can tell: the caller
+ * then sends the list as text, so the customer always has the list. Never throws.
  */
 export async function sendTripListCards(input: {
   senderId: string;
   token: string;
   cards: CarouselCard[];
+  pages?: string[] | null;
   trace?: { requestId: string; correlationId: string };
-}): Promise<boolean> {
-  const { senderId, token, cards } = input;
+}): Promise<string[]> {
+  const { senderId, token, cards, pages } = input;
   const trace = { requestId: input.trace?.requestId, correlationId: input.trace?.correlationId };
   const chips = cards.flatMap((card, index) => card.button ? [{ title: String(index + 1), payload: card.button.payload }] : []);
   recordReplyMediaDelivery("photo", "attempted", cards.length);
+  if (pages) {
+    const startedAt = Date.now();
+    try {
+      const how = await sendAlbum(senderId, pages, token, { ...trace, source: "api.webhook.trip_list_pages" }, chips);
+      if (how) {
+        recordReplyMediaDelivery("photo", "sent", pages.length);
+        logInfo("webhook.trip_list_pages_sent", { ...trace, senderHash: hashIdentifier(senderId), count: pages.length, how, ms: Date.now() - startedAt });
+        recordCounter("webhook.trip_list_pages_sent_total", 1, { how });
+        return pages;
+      }
+    } catch (error) {
+      if (!isStaffTakeoverSendBlocked(error)) {
+        logWarn("webhook.trip_list_pages_failed", { ...trace, senderHash: hashIdentifier(senderId), count: pages.length, ms: Date.now() - startedAt,
+          classification: classifyError(error), message: error instanceof Error ? error.message : String(error) });
+        recordCounter("webhook.trip_list_pages_failed_total", 1, {});
+      }
+      recordReplyMediaDelivery("photo", "failed", cards.length);
+      return [];
+    }
+  }
   for (const withChips of [true, false]) {
     try {
       await sendImageCarousel(senderId, cards, token, { ...trace, source: "api.webhook.trip_list_cards" }, withChips ? chips : []);
       recordReplyMediaDelivery("photo", "sent", cards.length);
       logInfo("webhook.trip_list_cards_sent", { ...trace, senderHash: hashIdentifier(senderId), count: cards.length, withChips });
       recordCounter("webhook.trip_list_cards_sent_total", 1, {});
-      return true;
+      return cards.map((card) => card.imageUrl);
     } catch (error) {
       if (isStaffTakeoverSendBlocked(error)) break;
       logWarn("webhook.trip_list_cards_failed", { ...trace, senderHash: hashIdentifier(senderId), withChips, count: cards.length,
@@ -233,7 +250,7 @@ export async function sendTripListCards(input: {
   }
   recordCounter("webhook.trip_list_cards_failed_total", 1, {});
   recordReplyMediaDelivery("photo", "failed", cards.length);
-  return false;
+  return [];
 }
 
 /** The pictures a message carried, on its own row of the conversation (staff see them in the admin inbox). */
