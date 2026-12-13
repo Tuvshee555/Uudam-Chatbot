@@ -19,6 +19,7 @@
  * the bot's previous reply that was prepended to identify the trip.
  */
 
+import { asksOnlyIfFeatureIncluded } from "./includedItems";
 import {
   getClarificationState,
   setClarificationState,
@@ -272,7 +273,9 @@ export const MULTI_PICK_MAX = 3;
  * Asked when the customer names more than {@link MULTI_PICK_MAX} rows at once. Carries the list marker so the list
  * stays the open question (isTripChoiceQuestion), and never says «дугаараа» (that word reads as the phone ask).
  */
-export const MULTI_PICK_LIMIT_REPLY = `Нэг дор 3 хүртэлх аяллын дэлгэрэнгүйг илгээе.\n${AMBIGUOUS_REPLY_MARKER}\nАяллын дугаарыг бичээрэй (жишээ нь 2, 5) 😊`;
+export const MULTI_PICK_LIMIT_REPLY = `Нэг дор 3 хүртэлх аяллын дэлгэрэнгүйг илгээе.\n${AMBIGUOUS_REPLY_MARKER} Дугаарыг нь бичээрэй 😊`;
+/** Before the answers, when a number is not on the list («3 7 9» under seven trips). */
+export const notOnListLine = (numbers: number[], count: number): string => `Жагсаалт 1–${count} хүртэл байгаа тул ${numbers.join(", ")} дугаар байхгүй 🙂 Бусдыг нь илгээе.`;
 
 /** «4, 7», «4 7», «4 болон 7», «4,7-г», «2 ба 5 нь», «4 and 7»: two or more distinct list positions, ascending; else null. */
 export function parseNumberedChoices(text: string): number[] | null {
@@ -302,20 +305,26 @@ export function parseNumberedChoices(text: string): number[] | null {
 /**
  * Several rows picked from the numbered list the bot just sent: `positions` (1-based, ascending, each a row of the
  * open list), or `tooMany` past {@link MULTI_PICK_MAX}. Null unless the last reply asked which trip, the open list has
- * at least two trips, and every number is one of its rows («2 5» under a 3-trip list is not a pick).
+ * at least two trips, and every number is one of its rows («2 5» under a 3-trip list is not a pick). Three or more
+ * bare numbers are no party and no date, so there the rows that exist are picked and the rest named in `missing`
+ * (2026-12-12: «3 7 9» under seven trips went to the model, which wrongly said trip 7 had no dates yet).
  */
 export function listMultiPick(
   text: string,
   history: Array<{ role: "user" | "assistant"; text: string }>,
   pending: ClarificationState | null,
-): { positions: number[] } | { tooMany: number[] } | null {
+): { positions: number[]; missing?: number[] } | { tooMany: number[] } | null {
   const picked = parseNumberedChoices(text);
   const listed = pending?.candidateTripIds.length ?? 0;
   if (!picked || listed < 2) return null;
   const last = lastAssistantReply(history);
   // Also right after several rows were answered: their list stays open (picksOnScreen).
   if (!last || !(isTripChoiceQuestion(last) || picksOnScreen(pending, last))) return null;
-  if (picked.some((n) => n > listed)) return null;
+  const missing = picked.filter((n) => n > listed);
+  if (missing.length) {
+    const positions = picked.filter((n) => n <= listed);
+    return picked.length >= 3 && positions.length >= 2 && positions.length <= MULTI_PICK_MAX ? { positions, missing } : null;
+  }
   return picked.length > MULTI_PICK_MAX ? { tooMany: picked } : { positions: picked };
 }
 
@@ -541,6 +550,13 @@ async function routeFastPathTextInner(input: {
       return { matchText: text, scopedClarify: linked.candidates };
     }
     return { matchText: markNoTrip(text), scopedClarify: null };
+  }
+  // «Халуун рашаан орсон уу» under one trip asks about THAT trip, also when another trip's name holds the words.
+  const tripInPlay = previousSelection ? trips.find((trip) => trip.id === previousSelection.tripId) : undefined;
+  if (tripInPlay && asksOnlyIfFeatureIncluded(text) && !isTripChoiceQuestion((input.history && lastAssistantReply(input.history)) || "")) {
+    // «orson uu» in Latin letters is the same question.
+    if (!/[а-яөүё]/iu.test(text)) requestText = `${text} үнэд багтсан уу`;
+    return chose(tripInPlay, undefined, false, true);
   }
   // --- Several rows were just answered at once («1 3», «4, 7»; webhook multi-pick) ---
   // The list and its numbered pictures are still on screen: a bare «3» is row 3 (the pending list below, never the 3rd

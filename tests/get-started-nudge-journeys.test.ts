@@ -60,7 +60,7 @@ test("get-started nudge: one message with the calendar after 30 silent minutes, 
       assert.deepEqual(to(await cron(), "gs-silent"), [GET_STARTED_NUDGE_TEXT]);
       assert.match(GET_STARTED_NUDGE_TEXT, /хаашаа аялах/u, "asks where they want to go");
       assert.ok(GET_STARTED_NUDGE_TEXT.includes(DEPARTURES_CALENDAR_URL) && DEPARTURES_CALENDAR_URL.endsWith("/departures"), "carries the calendar");
-      assert.match(GET_STARTED_NUDGE_TEXT, /утасны дугаараа үлдээгээрэй/u, "asks for the phone");
+      assert.match(GET_STARTED_NUDGE_TEXT, /утасны дугаараа бичвэл/iu, "asks for the phone");
       assert.equal(harness.sendMetadata().filter((send) => send.senderId === "gs-silent").at(-1)?.metadata, BOT_MESSAGE_METADATA,
         "sent through the bot's own path: the send-time takeover guard applies");
       assert.equal(harness.history.filter((row) => row.sender_id === "gs-silent").at(-1)?.text, GET_STARTED_NUDGE_TEXT, "stored as the bot's message");

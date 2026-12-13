@@ -1,4 +1,5 @@
 /** Customer evidence at the delivery boundary must predate the answer's selection. */
+import { asksOnlyIfFeatureIncluded } from "./includedItems";
 import type { TravelTrip } from "./travelTypes";
 import { normText } from "./travelTextNorm";
 import { queryNamedPlaces, resolveTripFromUserMessage, tripMentionsAllPlaces } from "./travelFastPathsSearch";
@@ -98,8 +99,8 @@ export function groundedTripIds(context: GroundingContext): Set<string> {
     // "<town>-оос нисэх юм уу" on a land trip that visits that town: the words also fit a sibling's
     // title, but they do not leave the trip the customer is on (tripIdentity.ts), so it stays grounded.
     const selected = context.selectionTripId ? context.trips.find((trip) => trip.id === context.selectionTripId) : undefined;
-    const stays = Boolean(selected && !current.includes(selected.id) && verdictAgainstAnchor(context.customerText,
-      context.trips.filter((trip) => current.includes(trip.id)), [selected!], context.trips).kind === "stay");
+    const stays = Boolean(selected && !current.includes(selected.id) && (asksOnlyIfFeatureIncluded(context.customerText) || verdictAgainstAnchor(context.customerText,
+      context.trips.filter((trip) => current.includes(trip.id)), [selected!], context.trips).kind === "stay"));
     return new Set([...current, ...(stays ? [selected!.id] : []), ...catalog]);
   }
   if (tripMenuQuestionIndex(context.customerText) !== null) {

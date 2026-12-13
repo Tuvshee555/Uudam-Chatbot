@@ -89,7 +89,7 @@ test("a trip list is numbered cards, and the picked trip gets the full card with
     assert.doesNotMatch(list, /⏳/);
     assert.equal((list.match(/^📅 /gm) || []).length, 3);
     assert.match(list, /\n\n3\. ЛУМАРА-ГАЗАР НИСЛЭГ ХОСОЛСОН\n💰 Том хүн \(12\+ нас\) 2,291,000₮\n📅 3\/11, 3\/18\n/);
-    assert.match(list, /1, 2 эсвэл 3 гэж бичээрэй/);
+    assert.match(list, /Дугаарыг нь бичээрэй/);
 
     const card = (await harness.turn("cards", "3. ЛУМАРА-ГАЗАР НИС…")).sends[0]?.text || "";
     assert.match(card, /^✈️ ЛУМАРА-ГАЗАР НИСЛЭГ ХОСОЛСОН\n\n🗓 Хугацаа: 9 өдөр 8 шөнө\n\n💰 Үнэ:/);

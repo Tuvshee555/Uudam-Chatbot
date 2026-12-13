@@ -64,8 +64,8 @@ test("the webhook routes calendar weeks past whole-month lists and hands unsuppo
       if (index === 0) {
         assert.equal(sends.length, 1);
         assert.match(sends[0], /3 сарын 1–7/);
-        assert.match(sends[0], /ВЭЛМОР 7 АЯЛАЛ/);
-        assert.doesNotMatch(sends[0], /ВЭЛМОР (?:8|14|15|25|31) АЯЛАЛ/);
+        assert.match(sends[0], /ВЭЛМОР 7 АЯЛАЛ/i);
+        assert.doesNotMatch(sends[0], /ВЭЛМОР (?:8|14|15|25|31) АЯЛАЛ/i);
         assert.equal(leads.length, priorLeads);
       } else {
         assert.deepEqual(sends, [], text);

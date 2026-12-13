@@ -27,7 +27,7 @@ import { checkLiveDrift, evaluateFreshness, type FreshnessVerdict, type LiveDrif
 import { holdCatalogueRequest, type HeldRequest, type HeldVerdict } from "./held";
 import {
   CATALOGUE_BLOCK_REASON_TEXT, CATALOGUE_STAFF_WILL_SEND_TEXT, catalogueCaption, catalogueLeadContext, catalogueLinkFollowupText,
-  catalogueLinkOnlyText, catalogueRepeatText, catalogueStaleText,
+  catalogueLinkOnlyText, catalogueRepeatText, catalogueStaleText, catalogueStillRefreshingText,
 } from "./messages";
 import { CATALOGUE_PUBLIC_FILE_PATH, type CatalogueDeliveryOutcome, type CatalogueDeliveryStatus, type CatalogueEdition, type CatalogueVersionMeta } from "./types";
 
@@ -367,6 +367,12 @@ export async function deliverCatalogue(input: DeliverCatalogueInput): Promise<Ca
     }
   };
 
+  // Held: the fresh file follows by itself once the refresh publishes it, so the reply can say so (held.ts).
+  const hold = async (): Promise<boolean> => input.platform !== "instagram" && !input.testSend && deps.holdRequest
+    ? deps.holdRequest({ senderId: input.senderId, pageId: input.pageId, edition: input.edition, platform: input.platform || "facebook",
+      lastInboundAt: new Date(toMillis(input.lastInboundAt) ?? deps.now().getTime()) }).catch(() => false)
+    : false;
+
   /**
    * A claim was refused. A redelivery, a double tap seconds later or a send still in flight stays
    * silent. A customer who asks again minutes later must not meet silence: if the file (or its link)
@@ -383,6 +389,13 @@ export async function deliverCatalogue(input: DeliverCatalogueInput): Promise<Ca
       return outcome;
     }
     let reason = REPEAT_FOLLOWUP_REASON;
+    // All they ever got was "the file is being refreshed": that is no answer. Hold again, ask for the rebuild again
+    // and say so (2026-12-12: the second «байгууллагын аялал» met silence, and the file never came).
+    if (claim.priorStatus === "stale_fallback") {
+      const held = await hold();
+      await deps.requestRefresh?.(input.edition).catch(() => undefined);
+      await sendText({ reply: catalogueStillRefreshingText(deps.websiteUrl(), { willSend: held }), failTag: "catalogue_stale" });
+    }
     if (claim.priorStatus === "sent" || claim.priorStatus === "sent_link_fallback") {
       const linkOnly = claim.priorStatus === "sent_link_fallback";
       const url = withLink && version ? deps.publicFileUrl(version.publicToken) : "";
@@ -408,11 +421,7 @@ export async function deliverCatalogue(input: DeliverCatalogueInput): Promise<Ca
         .catch(() => null);
       if (claim && !claim.claimed) return answerRepeat(claim, plan.version, false);
       let sent = false;
-      // Held: the fresh file follows by itself once the refresh publishes it, so the reply can say so (held.ts).
-      const held = input.platform !== "instagram" && !input.testSend && deps.holdRequest
-        ? await deps.holdRequest({ senderId: input.senderId, pageId: input.pageId, edition: input.edition, platform: input.platform || "facebook",
-          lastInboundAt: new Date(toMillis(input.lastInboundAt) ?? deps.now().getTime()) }).catch(() => false)
-        : false;
+      const held = await hold();
       try {
         sent = await sendText({ reply: catalogueStaleText(deps.websiteUrl(), { willSend: held }), failTag: "catalogue_stale" });
       } catch (error) {
@@ -443,7 +452,10 @@ export async function deliverCatalogue(input: DeliverCatalogueInput): Promise<Ca
   // 1. Claim. The same inbound message, or the same person asking again inside the window, owns one send.
   let sendId: string | null = null;
   if (!input.testSend) {
-    const claim = await deps.store.claimSend({ senderId: input.senderId, edition: input.edition, versionId: version.id, explicitResend: input.explicitResend, dedupeKey: input.dedupeKey ?? input.trace?.deliveryKey ?? null });
+    const request = { senderId: input.senderId, edition: input.edition, versionId: version.id, dedupeKey: input.dedupeKey ?? input.trace?.deliveryKey ?? null };
+    let claim = await deps.store.claimSend({ ...request, explicitResend: input.explicitResend });
+    // The only thing in the way is our own "being refreshed" notice about this version, and the file can go now.
+    if (!claim.claimed && claim.reason === "recent_send" && claim.priorStatus === "stale_fallback") claim = await deps.store.claimSend({ ...request, explicitResend: true });
     if (!claim.claimed) return answerRepeat(claim, version, true);
     sendId = claim.sendId;
   }
@@ -716,6 +728,8 @@ export async function sendHeldCatalogue(request: HeldRequest): Promise<HeldVerdi
   const plan = await planCatalogueDelivery(input, resolveSendDeps());
   if (!plan.ready) return plan.status === "stale_fallback" || plan.status === "no_published_version" ? "keep" : "drop";
   const outcome = await deliverCatalogue(input);
+  // Asked seconds ago: the claim's double-tap guard holds the file back, so the request waits for the next pass.
+  if (outcome.status === "duplicate_suppressed" && outcome.reason === "burst_guard") return "keep";
   logInfo("catalogue.held_delivered", { edition, status: outcome.status, senderHash: hashIdentifier(request.senderId) });
   return "sent";
 }

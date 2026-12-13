@@ -30,13 +30,12 @@ test("the short list: one line per trip, soonest first, every trip shown, a foot
   assert.equal(reply, [
     "Аяллууд:",
     "",
-    "1. ВЕЛМОРА ХОТЫН АЯЛАЛ · 3/3, 3/17 · 3,390,000₮",
-    "2. ЛУМИА АРЛЫН АЯЛАЛ · 3/8 · 4,790,000₮",
-    "3. КОРВИН АЯЛАЛ · 3/12 · 2,990,000₮",
-    "4. ЗЕНТРА НИСЛЭГТЭЙ АЯЛАЛ · 3/20 · 3,090,000₮",
+    "1. ВЕЛМОРА ХОТЫН АЯЛАЛ · 3,390,000₮",
+    "2. ЛУМИА АРЛЫН АЯЛАЛ · 4,790,000₮",
+    "3. КОРВИН АЯЛАЛ · 2,990,000₮",
+    "4. ЗЕНТРА НИСЛЭГТЭЙ АЯЛАЛ · 3,090,000₮",
     "",
-    AMBIGUOUS_REPLY_MARKER,
-    "Аяллын дугаарыг бичээрэй (жишээ нь 2, эсвэл 1, 3) 😊",
+    `${AMBIGUOUS_REPLY_MARKER} Дугаарыг нь бичээрэй 😊`,
   ].join("\n"));
   assert.doesNotMatch(reply, /дугаараа/u);
   assert.ok(!askedSlots(reply).has("next_step"), "the party-and-phone line can still follow");
@@ -55,17 +54,20 @@ test("the short list shows at most ten trips, a child question keeps its labels,
   const child = buildAmbiguousTripReply(trips.slice(0, 2), undefined, { customerText: "хүүхдийн үнэ", layout: "compact" }, now);
   assert.match(child, /· Хүүхэд 2,890,000₮/u, child);
   assert.deepEqual(compactChoiceFooter(1), [AMBIGUOUS_REPLY_MARKER]);
-  assert.deepEqual(compactChoiceFooter(2), [AMBIGUOUS_REPLY_MARKER, "1 эсвэл 2 гэж бичээрэй 😊"]);
+  assert.deepEqual(compactChoiceFooter(2), [`${AMBIGUOUS_REPLY_MARKER} Дугаарыг нь бичээрэй 😊`]);
   assert.equal(formatCompactTripRow(3, trips[0], { dates: ["2098-03-20", "Ням гараг бүр"], price: "1₮", note: "Суудал дүүрсэн" }, now),
     "3. ЗЕНТРА НИСЛЭГТЭЙ АЯЛАЛ · 3/20, Ням гараг бүр · 1₮ · Суудал дүүрсэн");
 });
 
-test("the short rows are read back: the list's trips in order, a listed day, and «2-ын хөтөлбөр»", () => {
+test("the short rows are read back: the list's trips in order, a listed day, and «2-ын хөтөлбөр»", async () => {
   const reply = buildAmbiguousTripReply(trips, undefined, { customerText: "аялал", layout: "compact" }, now);
   assert.deepEqual(displayedClarificationTrips(reply, trips).map((entry) => entry.id), ["x2", "x3", "x4", "x1"]);
   const history = [{ role: "user", text: "аялал" }, { role: "assistant", text: reply }];
-  assert.equal(dayOfOfferedDate(history, "12нд"), "КОРВИН АЯЛАЛ 3 сарын 12");
-  assert.equal(dayOfOfferedDate(history, "3 17"), "ВЕЛМОРА ХОТЫН АЯЛАЛ 3 сарын 17");
+  // The rows carry no dates since 2026-12-12 (the numbered pictures do): the listed trips' own departures are read.
+  const { departuresByTripName } = await import("../src/lib/tripCards/listCovers");
+  const departures = departuresByTripName(trips, now);
+  assert.equal(dayOfOfferedDate(history, "12нд", departures), "КОРВИН АЯЛАЛ 3 сарын 12");
+  assert.equal(dayOfOfferedDate(history, "3 17", departures), "ВЕЛМОРА ХОТЫН АЯЛАЛ 3 сарын 17");
   assert.equal(tripFromRecentMenu("2-ын хөтөлбөр", history as never, trips)?.id, "x3");
 });
 
@@ -95,7 +97,7 @@ test("a list whose drawn covers are not ready still goes with a numbered picture
     assert.deepEqual(covers?.map((cover) => [cover.number, cover.tripId]), [[1, "x2"], [2, "x3"], [3, "x4"], [4, "x1"]]);
     assert.deepEqual(displayed.map((entry) => entry.id), ["x2", "x3", "x4", "x1"]);
     assert.ok(covers!.every((cover) => cover.url.includes(`?list=${cover.number}&id=${cover.tripId}&v=photo-`)));
-    assert.match(body, /^1\. ВЕЛМОРА ХОТЫН АЯЛАЛ · 3\/3/mu, "the short rows, as the pictures are numbered");
+    assert.match(body, /^1\. ВЕЛМОРА ХОТЫН АЯЛАЛ · 3,390,000₮$/mu, "the short rows, as the pictures are numbered");
     // No public website page, or no photo: no picture, today's richer text.
     assert.equal((await list(open.map((entry) => ({ ...entry, photo_urls: [] })))).covers, null);
     assert.equal((await list(open.map((entry) => ({ ...entry, extra: {} })))).covers, null);

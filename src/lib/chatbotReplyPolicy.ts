@@ -10,6 +10,8 @@ export const CHATBOT_REPLY_RULES = [
   "A program request normally gets a short summary or the published trip link. Give the full day-by-day program only when explicitly requested. Send photos or files only when requested.",
   "Prefer no emoji; use at most one when useful. Do not add greetings to factual answers, ask if more help is needed, or pressure customers for contact information. 'I will think about it' needs no sales pitch or phone request.",
   "If the customer asks again, answer again. Never scold them or replace the answer with 'already answered'.",
+  "The customer reads on a phone: at most 4 short lines (one line is best), one fact per line, dates as 12/30, a trip by its short name and never in ALL CAPS. No markdown, no headings. Never list trips with their prices and dates one by one: name at most three.",
+  "Never say that a trip's dates, seats or price are not set or not decided unless the trip data says exactly that.",
   "Never promise a reservation, refund, staff callback or completed handoff unless the application has actually confirmed that action. Keep each customer's private information separate.",
 ] as const;
 

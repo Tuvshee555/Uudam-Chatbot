@@ -228,7 +228,7 @@ test("corporate catalogue journeys", async (context) => {
       assert.equal(turn.leads[0].kind, "handoff");
       const context1 = turn.leads[0].context;
       assert.match(context1, /Код: A01/);
-      assert.match(context1, /Аялал: ТЕСТ-ДАЛАЙ ЭРГИЙН АЯЛАЛ/);
+      assert.match(context1, /Аялал: ТЕСТ-ДАЛАЙ ЭРГИЙН АЯЛАЛ/i);
       assert.match(context1, /Хүний тоо: 25/);
       assert.match(context1, /Сар: 1-р сар/);
       assert.match(context1, /"tripId":"t-dalai"/);
@@ -326,7 +326,7 @@ test("corporate catalogue journeys", async (context) => {
       for (const key of ["tripId", "groupSize", "month"]) assert.equal(fromName[key], fromCode[key], key);
       assert.equal(fromCode.identifiedBy, "code");
       assert.equal(fromName.identifiedBy, "name");
-      assert.match(viaName.leads[0].context, /Аялал: ТЕСТ-ДАЛАЙ ЭРГИЙН АЯЛАЛ/);
+      assert.match(viaName.leads[0].context, /Аялал: ТЕСТ-ДАЛАЙ ЭРГИЙН АЯЛАЛ/i);
       assert.match(viaName.leads[0].context, /Хүний тоо: 25/);
       assert.match(viaName.leads[0].context, /Сар: 1-р сар/);
       assert.doesNotMatch(viaName.sends[0].text, /₮|\d{1,3},\d{3}|2098|баталгаажлаа|захиалга авлаа|суудал/, "no price, availability or booking promise");

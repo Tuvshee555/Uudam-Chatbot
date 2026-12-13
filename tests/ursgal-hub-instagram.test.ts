@@ -102,7 +102,7 @@ test("a hub-signed Instagram message is answered with the Page token the hub len
   assert.equal(sent.pathname.endsWith(`/${IG_ACCOUNT}/messages`), true, "sent as the Instagram account");
   assert.equal(sent.searchParams.get("access_token"), LENT_TOKEN, "never the UUDAM app's Messenger token");
   assert.equal(sent.searchParams.get("appsecret_proof"), LENT_PROOF, "the hub's proof, not one from this deployment's secret");
-  assert.match(String((sends[0].body.message as { text?: string })?.text), /ХАЙРХАН 7 АЯЛАЛ/);
+  assert.match(String((sends[0].body.message as { text?: string })?.text), /ХАЙРХАН 7 АЯЛАЛ/i);
 });
 
 test("hub-signed Messenger events are acknowledged and dropped: the UUDAM app already delivers them", async (context) => {

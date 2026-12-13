@@ -1,3 +1,5 @@
+import { readableTripName } from "./tripNameText";
+import { linesAboutTheAskedItem } from "./includedItems";
 import { asksClockTime, scheduleTimeSection } from "./scheduleTimes";
 import { dealDateNote } from "./departureDeals";
 import type { TravelTrip } from "./travelTypes";
@@ -604,8 +606,10 @@ export function buildTripAnswerPlan(input: {
     }
   }
   if (request.topics.includes("includes")) {
-    const included = strings(trip.extra.included_items).filter((item) => !preferences.includes.length || preferences.includes.some((target) => target.pattern.test(item)));
-    const excluded = strings(trip.extra.excluded_items).filter((item) => !preferences.includes.length || preferences.includes.some((target) => target.pattern.test(item)));
+    const asked = (item: string) => !preferences.includes.length || preferences.includes.some((target) => target.pattern.test(item));
+    const { included, excluded } = preferences.full || preferences.includes.length
+      ? { included: strings(trip.extra.included_items).filter(asked), excluded: strings(trip.extra.excluded_items).filter(asked) }
+      : linesAboutTheAskedItem(strings(trip.extra.included_items), strings(trip.extra.excluded_items), intentText);
     const foodTarget = preferences.requiredIncludes.find((target) => target.label === "Хоол");
     const foodFallback = foodTarget && ![...included, ...excluded].some((item) => foodTarget.pattern.test(item)) && trip.has_food !== null;
     const unknownTargets = preferences.requiredIncludes.filter((target) => !(target.label === "Хоол" && foodFallback) && ![...included, ...excluded].some((item) => target.pattern.test(item)));
@@ -634,6 +638,14 @@ export function buildTripAnswerPlan(input: {
       const text = [day.route, day.title, day.summary, day.description].filter((value): value is string => typeof value === "string" && Boolean(value.trim())).join(" — ");
       return text ? [`${typeof day.day === "number" ? day.day : index + 1}-р өдөр: ${text}`] : [];
     });
+    // Without a web page to open, every day is one short line: three days with their whole descriptions filled several
+    // phone screens (2026-12-13). "Дэлгэрэнгүй" still gets the full text.
+    const outline = records(trip.extra.itinerary_days).slice(0, 15).map((day, index) => {
+      const title = [day.route, day.title].find((value): value is string => typeof value === "string" && Boolean(value.trim()));
+      return title && title.length <= 120 ? `${typeof day.day === "number" ? day.day : index + 1}-р өдөр: ${readableTripName(title.trim())}` : "";
+    });
+    const preview = outline.length && outline.every(Boolean) ? outline : itinerary.slice(0, 3);
+    const shortened = preview === outline ? itinerary.some((line, index) => line.length > (outline[index]?.length ?? 0) + 20) : itinerary.length > 3;
     const asset = getTripBrochureAsset(trip);
     const link = getTripWebsiteLink(trip);
     if (!link && asset?.type === "url") brochureUrl = asset.value;
@@ -641,8 +653,8 @@ export function buildTripAnswerPlan(input: {
     // One day asked: that day only; a day the programme does not list is not answered from guesswork.
     if (request.itineraryDay) { if (askedDay) sections.program = askedDay; else missingFact("program", "day"); }
     else if (itinerary.length || brochureUrl || link) sections.program = [
-      ...(preferences.full ? itinerary : link ? [] : itinerary.slice(0, 3)),
-      ...(!preferences.full && !link && itinerary.length > 3 ? ["Бүтэн өдөрчилсөн хөтөлбөрийг хүсвэл хэлээрэй."] : []),
+      ...(preferences.full ? itinerary : link ? [] : preview),
+      ...(!preferences.full && !link && !brochureUrl && shortened ? ["Бүтэн өдөрчилсөн хөтөлбөрийг хүсвэл хэлээрэй."] : []),
       ...(link ? [link] : []), ...(!link && brochureUrl ? [brochureUrl] : []),
     ].join("\n");
   }

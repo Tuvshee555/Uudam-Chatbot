@@ -549,7 +549,7 @@ function buildTripInfoReply(rawTrip: TravelTrip, now = new Date(), intentText = 
   // "Which date?" only when there is a choice — asked under a single date it
   // reads as if the bot did not see its own list.
   if (showDepartureSection && trip.departure_dates.length > 1) {
-    lines.push("", "Та аль гарах өдрийг сонирхож байна вэ? 😊");
+    lines.push("", "Аль өдөр нь тохирох вэ? 😊");
   }
   return lines.join("\n");
 }

@@ -20,7 +20,7 @@ import type { ConstraintLedger } from "./constraintLedger";
 import { withBookableDepartureDates } from "./departureAvailability";
 import { FOLLOW_UP_ALL_TRIPS_WEB_LINE, FOLLOW_UP_TRIP_WEB_LINE, NEXT_QUESTION_BUDGET, NEXT_QUESTION_DATE, NEXT_QUESTION_DESTINATION,
   NEXT_QUESTION_NEXT_STEP, NEXT_QUESTION_PARTY, NEXT_QUESTION_PICK, NEXT_QUESTION_PICK_UNNUMBERED, NEXT_QUESTION_PROGRAM,
-  NEXT_QUESTION_WHEN, PARTY_AND_PHONE_INVITE, PHONE_INVITE } from "./nextQuestionText";
+  NEXT_QUESTION_WHEN, NEXT_QUESTION_WHERE, PARTY_AND_PHONE_INVITE, PHONE_INVITE } from "./nextQuestionText";
 import { upcomingDepartures } from "./tripFareBlock";
 import type { TripSelection } from "./tripRequest";
 import type { TravelTrip } from "./travelTypes";
@@ -159,7 +159,11 @@ export function nextQuestion(input: NextQuestionInput): NextQuestion | null {
     // «which direction, which month?» right under a date answer asked for the month the customer just gave (2026-12-11).
     if (lines.numbered + lines.bulleted >= 2 && whenKnown) {
       candidates.push({ slot: "pick", text: lines.numbered >= 2 ? NEXT_QUESTION_PICK : NEXT_QUESTION_PICK_UNNUMBERED });
-    } else if (!destinationKnown) candidates.push({ slot: "destination", text: TEXT.destination });
+    } else if (!destinationKnown) {
+      // One trip leaving in the asked days is the answer itself; with none shown, only the direction is missing.
+      if (!whenKnown) candidates.push({ slot: "destination", text: TEXT.destination });
+      else if (lines.numbered + lines.bulleted === 0) candidates.push({ slot: "destination", text: NEXT_QUESTION_WHERE });
+    }
     else if (!whenKnown) candidates.push({ slot: "when", text: TEXT.when });
     if (partyKnown && !priceInPlay && !budgetKnown) candidates.push({ slot: "budget", text: TEXT.budget });
   }

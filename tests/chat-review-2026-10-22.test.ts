@@ -63,7 +63,7 @@ test("chat review 10-22: date window under a list, emoji, question marks, an imp
     webhook.resetWebhookStateForTests();
     const list = await send("rv-window", "ВЭЛМОР аялал");
     assert.equal(list.length, 1);
-    assert.match(list[0], /ВЭЛМОР ХОЙД АЯЛАЛ/);
+    assert.match(list[0], /ВЭЛМОР ХОЙД АЯЛАЛ/i);
     const window = await send("rv-window", "3 сарын эхний 2 долоо хоногт сонирхож байна");
     assert.equal(window.length, 1, "the window gets an answer, not a hand-off");
     assert.match(window[0], /3 сарын 5/);

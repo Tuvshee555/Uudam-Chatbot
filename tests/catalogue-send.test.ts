@@ -4,7 +4,7 @@ import "./helpers/catalogueEnv";
 import { applyTestEnv } from "./helpers/env";
 import { fakeMeta, fakeSendStore, makeVersion, noDrift, publicUrlOf, SITE, DAY } from "./helpers/catalogueSendFakes";
 import {
-  CATALOGUE_STAFF_WILL_SEND_TEXT, catalogueCaption, catalogueEditionOfCaption, catalogueLinkFollowupText, catalogueLinkOnlyText, catalogueRepeatText, catalogueStaleText,
+  CATALOGUE_STAFF_WILL_SEND_TEXT, catalogueCaption, catalogueEditionOfCaption, catalogueLinkFollowupText, catalogueLinkOnlyText, catalogueRepeatText, catalogueStaleText, catalogueStillRefreshingText,
   groupQuoteText, tripCodeAckText,
 } from "../src/lib/catalogue/messages";
 import { checkLiveDrift, evaluateFreshness, resetFreshnessCacheForTests, type DriftDeps } from "../src/lib/catalogue/freshness";
@@ -55,7 +55,7 @@ test("customer copy is short, plain Mongolian, promises nothing and survives the
   const texts = [catalogueCaption("quick"), catalogueCaption("complete"), catalogueLinkOnlyText("quick", publicUrlOf("t")), catalogueLinkFollowupText(publicUrlOf("t")),
     CATALOGUE_STAFF_WILL_SEND_TEXT, catalogueStaleText("https://site.example.test"), groupQuoteText({ groupSize: null, month: null }), groupQuoteText({ groupSize: 20, month: 3 }),
     tripCodeAckText({ code: "A01", title: "ТЕСТ-ДАЛАЙ АЯЛАЛ", groupSize: 25, month: 1 }), tripCodeAckText({ code: "A02", title: "ЖИШИГ-ХӨДӨӨ", groupSize: null, month: null }),
-    catalogueRepeatText({ url: publicUrlOf("t"), linkOnly: false }), catalogueRepeatText({ url: "", linkOnly: false }), catalogueRepeatText({ url: publicUrlOf("t"), linkOnly: true })];
+    catalogueRepeatText({ url: publicUrlOf("t"), linkOnly: false }), catalogueStillRefreshingText("https://example.mn", { willSend: true }), catalogueStillRefreshingText("https://example.mn"), catalogueRepeatText({ url: "", linkOnly: false }), catalogueRepeatText({ url: publicUrlOf("t"), linkOnly: true })];
   for (const text of texts) {
     // Only the owner's own launch caption carries an emoji (one 📖); every other line stays plain.
     if (text !== catalogueCaption("quick") && text !== catalogueCaption("complete")) assert.doesNotMatch(text, /\p{Extended_Pictographic}/u, `no emoji: ${text}`);
@@ -399,18 +399,35 @@ test("after a link-only send a repeat is pointed at the link; with no link to gi
   assert.match(noUrl.leads[0].context, /дахин хүссэн/);
 });
 
-test("a repeat request after the website notice is not invisible: no second notice, a staff line instead", async () => {
+test("a repeat request while the file is still being refreshed is answered: held again, rebuild asked again, staff told", async () => {
+  // Was: silence plus a staff line. Live 2026-12-12 the owner asked «байгууллагын аялал» twice and got nothing the second time.
   const run = harness();
+  const refreshes: string[] = [];
+  let holds = 0;
+  run.deps.requestRefresh = async (edition) => { refreshes.push(edition); };
+  run.deps.holdRequest = async () => { holds++; return true; };
   run.stored.publish(makeVersion({ generatedAt: new Date(NOW - 40 * DAY).toISOString() }));
   assert.equal((await deliverCatalogue(run.request())).status, "stale_fallback");
   assert.equal(run.leads.length, 1);
   run.advance(10 * 60_000);
   const again = await deliverCatalogue(run.request({ dedupeKey: "mid-2" }));
   assert.deepEqual([again.status, again.reason], ["duplicate_suppressed", REPEAT_FOLLOWUP_REASON]);
-  assert.equal(run.texts.length, 1, "the website notice is not repeated and no file is promised");
+  assert.deepEqual([run.texts.length, holds, refreshes.length], [2, 2, 2]);
+  assert.match(run.texts[1], /бэлэн болмогц энд илгээнэ/);
   assert.equal(run.leads.length, 2, "a person sees the customer asked again");
   assert.match(run.leads[1].context, /дахин хүссэн/);
   assert.equal(run.meta.files.length + run.meta.uploads.length, 0);
+});
+
+test("the same version becoming sendable (a sister brand's copy just rendered) reaches the customer who was told to wait", async () => {
+  const run = harness();
+  const version = run.stored.publish(makeVersion());
+  run.deps.checkDrift = async () => ({ drifted: true, reasons: ["copy not rendered"] });
+  assert.equal((await deliverCatalogue(run.request())).status, "stale_fallback");
+  run.advance(2 * 60_000);
+  run.deps.checkDrift = async () => ({ drifted: false, reasons: [] });
+  const sent = await deliverCatalogue(run.request({ dedupeKey: "mid-2" }));
+  assert.deepEqual([sent.status, sent.versionId, run.meta.files.length], ["sent", version.id, 1]);
 });
 
 test("a stale-file notice does not hold back a freshly published version: the next request gets the PDF", async () => {
@@ -430,7 +447,7 @@ test("a stale-file notice does not hold back a freshly published version: the ne
   await deliverCatalogue(other.request());
   other.advance(10 * 60_000);
   assert.equal((await deliverCatalogue(other.request({ dedupeKey: "mid-3" }))).reason, REPEAT_FOLLOWUP_REASON);
-  assert.equal(other.texts.length, 1);
+  assert.deepEqual([other.texts.length, other.meta.files.length], [2, 0], "told again that it is on its way, still no stale file");
 });
 
 test("dry run sends nothing, writes nothing and claims nothing", async () => {

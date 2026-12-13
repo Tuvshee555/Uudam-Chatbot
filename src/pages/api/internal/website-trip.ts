@@ -102,6 +102,12 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       ? await patchTrip(sourceTripId, patch, true, undefined, existing.updated_at, { flush: "background" })
       : existing;
     if (!trip) return res.status(503).json({ error: "trip_sync_failed" });
+    // A save that only marked a date full changes nothing here, so no flush asks for the rebuild: the catalogue PDF still
+    // offered that date and was withheld from the next customer for hours (2026-12-12).
+    if (!Object.keys(patch).length) {
+      const rebuild = import("@/lib/catalogue/send").then(({ requestCatalogueRefreshSoon }) => requestCatalogueRefreshSoon()).catch(() => undefined);
+      try { waitUntil(rebuild); } catch { void rebuild; }
+    }
     if (report.ignored.length) logWarn("website_trip_sync.fields_not_applied", { sourceTripId, ignored: report.ignored });
     return res.status(200).json({ ok: true, tripId: trip.id, applied: report.applied, conflicts: report.conflicts, ignored: report.ignored });
   } catch (error) {

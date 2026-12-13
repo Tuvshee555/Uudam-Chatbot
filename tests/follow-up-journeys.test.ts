@@ -255,7 +255,7 @@ test("follow-up journeys: one question after silence, never over a person, never
       assert.match(date.sends[0].text, /^3 сарын 15: захиалга нээлттэй/u);
       assert.ok(!date.sends[0].text.includes(NEXT_QUESTION_PARTY) && !date.sends[0].text.includes("утасны дугаар"), date.sends[0].text);
       const list = await fb("fu-list", "3 сарын аялал", {});
-      assert.match(list.sends[0].text, /Аль аяллыг нь сонирхож байна вэ\?\n1 эсвэл 2 гэж бичээрэй 😊/u, "the list asks already");
+      assert.match(list.sends[0].text, /Аль аяллыг нь сонирхож байна вэ\? Дугаарыг нь бичээрэй 😊/u, "the list asks already");
       const ownQuestions = NEXT_QUESTION_TEXTS.filter((question) => question !== PHONE_INVITE && question !== PARTY_AND_PHONE_INVITE);
       assert.ok(!ownQuestions.some((question) => list.sends[0].text.includes(question)), "no second 'which one?' added to it");
       assert.ok(list.sends[0].text.endsWith(PARTY_AND_PHONE_INVITE.replace(/\s*😊$/u, "")), `only the phone ask follows: ${list.sends[0].text}`);

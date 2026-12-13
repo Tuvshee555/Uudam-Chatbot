@@ -1409,7 +1409,7 @@ function leaveReturnReply(input: {
   const rowsOf = (list: LeaveReturnRow[]) => {
     const numbered = !focus && list.length > 1;
     return { text: list.map((row, index) => leaveReturnRow(row, fareOn, numbered ? index + 1 : undefined)).join("\n\n"),
-      ask: numbered ? `\n\n${TRIP_CHOICE_QUESTION}\nАяллын дугаарыг бичээрэй 😊` : "" };
+      ask: numbered ? `\n\n${TRIP_CHOICE_QUESTION} Дугаарыг нь бичээрэй 😊` : "" };
   };
   if (fits.length) {
     const more = fits.length > LEAVE_RETURN_MAX_ROWS ? `\n\nӨөр ${fits.length - LEAVE_RETURN_MAX_ROWS} сонголт бий.` : "";

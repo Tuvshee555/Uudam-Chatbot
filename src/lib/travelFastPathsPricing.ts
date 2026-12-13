@@ -1732,7 +1732,8 @@ export function buildAmbiguousTripReply(
         : adult;
       const row = formatCompactTripRow(index + 1, trip, {
         duration: ASKS_LENGTH.test(askedTime) ? trip.duration_text : null,
-        dates: listed.dates.slice(0, scope?.kind === "dates" ? scope.dates.length : 2),
+        // The numbered picture shows the departures: the row repeats them only when the customer asked about time.
+        dates: scope || holiday ? listed.dates.slice(0, scope?.kind === "dates" ? scope.dates.length : 2) : [],
         price: fare || null,
         note: listed.soldOut ? "Суудал дүүрсэн" : "",
       }, now);
@@ -1854,16 +1855,12 @@ export function formatCompactTripRow(
  * (nextQuestion.ts next_step), which would then drop the party-and-phone line the reply still needs.
  */
 export function compactChoiceFooter(count: number): string[] {
-  if (count < 2) return [AMBIGUOUS_REPLY_MARKER];
-  if (count === 2) return tripChoiceFooter(2);
-  return [AMBIGUOUS_REPLY_MARKER, "Аяллын дугаарыг бичээрэй (жишээ нь 2, эсвэл 1, 3) 😊"];
+  return tripChoiceFooter(count);
 }
 
 /** The question under a numbered list, with how to answer it. */
 export function tripChoiceFooter(count: number): string[] {
-  if (count < 2) return [AMBIGUOUS_REPLY_MARKER];
-  const numbers = Array.from({ length: count }, (_, index) => String(index + 1));
-  return [AMBIGUOUS_REPLY_MARKER, `${numbers.slice(0, -1).join(", ")} эсвэл ${numbers.at(-1)} гэж бичээрэй 😊`];
+  return [count < 2 ? AMBIGUOUS_REPLY_MARKER : `${AMBIGUOUS_REPLY_MARKER} Дугаарыг нь бичээрэй 😊`];
 }
 
 /**
@@ -1891,7 +1888,7 @@ export function buildDateNotScheduledReply(trips: TravelTrip[], now = new Date()
 }
 
 /** The closing line of a "not then" reply: the whole catalogue on the website, and an invitation to name a trip. */
-export const OTHER_TRIPS_LINK_LINE = `Бусад аяллуудыг эндээс харж болно: ${BOOKING_WEBSITE_URL} — сонирхсон аяллаа бичээрэй 😊`;
+export const OTHER_TRIPS_LINK_LINE = `Бусад аялал: ${BOOKING_WEBSITE_URL}`;
 
 /** Legacy text for integrations that explicitly request contact. */
 export const LEAD_CAPTURE_CTA =

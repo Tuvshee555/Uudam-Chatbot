@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import type { TestContext } from "node:test";
 import type { TravelTrip } from "../../src/lib/travelTypes";
+import { readableTripName } from "../../src/lib/tripNameText";
 import { applyTestEnv } from "./env";
 
 export type FixtureTrip = TravelTrip & { id: string };
@@ -56,6 +57,13 @@ export async function conversationGateHarness(context: TestContext, options: {
   const blockedNetwork: string[] = [];
   let catalog: FixtureTrip[] = [];
   let override: ModelOverride = {};
+  // Customers read ALL-CAPS trip names in normal letters (src/lib/tripNameText.ts; its own journey checks the sent
+  // text in `rawSends`). Journeys name trips as the fixture saved them, so the recorded sends carry the saved name.
+  const rawSends: Array<{ senderId: string; text: string }> = [];
+  const withSavedNames = (text: string) => [...catalog].sort((a, b) => b.route_name.length - a.route_name.length)
+    .reduce((value, trip) => value.replaceAll(readableTripName(trip.route_name), trip.route_name), text);
+  const savedNameHistory = (senderId: string) => history.filter((row) => row.sender_id === senderId)
+    .map((row) => row.role === "assistant" ? { ...row, text: withSavedNames(row.text) } : row);
   // Owner-entered bot settings (faq, special_offers, discount_policies ...) layered over the fixture row.
   let settingsOverride: Record<string, unknown> = {};
   let serial = 0;
@@ -253,6 +261,7 @@ export async function conversationGateHarness(context: TestContext, options: {
       const lead = { id: leads.length + 1, kind: String(params[0]), platform: String(params[1]), sender_id: String(params[2]),
         customer_message: String(params[3]), contact_phone: String(params[4] || ""), context: String(params[5]), status: "new",
         lead_status: "new_lead", created_at: new Date().toISOString(), seen_at: null };
+      lead.context = withSavedNames(lead.context);
       leads.push(lead); return result([lead]);
     }
     if (/INSERT INTO travel_error_logs/i.test(sql)) {
@@ -376,7 +385,8 @@ export async function conversationGateHarness(context: TestContext, options: {
         images.push({ senderId: String(body.recipient?.id || ""), url: String(part.payload?.url || ""), quickReplies: body.message.quick_replies?.length ?? 0, message: imageMessages });
       }
       if (body.message?.text) {
-        sends.push({ senderId: String(body.recipient?.id || ""), text: body.message.text });
+        rawSends.push({ senderId: String(body.recipient?.id || ""), text: body.message.text });
+        sends.push({ senderId: String(body.recipient?.id || ""), text: withSavedNames(body.message.text) });
         sendMetadata.push({ senderId: String(body.recipient?.id || ""), metadata: body.message.metadata ?? null,
           quickReplies: Array.isArray(body.message.quick_replies) ? body.message.quick_replies.map((reply: { payload?: string }) => String(reply.payload ?? "")) : [] });
       }
@@ -418,7 +428,7 @@ export async function conversationGateHarness(context: TestContext, options: {
     const status = await deliver(payload, options.signSecret);
     if (process.env.CONVERSATION_GATE_TRACE === "1") console.log(`CONVERSATION_GATE_TURN ${JSON.stringify({ senderId, text, sends: sends.slice(beforeSend), selection: await getTripSelection(senderId) })}`);
     return { status, sends: sends.slice(beforeSend), leads: leads.slice(beforeLead), modelCalls: models.length - beforeModel, answerModelCalls: answerModels.length - beforeAnswerModel,
-      selection: await getTripSelection(senderId), history: history.filter(row => row.sender_id === senderId) };
+      selection: await getTripSelection(senderId), history: savedNameHistory(senderId) };
   };
   const demoTurn = async (conversationId: string, text: string, model: ModelOverride = {}) => {
     override = model;
@@ -430,7 +440,8 @@ export async function conversationGateHarness(context: TestContext, options: {
       send() { return res; }, end() { return res; }, setHeader() {}, get statusCode() { return status; } };
     await demo.default(req as never, res as never);
     const senderId = `demo:${conversationId}`;
-    return { status, body, selection: await getTripSelection(senderId), history: history.filter(row => row.sender_id === senderId) };
+    if (typeof body.reply === "string") body = { ...body, reply: withSavedNames(body.reply) };
+    return { status, body, selection: await getTripSelection(senderId), history: savedNameHistory(senderId) };
   };
   /** One run of the follow-up sweep (/api/cron/follow-up), as the 5-minute workflow calls it. */
   const runFollowUpCron = async (headers: Record<string, string> = {}) => {
@@ -443,7 +454,7 @@ export async function conversationGateHarness(context: TestContext, options: {
     await followUpCron.default(req as never, res as never);
     return { status, body, sends: sends.slice(beforeSend) };
   };
-  return { turn, demoTurn, history, leads, models, blockedNetwork, logs, runFollowUpCron, images,
+  return { turn, demoTurn, rawSends, history, leads, models, blockedNetwork, logs, runFollowUpCron, images,
     /** The follow-up columns of travel_senders for this customer (followUp.ts). */
     followUpState(senderId: string) { return followUps.get(senderId) ?? null; },
     getStartedState(senderId: string) { return getStarted.get(senderId) ?? null; },

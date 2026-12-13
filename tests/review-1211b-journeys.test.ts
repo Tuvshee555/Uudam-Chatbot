@@ -119,8 +119,9 @@ const pictureIsland = () => [
   trip("pg", "ВЕЛМОРА АРЛЫН ГЭР БҮЛИЙН АЯЛАЛ", ["2098-03-12"], [2_990_000, 2_590_000, null], published("pg", "direct_flight")),
   trip("ph", "ВЕЛМОРА АРЛЫН ШИНЭ ЖИЛИЙН АЯЛАЛ", ["2098-03-28"], [4_790_000, 4_490_000, null], published("ph", "connecting_flight")),
 ];
+// Date-less since 2026-12-12 (the dates are on the numbered picture; on a phone they wrapped every row).
 const COMPACT_ROW = /^\d{1,2}\. .+ · .+₮/gmu;
-const PHONE_INVITE = /утасны дугаараа үлдээгээрэй/u;
+const PHONE_INVITE = /утасны дугаараа бичээрэй/iu;
 
 async function pictureHarness(context: TestContext) {
   const harness = await conversationGateHarness(context, { env: { TRIP_CARDS: "on" } });
@@ -151,8 +152,8 @@ test("a list of 8 trips with drawn covers: short rows, then ONE message of 8 num
       const list = first.sends[0]?.text ?? "";
       assert.equal((list.match(COMPACT_ROW) || []).length, 8, `eight one-line rows: ${list}`);
       assert.doesNotMatch(list, /Өөр \d+ сонголт|💰|📅|⏳/u, `nothing hidden, no card lines: ${list}`);
-      assert.match(list, /Аяллын дугаарыг бичээрэй/u, list);
-      assert.doesNotMatch(list, /дугаараа бич/u, `the footer is not read as the phone ask: ${list}`);
+      assert.match(list, /Дугаарыг нь бичээрэй/u, list);
+      assert.doesNotMatch(list.split("\n").filter((line) => !PHONE_INVITE.test(line)).join("\n"), /дугаараа бич/u, `the footer is not read as the phone ask: ${list}`);
       assert.match(textOf(first.sends), PHONE_INVITE, `the party-and-phone line stays: ${textOf(first.sends)}`);
       const pictures = picturesOf(sender);
       assert.equal(pictures.length, 8, `eight covers: ${JSON.stringify(pictures)}`);

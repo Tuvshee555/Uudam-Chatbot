@@ -112,6 +112,27 @@ for (const backend of ["memory", "redis"] as const) {
         assert.equal(completionCount(tags.platform), before + 1);
       });
 
+      if (backend === "redis") await t.test("a redelivery that lands while the first delivery completes is not answered again", async () => {
+        // Magnai, 2026-12-12: EXISTS ran just before the first delivery completed, SET NX just after it.
+        const tags = { platform: "redis-race", eventType: "dm" as const };
+        let calls = 0;
+        let redelivery: Promise<void> | null = null;
+        await webhook.runEventWithClaim("race", tags, async () => { calls++; });
+        const realExists = Redis.prototype.exists;
+        let first = true;
+        const stale = t.mock.method(Redis.prototype, "exists", async (key: string) => {
+          if (first) { first = false; return 0; }
+          return values.has(key) ? 1 : 0;
+        });
+        redelivery = webhook.runEventWithClaim("race", tags, async () => { calls++; });
+        await redelivery;
+        stale.mock.restore();
+        Redis.prototype.exists = realExists;
+        assert.equal(calls, 1);
+        assert.equal([...values.keys()].some((key) => key.includes("processing_event") && key.includes("race")), false, "its claim is given back");
+        releaseCalls = 0;
+      });
+
       await t.test("no-argument tasks auto-complete; completed events without recovery stay skipped", async () => {
         const tags = { platform: `${backend}-legacy`, eventType: "feed" as const };
         const before = completionCount(tags.platform);

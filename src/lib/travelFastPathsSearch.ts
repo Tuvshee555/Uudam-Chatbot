@@ -4,6 +4,7 @@
  * scores trips against a query, and resolves which trip(s) a message is about.
  */
 
+import { readableTripName } from "./tripNameText";
 import { commaMonthDays, filterFutureDepartureDates, requestedDepartureScope, sortDepartureDatesForDisplay, type ResolvedDepartureDate } from "./travelDates";
 import { isAttributeWord } from "./travelModeWords";
 import { withBookableDepartureDates } from "./departureAvailability";
@@ -439,7 +440,13 @@ export function isHiddenFromCustomers(trip: TravelTrip): boolean {
  * with the same matcher, and it must still find a hidden one (to show it again).
  */
 export function withoutHiddenTrips<T extends TravelTrip>(trips: T[]): T[] {
-  return trips.filter((trip) => !isHiddenFromCustomers(trip));
+  return trips.filter((trip) => !isHiddenFromCustomers(trip)).map(withReadableName);
+}
+
+/** Every customer path loads its trips above, so a name saved in ALL CAPS is never sent that way (tripNameText.ts). */
+function withReadableName<T extends TravelTrip>(trip: T): T {
+  const name = readableTripName(trip.route_name);
+  return name === trip.route_name ? trip : { ...trip, route_name: name };
 }
 
 function canMatchTripStatus(trip: TravelTrip, options?: TripMatchOptions): boolean {

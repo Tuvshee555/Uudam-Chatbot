@@ -54,6 +54,8 @@ const DAY_ONLY = new RegExp(String.raw`^\s*(\d{1,2})(${DAY_SUFFIX})?${ANSWER_TAI
 // «12 23», «12.23», «12/23», «12-23», «12 сарын 23», «12 30bnu».
 const MONTH_DAY = new RegExp(String.raw`^\s*(\d{1,2})\s*(?:[\s./-]|сарын)\s*(\d{1,2})(?:${DAY_SUFFIX})?${ANSWER_TAIL}`, "iu");
 
+/** A listed trip's open departures (YYYY-MM-DD) by the name on its row. */
+export type DeparturesOf = (tripName: string) => string[];
 type Offered = { label: string; month: number; day: number };
 const dateIn = (text: string) => {
   const written = /(\d{1,2})\s*сарын\s*(\d{1,2})/u.exec(text) ?? /(\d{1,2})[./](\d{1,2})/u.exec(text);
@@ -64,7 +66,7 @@ const dateIn = (text: string) => {
  * The departures the bot's reply offered to pick from, each with the words a pick becomes: the date under either
  * wording of the date question, or «<trip> <date>» for a date under a numbered trip list.
  */
-function offeredDates(reply: string): { dates: Offered[]; positions: number } {
+function offeredDates(reply: string, departures: DeparturesOf = () => []): { dates: Offered[]; positions: number } {
   if (DATE_QUESTION.test(reply)) {
     const options = selectionOptions(reply);
     return { dates: options.flatMap((label) => { const date = dateIn(label); return date ? [{ label, ...date }] : []; }), positions: options.length };
@@ -85,10 +87,18 @@ function offeredDates(reply: string): { dates: Offered[]; positions: number } {
         const [name, ...details] = named[1].split(/\s+·\s+/u);
         trip = name;
         trips += 1;
+        const before = dates.length;
         for (const part of details) {
           if (!/^\d{1,2}\/\d{1,2}(?:,\s*\d{1,2}\/\d{1,2})*$/u.test(part)) continue;
           for (const match of part.matchAll(/(\d{1,2})\/(\d{1,2})/gu)) {
             dates.push({ label: `${trip} ${Number(match[1])} сарын ${Number(match[2])}`, month: Number(match[1]), day: Number(match[2]) });
+          }
+        }
+        // A row without dates: its numbered picture shows them, so the trip's own departures are what was offered.
+        if (details.length && dates.length === before) {
+          for (const ymd of departures(trip)) {
+            const month = Number(ymd.slice(5, 7)), day = Number(ymd.slice(8, 10));
+            dates.push({ label: `${trip} ${month} сарын ${day}`, month, day });
           }
         }
         continue;
@@ -104,6 +114,9 @@ function offeredDates(reply: string): { dates: Offered[]; positions: number } {
   return { dates: [], positions: 0 };
 }
 
+/** Could this message name a day («28нд», «12/30»)? Then the listed trips' departures are worth loading. */
+export const mayNameADay = (text: string): boolean => MONTH_DAY.test(text) || Boolean(DAY_ONLY.exec(text)?.[2] || Number(DAY_ONLY.exec(text)?.[1] ?? 0) > 10);
+
 /**
  * "16нд" answering "Аль гарах өдрөөр аялах вэ? • 11 сарын 18 • 12 сарын 2 • 12 сарын 16": the listed departure on
  * that day. It used to get the same date question again (live 2026-11-12), because a day without a month is
@@ -113,7 +126,7 @@ function offeredDates(reply: string): { dates: Offered[]; positions: number } {
  * танд тохирох вэ?», and customers answer «12 23», «12 30bnu», «10nd»; under a numbered trip list a day («28нд»)
  * names the one trip leaving then. Each got the same list again, up to five times in one chat.
  */
-export function dayOfOfferedDate(history: Array<{ role: string; text: string }>, text: string): string | null {
+export function dayOfOfferedDate(history: Array<{ role: string; text: string }>, text: string, departures?: DeparturesOf): string | null {
   const both = MONTH_DAY.exec(text);
   const picked = both ? null : DAY_ONLY.exec(text);
   if (!both && !picked) return null;
@@ -121,7 +134,7 @@ export function dayOfOfferedDate(history: Array<{ role: string; text: string }>,
   // 11-25: the 12/23 prices came back three times). Only the last reply's list takes a bare number.
   const replies = history.filter((message) => message.role === "assistant").slice(-3).reverse();
   for (const [index, reply] of replies.entries()) {
-    const { dates, positions } = offeredDates(reply.text);
+    const { dates, positions } = offeredDates(reply.text, departures);
     if (!dates.length) continue;
     if (both) {
       const month = Number(both[1]), day = Number(both[2]);

@@ -38,8 +38,8 @@ export const GET_STARTED_NUDGE_DEFAULT_DELAY_MINUTES = 30;
 export const DEPARTURES_CALENDAR_URL = `${BOOKING_WEBSITE_URL}/departures`;
 export const GET_STARTED_NUDGE_TEXT = [
   "Та хаашаа аялахаар сонирхож байна вэ? 😊",
-  `Бүх аяллын гарах өдрийг календараас харж болно: ${DEPARTURES_CALENDAR_URL}`,
-  "Асуух зүйл байвал утасны дугаараа үлдээгээрэй, манай аяллын зөвлөх тантай холбогдоно.",
+  `Гарах өдрүүд: ${DEPARTURES_CALENDAR_URL}`,
+  "Утасны дугаараа бичвэл зөвлөх залгана.",
 ].join("\n");
 const SWEEP_LIMIT = 25;
 

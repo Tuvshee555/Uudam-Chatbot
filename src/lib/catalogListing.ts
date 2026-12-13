@@ -175,6 +175,8 @@ function priceDetail(trip: TravelTrip, now: Date, date?: string): string {
 
 /** A row carries the trip's length only in a list about length (owner, 2026-12-03: "too much to read"). */
 const ABOUT_LENGTH = /хоног|өдөр|шөнө/iu;
+/** …and its departures only in a list about time: the numbered picture under it shows them (owner, 2026-12-12). */
+const ABOUT_TIME = /сар|жил|улирал|ойрын|хооронд|өдөр|амралт/iu;
 
 function detailCard(number: number, trip: TravelTrip, now: Date, withLength: boolean): string {
   const price = priceDetail(trip, now);
@@ -191,9 +193,9 @@ function detailCard(number: number, trip: TravelTrip, now: Date, withLength: boo
 let compactLayout = false;
 
 /** «2. <trip> · 3/3, 3/17 · 3,390,000₮»; a row the checker would not pass is the trip's name alone. */
-function compactRow(number: number, trip: TravelTrip, now: Date, withLength: boolean): string {
+function compactRow(number: number, trip: TravelTrip, now: Date, withLength: boolean, withDates: boolean): string {
   const price = priceDetail(trip, now).replace(/^том хүн(?: \([^)]*\))? /u, "");
-  const row = formatCompactTripRow(number, trip, { duration: withLength ? trip.duration_text : null, dates: nextDepartures(trip, now), price }, now);
+  const row = formatCompactTripRow(number, trip, { duration: withLength ? trip.duration_text : null, dates: withDates ? nextDepartures(trip, now) : [], price }, now);
   return row.includes(" · ") && verifyTripReply({ reply: row, trips: [trip], now }) !== row ? `${number}. ${trip.route_name}` : row;
 }
 
@@ -213,7 +215,7 @@ function renderListing(pool: TravelTrip[], heading: string, limit: number, now: 
     const additions = grouped
       ? [...(category !== previousCategory ? ["", `${category}:`] : []), `• ${trip.route_name}${dates.length ? ` — ${customerDate(dates[0], now)}` : ""}`]
       : compact
-        ? [...(listed.length ? [] : [""]), compactRow(listed.length + 1, trip, now, ABOUT_LENGTH.test(heading))]
+        ? [...(listed.length ? [] : [""]), compactRow(listed.length + 1, trip, now, ABOUT_LENGTH.test(heading), ABOUT_TIME.test(heading))]
         : ["", detailCard(listed.length + 1, trip, now, ABOUT_LENGTH.test(heading))];
     if ([...lines, ...additions, ...footer(listed.length + 1)].join("\n").length > MAX_MESSAGE_CHARS) break;
     lines.push(...additions);

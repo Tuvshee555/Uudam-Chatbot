@@ -14,7 +14,9 @@ import { getBrand } from "../brand";
 import { displayedClarificationTrips } from "../clarificationOptions";
 import { isMetaOutboundDisabled } from "../metaOutboundKillSwitch";
 import { AMBIGUOUS_REPLY_MARKER, isPassengerCountOnly, PICTURE_LIST_MAX } from "../travelFastPathsPricing";
+import { normText } from "../travelTextNorm";
 import type { TravelTrip } from "../travelTypes";
+import { upcomingDepartures } from "../tripFareBlock";
 import { photoVersion, storedCoverVersionsInTime } from "./covers";
 import { tripCardsEnabled } from "./send";
 import { warmTripCardsSoon } from "./warm";
@@ -39,6 +41,17 @@ export const SHORT_LIST_REASK = `Ойлголоо 👍\n${AMBIGUOUS_REPLY_MARKER
 /** The bot's last message was the short numbered list (or the re-ask under it): its numbers are on screen. */
 export function shortListOnScreen(previousReply: string | undefined): boolean {
   return COMPACT_ROW.test(previousReply || "") || (previousReply || "").includes(REASK_LINE);
+}
+
+/**
+ * A listed trip's departures by the name on its row: a short row carries no dates (its picture does), and «28нд»
+ * under the list still means the one trip leaving that day (selectionAnswer.ts). Two trips of one name give none.
+ */
+export function departuresByTripName(trips: TravelTrip[], now = new Date()): (name: string) => string[] {
+  return (name) => {
+    const named = trips.filter((trip) => trip.status === "active" && normText(trip.route_name) === normText(name));
+    return named.length === 1 ? upcomingDepartures(named[0], now) : [];
+  };
 }
 
 /** Only the party, a phone number, or both: nothing that asks about another trip or list. */

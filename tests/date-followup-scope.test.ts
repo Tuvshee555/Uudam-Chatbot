@@ -144,15 +144,15 @@ test("Messenger date follow-ups answer only from the offered destination, never 
       webhook.resetWebhookStateForTests();
       catalog = matching ? baseTrips.map(trip => ({ ...trip, departure_dates: [wanted] })) : baseTrips;
       await send(sender, "Нерит аялал");
-      assert.match(sends.at(-1) || "", /НЕРИТ/);
+      assert.match(sends.at(-1) || "", /НЕРИТ/i);
       sends.length = 0;
       const priorLeads = leads.length;
       await send(sender, "4.11 nii");
       if (matching) {
         assert.equal(sends.length, 1);
-        assert.match(sends[0], /НЕРИТ НУУРЫН АЯЛАЛ/);
-        assert.match(sends[0], /НЕРИТ УУЛЫН АЯЛАЛ/);
-        assert.doesNotMatch(sends[0], /ВЭЛМОР/);
+        assert.match(sends[0], /НЕРИТ НУУРЫН АЯЛАЛ/i);
+        assert.match(sends[0], /НЕРИТ УУЛЫН АЯЛАЛ/i);
+        assert.doesNotMatch(sends[0], /ВЭЛМОР/i);
         assert.equal(leads.length, priorLeads);
       } else {
         // Off the offered trips' schedule: their own departures; staff still get the lead. The other
@@ -161,12 +161,12 @@ test("Messenger date follow-ups answer only from the offered destination, never 
         // as another trip, after "none in this direction".
         assert.equal(sends.length, 1);
         assert.match(sends[0], NOT_SCHEDULED_LIST_START);
-        assert.match(sends[0], /НЕРИТ НУУРЫН АЯЛАЛ: 4 сарын 12/);
-        assert.match(sends[0], /НЕРИТ УУЛЫН АЯЛАЛ: 4 сарын 16/);
+        assert.match(sends[0], /НЕРИТ НУУРЫН АЯЛАЛ: 4 сарын 12/i);
+        assert.match(sends[0], /НЕРИТ УУЛЫН АЯЛАЛ: 4 сарын 16/i);
         const otherTrips = sends[0].indexOf("Тэр үеэр гарах өөр аяллууд:");
         const ownList = otherTrips >= 0 ? sends[0].slice(0, otherTrips) : sends[0];
-        assert.doesNotMatch(ownList, /ВЭЛМОР/, "never in the asked destination's list");
-        if (/ВЭЛМОР/.test(sends[0])) assert.match(sends[0], /^Энэ чиглэлд /u, "offered only as another trip, under 'none in this direction'");
+        assert.doesNotMatch(ownList, /ВЭЛМОР/i, "never in the asked destination's list");
+        if (/ВЭЛМОР/i.test(sends[0])) assert.match(sends[0], /^Энэ чиглэлд /u, "offered only as another trip, under 'none in this direction'");
         assert.equal(leads.length, priorLeads + 1);
       }
       await cleanup(sender);

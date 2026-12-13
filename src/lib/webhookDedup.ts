@@ -268,6 +268,12 @@ export async function claimEventForProcessingConsistent(key: string): Promise<Ev
       if (acquired !== "OK") {
         return { state: "in_progress" as EventClaimState };
       }
+      // The first delivery may have completed between the two calls above: it drops its processing key, so this
+      // redelivery got it, was queued behind the answer and answered a second time (Magnai, 2026-12-12).
+      if ((await redis.exists(processedEventRedisKey(key))) > 0) {
+        await redis.eval(REDIS_CONVERSATION_UNLOCK_LUA, 1, processingEventRedisKey(key), claimToken);
+        return { state: "already_completed" as EventClaimState };
+      }
       return {
         state: "acquired" as EventClaimState,
         token: claimToken,

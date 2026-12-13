@@ -29,10 +29,10 @@ import {
   MID_CONVERSATION_GREETING_REPLY,
   THANKS_REPLY,
 } from "../../lib/greetingPhrases";
-import { adultCountAnswer, dayOfOfferedDate, optionChosenByNumber } from "../../lib/selectionAnswer";
+import { adultCountAnswer, dayOfOfferedDate, mayNameADay, optionChosenByNumber } from "../../lib/selectionAnswer";
 import { programOfferAccepted } from "../../lib/programOffer";
 import { scheduleSweepsFromTraffic } from "../../lib/trafficSweep";
-import { listMultiPick, MULTI_PICK_LIMIT_REPLY, routeFastPathText, type FastPathRoute } from "../../lib/fastPathRouting";
+import { listMultiPick, MULTI_PICK_LIMIT_REPLY, notOnListLine, routeFastPathText, type FastPathRoute } from "../../lib/fastPathRouting";
 import { tripUnderstandingEnabled, understandTripMessage } from "../../lib/tripUnderstanding";
 import { asksCommercialTerm, classifyMessageNeed, extractNeedConstraints, isSocialMessage } from "../../lib/messageNeed";
 import { dispatchNeed, needModelMode } from "../../lib/needDispatch";
@@ -86,7 +86,7 @@ import { handlePhotoOnlyMode } from "../../lib/webhookPhotoOnly";
 import { sendTripCardsForReply, sendTripListCovers, startTripCards, tripCardsEnabled } from "../../lib/tripCards/send";
 import { storedCoverVersionsInTime } from "../../lib/tripCards/covers";
 import { warmTripCardsSoon } from "../../lib/tripCards/warm";
-import { chooseTripListLayout, shortListOnScreen, tripListPicturesEnabled, type ListCover } from "../../lib/tripCards/listCovers";
+import { chooseTripListLayout, departuresByTripName, shortListOnScreen, tripListPicturesEnabled, type ListCover } from "../../lib/tripCards/listCovers";
 import { withTripListLayout } from "../../lib/travelFastPathsPricing";
 import {
   scheduleAttachmentDocumentPipeline,
@@ -438,7 +438,8 @@ async function handleMessageTurn(
   const rowAfterPicks = /^\s*\d{1,2}\s*[.!?]*\s*$/u.test(text) && Number(text.trim().replace(/\D/gu, "")) >= 1
     && Number(text.trim().replace(/\D/gu, "")) <= (groundingPending?.candidateTripIds.length ?? 0)
     && Boolean(picksOnScreen(groundingPending, history.findLast((message) => message.role === "assistant")?.text));
-  if (!rowAfterPicks) text = programOfferAccepted(history, text) ?? adultCountAnswer(history, text) ?? optionChosenByNumber(history, text) ?? dayOfOfferedDate(history, text) ?? text;
+  const listedDepartures = !rowAfterPicks && mayNameADay(text) ? departuresByTripName(withoutHiddenTrips(await listTrips({ limit: 5000 }))) : undefined;
+  if (!rowAfterPicks) text = programOfferAccepted(history, text) ?? adultCountAnswer(history, text) ?? optionChosenByNumber(history, text) ?? dayOfOfferedDate(history, text, listedDepartures) ?? text;
   // "<place> биш / хэрэггүй / орохгүй / -гүй / -аас бусад" rules that place out: only the rest is matched,
   // and the trips it names are left out of this turn's catalogue (negatedTrip.ts).
   const excludedTripIds = new Set<string>();
@@ -1245,6 +1246,8 @@ async function handleMessageTurn(
     }
     logInfo("webhook.multi_pick", { requestId: trace?.requestId, correlationId: trace?.correlationId, platform,
       senderHash: hashIdentifier(senderId), picks: multi.positions.length });
+    if (multi.missing?.length) await deliverFastPathReply({ reply: notOnListLine(multi.missing, listed.length), failTag: "multi_pick_missing",
+      rememberSource: "api.webhook.multi_pick_missing" });
     recordCounter("webhook.multi_pick_total", 1, { picks: String(multi.positions.length) });
     // Every picture send must START early enough to finish (Meta's 30 s) inside the invocation's 60 s, counted from
     // when the invocation began: a message drained from the queue may start its turn tens of seconds in.

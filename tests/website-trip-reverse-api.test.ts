@@ -47,11 +47,19 @@ test("reverse sync authenticates, rejects malformed facts before DB access, and 
     assert.equal(method.statusCode, 405);
     assert.equal(method.headers.Allow, "POST");
 
+    // Nothing to write here, yet the website may just have marked a date full: the catalogue is asked to rebuild
+    // (2026-12-12: the company-trip PDF still offered a full date and was withheld for hours).
+    process.env.SITE_URL = "https://bot.invalid"; process.env.CRON_SECRET = "fixture-cron-secret";
+    const pings: string[] = [];
+    context.mock.method(globalThis, "fetch", (async (url: string) => { pings.push(String(url)); return new Response(null, { status: 202 }); }) as typeof fetch);
     const retry = response();
     await handler(request({ trip: { sourceTripId: row.id, description: row.notes } }), retry as unknown as NextApiResponse);
+    const queriesOfTheSave = queries.length;
+    for (let i = 0; i < 100 && !pings.length; i += 1) await new Promise((resolve) => setTimeout(resolve, 20));
+    assert.deepEqual(pings, ["https://bot.invalid/api/cron/catalogue-refresh?async=1"]);
     assert.equal(retry.statusCode, 200);
     assert.deepEqual(retry.body, { ok: true, tripId: row.id, applied: [], conflicts: [], ignored: [] });
-    assert.equal(queries.length, 1);
+    assert.equal(queriesOfTheSave, 1);
 
     unavailable = true;
     context.mock.method(console, "error", () => {});

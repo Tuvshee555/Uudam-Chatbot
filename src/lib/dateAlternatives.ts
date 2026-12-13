@@ -207,7 +207,7 @@ export function buildNearestDatesReply(pool: TravelTrip[], askText: string, now 
     ...alternatives.map((row) => `• ${row.trip.route_name}: ${customerDate(row.date, now)}${close ? ` (${offsetWords(row.offsetDays)})` : ""}`),
     ...(similar.length ? ["", SIMILAR_TRIPS_MARKER, ...similar.map((row) => `• ${row.trip.route_name}: ${customerDate(row.date, now)}`)] : []),
     ...(closingLines.length ? ["", ...closingLines] : []),
-    rows === 1 ? "Энэ өдөр танд тохирох уу? 😊" : similar.length ? "Эдгээрээс аль нь танд тохирох вэ? 😊"
-      : close ? "Эдгээр өдрөөс аль нь танд тохирох вэ? 😊" : "Өөр хугацаа танд тохирох уу? 😊",
+    rows === 1 ? "Энэ өдөр тохирох уу? 😊" : similar.length ? "Аль нь тохирох вэ? 😊"
+      : close ? "Аль өдөр нь тохирох вэ? 😊" : "Өөр өдөр тохирох уу? 😊",
   ].join("\n");
 }

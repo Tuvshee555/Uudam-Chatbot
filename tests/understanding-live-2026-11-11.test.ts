@@ -82,7 +82,7 @@ test("production conversations of 2026-11-07 .. 11-11", async (context) => {
       harness.catalog([trip("norvel", "НОРВЕЛ ХОТЫН АЯЛАЛ", ["2098-03-15", "2098-03-29"], 1_790_000)]);
       await say("miss", "Норвел хотын аялал", one("norvel"));
       const miss = await say("miss", "3 сарын 20-нд гарах уу", one("norvel", { topics: ["dates"] }));
-      assert.match(miss.text, /Бусад аяллуудыг эндээс харж болно: https:\/\/uudamtravel\.mn — сонирхсон аяллаа бичээрэй/u, miss.text);
+      assert.match(miss.text, /Бусад аялал: https:\/\/uudamtravel\.mn/u, miss.text);
     });
   } finally {
     await harness.close();

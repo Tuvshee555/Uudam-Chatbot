@@ -85,6 +85,11 @@ export function catalogueStaleText(siteUrl: string, options: { willSend?: boolea
   return `Каталогийг одоо шинэчилж байна. Одоогийн аяллуудыг манай вэбсайтаас үзнэ үү: ${siteUrl}\nМанай ажилтан тантай холбогдож сонголтуудыг илгээнэ.`;
 }
 
+/** The customer asks again while the file is still being refreshed: never silence, and something to look at meanwhile. */
+export function catalogueStillRefreshingText(siteUrl: string, options: { willSend?: boolean } = {}): string {
+  return `Каталог шинэчлэгдэж байна, ${options.willSend ? "бэлэн болмогц энд илгээнэ" : "манай ажилтан танд илгээнэ"}. Аяллууд: ${siteUrl}`;
+}
+
 /** A group quotation was asked for: what staff need, nothing promised. */
 export function groupQuoteText(known: { groupSize: number | null; month: number | null }): string {
   const missing: string[] = [];

@@ -99,11 +99,11 @@ test("the webhook never lists, matches or quotes a hidden trip", async (context)
     // A date-window list names the visible trip and never the hidden one beside it.
     const listed = await send(0, "3 сарын эхний 7 хоногт гарах аялал байна уу");
     assert.equal(listed.length, 1);
-    assert.match(listed[0], /ВЭЛМОР ДАЛАЙН АЯЛАЛ/);
-    assert.doesNotMatch(listed[0], /НАРВЭЛ|1,234,000/);
+    assert.match(listed[0], /ВЭЛМОР ДАЛАЙН АЯЛАЛ/i);
+    assert.doesNotMatch(listed[0], /НАРВЭЛ|1,234,000/i);
     // Asked by its own name, the hidden trip is not quoted: no fast path knows it.
     const named = await send(1, "НАРВЭЛ УУЛЫН АЯЛАЛ үнэ хэд вэ");
-    assert.ok(named.every((reply) => !/НАРВЭЛ|1,234,000/.test(reply)), named.join("\n---\n"));
+    assert.ok(named.every((reply) => !/НАРВЭЛ|1,234,000/i.test(reply)), named.join("\n---\n"));
   } finally {
     await closeNeonPool();
   }
@@ -173,7 +173,7 @@ test("photo-only mode never sends a hidden trip's photos or file", async (contex
   try {
     for (const [index, text] of ["НАРВЭЛ УУЛЫН АЯЛАЛ", "Нарвэл уулын аялал зураг"].entries()) {
       const out = await send(index, text);
-      assert.ok(out.every((message) => !/hidden-narvel|invented-hidden-file|НАРВЭЛ/.test(message)), out.join("\n---\n"));
+      assert.ok(out.every((message) => !/hidden-narvel|invented-hidden-file|НАРВЭЛ/i.test(message)), out.join("\n---\n"));
     }
     // The visible trip still gets its photo in photo-only mode.
     const shown = await send(9, "Вэлмор далайн аялал зураг");
