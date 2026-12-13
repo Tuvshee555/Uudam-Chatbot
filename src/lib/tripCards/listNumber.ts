@@ -44,5 +44,5 @@ export async function stampListNumber(page: Buffer, number: number): Promise<Buf
   const paths = figures.map(([advance, outline]) => { const path = `<path transform="translate(${x.toFixed(1)} ${baseline}) scale(${scale})" d="${outline}"/>`; x += advance * scale; return path; }).join("");
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${PAGE_WIDTH} ${(height / width) * PAGE_WIDTH}">
 <defs><filter id="s" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="9"/></filter></defs><g fill="#000" opacity=".4" filter="url(#s)">${paths}</g><g fill="#fff">${paths}</g></svg>`;
-  return sharp(page).composite([{ input: Buffer.from(svg) }]).jpeg({ quality: 90, chromaSubsampling: "4:4:4" }).toBuffer();
+  return sharp(page).composite([{ input: Buffer.from(svg) }]).jpeg({ quality: 92, chromaSubsampling: "4:4:4" }).toBuffer();
 }

@@ -21,6 +21,14 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   const env = getEnv();
   const pages = env.facebookPages.length ? env.facebookPages : env.tokenPage ? [{ pageId: env.facebookPageId, token: env.tokenPage }] : [];
 
+  const graph = async (path: string, token: string) => {
+    const separator = path.includes("?") ? "&" : "?";
+    const response = await fetch(`https://graph.facebook.com/${path}${separator}access_token=${encodeURIComponent(token)}`,
+      { signal: AbortSignal.timeout(8000) }).catch(() => null);
+    const body = response ? await response.json().catch(() => ({})) : {};
+    return { status: response?.status ?? 0, version: response?.headers.get("facebook-api-version") ?? null, body: body as Record<string, unknown> };
+  };
+
   // One customer's thread as the webhook classifies it now: who sent each message, when, and
   // what the bot concludes. Times, tags, origins and lengths only — no text, no ids.
   if (typeof req.query.sender_id === "string" && req.query.sender_id.trim()) {
@@ -36,6 +44,13 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         ...(origin === "customer" ? {} : { tags: (message.tags?.data ?? []).map((tag) => tag.name ?? "").filter((name) => name.startsWith("source:")), origin }),
         textLength: String(message.message ?? "").length,
       }));
+      // How large Messenger kept the pictures the page sent (it may make them smaller): sizes only, no addresses.
+      type Kept = { created_time?: string; from?: { id?: string }; attachments?: { data?: Array<{ size?: number; image_data?: { width?: number; height?: number } }> } };
+      const kept = await graph(`me/conversations?platform=messenger&user_id=${encodeURIComponent(senderId)}&fields=messages.limit(40){created_time,from,attachments{size,image_data}}`, page.token);
+      const pictures = ((kept.body.data as Array<{ messages?: { data?: Kept[] } }> | undefined)?.[0]?.messages?.data ?? [])
+        .filter((message) => message.from?.id === page.pageId)
+        .flatMap((message) => (message.attachments?.data ?? []).filter((file) => file.image_data)
+          .map((file) => ({ at: message.created_time, width: file.image_data?.width ?? null, height: file.image_data?.height ?? null, bytes: file.size ?? null })));
       const state = (await queryNeon<Record<string, unknown>>(
         `SELECT s.paused, s.pause_reason, s.paused_at, s.expires_at, s.last_staff_reply_at,
                 l.lead_status, l.assigned_to <> '' AS assigned, l.seen_at
@@ -44,17 +59,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       ))?.rows[0] ?? null;
       return res.status(200).json({ ok: true, page: `…${page.pageId.slice(-4)}`, threadComplete: context.threadComplete,
         recordingSince: context.recordingSince ? new Date(context.recordingSince).toISOString() : null,
-        verdict: latestStaffReply({ messages: lookup.messages, ...context }), timeline, state });
+        verdict: latestStaffReply({ messages: lookup.messages, ...context }), timeline, pictures, picturesError: metaErrorOf(kept.body), state });
     }
     return res.status(404).json({ ok: false, error: "thread_not_found" });
   }
-  const graph = async (path: string, token: string) => {
-    const separator = path.includes("?") ? "&" : "?";
-    const response = await fetch(`https://graph.facebook.com/${path}${separator}access_token=${encodeURIComponent(token)}`,
-      { signal: AbortSignal.timeout(8000) }).catch(() => null);
-    const body = response ? await response.json().catch(() => ({})) : {};
-    return { status: response?.status ?? 0, version: response?.headers.get("facebook-api-version") ?? null, body: body as Record<string, unknown> };
-  };
 
   const pageReports = [];
   for (const page of pages) {

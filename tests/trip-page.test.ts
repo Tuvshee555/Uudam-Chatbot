@@ -64,11 +64,13 @@ async function beach(width: number, height: number): Promise<Buffer> {
 
 test("the photo reaches every edge, stays bright above the words, and white words read on its whitest sand", async () => {
   const { photoPage } = await import("../src/lib/tripCards/photo");
+  const { PAGE_SCALE } = await import("../src/lib/tripCards/html");
   for (const [width, height] of [[1400, 933], [800, 1200], [1600, 600]]) {
     const top = 900;
     const page = await photoPage(await beach(width, height), { top, words: [{ x: 60, y: top, w: 900, h: 900 }] });
-    assert.deepEqual([page.width, page.height], [1080, 1920]);
-    const light = (x: number, y: number) => { const i = (y * 1080 + x) * 3; return 0.2126 * linear(page.data[i]) + 0.7152 * linear(page.data[i + 1]) + 0.0722 * linear(page.data[i + 2]); };
+    assert.deepEqual([page.width, page.height], [1440, 2560]);
+    // Places are in layout units (1080x1920); the picture itself is drawn larger.
+    const light = (x: number, y: number) => { const i = (Math.round(y * PAGE_SCALE) * page.width + Math.round(x * PAGE_SCALE)) * 3; return 0.2126 * linear(page.data[i]) + 0.7152 * linear(page.data[i + 1]) + 0.0722 * linear(page.data[i + 2]); };
     const row = (y: number, from = 0, to = 1080) => Array.from({ length: to - from }, (_, x) => light(from + x, y));
     assert.ok(Math.min(...row(450)) > 0.4, `${width}x${height}: daylight above the words`);
     for (const y of [920, 1300, 1800]) assert.ok(1.05 / (Math.max(...row(y, 60, 960)) + 0.05) >= 4.5, `${width}x${height}: contrast at ${y}: ${(1.05 / (Math.max(...row(y, 60, 960)) + 0.05)).toFixed(2)}`);

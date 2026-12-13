@@ -126,6 +126,8 @@ export async function sendTripCardsForReply(input: {
   replyRowId: number | null;
   /** The customer asked for pictures or the programme in so many words. */
   asked: boolean;
+  /** The customer chose this trip from a list: they want to see it, also when its page came earlier today (owner's test, 2026-12-13). */
+  picked?: boolean;
   /** Lets an answer without a link bring the link and the picture, the first time (see the top of this file). */
   firstAsk?: { failTag: string; planTripId?: string | null; staffOwned?: boolean };
   buttons?: string[];
@@ -153,12 +155,15 @@ export async function sendTripCardsForReply(input: {
     if (first) {
       // Not held back by an old consultant message (owner's own test, 2026-12-03: the Page's automatic greeting counted as
       // one). While a consultant really has the conversation the bot is paused, and every send passes the takeover guard.
-      if (await sentBefore(senderId, trip, true)) return false;
+      const before = await sentBefore(senderId, trip, true);
+      if (before && !input.picked) return false;
       const link = publishedTripWebsiteLink(trip)!;
-      await sendTextMessage(senderId, `${FOLLOW_UP_TRIP_WEB_LINE} ${link}`, token, { ...trace, source: "api.webhook.trip_first_link" });
-      linkSent = link;
-      recordCounter("webhook.trip_first_link_sent_total", 1, { path: first.failTag });
-    } else if (!input.asked && await sentBefore(senderId, trip, false)) return false;
+      if (!before) {
+        await sendTextMessage(senderId, `${FOLLOW_UP_TRIP_WEB_LINE} ${link}`, token, { ...trace, source: "api.webhook.trip_first_link" });
+        linkSent = link;
+        recordCounter("webhook.trip_first_link_sent_total", 1, { path: first.failTag });
+      }
+    } else if (!input.asked && !input.picked && await sentBefore(senderId, trip, false)) return false;
     if (late()) {
       logInfo("webhook.trip_cards_skipped_deadline", { ...trace, senderHash: hashIdentifier(senderId), tripId: trip.id });
       recordCounter("webhook.trip_cards_skipped_deadline_total", 1, {});

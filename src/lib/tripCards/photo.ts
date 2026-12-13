@@ -1,5 +1,6 @@
 /**
- * The trip's photo as the WHOLE page (1080x1920), ready for white words.
+ * The trip's photo as the WHOLE page, ready for white words. The page is laid out as 1080x1920 and drawn a third larger
+ * each way (1440x2560; owner, 2026-12-13: "make the quality little higher"): `S` turns layout pixels into drawn ones.
  *
  * Owner, 2026-12-13: the photo fills the page and the words lie on it, with no box. So nothing dark is laid over it.
  * Behind the words the photo's own bright parts are brought down, as an hour later in the evening: a night city stays as
@@ -11,10 +12,12 @@
  * Pure pixels (sharp + plain loops): the same photo and the same words always give the same page.
  */
 import sharp, { type Sharp } from "sharp";
-import { PAGE_HEIGHT as H, PAGE_WIDTH as W, type Box } from "./html";
+import { PAGE_HEIGHT, PAGE_SCALE as S, PAGE_WIDTH, type Box } from "./html";
 
-/** How high the photo stands before its lower half is drawn out, and how far it may be drawn out. */
-const PHOTO_LEAST = 1640;
+const W = PAGE_WIDTH * S, H = PAGE_HEIGHT * S;
+
+/** How high the photo stands (drawn pixels) before its lower half is drawn out, and how far it may be drawn out. */
+const PHOTO_LEAST = Math.round(1640 * S);
 const STRETCH_MOST = 1.5;
 /** Where the subject stands, as a part of the free height above the words. */
 const SUBJECT_AT = 0.66;
@@ -34,7 +37,7 @@ const rgb = async (image: Sharp): Promise<Raster> => {
 };
 const fromRaw = (image: Raster) => sharp(image.data, { raw: { width: image.width, height: image.height, channels: 3 } });
 
-/** How many of the photo's own pixels would span the page: under about 430 it looks soft on a phone. */
+/** How many of the photo's own pixels span the page: under about 430 it looks soft on a phone. */
 export function pageSharpness(width: number, height: number): number {
   return Math.min(width, (W * height) / Math.min(H, Math.max(PHOTO_LEAST, (W * height) / width)));
 }
@@ -115,11 +118,11 @@ function emptySky({ px, rows }: Sight, { left, span }: { left: number; span: num
 async function cover(photo: Raster, sight: Sight, top: number): Promise<{ page: Raster; zoom: number }> {
   let tall = Math.min(H, Math.max(PHOTO_LEAST, W / sight.ratio));
   let cut = slice(sight, tall, 0, 1), sky = 0;
-  for (; ; tall += 25) {
+  for (; ; tall += 25 * S) {
     sky = 0;
     for (let pass = 0; pass < 2; pass++) {
       cut = slice(sight, tall, sky / tall, (sky + top) / tall);
-      sky = Math.round(clamp(Math.min(sight.middle * tall - SUBJECT_AT * top, emptySky(sight, cut) * tall - 110, 0.24 * tall), 0, tall));
+      sky = Math.round(clamp(Math.min(sight.middle * tall - SUBJECT_AT * top, emptySky(sight, cut) * tall - 110 * S, 0.24 * tall), 0, tall));
     }
     if ((2 * H) / (tall - sky) - 1 <= STRETCH_MOST || tall >= H) break;
   }
@@ -139,9 +142,9 @@ async function cover(photo: Raster, sight: Sight, top: number): Promise<{ page: 
   return { page: { data: page, width: W, height: H }, zoom: scale };
 }
 
-/** Where the words stand, spread out softly (0..1 per 20 px cell): between and beside them the photo keeps more light. */
+/** Where the words stand, spread out softly (0..1 per 20 px cell of the layout): between and beside them the photo keeps more light. */
 function nearWords(words: Box[]): (x: number, y: number) => number {
-  const cols = W / 20, rows = H / 20;
+  const cols = PAGE_WIDTH / 20, rows = PAGE_HEIGHT / 20;
   let map = new Float32Array(cols * rows);
   for (const box of words) {
     for (let y = Math.max(0, Math.floor((box.y - 10) / 20)); y < Math.min(rows, (box.y + box.h + 10) / 20); y++) {
@@ -183,14 +186,15 @@ async function soften(page: Raster, sigma: number): Promise<Buffer> {
 /** Evening behind the words, the daylight left above them; the top edge a little deeper, for the logo. */
 async function evening(page: Raster, sight: Sight, zoom: number, layout: { top: number; words: Box[] }): Promise<Raster> {
   const { top } = layout, px = page.data;
-  const [soft, softer] = await Promise.all([soften(page, 2), soften(page, 6)]);
+  const [soft, softer] = await Promise.all([soften(page, 2 * S), soften(page, 6 * S)]);
   const near = nearWords(layout.words), tint = eveningColour(sight);
   // A photo shown larger than it is gets a touch of sharpness back, where no words stand.
   const crisp = clamp((zoom - 1) * 0.6, 0, 0.6);
   const px3 = [0, 0, 0];
   for (let y = 0; y < H; y++) {
-    const words = smooth(top - 290, top + 10, y), head = 0.4 * (1 - smooth(20, 340, y));
-    const blur = smooth(top - 120, top + 80, y), more = smooth(top + 120, top + 620, y), deep = smooth(top + 80, top + 480, y);
+    const line = y / S;
+    const words = smooth(top - 290, top + 10, line), head = 0.4 * (1 - smooth(20, 340, line));
+    const blur = smooth(top - 120, top + 80, line), more = smooth(top + 120, top + 620, line), deep = smooth(top + 80, top + 480, line);
     const light = LIGHT_FIRST + (LIGHT_DEEP - LIGHT_FIRST) * deep, curve = 0.55 + 0.13 * deep;
     for (let x = 0; x < W; x++) {
       const i = (y * W + x) * 3;
@@ -205,7 +209,7 @@ async function evening(page: Raster, sight: Sight, zoom: number, layout: { top: 
         const l = luma(r, g, b), high = Math.max(r, g, b), k = 1 + 0.16 * (1 - (high ? (high - Math.min(r, g, b)) / high : 0));
         r = clamp(l + (r - l) * k, 0, 255); g = clamp(l + (g - l) * k, 0, 255); b = clamp(l + (b - l) * k, 0, 255);
       }
-      const amount = Math.max(head, words && words * (0.66 + 0.34 * Math.min(1, near(x, y) * 1.5)));
+      const amount = Math.max(head, words && words * (0.66 + 0.34 * Math.min(1, near(x / S, line) * 1.5)));
       if (amount > 0.002) {
         const bright = luma(LINEAR[r | 0], LINEAR[g | 0], LINEAR[b | 0]) + 0.0005;
         const wanted = head > words ? light * (1 - Math.exp(-bright / light)) : light * bright ** curve;
@@ -227,9 +231,9 @@ async function evening(page: Raster, sight: Sight, zoom: number, layout: { top: 
 }
 
 export async function photoPage(bytes: Uint8Array, layout: { top: number; words: Box[] }): Promise<Raster> {
-  const photo = await rgb(sharp(bytes).rotate().resize(2400, 2400, { fit: "inside", withoutEnlargement: true }));
+  const photo = await rgb(sharp(bytes).rotate().resize(4000, 4000, { fit: "inside", withoutEnlargement: true }));
   const sight = await look(photo);
-  const { page, zoom } = await cover(photo, sight, layout.top);
+  const { page, zoom } = await cover(photo, sight, layout.top * S);
   return evening(page, sight, zoom, layout);
 }
 

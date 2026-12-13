@@ -35,14 +35,13 @@ test("trip information: an old tap and a misspelled place", async (context) => {
       }
       assert.equal(picturesOf("info-old").length, before);
     });
-    await context.test("right after the tap it is still that trip: its name, its link and its pictures as one message", async () => {
+    await context.test("right after the tap it is still that trip: its name, its link and its one page", async () => {
       await tap("info-now");
       const before = picturesOf("info-now").length;
       const turn = await say("info-now", "aylaliin medeelel awya", { certainty: "one", tripId: "T1", topics: ["program"] });
       assert.match(said(turn), /ВЭЛМОР[^\n]*\n+https:\/\/uudamtravel\.mn\/trips\/velmor/u, "never a bare link");
       const pictures = picturesOf("info-now").slice(before);
-      assert.equal(pictures.length, 2);
-      assert.equal(new Set(pictures.map((image) => image.message)).size, 1);
+      assert.equal(pictures.length, 1, "one page per trip (owner, 2026-12-13)");
     });
     await context.test("a misspelled place is that place, not the tapped trip", async () => {
       for (const [index, text] of ["dorlanjabue giin aylalin medeelel awya", "dorlanjabi aylal", "дорланжиабүгийн аяллын мэдээлэл"].entries()) {

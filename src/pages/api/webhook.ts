@@ -32,7 +32,7 @@ import {
 import { adultCountAnswer, dayOfOfferedDate, mayNameADay, optionChosenByNumber } from "../../lib/selectionAnswer";
 import { programOfferAccepted } from "../../lib/programOffer";
 import { scheduleSweepsFromTraffic } from "../../lib/trafficSweep";
-import { listMultiPick, MULTI_PICK_LIMIT_REPLY, notOnListLine, routeFastPathText, type FastPathRoute } from "../../lib/fastPathRouting";
+import { listMultiPick, MULTI_PICK_LIMIT_REPLY, notOnListLine, parseNumberedChoice, routeFastPathText, type FastPathRoute } from "../../lib/fastPathRouting";
 import { tripUnderstandingEnabled, understandTripMessage } from "../../lib/tripUnderstanding";
 import { asksCommercialTerm, classifyMessageNeed, extractNeedConstraints, isSocialMessage } from "../../lib/messageNeed";
 import { dispatchNeed, needModelMode } from "../../lib/needDispatch";
@@ -86,7 +86,7 @@ import { handlePhotoOnlyMode } from "../../lib/webhookPhotoOnly";
 import { recordRowPictures, sendTripCardsForReply, sendTripListCards, startTripCards, tripCardsEnabled } from "../../lib/tripCards/send";
 import { storedCoverVersionsInTime } from "../../lib/tripCards/covers";
 import { warmTripCardsSoon } from "../../lib/tripCards/warm";
-import { listPageUrls } from "../../lib/tripCards/listPages";
+import { fetchAhead, listPageUrls } from "../../lib/tripCards/listPages";
 import { blocksAsCardList, chooseTripListLayout, departuresByTripName, listAsCards, listCardPick, mayShowCards, shortListOnScreen, tripListPicturesEnabled, type ListCover } from "../../lib/tripCards/listCovers";
 import { withTripListLayout } from "../../lib/travelFastPathsPricing";
 import {
@@ -593,7 +593,7 @@ async function handleMessageTurn(
     let delivered = false;
     let cardPictures: string[] = [];
     // Looked up while the short line is on its way.
-    const pages = listCards ? listPageUrls(input.listCovers!, picturesBy) : null;
+    const pages = listCards ? listPageUrls(input.listCovers!, picturesBy).then(fetchAhead) : null;
     if (listCards && await sendPlatformMessage(platform, senderId, listCards.intro, token, pageId, igUserId, trace, { allowFallback: false })) {
       cardPictures = await sendTripListCards({ senderId, token: token!, cards: listCards.cards, pages: await pages, trace });
       delivered = cardPictures.length > 0;
@@ -676,7 +676,7 @@ async function handleMessageTurn(
     await recordRowPictures(replyRowId, cardPictures);
     const linkSent = input.afterDeliver ? await input.afterDeliver() : undefined;
     await sendTripCardsForReply({ platform, senderId, reply: linkSent ? `${reply}\n${linkSent}` : reply, token, trips: getGroundingTrips, replyRowId, buttons, trace,
-      asked: getReplyMediaPolicy(text, reply).allowed || asksForTripInfo(text),
+      asked: getReplyMediaPolicy(text, reply).allowed || asksForTripInfo(text), picked: Boolean(pick) || parseNumberedChoice(text) !== null,
       firstAsk: { ...questionContext(), failTag: input.failTag, planTripId: input.decision?.plan.tripId }, notAfter: pick?.picturesBy });
     await rememberTurn(noDataReply ? `${input.rememberSource}_handoff` : input.rememberSource);
     if (pauseAfterContactCapture) await pauseBookedCustomer(senderId);

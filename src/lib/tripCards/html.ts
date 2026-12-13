@@ -11,6 +11,8 @@ import type { PageFare, PageMonth, PagePrice, TripCardContent } from "./content"
 
 export const PAGE_WIDTH = 1080;
 export const PAGE_HEIGHT = 1920;
+/** The finished picture is this many times larger than the layout: 1440x2560. */
+export const PAGE_SCALE = 4 / 3;
 const FOOT = 64;
 /** The words never start higher than this: Messenger's square begins at 420, and the photo needs its room. */
 const HIGHEST_TOP = 468;

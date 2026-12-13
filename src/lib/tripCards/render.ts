@@ -1,5 +1,5 @@
 /**
- * TripCardContent -> the trip's one page, a 1080x1920 JPEG. The browser lays out the words on an empty page, the photo is
+ * TripCardContent -> the trip's one page, a 1440x2560 JPEG. The browser lays out the words on an empty page, the photo is
  * made for exactly those words (photo.ts), and the two are put together: the browser never holds the photo.
  */
 import { readFile } from "node:fs/promises";
@@ -10,7 +10,7 @@ import { preparePage, withRenderPage } from "../catalogue/render/browser";
 import { defaultImageFetcher } from "../catalogue/render/images";
 import { logWarn } from "../observability";
 import type { TripCardContent } from "./content";
-import { FIT_PAGE, PAGE_HEIGHT, PAGE_WIDTH, tripPageHtml, type PageLayout } from "./html";
+import { FIT_PAGE, PAGE_HEIGHT, PAGE_SCALE, PAGE_WIDTH, tripPageHtml, type PageLayout } from "./html";
 import { numberPlace } from "./listNumber";
 import { pageSharpness, photoPage, plainPage } from "./photo";
 
@@ -39,7 +39,7 @@ export async function renderTripPage(content: TripCardContent): Promise<{ jpeg: 
   const file = (name: string) => readFile(path.join(/*turbopackIgnore: true*/ process.cwd(), name));
   const [font, mark, photo] = await Promise.all([file("public/fonts/Manrope.ttf"), file(`public/poster/${getBrand().key}-mark.png`), pagePhoto(content.photos)]);
   const html = tripPageHtml(content, { font: `data:font/ttf;base64,${font.toString("base64")}`, mark: `data:image/png;base64,${mark.toString("base64")}` });
-  const { layout, words } = await withRenderPage({ width: PAGE_WIDTH, height: PAGE_HEIGHT, scale: 1 }, async (page) => {
+  const { layout, words } = await withRenderPage({ width: PAGE_WIDTH, height: PAGE_HEIGHT, scale: PAGE_SCALE }, async (page) => {
     await preparePage(page, html);
     const layout = await page.evaluate(FIT_PAGE) as PageLayout;
     return { layout, words: await page.screenshot({ type: "png", animations: "disabled", omitBackground: true }) };

@@ -14,6 +14,15 @@ const DRAW_NOW_MAX = 2;
 /** … for this long. The line before the album is already on their screen. */
 const DRAW_WAIT_MS = 12_000;
 
+/**
+ * The album's pictures, put on the CDN while the line before it is still on its way: Messenger takes the album only once it
+ * has fetched every picture, and seven fetched cold took it 9.6 s (owner's own test, 2026-12-13).
+ */
+export function fetchAhead(urls: string[] | null): string[] | null {
+  if (process.env.VERCEL === "1") for (const url of urls ?? []) fetch(url, { signal: AbortSignal.timeout(10_000) }).then((answer) => answer.arrayBuffer()).catch(() => {});
+  return urls;
+}
+
 /** Every listed trip's page with its number on it, in the list's order; null when one has no current page in time. Never throws. */
 export async function listPageUrls(covers: ListCover[], notAfter = Infinity): Promise<string[] | null> {
   try {

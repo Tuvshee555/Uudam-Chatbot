@@ -17,7 +17,7 @@ import { buildFarePriceLines, dateIsOnSale, onSaleFareGroups, shortDate, upcomin
 import { readableTripName } from "../tripNameText";
 
 /** Bump when the design changes, so every stored picture is drawn again. */
-export const TRIP_CARD_DESIGN = "v4";
+export const TRIP_CARD_DESIGN = "v5";
 
 /** `from`: the lowest of several prices, printed with «-өөс». */
 export type PagePrice = { amount: string; from: boolean };

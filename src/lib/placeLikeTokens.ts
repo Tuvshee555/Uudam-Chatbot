@@ -67,6 +67,21 @@ const FUNCTION_WORDS = new Set<string>([
   "neg", "nig", "hoyor", "hoyr", "gurav", "dorov", "tav", "zurgaa", "naim", "yes", "arav", "arvan",
 ]);
 
+/**
+ * "Show me", "reply", "send", "rest", "country's": everyday words the verb rule below does not reach, compared as typed
+ * (doubled letters aside). One ended trip's name began like "hari", so "<city> aylal hari" named a place no open trip
+ * has and got silence (owner's own test, 2026-12-13).
+ */
+const ASKING_WORDS = new Set<string>([
+  "хариу", "хариуг", "хариулт", "hariu", "hariult", "khariu",
+  "илгээ", "илгээе", "ilgee", "ilgeeye", "явуул", "yavuul", "ywuul", "yvuul", "uzuul", "uzeheer", "uzehuu", "uzehgui", "ороогүй", "хийлгэж", "хичээл", "hicheel",
+  "амрах", "амралтын", "amrah", "amralt", "amraltiin", "amraltaar", "amraltig", "amrana", "сурагчид", "сурагчдын", "suragchid", "suragchdiin",
+  "улсын", "ulsiin", "олонд", "olon", "хоорондоо", "hoorond", "khoorond", "энгийн", "engiin", "хямдралын", "hyamdralin", "байгуулъя", "байгаамуу", "байгаан", "baidalaa", "урагшаа", "uragshaa",
+].map((word) => word.replace(/(\p{L})\1+/gu, "$1")));
+
+/** «Let me see it» as typed: "хари", "хариа", "харъя", "харж", "hari", "hariya", "khari". */
+const LET_ME_SEE = /^(?:хар(?:[иы]й?[ая]?|[ъь]я|и?ж)|k?har(?:i?y?a?|i?j))$/u;
+
 /** Verb stems (a verb is a stem plus an ending, see VERB_ENDING). Cyrillic and Latin typing. */
 const VERB_STEMS = [
   "гар", "яв", "оч", "ир", "ав", "хий", "үз", "мэд", "сонирх", "хүс", "тохир", "тааруул", "төлөвл", "бод", "шийд", "захиал", "бүртг", "асуу", "хэл", "өг", "илгээ",
@@ -107,7 +122,7 @@ const JOINED_QUESTION = /^(?:b(?:ai)?n+a*u+|b(?:ai)?ga+y?u+|б(?:ай)?н+а*у+
 
 export function isVerbOrFunctionWord(word: string): boolean {
   if (FUNCTION_WORDS.has(word) || CALENDAR_FOLLOWUP_WORDS.has(word) || JOINED_QUESTION.test(word)) return true;
-  if (isTypedFunctionWord(word)) return true;
+  if (isTypedFunctionWord(word) || ASKING_WORDS.has(collapseRuns(word)) || LET_ME_SEE.test(collapseRuns(word))) return true;
   // A light verb in any form ("болгооч", "өгөөч", "bolgooch") is a verb, never a place.
   if (LIGHT_VERB.test(word)) return true;
   // "аялал" in any case ("аяллыг", "аялалд") and its Latin spellings: the word for a trip is never a place.
