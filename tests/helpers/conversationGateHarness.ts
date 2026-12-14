@@ -52,6 +52,8 @@ export async function conversationGateHarness(context: TestContext, options: {
   /** Trip lists sent as one album of the trips' numbered pages, in order (tripCards/listPages.ts). */
   const albums: Array<{ senderId: string; urls: string[]; chips: Array<{ title: string; payload: string }> }> = [];
   let refusingAlbums = false;
+  let refusingPageAddresses = false;
+  let uploads = 0;
   let drawingFails = false;
   /** The trips whose page was asked to be drawn (or read) by the webhook. */
   const drawn: string[] = [];
@@ -315,6 +317,7 @@ export async function conversationGateHarness(context: TestContext, options: {
   context.mock.method(Pool.prototype, "connect", (async () => ({ query, release() {} })) as unknown as typeof Pool.prototype.connect);
   context.mock.method(globalThis, "fetch", async (input: unknown, init?: RequestInit) => {
     const url = String(input);
+    if (url.includes("/me/message_attachments") && init?.body instanceof FormData) { uploads += 1; return Response.json({ attachment_id: `fixture-file-${uploads}` }); }
     const body = JSON.parse(String(init?.body || "{}"));
     if (url === "https://api.openai.com/v1/chat/completions" && override.unavailable) {
       return new Response(JSON.stringify({ error: { message: "quota", type: "insufficient_quota", code: "insufficient_quota" } }), { status: 429 });
@@ -399,9 +402,10 @@ export async function conversationGateHarness(context: TestContext, options: {
           chips: (body.message.quick_replies ?? []).map((reply: { title: string; payload: string }) => ({ title: reply.title, payload: withSavedNames(reply.payload) })) });
       }
       const pictures = [body.message?.attachment, ...(body.message?.attachments || [])].filter((part) => part?.type === "image");
+      if (refusingPageAddresses && pictures.some((part) => part.payload?.url)) return new Response(JSON.stringify({ error: { message: "(#100) Upload attachment failure.", code: 100, error_subcode: 2018047 } }), { status: 400 });
       if (pictures.length) imageMessages += 1;
       for (const part of pictures) {
-        images.push({ senderId: String(body.recipient?.id || ""), url: String(part.payload?.url || ""), quickReplies: body.message.quick_replies?.length ?? 0, message: imageMessages });
+        images.push({ senderId: String(body.recipient?.id || ""), url: String(part.payload?.url || part.payload?.attachment_id || ""), quickReplies: body.message.quick_replies?.length ?? 0, message: imageMessages });
       }
       // A trip list's cards (listCovers.ts): the customer reads each card's title and line; the photo is fetched by Meta.
       const cards = body.message?.attachment?.payload?.elements as Array<{ title: string; subtitle?: string; image_url: string; default_action?: { url: string }; buttons?: Array<{ payload: string }> }> | undefined;
@@ -488,6 +492,8 @@ export async function conversationGateHarness(context: TestContext, options: {
     refuseCards(refuse = true) { refusingCards = refuse; },
     /** Meta refuses every album of pages. */
     refuseAlbums(refuse = true) { refusingAlbums = refuse; },
+    /** Meta cannot download pictures sent by their address (live 2026-12-14); files handed to it still work. */
+    refusePageAddresses(refuse = true) { refusingPageAddresses = refuse; },
     /** No page can be drawn now (the drawing server is down). */
     failDrawing(fail = true) { drawingFails = fail; },
     /** The follow-up columns of travel_senders for this customer (followUp.ts). */

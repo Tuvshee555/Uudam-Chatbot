@@ -179,13 +179,11 @@ test("sending: the trip's one page with the reply's buttons on it; a refusal, a 
     assert.match(messages[0].attachment!.payload.url, /\/api\/trip-cards\?id=velmor-1&v=abc-1&n=1$/u);
     assert.equal(messages[0].quick_replies?.length, 1, "Messenger drops the reply's buttons once a picture follows: it carries them");
     assert.equal(messages[0].metadata, "uudam-bot-message", "an untagged echo would pause the bot");
-    // Refused, or nobody can tell whether it arrived: never a second picture.
-    for (const status of [400, 500]) {
-      messages.length = 0;
-      meta = status;
-      assert.equal(await send(link), false);
-      assert.equal(messages.length, 1);
-    }
+    // Nobody can tell whether it arrived: never a second picture. (A refusal, which did not arrive, has its own test below.)
+    messages.length = 0;
+    meta = 500;
+    assert.equal(await send(link), false);
+    assert.equal(messages.length, 1);
     meta = 200;
     messages.length = 0;
     assert.equal(await send("Вэлмор 1,100,000₮"), false);
@@ -193,6 +191,73 @@ test("sending: the trip's one page with the reply's buttons on it; a refusal, a 
     drawing = 500;
     assert.equal(await send(link), false);
     assert.deepEqual(messages, []);
+  } finally {
+    delete process.env.TRIP_CARDS;
+  }
+});
+
+test("a page Meta refuses goes as a file, then as the trip's photo card; after a timeout or a server error nothing more (2026-12-14)", async (context) => {
+  const { sendTripCardsForReply } = await import("../src/lib/tripCards/send");
+  process.env.TRIP_CARDS = "on";
+  const REFUSAL = JSON.stringify({ error: { message: "(#100) Upload attachment failure. access_token=secret-token", code: 100, error_subcode: 2018047 } });
+  type Way = "address" | "file" | "card" | "upload";
+  let tried: Way[] = [], answers: Partial<Record<Way, number>> = {}, uploaded: Array<{ type: string; size: number }> = [], chips: number[] = [];
+  const logged: string[] = [];
+  context.mock.method(console, "warn", (...parts: unknown[]) => { logged.push(parts.map(String).join(" ")); });
+  context.mock.method(globalThis, "fetch", async (input: unknown, init?: RequestInit) => {
+    const url = String(input);
+    if (url.includes("/api/trip-cards") && url.includes("&n=1")) return new Response(new Uint8Array(64), { status: 200, headers: { "Content-Type": "image/jpeg" } });
+    if (url.includes("/api/trip-cards")) return Response.json({ version: "abc-1" });
+    const answer = (way: Way) => {
+      tried.push(way);
+      const status = answers[way] ?? 200;
+      return new Response(status === 200 ? JSON.stringify({ message_id: "m", attachment_id: "777" }) : REFUSAL, { status });
+    };
+    if (url.includes("/me/message_attachments")) {
+      const file = (init!.body as FormData).get("filedata") as File;
+      uploaded.push({ type: file.type, size: file.size });
+      return answer("upload");
+    }
+    const message = JSON.parse(String(init?.body)).message;
+    assert.equal(message.metadata, "uudam-bot-message", "an untagged echo would pause the bot");
+    chips.push(message.quick_replies?.length ?? 0);
+    if (message.attachment.type === "template") {
+      assert.match(message.attachment.payload.elements[0].image_url, /\/api\/trip-cards\?list=1&id=velmor-1&v=photo-/u);
+      return answer("card");
+    }
+    if (message.attachment.payload.attachment_id) { assert.equal(message.attachment.payload.attachment_id, "777"); return answer("file"); }
+    return answer("address");
+  });
+  const withPhoto = { ...trip(), photo_urls: ["https://example.com/velmor.jpg"] };
+  const run = async (next: typeof answers, over: Partial<Parameters<typeof sendTripCardsForReply>[0]> = {}) => {
+    tried = []; uploaded = []; chips = []; answers = next;
+    return sendTripCardsForReply({ platform: "facebook", senderId: "refused-sender", reply: "Вэлмор\nhttps://uudamtravel.mn/trips/velmor-kardan", token: "test-token",
+      trips: async () => [withPhoto], replyRowId: null, asked: true, buttons: ["Захиалах"], ...over });
+  };
+  try {
+    assert.equal(await run({ address: 400 }), true);
+    assert.deepEqual(tried, ["address", "upload", "file"]);
+    assert.deepEqual(uploaded, [{ type: "image/jpeg", size: 64 }], "the page itself is handed over");
+    assert.deepEqual(chips, [1, 1], "the reply's buttons stay on whichever picture goes");
+
+    assert.equal(await run({ address: 400, upload: 400 }), true);
+    assert.deepEqual(tried, ["address", "upload", "card"]);
+    assert.equal(await run({ address: 400, upload: 500 }), true, "an upload reaches nobody: the card may follow whatever happened to it");
+    assert.deepEqual(tried, ["address", "upload", "card"]);
+    assert.equal(await run({ address: 400, file: 400 }), true);
+    assert.deepEqual(tried, ["address", "upload", "file", "card"]);
+
+    assert.equal(await run({ address: 400, file: 500 }), false);
+    assert.deepEqual(tried, ["address", "upload", "file"], "it may have arrived");
+    assert.equal(await run({ address: 429 }), false);
+    assert.deepEqual(tried, ["address"], "asked to slow down: no more calls");
+    assert.equal(await run({ address: 400, upload: 400, card: 400 }), false);
+    assert.equal(await run({ address: 400, upload: 400 }, { trips: async () => [{ ...trip(), photo_urls: [] }] }), false, "a trip with no photo has no card");
+    assert.deepEqual(tried, ["address", "upload"]);
+
+    const log = logged.join("\n");
+    assert.match(log, /2018047/, "Meta's reason is in the log");
+    assert.doesNotMatch(log, /secret-token|test-token/, "a token never is");
   } finally {
     delete process.env.TRIP_CARDS;
   }

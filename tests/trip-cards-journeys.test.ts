@@ -55,6 +55,14 @@ test("the first answer about a trip brings its link and its page", async (contex
       assert.match(known.sends.at(-1)!.text, LINK);
       assert.equal(picturesOf("first-staff").length, 1);
     });
+    await context.test("Meta cannot download the page: the customer still gets it, as a file (two customers got the link alone, 2026-12-14)", async () => {
+      harness.refusePageAddresses();
+      const first = await say("first-refused", "ВЭЛМОР ДАЛАЙН ЭРГИЙН АЯЛАЛ үнэ хэд вэ", { certainty: "one", tripId: "T1", topics: ["price"] });
+      harness.refusePageAddresses(false);
+      assert.match(first.sends[0].text, /1,391,000₮/);
+      assert.deepEqual(picturesOf("first-refused").map((image) => image.url), ["fixture-file-1"]);
+      assert.equal(first.history.filter((row) => row.role === "assistant").at(-1)!.attachments.length, 2, "staff see the link and the page");
+    });
     await context.test("Instagram gets the answer alone", async () => {
       const instagram = await say("first-ig", "ВЭЛМОР ДАЛАЙН ЭРГИЙН АЯЛАЛ үнэ хэд вэ", { certainty: "one", tripId: "T1", topics: ["price"] }, "instagram");
       assert.match(instagram.sends[0].text, /1,391,000₮/);

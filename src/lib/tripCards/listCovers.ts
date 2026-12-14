@@ -9,7 +9,6 @@
  * on a card that the checker removed from the text. The text itself is sent only when no picture can go
  * (Instagram, pictures off, a consultant's chat, fewer than two photos, Meta refusing them).
  */
-import { getBrand } from "../brand";
 import { displayedClarificationTrips } from "../clarificationOptions";
 import { isMetaOutboundDisabled } from "../metaOutboundKillSwitch";
 import { AMBIGUOUS_REPLY_MARKER, compactChoiceFooter, isPassengerCountOnly, PICTURE_LIST_MAX } from "../travelFastPathsPricing";
@@ -20,9 +19,9 @@ import { publishedTripWebsiteLink } from "../bookingWebsite";
 import type { CarouselCard } from "../messenger";
 import { cardFactsOf } from "./content";
 import { listPhotoOf, photoVersion } from "./listPhoto";
-import { tripCardsEnabled } from "./send";
+import { tripCardsEnabled, tripListCoverUrl } from "./send";
 
-export { PICTURE_LIST_MAX };
+export { PICTURE_LIST_MAX, tripListCoverUrl };
 
 /** One listed trip's card: `number` is its row in the list text; `link` its website page. */
 export type ListCover = { tripId: string; name: string; number: number; url: string; link: string | null; duration: string; dates: string };
@@ -129,14 +128,6 @@ export function departuresByTripName(trips: TravelTrip[], now = new Date()): (na
 function partyOrPhoneOnly(text: string): boolean {
   const rest = text.replace(/(?<!\d)[689]\d{3}[\s-]?\d{4}(?!\d)/gu, " ").replace(/\s+/gu, " ").trim();
   return rest !== text.trim() ? !rest.replace(/[^\p{L}\p{N}]+/gu, "") || isPassengerCountOnly(rest) : isPassengerCountOnly(rest);
-}
-
-/**
- * «list» comes first on purpose: send.ts sentBefore() counts any attachment holding `/api/trip-cards?id=<trip>&` as
- * that trip's pictures, and a list cover must never stop the trip's own link and pictures after the customer picks it.
- */
-export function tripListCoverUrl(tripId: string, version: string, number: number): string {
-  return `${getBrand().botUrl}/api/trip-cards?list=${number}&id=${encodeURIComponent(tripId)}&v=${version}`;
 }
 
 /** TRIP_LIST_PICTURES=off stops the list pictures alone (the trip's own pictures stay on). */

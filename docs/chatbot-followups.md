@@ -4,6 +4,13 @@ Open customer-experience failures confirmed by conversation replay. Each one sta
 the test suite where possible, until a journey proves it fixed. Evidence: `docs/chatbot-forensic-audit.md`,
 `docs/chatbot-conversation-quality.md`.
 
+## 2026-12-14 — trip pages not arriving (test in `tests/trip-cards.test.ts`, journey in `tests/trip-cards-journeys.test.ts`)
+
+Facebook refused or timed out on pictures between 04:10 and 06:06 UTC; the same pages uploaded normally later, and no code had changed.
+- Fixed: a single page Facebook refuses goes again as a file handed to it, then as the trip's photo card. Two customers had got the link with no picture.
+- Fixed: Facebook's own reason (`metaCode`, `metaSubcode`, `metaMessage`) is in every picture warning of the log. It was dropped, so the reason for that morning is unknown.
+- Open: after a timeout nothing more is sent, because the picture may have arrived; a list then goes as text.
+
 ## 2026-12-13 — 21 days of hand-off leads read for what the bot left unanswered (journeys in `tests/review-1213-journeys.test.ts`, `tests/trip-request.test.ts`)
 
 Fixed (each with a test that fails without it):

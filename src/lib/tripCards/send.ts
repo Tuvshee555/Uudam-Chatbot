@@ -12,7 +12,7 @@
  */
 import { publishedTripWebsiteLink, tripsForWebsiteReference, websiteTripLinksInText } from "../bookingWebsite";
 import { getBrand } from "../brand";
-import { sendImageCarousel, sendImageMessage, sendImagesMessage, sendTextMessage, type CarouselCard, type Chip } from "../messenger";
+import { metaRefusalReason, sendImageCarousel, sendImageMessage, sendImagesMessage, sendTextMessage, uploadImageAttachment, type CarouselCard, type Chip } from "../messenger";
 import { isMetaOutboundDisabled } from "../metaOutboundKillSwitch";
 import { queryNeon } from "../neonDb";
 import { FOLLOW_UP_TRIP_WEB_LINE } from "../nextQuestionText";
@@ -21,7 +21,9 @@ import { UpstreamHttpError } from "../resilience";
 import { recordReplyMediaDelivery } from "../replyMediaPolicy";
 import { isStaffTakeoverSendBlocked } from "../takeoverGuard";
 import { tripsNamedIn } from "../tripGrounding";
+import { readableTripName } from "../tripNameText";
 import type { TravelTrip } from "../travelTypes";
+import { listPhotoOf, photoVersion } from "./listPhoto";
 import type { TripCardSet } from "./store";
 
 const PREPARE_TIMEOUT_MS = 25_000;
@@ -59,6 +61,14 @@ export function tripAnsweredAbout(reply: string, failTag: string, planTripId: st
 
 export function tripCardUrl(tripId: string, version: string): string {
   return `${getBrand().botUrl}/api/trip-cards?id=${encodeURIComponent(tripId)}&v=${version}&n=1`;
+}
+
+/**
+ * «list» comes first on purpose: sentBefore() counts any attachment holding `/api/trip-cards?id=<trip>&` as that trip's
+ * pictures, and a list cover must never stop the trip's own link and pictures after the customer picks it.
+ */
+export function tripListCoverUrl(tripId: string, version: string, number: number): string {
+  return `${getBrand().botUrl}/api/trip-cards?list=${number}&id=${encodeURIComponent(tripId)}&v=${version}`;
 }
 
 /**
@@ -108,11 +118,59 @@ async function sendAlbum(senderId: string, urls: string[], token: string, trace:
       await sendImagesMessage(senderId, urls, token, trace, withChips ? chips : undefined);
       return withChips ? "package_buttons" : "package";
     } catch (error) {
-      if (!(error instanceof UpstreamHttpError) || error.status >= 500 || error.status === 429) throw error;
-      logWarn("webhook.trip_cards_package_refused", { ...trace, withButtons: withChips, status: error.status, message: error.message });
+      if (!refused(error)) throw error;
+      logWarn("webhook.trip_cards_package_refused", { ...trace, withButtons: withChips, message: error instanceof Error ? error.message : String(error), ...metaRefusalReason(error) });
     }
   }
   return null;
+}
+
+/** Meta said no (4xx): nothing arrived, so another way may be tried. After a timeout or a 5xx it may have arrived. */
+const refused = (error: unknown): boolean => error instanceof UpstreamHttpError && error.status < 500 && error.status !== 429;
+const PICTURE_FILE_TIMEOUT_MS = 8_000;
+
+/**
+ * One trip's page, until something arrives: by its address (Meta downloads it), then as a file we hand to Meta, then the
+ * trip's photo as a card, whose picture the customer's own Messenger loads. Live 2026-12-14 04:10–06:06 UTC Meta refused
+ * pages it could download a minute later and two customers got the link alone, while cards sent in the same minutes went.
+ * Returns the address of the picture that went; throws when none did.
+ */
+async function sendTripPage(input: { senderId: string; trip: TravelTrip; url: string; token: string; buttons?: string[];
+  trace: Record<string, string | undefined>; late: () => boolean }): Promise<{ url: string; how: "address" | "file" | "card" }> {
+  const { senderId, trip, url, token, buttons, trace, late } = input;
+  const photo = listPhotoOf(trip);
+  const ways: Array<{ how: "address" | "file" | "card"; url: string; send: () => Promise<void> }> = [
+    { how: "address", url, send: () => sendImageMessage(senderId, url, token, trace, buttons) },
+    { how: "file", url, send: async () => {
+      const page = await fetch(url, { signal: AbortSignal.timeout(PICTURE_FILE_TIMEOUT_MS) });
+      if (!page.ok) throw new Error(`trip_page_status_${page.status}`);
+      const attachmentId = await uploadImageAttachment(await page.arrayBuffer(), token, trace);
+      sending = true;
+      await sendImageMessage(senderId, { attachmentId }, token, trace, buttons);
+    } },
+  ];
+  if (photo) {
+    const cover = tripListCoverUrl(trip.id, photoVersion(photo), 1);
+    ways.push({ how: "card", url: cover, send: () => sendImageCarousel(senderId,
+      [{ imageUrl: cover, title: readableTripName(trip.route_name), link: publishedTripWebsiteLink(trip) || undefined }], token, trace, buttons) });
+  }
+  // Getting the file to Meta reaches no customer, so whatever goes wrong there the next way may be tried.
+  let sending = true;
+  let last: unknown;
+  for (const way of ways) {
+    if (last && late()) break;
+    sending = way.how !== "file";
+    try {
+      await way.send();
+      return { url: way.url, how: way.how };
+    } catch (error) {
+      if (isStaffTakeoverSendBlocked(error) || (sending && !refused(error))) throw error;
+      last = error;
+      recordCounter("webhook.trip_page_refused_total", 1, { how: way.how });
+      logWarn("webhook.trip_page_refused", { ...trace, tripId: trip.id, how: way.how, message: error instanceof Error ? error.message : String(error), ...metaRefusalReason(error) });
+    }
+  }
+  throw last;
 }
 
 /** Follows a delivered reply with its trip's link (the first time) and page. True when the page went. Never throws. */
@@ -173,7 +231,7 @@ export async function sendTripCardsForReply(input: {
     if (!isStaffTakeoverSendBlocked(error)) {
       recordCounter("webhook.trip_cards_failed_total", 1, {});
       logWarn("webhook.trip_cards_failed", { ...trace, senderHash: hashIdentifier(senderId),
-        classification: classifyError(error), message: error instanceof Error ? error.message : String(error) });
+        classification: classifyError(error), message: error instanceof Error ? error.message : String(error), ...metaRefusalReason(error) });
     }
   }
   async function sendPrepared(trip: TravelTrip): Promise<void> {
@@ -188,9 +246,9 @@ export async function sendTripCardsForReply(input: {
     if (late()) throw new Error("trip_cards_deadline");
     attempted = true;
     const url = tripCardUrl(trip.id, set.version);
-    await sendImageMessage(senderId, url, token!, { ...trace, source: "api.webhook.trip_cards" }, input.buttons);
-    pageSent = url;
-    logInfo("webhook.trip_cards_sent", { ...trace, senderHash: hashIdentifier(senderId), tripId: trip.id, preparedMs, totalMs: Date.now() - startedAt });
+    const went = await sendTripPage({ senderId, trip, url, token: token!, buttons: input.buttons, trace: { ...trace, source: "api.webhook.trip_cards" }, late });
+    pageSent = went.url;
+    logInfo("webhook.trip_cards_sent", { ...trace, senderHash: hashIdentifier(senderId), tripId: trip.id, how: went.how, preparedMs, totalMs: Date.now() - startedAt });
   }
   recordReplyMediaDelivery("photo", "attempted", attempted ? 1 : 0);
   recordReplyMediaDelivery("photo", "sent", pageSent ? 1 : 0);
@@ -232,7 +290,7 @@ export async function sendTripListCards(input: {
     } catch (error) {
       if (!isStaffTakeoverSendBlocked(error)) {
         logWarn("webhook.trip_list_pages_failed", { ...trace, senderHash: hashIdentifier(senderId), count: pages.length, ms: Date.now() - startedAt,
-          classification: classifyError(error), message: error instanceof Error ? error.message : String(error) });
+          classification: classifyError(error), message: error instanceof Error ? error.message : String(error), ...metaRefusalReason(error) });
         recordCounter("webhook.trip_list_pages_failed_total", 1, {});
       }
       recordReplyMediaDelivery("photo", "failed", cards.length);
@@ -249,8 +307,8 @@ export async function sendTripListCards(input: {
     } catch (error) {
       if (isStaffTakeoverSendBlocked(error)) break;
       logWarn("webhook.trip_list_cards_failed", { ...trace, senderHash: hashIdentifier(senderId), withChips, count: cards.length,
-        classification: classifyError(error), message: error instanceof Error ? error.message : String(error) });
-      if (!(error instanceof UpstreamHttpError) || error.status >= 500 || error.status === 429) break;
+        classification: classifyError(error), message: error instanceof Error ? error.message : String(error), ...metaRefusalReason(error) });
+      if (!refused(error)) break;
     }
   }
   recordCounter("webhook.trip_list_cards_failed_total", 1, {});

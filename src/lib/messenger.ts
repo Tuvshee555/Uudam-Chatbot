@@ -3,7 +3,7 @@ import { appsecretProofFor, getEnv } from "./env";
 import { isMetaOutboundDisabled, logMetaOutboundSuppressed } from "./metaOutboundKillSwitch";
 import { logInfo, logWarn } from "./observability";
 import { recordOutboundMessage } from "./outboundMessages";
-import { fetchWithRetry } from "./resilience";
+import { fetchWithRetry, UpstreamHttpError } from "./resilience";
 import { quickReplyTitle } from "./quickReplyTitle";
 import { isReferReply } from "./reply";
 import { deliverMessengerText } from "./metaTextDelivery";
@@ -108,13 +108,13 @@ async function postToMessenger(
   }
 }
 
-function graphMessagesEndpoint(token: string) {
+function graphMessagesEndpoint(token: string, edge: "messages" | "message_attachments" = "messages") {
   const params = new URLSearchParams({ access_token: token });
   // The proof is only valid with the secret of the app that issued the token — during the
   // app migration the old and new page tokens belong to different apps (env.ts maps them).
   const proof = appsecretProofFor(token);
   if (proof) params.set("appsecret_proof", proof);
-  return `${GRAPH_API_BASE}/me/messages?${params.toString()}`;
+  return `${GRAPH_API_BASE}/me/${edge}?${params.toString()}`;
 }
 
 function graphCommentEndpoint(commentId: string, token: string) {
@@ -299,9 +299,34 @@ export async function sendImagesMessage(recipientId: string, imageUrls: string[]
   );
 }
 
+/** A picture given to Meta as a file, so Meta has nothing to download. Nobody receives anything: the id it returns is sent after. */
+export async function uploadImageAttachment(jpeg: ArrayBuffer, token: string, trace?: UpstreamTraceOptions): Promise<string> {
+  if (isMetaOutboundDisabled()) throw new Error("meta_outbound_disabled");
+  const body = new FormData();
+  body.append("message", JSON.stringify({ attachment: { type: "image", payload: { is_reusable: true } } }));
+  body.append("filedata", new Blob([jpeg], { type: "image/jpeg" }), "trip.jpg");
+  const { response } = await fetchWithRetry(graphMessagesEndpoint(token, "message_attachments"), { method: "POST", body }, {
+    upstream: "meta.messenger", timeoutMs: IMAGE_UPLOAD_TIMEOUT_MS, maxRetries: 0, retryBaseDelayMs: env.metaRetryBaseDelayMs,
+    requestId: trace?.requestId, correlationId: trace?.correlationId, metricPrefix: "meta_api",
+  });
+  const { attachment_id: id } = await response.json() as { attachment_id?: string };
+  if (!id) throw new Error("meta_attachment_id_missing");
+  return id;
+}
+const IMAGE_UPLOAD_TIMEOUT_MS = 12_000;
+
+/** Meta's own reason for refusing a call (code, subcode, words), for the log. Never the address, which holds the token. */
+export function metaRefusalReason(error: unknown): { metaCode?: number; metaSubcode?: number; metaMessage?: string } {
+  const body = error instanceof UpstreamHttpError ? error.bodySnippet : "";
+  const number = (key: string) => { const found = new RegExp(`"${key}"\\s*:\\s*(\\d+)`).exec(body)?.[1]; return found ? Number(found) : undefined; };
+  return { metaCode: number("code"), metaSubcode: number("error_subcode"),
+    metaMessage: /"message"\s*:\s*"((?:[^"\\]|\\.)*)/.exec(body)?.[1]?.replace(/access_token=[^&\s"]+/gu, "access_token=…").slice(0, 200) };
+}
+
 export async function sendImageMessage(
   recipientId: string,
-  imageUrl: string,
+  /** A public HTTPS address, or the id of a picture uploaded before ({@link uploadImageAttachment}). */
+  image: string | { attachmentId: string },
   token: string,
   trace?: UpstreamTraceOptions,
   /** Messenger drops a message's quick replies once another message follows: the last picture carries them again. */
@@ -315,7 +340,7 @@ export async function sendImageMessage(
       message: {
         attachment: {
           type: "image",
-          payload: { url: toMessengerImageUrl(imageUrl), is_reusable: true },
+          payload: typeof image === "string" ? { url: toMessengerImageUrl(image), is_reusable: true } : { attachment_id: image.attachmentId },
         },
         ...(buttons.length ? { quick_replies: quickRepliesOf(buttons) } : {}),
         metadata: BOT_MESSAGE_METADATA,
