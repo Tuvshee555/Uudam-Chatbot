@@ -32,7 +32,7 @@ import {
 import { adultCountAnswer, dayOfOfferedDate, mayNameADay, optionChosenByNumber } from "../../lib/selectionAnswer";
 import { programOfferAccepted } from "../../lib/programOffer";
 import { scheduleSweepsFromTraffic } from "../../lib/trafficSweep";
-import { savedAnswerFor } from "../../lib/savedAnswers";
+import { loanAnswerFor, savedAnswerFor } from "../../lib/savedAnswers";
 import { isTripChoiceQuestion, listMultiPick, MULTI_PICK_LIMIT_REPLY, notOnListLine, parseNumberedChoice, routeFastPathText, type FastPathRoute } from "../../lib/fastPathRouting";
 import { tripUnderstandingEnabled, understandTripMessage } from "../../lib/tripUnderstanding";
 import { asksCommercialTerm, classifyMessageNeed, extractNeedConstraints, isSocialMessage } from "../../lib/messageNeed";
@@ -81,7 +81,7 @@ import { pickReferral, rememberAdReferral } from "../../lib/adReferral";
 import { dbAppendAdminMessage, dbClaimGoodbye, dbClaimQuickInfo, dbReleaseQuickInfo, dbGetRecentAdminMessages, dbPauseSender, getBotControl, getTravelBotSettings, isPagePaused, listTrips, } from "../../lib/travelOps";
 import { dbAppendStaffMessages, dbHasRecentStaffMessage } from "../../lib/travelDb";
 import { hasDepartureDateAvailabilityIntent, requestedDepartureScope, requestedReturnScope, requestsDateWindow } from "../../lib/travelDates";
-import { AMBIGUOUS_REPLY_MARKER, appendLeadCaptureCta, buildAmbiguousPassengerTotalReply, buildAmbiguousTripReply, buildArchivedTripNotice, buildBudgetReply, buildClarificationButtons, buildCompareReply, buildDiscountReply, buildPriceObjectionReply, buildProgramOrStructuredReply, buildSeatsReply, buildSmartButtons, buildStandalonePriceLookupReply, buildBarePriceOrBudgetReply, isBarePriceMessage, buildStructuredTripReply, buildDateQuestionReply, buildGroupSizeReply, largeGroupSize, hasBudgetIntent, hasCompareIntent, hasDiscountIntent, hasSeatsIntent, hasStandalonePriceLookupIntent, hasProgramIntent, isGenericTripRequest, isStructuredTripQuestion, resolveTripFromUserMessage, sanitizeTripForCustomers, buildSoldOutPrecedenceReply, withoutHiddenTrips, } from "../../lib/travelFastPaths";
+import { AMBIGUOUS_REPLY_MARKER, appendLeadCaptureCta, buildAmbiguousPassengerTotalReply, buildAmbiguousTripReply, buildArchivedTripNotice, buildBudgetReply, buildClarificationButtons, buildCompareReply, comparedListRows, buildDiscountReply, buildPriceObjectionReply, buildProgramOrStructuredReply, buildSeatsReply, buildSmartButtons, buildStandalonePriceLookupReply, buildBarePriceOrBudgetReply, isBarePriceMessage, buildStructuredTripReply, buildDateQuestionReply, buildGroupSizeReply, largeGroupSize, hasBudgetIntent, hasCompareIntent, hasDiscountIntent, hasSeatsIntent, hasStandalonePriceLookupIntent, hasProgramIntent, isGenericTripRequest, isStructuredTripQuestion, resolveTripFromUserMessage, sanitizeTripForCustomers, buildSoldOutPrecedenceReply, withoutHiddenTrips, } from "../../lib/travelFastPaths";
 import { buildHandoffReplyWithContact, claimSeasonSend, extractTripPhotosForReply, getActiveSeason, GREETING_BUTTONS, hasTripPhotoIntent, isFirstMessage, isGreetingButton, matchSeasonByText, resolveGoodbyeContactText, resolveGoodbyeEnabled, resolveGreetingConfig, resolveSeasons, sampleWelcomePhotos, } from "../../lib/welcomeFlow";
 import { handlePhotoOnlyMode } from "../../lib/webhookPhotoOnly";
 import { recordRowPictures, sendTripCardsForReply, sendTripListCards, startTripCards, tripCardsEnabled } from "../../lib/tripCards/send";
@@ -1244,7 +1244,8 @@ async function handleMessageTurn(
   });
   // A question staff saved an answer to, in the same words (a Facebook question button): their answer, word for word,
   // before the need gate and before any model (savedAnswers.ts).
-  const savedAnswer = !pick && !attachmentReply ? savedAnswerFor(textBeforeNegation, knowledge.faq) : null;
+  const savedAnswer = !pick && !attachmentReply ? savedAnswerFor(textBeforeNegation, knowledge.faq)
+    ?? (needHit?.need === "commercial_policy" ? loanAnswerFor(textBeforeNegation, needHit.signals, knowledge.faq) : null) : null;
   if (savedAnswer) {
     await storeCustomerText();
     await deliverFastPathReply({ reply: savedAnswer, failTag: "saved_answer", rememberSource: "api.webhook.saved_answer", counter: "webhook.saved_answer_total" });
@@ -1609,7 +1610,8 @@ async function handleMessageTurn(
   }
   if (hasCompareIntent(intentText)) {
     const trips = await getTrips();
-    const compareReply = buildCompareReply(await getFastPathText(), trips);
+    const rows = comparedListRows(intentText, history.flatMap((message) => message.role === "assistant" ? [message.text] : []), trips);
+    const compareReply = rows && rows.length < 2 ? null : buildCompareReply(await getFastPathText(), trips, rows);
     if (compareReply) {
       await deliverFastPathReply({
         reply: appendLeadCaptureCta(

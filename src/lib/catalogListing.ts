@@ -415,7 +415,9 @@ function whenListing(pool: TravelTrip[], when: When, now: Date, limit = MAX_COMP
   const footer = (count: number) => [...(rows.length > count ? ["", `Өөр ${rows.length - count} аялал бий.${limit > MAX_COMPACT && !when.newYear ? ` ${BOOKING_WEBSITE_URL}` : ""}`] : []),
     ...website, "", ...tripChoiceFooter(count)];
   for (const { trip, dates } of rows.slice(0, rowLimit(limit))) {
-    const price = priceDetail(trip, now, when.scope && dates.length === 1 ? dates[0] : undefined);
+    // One departure in the window is priced for that departure: «2.6-2.12» showed the trip's cheapest fare beside
+    // 2/6, which costs more, and the reply checker rightly held the whole list back (12-14: silence).
+    const price = priceDetail(trip, now, (when.scope || when.span) && dates.length === 1 ? dates[0] : undefined);
     const shownDates = dates.slice(0, when.scope?.kind === "dates" ? when.scope.dates.length : limit > MAX_COMPACT ? 4 : 2);
     const card = formatTripListCard(listed.length + 1, trip, {
       fare: price ? price[0].toUpperCase() + price.slice(1) : "", dates: shownDates,
@@ -691,6 +693,8 @@ export function buildCatalogListingReply(rawIntentText: string, trips: TravelTri
 
 function catalogListingReply(typedText: string, trips: TravelTrip[], now: Date): Listing | null {
   if (hasCalendarWeekWindow(typedText)) return null;
+  // «1290000 нь нислэгтэй үнэ үү» asks about the trips sold at that price, not for the direct-flight list (12-15).
+  if (/(?<![\d.,'])\d{1,2}(?:[.,' ]\d{3}){2}(?![\d])|(?<![\d.,'])\d{6,8}\s*(?:₮|төг\p{L}*|нь|ni)(?!\p{L})/u.test(typedText)) return null;
   // "12/30-нд явж 1 сарын эхээр буцдаг": the list is read from the leaving clause only; the coming-back
   // clause is not a month the customer leaves in (travelDates.ts splitReturnClause).
   const rawIntentText = splitReturnClause(typedText)?.departureText ?? typedText;

@@ -583,7 +583,7 @@ const COMPARE_KEYWORDS_MN = [
   "vs",
 ];
 const COMPARE_KEYWORDS_EN = ["compare", "comparison", "vs", "versus", "difference", "better"];
-const COMPARE_KEYWORDS_LATIN_MN = ["ylgaa", "ylgaatai", "yalgatai", "yugaaraa", "yugara"];
+const COMPARE_KEYWORDS_LATIN_MN = ["ylgaa", "ylgaatai", "yalgaa", "yalgatai", "yugaaraa", "yugara"];
 const COMPARE_QUERY_STOP_WORDS = new Set([
   "аль",
   "дээр",
@@ -1104,17 +1104,41 @@ export function buildDateQuestionReply(
   });
 }
 
-export function buildCompareReply(text: string, trips: TravelTrip[]): string | null {
+/** Row numbers typed in a comparison («6 bolon 2 yugaaraa yalgaatai»): never a date, a head count or a price. */
+function comparedRowNumbers(text: string): number[] {
+  const numbers = [...text.matchAll(/(?<![\d./,:-])(\d{1,2})(?![\d./,:%₮])(?!-\d)(?!\s*(?:[./]\d|сар|sar|нд|nd|хүн|hun|том|tom|хүүхэд|huuhed|нас|nas|хоног|honog|өдөр|udur|шөнө|сая|saya))/giu)]
+    .map((match) => Number(match[1])).filter((number) => number >= 1 && number <= 10);
+  return [...new Set(numbers)];
+}
+
+/**
+ * The trips a comparison points to by their numbers on the list the bot sent: «6 bolon 2» is rows 6 and 2. Matched by
+ * name against that list, it compared whatever trips shared a word with the message (two other rows, 12-14).
+ * null: no numbers, so the names are read; [] : numbers that cannot be read off a list, so nothing is compared.
+ */
+export function comparedListRows(text: string, previousReplies: readonly string[], trips: TravelTrip[]): TravelTrip[] | null {
+  const numbers = comparedRowNumbers(text);
+  if (numbers.length < 2) return null;
+  for (let index = previousReplies.length - 1; index >= 0; index--) {
+    const rows = new Map([...previousReplies[index].matchAll(/^(\d{1,2})\.\s+(.+?)(?:\s+·\s.*)?$/gmu)].map((row) => [Number(row[1]), normText(row[2])]));
+    if (rows.size < 2) continue;
+    const chosen = numbers.map((number) => trips.filter((trip) => trip.status === "active" && normText(trip.route_name) === rows.get(number)));
+    return chosen.every((named) => named.length === 1) ? chosen.map((named) => named[0]) : [];
+  }
+  return [];
+}
+
+export function buildCompareReply(text: string, trips: TravelTrip[], picked: TravelTrip[] | null = null): string | null {
   const query = normText(text);
   const activeTrips = trips.filter((trip) => trip.status === "active");
 
-  let matched = activeTrips.filter((trip) => {
+  let matched = picked ?? activeTrips.filter((trip) => {
     const keywords = unique(keywordTokens(trip.route_name));
     const matchedWords = keywords.filter((word) => query.includes(word));
     return matchedWords.length >= Math.min(2, keywords.length);
   });
 
-  if (matched.length < 2) {
+  if (!picked && matched.length < 2) {
     const broadTokens = unique(keywordTokens(query))
       .filter((word) => word.length >= 4 && !COMPARE_QUERY_STOP_WORDS.has(word));
     const broadMatches: TravelTrip[] = [];
@@ -1152,12 +1176,12 @@ export function buildCompareReply(text: string, trips: TravelTrip[]): string | n
     lines.push(`Хугацаа: ${safeDurationText(trip.duration_text) || "тодорхойгүй"}`);
     lines.push(
       `Хоол: ${
-        trip.has_food === true ? "Тийм" : trip.has_food === false ? "Үгүй" : "тодорхойгүй"
+        trip.has_food === true ? "багтсан" : trip.has_food === false ? "багтаагүй" : "тодорхойгүй"
       }`,
     );
     if (trip.departure_dates.length > 0) {
       lines.push(
-        `Гарах өдрүүд: ${trip.departure_dates.slice(0, 3).join(", ")}${
+        `Гарах өдрүүд: ${trip.departure_dates.slice(0, 3).map((date) => shortDate(date)).join(", ")}${
           trip.departure_dates.length > 3 ? " …" : ""
         }`,
       );

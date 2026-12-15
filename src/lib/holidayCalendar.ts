@@ -50,7 +50,7 @@ type HolidayDef = {
 
 // "Цагаан сар", "ц.сар", "tsagaan sar", "сар шинэ", "шинийн нэгэн", "битүүн", "lunar new year".
 // "цагаан сараана" is a flower, not the holiday.
-const TSAGAAN_SAR_RE = /цагаан\s*сар(?!аан)|ц\.\s*сар|tsa?gaa?n\s*sar|сар\s*шин|sar\s*shin|шинийн\s*(?:нэг|хоёр|гурав)|shiniin\s*(?:neg|hoyor|gurav)|битүү(?:н|ний|гээр)|bituu|lunar\s*new\s*year|mongolian\s*new\s*year/iu;
+const TSAGAAN_SAR_RE = /цагаан\s*сар(?!аан)|2\s*(?:-?р\s*)?(?:сарын|sariin)\s*(?:цагаан(?!аан|\s*сар)|tsagaan(?!\s*sar))|ц\.\s*сар|tsa?gaa?n\s*sar|сар\s*шин|sar\s*shin|шинийн\s*(?:нэг|хоёр|гурав)|shiniin\s*(?:neg|hoyor|gurav)|битүү(?:н|ний|гээр)|bituu|lunar\s*new\s*year|mongolian\s*new\s*year/iu;
 const NAADAM_RE = /наадам|наадм|naadam|naadm/iu;
 // "жил" must end the word: "шинжилгээ" (a medical test) is not New Year.
 // "шинэ он / оноор / оны", "shine onoor"; never "шинэ онгоц" (a new plane).

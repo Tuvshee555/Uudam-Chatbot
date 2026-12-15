@@ -29,7 +29,8 @@ const STARS_TAIL = /\s*,\s*(?:\d+\s*(?:од(?:той)?|\*|star)s?)\s*$/iu;
 /** A part that is only stars: "5*", "4 од", "4 одтой". */
 const ONLY_STARS = /^(?:\d+\s*(?:од(?:той)?|\*|star)s?)$/iu;
 
-function namesAHotel(name: string): boolean {
+/** A real name, not just "a hotel" («5 одтой зочид буудал», «4* буудал»): some word is neither filler nor stars. */
+export function namesAHotel(name: string): boolean {
   if (name.length < 2 || ONLY_STARS.test(name) || !/\p{L}{3,}/u.test(name)) return false;
   return foldName(name).split(/[^\p{L}\p{N}]+/u).some((word) => word && !FILLER_WORDS.has(word));
 }

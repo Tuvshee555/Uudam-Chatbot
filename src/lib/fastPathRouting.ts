@@ -253,7 +253,8 @@ export function parseNumberedChoice(text: string): { index: number; namePrefix: 
   const ordinal = /^\s*(\d{1,2})\s*-?\s*(?:р|дугаар|дахь|dahi)(?:\s+(?:нь|аялал|ni))?\s*[.!?]?\s*$/iu.exec(text);
   if (ordinal) return { index: Number(ordinal[1]) - 1, namePrefix: "" };
   const numbered = /^\s*(\d{1,2})\s*(?:[.)]\s*([\s\S]*))?$/u.exec(text);
-  if (!numbered) return null;
+  // «2.6-2.12 -ны аялал» is two dates, not row 2 of a list: a dotted date closed by another date or a day suffix.
+  if (!numbered || /^\s*\d{1,2}\.\d{1,2}\s*(?:[-–—]|\s*(?:ны|ний|нд|nd|nii)(?!\p{L}))/u.test(text)) return null;
   const namePrefix = (numbered[2] || "").replace(/(?:\.\.\.|…)\s*$/u, "").trim();
   return { index: Number(numbered[1]) - 1, namePrefix };
 }
@@ -798,7 +799,9 @@ async function routeFastPathTextInner(input: {
         unsupportedRequest: true, ...(requestText !== text ? { requestText } : {}) };
     }
     if (scope.length) {
-      const ofKind = filterTripsByTransportIntent(text, scope);
+      // Under a shortened list the trips behind «Өөр N сонголт» leave then too: a range or a month answered with
+      // one of the three shown, or «no trip then», while others of that destination departed (12-14).
+      const ofKind = filterTripsByTransportIntent(text, !named.length && pendingTrips.length && scope === dateScope ? listTrips : scope);
       const matching = ofKind.filter(trip => upcomingDepartures(trip, now).some(date => departureMatchesScope(date, calendarScope))
         || (calendarScope.kind === "dates" && calendarScope.dates.some(date => tripMatchesRequestedDate(trip, date, now))));
       if (matching.length === 1) return chose(matching[0]);

@@ -4,6 +4,23 @@ Open customer-experience failures confirmed by conversation replay. Each one sta
 the test suite where possible, until a journey proves it fixed. Evidence: `docs/chatbot-forensic-audit.md`,
 `docs/chatbot-conversation-quality.md`.
 
+## 2026-12-15 — real chats 12-12 .. 12-15 (journeys in `tests/review-1215-journeys.test.ts`)
+
+Fixed (each with a test that fails without it):
+- A catalogue hotel written only as «5* буудал» counted as named whenever a customer typed «буудал», so «the hotel of this trip?» got silence.
+- «6 bolon 2 yugaaraa yalgaatai» under a numbered list compared two other rows. The numbers are now the rows; a row the list does not have is compared with nothing. Dates and food are written for a person, not «2026-12-16» and «Тийм».
+- Loan, app and instalment questions were answered with a price or a seat line. They now get the saved loan answer; payment terms («төлбөрийн нөхцөл», «яаж төлөх») go to staff.
+- «Байгууллагаас 3 хүн» sent the group catalogue: under ten people is an ordinary party.
+- A dotted date range («2.6-2.12») was read as picking row 2; and a list under a date range quoted each trip's cheapest fare beside a dearer date, so the reply checker held the whole list back.
+- «12-25-1-3», «он гараад», «2 сарын цагаан», «бхгүй юу» are read. A range or month under a short list also covers the trips it did not show.
+- «2 хүн явах юм» under the short list gets the one-line re-ask, not the same rows again.
+- A quoted price («1290000 нь нислэгтэй үнэ үү») no longer gets the direct-flight list.
+- A model reply that corrected itself («Зассан хариу:») sent both drafts; only the corrected one goes now.
+
+Open:
+- The model-only understanding (misspelt places such as «haynaan», «Beitnam») is silent whenever the AI provider is out of credit.
+- «1/9s naana» (anything before a date) still goes to staff.
+
 ## 2026-12-14 — trip pages not arriving (test in `tests/trip-cards.test.ts`, journey in `tests/trip-cards-journeys.test.ts`)
 
 Facebook refused or timed out on pictures between 04:10 and 06:06 UTC; the same pages uploaded normally later, and no code had changed.

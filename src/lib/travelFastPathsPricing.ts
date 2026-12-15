@@ -1457,7 +1457,7 @@ export function childFareTiers(
 export function isPassengerCountOnly(text: string): boolean {
   const normalized = canonicalPartyWords(text).toLowerCase().replace(/[.,!?]/g, " ").trim();
   // "2 том хүн 1 нярай хэд болох вэ" is still only a head count plus "how much".
-  return /^(?:\d{1,2}\s*(?:том(?:\s*хүн)?|хүүхэд|нярай|хүн|tom\s*hun|huuhed|nyarai|adult|child|infant)\s*)+(?:байна|бна|явна|yavna)?(?:\s*(?:нийт|үнэ|хэд|хэдэн|болох|бол|вэ|ве|niit|une|vne|hed|heden|boloh|ve))*$/i.test(normalized);
+  return /^(?:\d{1,2}\s*(?:том(?:\s*хүн)?|хүүхэд|нярай|хүн|tom\s*hun|huuhed|nyarai|adult|child|infant)\s*)+(?:байна|бна|явна|yavna|явах(?:\s*юм)?|явах\s+гэж\s+байна|yavah(?:\s*yum)?|yawah(?:\s*yum)?)?(?:\s*(?:нийт|үнэ|хэд|хэдэн|болох|бол|вэ|ве|niit|une|vne|hed|heden|boloh|ve))*$/i.test(normalized);
 }
 
 /** One "• Хүүхэд /band/: price" line per distinct non-infant fare in a price group. */

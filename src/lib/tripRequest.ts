@@ -8,6 +8,7 @@ import { normalizeTripOffers } from "./tripOffers";
 import { GENERIC_ROUTE_WORDS, canonicalPartyWords, normText, phoneticLatinText } from "./travelTextNorm";
 import type { TripTransport } from "./tripFacts";
 import { parseRequestedFacts, requestedFactsFromText, type RequestedFact } from "./requestedFacts";
+import { namesAHotel } from "./tripHotelNames";
 
 export const TRIP_TOPICS = ["price", "availability", "dates", "hotel", "duration", "transport", "program", "includes", "booking_terms", "weather", "photos", "comparison", "budget", "discount"] as const;
 export type TripTopic = typeof TRIP_TOPICS[number];
@@ -288,7 +289,9 @@ export function buildTripRequest(text: string, trips: TravelTrip[], understandin
   // "Norvel Grand" names the hotel sold as "Norvel Grand 5*": the star rating is not part of
   // what customers type, so the name is matched without it (dev evaluation 2026-11-02).
   const hotelKey = (hotel: string) => normText(hotel).replace(/(?:^|\s)\d\s*(?:\*|од(?:той|ны)?|star\w*)(?=\s|$)/giu, " ").replace(/\*/g, " ").replace(/\s+/g, " ").trim();
-  const mentionsHotel = (hotel: string) => mentions(hotel) || (hotelKey(hotel).length >= 4 && mentions(hotelKey(hotel)));
+  // «5* буудал» without its stars is the word «буудал»: every hotel question "named" that hotel, so the trip in hand
+  // (whose own line says «5 одтой зочид буудал») had no hotel to answer with and the customer got silence (12-12).
+  const mentionsHotel = (hotel: string) => mentions(hotel) || (hotelKey(hotel).length >= 4 && namesAHotel(hotelKey(hotel)) && mentions(hotelKey(hotel)));
   const namedHotels = hotels.filter(mentionsHotel).sort((a, b) => b.length - a.length);
   const distinctHotels = namedHotels.filter(hotel => !namedHotels.some(other => other !== hotel && hotelKey(other).includes(hotelKey(hotel))));
   // The model's hotel reading is kept only as the catalogue's own name for it, and only when the

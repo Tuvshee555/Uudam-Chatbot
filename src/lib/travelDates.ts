@@ -349,6 +349,11 @@ export function resolveRequestedMonth(
     return buildMonth(nextMonth, nextYear);
   }
 
+  // «Он гараад аялал бна уу?»: after New Year, so January.
+  if (/(?:^|\s)(?:он\s+(?:гараад|гарсны\s+дараа)|on\s+(?:garaad|garsnii\s+daraa))(?![\p{L}])/u.test(normalized)) {
+    return buildMonth(1, today.month === 1 ? today.year : today.year + 1);
+  }
+
   const monthNames: Array<{ month: number; patterns: RegExp[] }> = [
     { month: 1, patterns: [/\bjan(?:uary)?\b/i] },
     { month: 2, patterns: [/\bfeb(?:ruary)?\b/i] },
@@ -1142,7 +1147,9 @@ function buildRange(startYmd: string, endYmd: string): RequestedRange | null {
 }
 
 export function resolveRequestedRange(text: string, now: Date): RequestedRange | "unsupported" | null {
-  const normalized = latinMonthWordsAsDigits(text.normalize("NFKC"));
+  // «12-25-1-3» is 25 December to 3 January, typed with one mark for everything (12-14: silence).
+  const normalized = latinMonthWordsAsDigits(text.normalize("NFKC"))
+    .replace(/(?<![\d./-])(1[0-2]|0?[1-9])-(3[01]|[12]\d|0?[1-9])-(1[0-2]|0?[1-9])-(3[01]|[12]\d|0?[1-9])(?![\d./-])/g, "$1.$2-$3.$4");
   // The calendar bounds of "at the end of the year" are not established by
   // the customer's words. Never silently replace that preference with any
   // upcoming date, or invent a month on the customer's behalf.

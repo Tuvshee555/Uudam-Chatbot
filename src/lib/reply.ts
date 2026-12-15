@@ -602,13 +602,21 @@ function isGreetingBlock(text: string) {
  */
 export const EMPTY_REPLY_FALLBACK = "Энэ мэдээлэл одоогоор тодорхойгүй байна. Хүний ажилтантай холбож өгье.";
 
+/** The model correcting itself mid-reply («…\n\nЗассан хариу:\n…»): only the corrected answer is a reply (12-14). */
+const SELF_CORRECTION = /(?:^|\n)[ \t*_#>]*(?:зассан|засварласан)\s+(?:хариу|хариулт|хувилбар)[ \t*_]*:[ \t*_]*|(?:^|\n)[ \t*_#>]*corrected\s+(?:answer|reply|response)[ \t*_]*:[ \t*_]*/giu;
+
+function correctedDraft(text: string): string {
+  const drafts = text.split(SELF_CORRECTION).map((draft) => draft.trim()).filter(Boolean);
+  return drafts.at(-1) ?? "";
+}
+
 export function sanitizeAssistantReply(text: string) {
   // URLs can contain underscores, control words and case-sensitive signatures.
   // Keep them outside prose cleanup, including internal-vocabulary replacement.
   let urlPrefix = "REPLYURLPLACEHOLDER";
   while (text.includes(urlPrefix)) urlPrefix += "X";
   const urls: string[] = [];
-  const protectedText = text
+  const protectedText = correctedDraft(text)
     .replace(/\[([^\]]*)\]\((https?:\/\/[^)]+)\)/g, "$2")
     .replace(/https?:\/\/[^\s<>]+/g, (url) => `${urlPrefix}${urls.push(url) - 1}END`);
   const withoutInternalVocabulary = protectedText

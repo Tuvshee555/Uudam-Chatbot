@@ -196,7 +196,14 @@ const BARTER = /бартер|barter|барте|солилцож\s+(?:аял|яв
 const INVOICE = /нэхэмжлэ[хл]|nehemjle|и-?баримт|e-?barimt|ebarimt|ибаримт/u;
 const CONTRACT = /гэрээ\p{L}*|geree\p{L}*/u;
 const CONTRACT_CONTEXT = /байгууллаг|baig|төл|tol|tul|нэхэмж|компани|kompani|корпорат/u;
-const INSTALMENT = /хэсэгчлэн|хуваа[жн]?\s+төл|хуваж\s+төл|сараар\s+(?:хуваа[жн]?\s+)?төл|зээл|лизинг|рассрочк|storepay|pocket|монпай|monpay|кредит|hesegcleen|hesegchlen/u;
+const INSTALMENT = /хэсэгчлэн|хуваа(?:гаад|[жн])?\s+төл|хуваж\s+төл|сараар\s+(?:хуваа[жн]?\s+)?төл|зээл|лизинг|рассрочк|storepay|pocket|монпай|monpay|кредит|hesegcleen|hesegchlen|hu[vw]aa(?:gaad|n|j)?\s+tu?o?l/u;
+/** A loan or instalment service by name: asking «болох уу» about one is a payment question with no «төл» in it. */
+const LOAN_SERVICE = /зээл|лизинг|storepay|pocket|покет|монпай|monpay|lend\s?mn|zeel|lizing/u;
+const CAN_ASK = /болно|болох|болж|боломж|bolno|boloh|bolj|bolomj/u;
+/** Paying through a phone app: «апп-аар төлбөрөө төлдөг үү». */
+const APP_PAY = /(?:^|\s)(?:апп|app)\p{L}*(?:\s+(?:р|аар|ээр|aar|r))?\s+(?:төл(?!өвлө)|tu?o?l(?:o|u|b))/u;
+/** How and on what terms one pays: nothing in the trip data answers it. */
+const PAYMENT_TERMS = /(?:төлбөр|tulbur|tolbor)\p{L}*\s+(?:нөхцөл|хэлбэр|nuhtsul|nukhtsul|helber)|яаж\s+төл(?!өвлө)|yaj\s+tu?o?lu|(?:төлбөр|tulbur|tolbor)\p{L}*\s+(?:яаж|yaj)/u;
 const PAY_CUE = /төл|tol|tul|pay|авах|аял/u;
 const CARD_PAY = /карт(?:аар|ыг|ны)?\s+(?:төл|tul)|kart(?:aar)?\s+(?:tul|tol)/u;
 const GROUP_WORD = /(?:^|\s)(?:групп\p{L}*|group|олуулаа|олон\s+хүн)(?=\s|$)/u;
@@ -402,6 +409,8 @@ export function commercialSignalCovered(signals: readonly string[], ownerText: s
       case "invoice": return INVOICE.test(p.norm);
       case "contract": return CONTRACT.test(p.norm);
       case "instalment": return INSTALMENT.test(p.norm);
+      case "app_pay": return APP_PAY.test(p.norm) || LOAN_SERVICE.test(p.norm);
+      case "payment_terms": return PAYMENT_TERMS.test(p.norm);
       case "card": return CARD_PAY.test(p.norm);
       case "group_discount":
       case "discount": return DISCOUNT_CUE.test(p.norm);
@@ -419,6 +428,8 @@ function organisedGroup(p: Prepared, size: number | null): string[] | null {
   const org = orgHits(p);
   if (org.strong) {
     if (size !== null && size >= 10) return ["org", `headcount:${size}`];
+    // «Байгууллагаас 3 хүн явуулж байгаа» is three travellers: the group catalogue answered it (12-14).
+    if (size !== null) return null;
     // A pasted advertisement or a long story that merely contains an organisation word is not an organisation asking.
     if (TRAVEL_CUE.test(p.norm) && p.tokens.length <= ORG_TRAVEL_MAX_TOKENS) return ["org", "travel"];
   }
@@ -468,7 +479,9 @@ function commercialPolicy(p: Prepared, size: number | null, context: NeedContext
   if (BARTER.test(p.norm)) signals.push("barter");
   if (INVOICE.test(p.norm)) signals.push("invoice");
   if (CONTRACT.test(p.norm) && CONTRACT_CONTEXT.test(p.norm)) signals.push("contract");
-  if (INSTALMENT.test(p.norm) && PAY_CUE.test(p.norm)) signals.push("instalment");
+  if ((INSTALMENT.test(p.norm) && PAY_CUE.test(p.norm)) || (LOAN_SERVICE.test(p.norm) && CAN_ASK.test(p.norm))) signals.push("instalment");
+  if (APP_PAY.test(p.norm)) signals.push("app_pay");
+  if (PAYMENT_TERMS.test(p.norm)) signals.push("payment_terms");
   if (CARD_PAY.test(p.norm)) signals.push("card");
   if (!signals.length && DISCOUNT_CUE.test(p.norm) && (GROUP_WORD.test(p.norm) || (size !== null && size >= 10)) && !orgHits(p).strong) signals.push("group_discount");
   if (!signals.length && bareDiscountQuestion(p, context)) signals.push("discount");
