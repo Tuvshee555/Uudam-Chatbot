@@ -50,6 +50,9 @@ evidence that the chatbot works.
 
 ## AI spend safeguards (owner's, non-negotiable)
 
+- IRON RULE (owner, 2026-12-15): never send scripted, looped, parallel or bulk messages to a live or deployed model
+  route of any project (demo chat, bot, webhook, eval route). One Anthropic account pays for several projects; a test
+  script on another project's live demo emptied it in a day and left this bot without AI.
 - Routine tests never call a model: `scripts/run-tests.mjs` strips every provider key and runs with a mock.
 - Every script that spends model credit (`qa:live`, golden questions, catalogue demo, real-conversation
   replay, mimic scoring) goes through `scripts/lib/evalGuard.mjs`. It uses the normal `OPENAI_API_KEY`
