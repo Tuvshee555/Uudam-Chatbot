@@ -67,9 +67,9 @@ export const AGENT_TIMEOUT_NOTE = "AI туслах хугацаандаа амж
 export function agentFailureNote(kind: AgentModelFailure | string): string {
   switch (kind) {
     case "timeout": return AGENT_TIMEOUT_NOTE;
-    case "credits_exhausted": return "OpenAI-ийн данс дууссан тул AI туслах одоогоор ажиллахгүй байна (данс цэнэглэх хэрэгтэй). Юу ч өөрчлөгдөөгүй.";
-    case "unauthorized": case "no_key": return "AI туслахын OpenAI түлхүүр тохируулаагүй эсвэл хүчингүй байна («Систем» хэсгийг шалгана уу). Юу ч өөрчлөгдөөгүй.";
-    case "quota": return "OpenAI түр ачаалалтай байна. Хэдэн минутын дараа дахин илгээнэ үү; юу ч өөрчлөгдөөгүй.";
+    case "credits_exhausted": return "AI-ийн данс дууссан тул AI туслах одоогоор ажиллахгүй байна (данс цэнэглэх хэрэгтэй). Юу ч өөрчлөгдөөгүй.";
+    case "unauthorized": case "no_key": return "AI туслахын түлхүүр тохируулаагүй эсвэл хүчингүй байна («Систем» хэсгийг шалгана уу). Юу ч өөрчлөгдөөгүй.";
+    case "quota": return "AI түр ачаалалтай байна. Хэдэн минутын дараа дахин илгээнэ үү; юу ч өөрчлөгдөөгүй.";
     default: return "AI туслахтай холбогдож чадсангүй. Хэдэн минутын дараа дахин илгээнэ үү; юу ч өөрчлөгдөөгүй.";
   }
 }

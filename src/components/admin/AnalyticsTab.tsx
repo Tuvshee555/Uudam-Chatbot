@@ -322,7 +322,7 @@ export function AnalyticsTab({
       {overview && overview.aiOutages24h > 0 && !overview.aiRecovered && (
         <Alert tone="danger">
           Сүүлийн 24 цагт AI үйлчилгээ {number(overview.aiOutages24h)} удаа тасарч, бот хариулж чадаагүй
-          {overview.lastAiOutageAt ? ` (сүүлд ${snapshotTime(overview.lastAiOutageAt)})` : ""}. OpenAI-ийн төлбөр, кредитийг шалгана уу.
+          {overview.lastAiOutageAt ? ` (сүүлд ${snapshotTime(overview.lastAiOutageAt)})` : ""}. AI-ийн данс, кредитийг шалгана уу («Систем» хэсэгт аль нь болохыг бичнэ).
         </Alert>
       )}
 

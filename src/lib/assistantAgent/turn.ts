@@ -200,6 +200,12 @@ export async function openTurn(input: AgentInput, deps: AgentDeps, now: Date): P
     pages: new Map(), counts: {}, preloaded: [],
   };
   for (const url of urlsInText(adminText)) allow(state, url);
+  // A page link he pasted a message or two ago is still his to read: «аялал нэм» sent after it was refused
+  // with «that link is not in your message» (2026-12-15). Readable only; our own trip links stay per message.
+  for (const turn of input.turns || []) {
+    if (turn.role !== "admin") continue;
+    for (const url of urlsInText(turn.text)) if (!/^https?:\/\/(?:www\.)?uudamtravel\.mn\//i.test(url)) allow(state, url);
+  }
   for (const link of links) if (link.target) allow(state, link.target);
   for (const attachment of state.attachments) if (isHostedPhotoUrl(attachment.url)) state.hosted.add(attachment.url);
   for (const action of input.revising?.proposal.actions || []) if (action.trip_id && byId.has(action.trip_id)) state.seen.add(action.trip_id);

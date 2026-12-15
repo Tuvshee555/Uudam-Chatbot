@@ -370,7 +370,7 @@ test("a model that times out ends the turn with a Mongolian note; the total budg
 
   const unreachable = await run("альфа 12/2 дүүрсэн", [() => { throw new AgentModelError("credits_exhausted", "insufficient_quota"); }]);
   assert.equal(unreachable.modelFailure, "credits_exhausted");
-  assert.match((unreachable.outcome as { text: string }).text, /OpenAI-ийн данс дууссан/);
+  assert.match((unreachable.outcome as { text: string }).text, /AI-ийн данс дууссан/);
 });
 
 test("the loop stops at six rounds, the last offering only the tools that end the turn", async () => {
@@ -394,4 +394,20 @@ test("the system prompt carries the house rules, the action contract, Latin exam
   // 2098-11-01 is a Saturday in Ulaanbaatar.
   assert.deepEqual(relativeDayHints("ирэх пүрэв, маргааш", NOW), ["маргааш = 2098-11-02", "ирэх пүрэв = 2098-11-06"]);
   void ALPHA; void BETA;
+});
+
+test("«аялал нэм» after a partner link pasted a message earlier reads that page; a link only the AI wrote is refused", async () => {
+  const fetched: string[] = [];
+  const page = "<html><head><title>Туршилтын аялал</title></head><body><h1>Туршилтын аялал</h1><p>5 өдөр, 4 шөнө. Үнэ 1,000,000₮. Гарах өдөр 2030-01-05.</p></body></html>";
+  const deps = { safeFetch: async (url: string) => { fetched.push(url); return htmlResponse(page); } };
+  const read = () => [{ name: "read_trip_source", args: { url: "https://partner.example/tour/42" } }];
+
+  const added = await run("аялал нэм", [read], { deps, turns: [{ role: "admin", text: "https://partner.example/tour/42" }, { role: "assistant", text: "Юуг өөрчлөх вэ?" }] });
+  assert.equal(added.outcome.kind, "trip_source", JSON.stringify(added.outcome));
+  assert.deepEqual(fetched, ["https://partner.example/tour/42"]);
+
+  const refused = await run("аялал нэм", [read], { deps, turns: [{ role: "assistant", text: "https://partner.example/tour/42" }] });
+  assert.equal(refused.outcome.kind, "note");
+  assert.match((refused.outcome as { text: string }).text, /таны мессежид алга/);
+  assert.equal(fetched.length, 1);
 });

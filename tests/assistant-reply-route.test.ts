@@ -278,7 +278,7 @@ test("a model outage falls back to the brain for an exact edit; a typed answer i
   assert.equal(agentCalls.length, 1);
   const proposal = res.body.proposal as { actions: unknown[]; conflicts: string[] };
   assert.deepEqual(proposal.actions, [{ action: "patch", trip_id: "t-velmor", fields: { seats_left: 5 }, expected_updated_at: VERSION }]);
-  assert.ok(proposal.conflicts.some((line) => /OpenAI түлхүүр/.test(line)), proposal.conflicts.join(" | "));
+  assert.ok(proposal.conflicts.some((line) => /AI туслахын түлхүүр/.test(line)), proposal.conflicts.join(" | "));
 });
 
 test("a clarification on a stored agent proposal goes through the agent and replaces it, version-stamped (B9)", async (context) => {
