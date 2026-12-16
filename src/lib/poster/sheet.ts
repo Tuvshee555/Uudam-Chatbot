@@ -202,6 +202,7 @@ export function buildSheet(poster: PosterTrip, trip: TravelTrip | null, now = ne
   const facts = [
     text(trip?.duration_text) || (data.duration_days ? `${data.duration_days} өдөр` : ""),
     transport,
+    withoutFileRemarks(text(trip?.hotel)) ? `Буудал: ${withoutFileRemarks(text(trip?.hotel))}` : "",
     remark.length <= SHORT_REMARK ? remark : "",
   ].filter(Boolean);
   const notes: Array<[string, string]> = [

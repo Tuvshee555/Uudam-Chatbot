@@ -12,7 +12,7 @@ const row = (date: string, adult: number, child: number, childLabel = "Хүүх�
 });
 const trip = (availability: unknown[]): TravelTrip => ({
   id: "trip-test", route_name: "Туршилтын аялал", duration_text: "8 өдөр 7 шөнө", status: "active", currency: "MNT",
-  adult_price: 1000000, child_price: 800000, departure_dates: ["2030-03-01", "2030-03-08", "2030-04-05"],
+  adult_price: 1000000, child_price: 800000, hotel: "Туршилтын буудал", departure_dates: ["2030-03-01", "2030-03-08", "2030-04-05"],
   photo_urls: [], notes: "", category: "", operator_name: "", seats_total: null, seats_left: null, has_food: null,
   extra: {
     price_groups: [row("2030-03-01", 1000000, 800000), row("2030-03-08", 1000000, 800000, "Хүүхэд"), row("2030-04-05", 1200000, 900000)],
@@ -25,6 +25,7 @@ const poster = { title: "Хуучин нэр", price_table: { columns: ["Том 
 test("the PDF prints the trip's fares date by date, not the poster's stored copy", () => {
   const sheet = buildSheet(poster, trip([]), NOW);
   assert.equal(sheet.title, "Туршилтын аялал");
+  assert.ok(sheet.facts.includes("Буудал: Туршилтын буудал"));
   assert.deepEqual(sheet.table?.columns, ["Том хүн", "Хүүхэд 2-11 нас"]);
   assert.deepEqual(sheet.table?.rows.map((entry) => entry.cells), [["1,000,000₮", "800,000₮"], ["1,200,000₮", "900,000₮"]]);
   assert.equal(sheet.days[0]?.text, "Нисэх буух");
