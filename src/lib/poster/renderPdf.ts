@@ -1,32 +1,39 @@
-import { createElement } from "react";
 import { chromiumHostState, tidyChromiumLeftovers } from "../chromiumHost";
 import { launchWithRetry, sharedExecutablePath } from "../chromiumLaunch";
 import { logWarn } from "../observability";
-import { renderToStaticMarkup } from "react-dom/server";
 import { readFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { createHash } from "node:crypto";
 import { chromium as playwright } from "playwright-core";
 import chromium from "@sparticuz/chromium";
-import Poster from "@/components/admin/poster/Poster";
 import type { PosterTrip } from "@/components/admin/poster/PosterTab";
 import { queryNeon } from "../neonDb";
 import { ensureConnectedTripSchema } from "../connectedTripStore";
 import type { PosterPdfRow } from "./pdf";
 import { isAllowedPosterPdfImageUrl } from "./pdfImagePolicy";
-import { posterPdfHeight } from "./pdfLayout";
 import { readCachedPdf, storeCachedPdf } from "./pdfCache";
-import { printableMarkup, programDayCount, withCompanyContacts } from "./printText";
+import { withCompanyContacts } from "./printText";
+import { buildSheet } from "./sheet";
+import { sheetHtml, SHEET_CSS } from "./sheetHtml";
 import { contactSettingsOf } from "../contactReplies";
-import { getTravelBotSettings } from "../travelDb";
+import { getTravelBotSettings, getTripById } from "../travelDb";
 import { isResizableUrl, PDF_PHOTO_TRANSFORM, pdfPhotosIn } from "../mediaHost";
 import { brandText, getBrand } from "../brand";
 import { applyBrandFaresToPoster, posterFareMap, tripFareMap, type FareMap } from "../brandFares";
 
+/** The chatbot trip this poster is attached to, or null. */
+async function linkedTripId(posterId: string): Promise<string | null> {
+  const result = await queryNeon<{ id: string }>(
+    `SELECT id FROM travel_trip_entries WHERE extra->>'poster_trip_id' = $1 ORDER BY updated_at DESC LIMIT 1`,
+    [posterId],
+  );
+  return result?.rows?.[0]?.id ?? null;
+}
+
 /**
- * The fares of the trip this poster is attached to, read RAW (a secondary deployment's trip reads are
- * already in its fares, and the map must go from the catalogue's figure to the brand's).
+ * The fares of the attached trip, read RAW (a secondary deployment's trip reads are already in its
+ * fares, and the map must go from the catalogue's figure to the brand's).
  */
 async function linkedTripFares(posterId: string, discount: number): Promise<FareMap | null> {
   const result = await queryNeon<{ adult_price: number | null; child_price: number | null; extra: Record<string, unknown> | null }>(
@@ -47,10 +54,7 @@ async function brandPosterData(poster: PosterPdfRow): Promise<PosterTrip> {
   return applyBrandFaresToPoster(data, fares, brandText) as PosterTrip;
 }
 
-const noop = () => {};
-
-function renderFriendlyImageUrl(value: unknown): unknown {
-  if (typeof value !== "string") return value;
+function renderFriendlyImageUrl(value: string): string {
   try {
     const url = new URL(value);
     if (isResizableUrl(value) && url.pathname.includes("/image/upload/")) {
@@ -61,17 +65,6 @@ function renderFriendlyImageUrl(value: unknown): unknown {
     return value;
   }
   return value;
-}
-
-function optimizePosterImagesForPdf(trip: PosterTrip): PosterTrip {
-  return {
-    ...trip,
-    hero_image: renderFriendlyImageUrl(trip.hero_image) as string | null | undefined,
-    days: (trip.days || []).map(day => ({
-      ...day,
-      photo: renderFriendlyImageUrl(day.photo) as string | null | undefined,
-    })),
-  };
 }
 
 /** Chromium died under the page (a tired warm server, chromiumHost.ts), as opposed to a fault in the poster. */
@@ -93,30 +86,31 @@ export async function renderPosterPdf(poster: PosterPdfRow) {
 async function renderOnce(poster: PosterPdfRow) {
   await ensureConnectedTripSchema();
   const brand = getBrand();
-  const trip = optimizePosterImagesForPdf(await brandPosterData(poster));
-  // The brand is part of the key: one brand's PDF is never served for the other (a secondary
-  // deployment cannot write this cache at all — brandWriteGuard.ts — so it renders every time).
-  const hash = createHash("sha256").update(`poster-render-v3:${brand.isPrimary ? "" : `${brand.key}:${brand.fareDiscountMnt}:`}${JSON.stringify(trip)}`).digest("hex");
+  const [data, tripId, settings] = await Promise.all([brandPosterData(poster), linkedTripId(poster.id), getTravelBotSettings()]);
+  // getTripById gives this brand's fares, with the website's seat counts and sale dates.
+  const sheet = buildSheet(data, tripId ? await getTripById(tripId) : null);
+  sheet.photos = sheet.photos.filter(isAllowedPosterPdfImageUrl).map(renderFriendlyImageUrl);
+  const company = withCompanyContacts(data, contactSettingsOf(settings.extra)).contacts as { phones?: string[]; address?: string };
+  const contacts = { phones: company.phones ?? [], address: company.address ?? "" };
+  // The key is everything printed, so a changed fare or seat count draws a new file. The brand is
+  // part of it: one brand's PDF is never served for the other (a secondary deployment cannot write
+  // this cache at all — brandWriteGuard.ts — so it renders every time).
+  const hash = createHash("sha256").update(`poster-sheet-v1:${brand.isPrimary ? "" : `${brand.key}:`}${JSON.stringify([sheet, contacts])}`).digest("hex");
   const cached = await readCachedPdf(poster.id, hash);
   if (cached) return cached;
   const root = process.cwd();
-  const [settings, css, logo, regular, bold] = await Promise.all([
-    getTravelBotSettings(),
-    readFile(path.join(root,"src/styles/poster.css"),"utf8"),
+  const [logo, regular, bold] = await Promise.all([
     readFile(path.join(root, brand.posterLogoPath)),
     readFile(path.join(root,"public/fonts/NotoSans-Regular.ttf")),
     readFile(path.join(root,"public/fonts/NotoSans-Bold.ttf")),
   ]);
   // Only here, never in the cache key above: a changed key would redraw every stored PDF.
-  const markup = printableMarkup(pdfPhotosIn(renderToStaticMarkup(createElement(Poster, {
-    trip: withCompanyContacts(trip, contactSettingsOf(settings.extra)), upd: noop, addItem: noop, removeItem: noop, insertDay: noop, reorderDay: noop,
-    addPriceRow: noop, addPriceCol: noop, removePriceCol: noop, onDayPhotoFile: noop,
-    dayPhotoInputRefs: { current: {} }, page1Ref: { current: null },
+  const markup = pdfPhotosIn(sheetHtml(sheet, {
     logoSrc: `data:${brand.posterLogoMime};base64,${logo.toString("base64")}`,
-    wordmark: { name: brand.wordmark, sub: brand.wordmarkSub },
-    posterStyle: { headlineScale: 1, infoScale: 1, dayTitleScale: 1, dayTextScale: 1,
-      photoScale: 0.75, ...trip.style },
-  }))));
+    name: brand.nameMn,
+    websiteHost: brand.websiteHost,
+    ...contacts,
+  }));
   const localExecutable = process.env.CHROME_EXECUTABLE_PATH || [
     "C:/Program Files/Google/Chrome/Application/chrome.exe",
     "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
@@ -127,7 +121,7 @@ async function renderOnce(poster: PosterPdfRow) {
     args: localExecutable ? [] : chromium.args, headless: true,
   }));
   try {
-    const page = await browser.newPage({ viewport: { width: 1080, height: 1528 } });
+    const page = await browser.newPage({ viewport: { width: 794, height: 1123 } });
     // This renderer may load images, never arbitrary document scripts or local URLs.
     await page.route("**/*", route => {
       const url = new URL(route.request().url());
@@ -137,61 +131,26 @@ async function renderOnce(poster: PosterPdfRow) {
     await page.setContent(`<!doctype html><html><head><meta charset="utf-8"><style>
       @font-face{font-family:PosterNoto;src:url(data:font/ttf;base64,${regular.toString("base64")})}
       @font-face{font-family:PosterNoto;src:url(data:font/ttf;base64,${bold.toString("base64")});font-weight:700}
-      ${css}
+      ${SHEET_CSS}
       ${brand.posterCss}
-      html,body{margin:0;background:white} .poster-root{font-family:PosterNoto,sans-serif}
-      .poster-root .page{margin:0;box-shadow:none;break-after:auto}
-      .dayrow,.photo-tile,.head,.hero,.sec,.foot{break-inside:avoid}
-      .photo-tile.empty,.hidden-input,.editor-only,.dur-emoji,.head-phone:has(.head-phone-num:empty),.foot span:has(b:empty){display:none!important}
-      .poster-root .page .head-phone-ic{font-size:inherit}
-      .poster-root .page .days>.dayrow:nth-child(n+${programDayCount(trip) + 1}){display:none}
-      *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
-    </style></head><body class="exporting"><main class="poster-root">${markup}</main></body></html>`, { waitUntil: "domcontentloaded", timeout: 15000 });
+    </style></head><body>${markup}</body></html>`, { waitUntil: "domcontentloaded", timeout: 15000 });
     await page.evaluate(() => document.fonts.ready);
     await page.evaluate(async () => {
-      const imgLoads = Array.from(document.images).map(img => img.complete ? true : new Promise(resolve => {
+      const loads = Array.from(document.images).map(img => img.complete ? true : new Promise(resolve => {
         img.addEventListener("load", resolve, { once: true });
         img.addEventListener("error", resolve, { once: true });
       }));
-
-      // The day-photo tiles are painted via CSS background-image, not <img>,
-      // so document.images never sees them and this wait used to resolve
-      // instantly — page.pdf() then fired before the browser had even
-      // requested those photos, leaving them blank in the exported PDF.
-      //
-      // Deduped deliberately: the same photo appears in more than one rule,
-      // and probing each occurrence separately decodes the image again per
-      // probe. On an 8-photo poster that was enough extra bitmap memory to
-      // crash Chromium outright inside Vercel's sandbox.
-      const bgUrlPattern = /url\(["']?(.*?)["']?\)/;
-      const bgUrls = new Set<string>();
-      for (const el of Array.from(document.querySelectorAll<HTMLElement>("*"))) {
-        const match = getComputedStyle(el).backgroundImage.match(bgUrlPattern);
-        const url = match?.[1];
-        if (url && !url.startsWith("data:")) bgUrls.add(url);
-      }
-      const bgLoads = Array.from(bgUrls).map(url => new Promise(resolve => {
-        const probe = new Image();
-        probe.addEventListener("load", resolve, { once: true });
-        probe.addEventListener("error", resolve, { once: true });
-        probe.src = url;
-      }));
-
-      await Promise.race([
-        Promise.all([...imgLoads, ...bgLoads]),
-        new Promise(resolve => setTimeout(resolve, 8000)),
-      ]);
+      await Promise.race([Promise.all(loads), new Promise(resolve => setTimeout(resolve, 8000))]);
+      // A photo that did not load leaves no broken-picture mark.
+      for (const img of Array.from(document.images)) if (!img.naturalWidth) img.remove();
     });
-    const height = posterPdfHeight(await page.evaluate(() => {
-      const poster = document.querySelector<HTMLElement>(".poster-root .page");
-      return poster?.scrollHeight || document.documentElement.scrollHeight;
-    }));
+    const options = { format: "A4", printBackground: true, margin: { top: "12mm", bottom: "12mm", left: "12mm", right: "12mm" } } as const;
     let pdf: Buffer;
     try {
-      pdf = await page.pdf({ width: "1080px", height: `${height}px`, printBackground: true });
+      pdf = await page.pdf(options);
     } catch {
       await page.waitForTimeout(500);
-      pdf = await page.pdf({ width: "1080px", height: `${height}px`, printBackground: true });
+      pdf = await page.pdf(options);
     }
     // Free the renderer (and every decoded photo in it) before the database
     // round-trip: Vercel reuses a warm container between requests, so holding

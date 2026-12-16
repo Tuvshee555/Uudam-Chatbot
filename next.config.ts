@@ -53,7 +53,6 @@ const nextConfig: NextConfig = {
     "/api/admin/catalogue/state": ["./public/fonts/*.ttf", "./public/poster/uudam-logo.jpg"],
     "/api/trip-cards": CATALOGUE_RENDER_FILES,
     "/api/poster-pdf": [
-      "./src/styles/poster.css",
       "./public/fonts/*.ttf",
       "./public/poster/*",
       "./node_modules/@sparticuz/chromium/bin/**",
