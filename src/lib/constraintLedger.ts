@@ -79,12 +79,17 @@ const PURPOSES: Array<[string, RegExp]> = [
 ];
 
 /** Destination words of the message that the catalogue holds (an unknown place is not stored). */
+// Words that sit in trip names but are not places: months, nights, days, weekdays, "trip", "program", the home city.
+// Live 12-15: «1 sariin … 7 honogt hainan» stored «sariin», and the «шууд нислэгтэй» that followed listed a trip to
+// another country whose name says «12-р сарын».
+const NOT_A_PLACE = /^(?:сар(?:ын|ынх|д|ы|аас)?|sar(?:iin|in|d|aas)?|хоног\p{L}*|honog\p{L}*|өд(?:өр|р)\p{L}*|odor|udur\p{L}*|аялал\p{L}*|a[iy]lal\p{L}*|хөтөлб\p{L}*|h[ou]t[ou]lb[ou]r\p{L}*|хот(?:ын|од|оос)?|hot(?:iin)?|шинжилгээ\p{L}*|shinjilge\p{L}*|чөлөөт|choloot|н[ий]+слэг\p{L}*|дамж\p{L}*|damj\p{L}*|маршрут|даваа|мягмар|лхагва|пүрэв|баасан|бямба|улаанбаатар\p{L}*|ulaanbaatar\p{L}*)$/u;
+
 export function destinationWords(text: string, trips: TravelTrip[]): string[] {
   const names = new Set(trips.flatMap((trip) => getTripNameHaystack(trip).split(/\s+/)).filter((word) => word.length >= 4));
   // A place typed in Latin letters ("Velmora") is the same place as its Cyrillic name (live 12-10: a Latin destination was
   // never stored, so a later "direct flight?" question lost it).
   const sounds = new Set([...names].map((name) => phoneticLatinText(name).replace(/\s+/g, "")).filter((sound) => sound.length >= 4));
-  return [...new Set(normText(text).split(/\s+/).filter((word) => word.length >= 4 && !GENERIC_ROUTE_WORDS.has(word)
+  return [...new Set(normText(text).split(/\s+/).filter((word) => word.length >= 4 && !GENERIC_ROUTE_WORDS.has(word) && !NOT_A_PLACE.test(word)
     && ([...names].some((name) => name === word || (word.length >= 5 && name.startsWith(word.slice(0, 5))))
       || sounds.has(phoneticLatinText(word).replace(/\s+/g, "")))))];
 }

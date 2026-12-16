@@ -29,7 +29,8 @@ import {
   MID_CONVERSATION_GREETING_REPLY,
   THANKS_REPLY,
 } from "../../lib/greetingPhrases";
-import { adultCountAnswer, dayOfOfferedDate, mayNameADay, optionChosenByNumber } from "../../lib/selectionAnswer";
+import { BOOKING_WEBSITE_URL } from "../../lib/bookingWebsite";
+import { adultCountAnswer, childAgeAnswer, dayOfOfferedDate, mayNameADay, optionChosenByNumber, partyCountAnswer } from "../../lib/selectionAnswer";
 import { programOfferAccepted } from "../../lib/programOffer";
 import { scheduleSweepsFromTraffic } from "../../lib/trafficSweep";
 import { loanAnswerFor, savedAnswerFor } from "../../lib/savedAnswers";
@@ -444,7 +445,7 @@ async function handleMessageTurn(
     && Number(text.trim().replace(/\D/gu, "")) <= (groundingPending?.candidateTripIds.length ?? 0)
     && Boolean(picksOnScreen(groundingPending, history.findLast((message) => message.role === "assistant")?.text));
   const listedDepartures = !rowAfterPicks && mayNameADay(text) ? departuresByTripName(withoutHiddenTrips(await listTrips({ limit: 5000 }))) : undefined;
-  if (!rowAfterPicks) text = programOfferAccepted(history, text) ?? adultCountAnswer(history, text) ?? optionChosenByNumber(history, text) ?? dayOfOfferedDate(history, text, listedDepartures) ?? text;
+  if (!rowAfterPicks) text = programOfferAccepted(history, text) ?? adultCountAnswer(history, text) ?? childAgeAnswer(history, text) ?? optionChosenByNumber(history, text) ?? dayOfOfferedDate(history, text, listedDepartures) ?? partyCountAnswer(history, text) ?? text;
   // "<place> биш / хэрэггүй / орохгүй / -гүй / -аас бусад" rules that place out: only the rest is matched,
   // and the trips it names are left out of this turn's catalogue (negatedTrip.ts).
   const excludedTripIds = new Set<string>();
@@ -882,7 +883,10 @@ async function handleMessageTurn(
   if (isKnownGreetingPhrase(text)) {
     await storeCustomerText().catch(() => {});
     await deliverFastPathReply({
-      reply: MID_CONVERSATION_GREETING_REPLY,
+      // A new customer's first «Сайн уу» also gets the website (owner, 2026-12-16); later greetings stay one line.
+      reply: senderMsgCount === 1
+        ? `Бүх аялал, үнэ, хөтөлбөр: ${BOOKING_WEBSITE_URL}\n${MID_CONVERSATION_GREETING_REPLY}`
+        : MID_CONVERSATION_GREETING_REPLY,
       failTag: "greeting_fast_path",
       rememberSource: "api.webhook.greeting_fast_path",
       counter: "webhook.greeting_fast_path_total",

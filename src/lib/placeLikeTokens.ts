@@ -65,7 +65,7 @@ const FUNCTION_WORDS = new Set<string>([
   "hun", "huuhed", "huuhdiin", "huuhduud", "tom", "nyarai", "nastai", "nas", "gerbul", "naiz", "naizuud", "hamt", "hamtdaa", "bid", "bidend", "namaig", "nadad", "minii",
   "hello", "sain", "haashaa", "haana", "hashaa", "gadaad", "gadagshaa", "ulsruu", "orond", "yu", "uu", "ve", "be", "bilu", "yum", "yumaa", "lee", "shuu", "daa", "dee", "baina", "baigaa", "baih", "baidag", "bna", "bnaa", "bnuu", "bga", "bgaa", "bol", "boloh", "bolno", "bolomjtoi",
   "yamar", "ali", "hed", "heden", "yaaj", "yagaad", "iim", "tiim", "gej", "geed", "gesen", "gedeg", "ni", "mdeelel", "medeelel", "medeelliig", "huvaari", "une", "vne", "unetei", "tulbur", "niit", "tugrug",
-  "aylal", "ayalal", "aylaliin", "aylaluud", "ayaluud", "aylaltai", "nisleg", "nislegtei", "shuud", "gazar", "gazriin", "hosolson", "tsagaan", "uyeer", "bayar", "bayaraar",
+  "aylal", "ayalal", "aylaliin", "aylaluud", "ayaluud", "aylaltai", "nisleg", "nislegtei", "shuud", "shiud", "shuul", "шуул", "gazar", "gazriin", "hosolson", "tsagaan", "uyeer", "bayar", "bayaraar",
   "neg", "nig", "hoyor", "hoyr", "gurav", "dorov", "tav", "zurgaa", "naim", "yes", "arav", "arvan",
 ]);
 
@@ -88,7 +88,7 @@ const LET_ME_SEE = /^(?:хар(?:[иы]й?[ая]?|[ъь]я|и?ж)|k?har(?:i?y?a?
 const VERB_STEMS = [
   "гар", "яв", "оч", "ир", "ав", "хий", "үз", "мэд", "сонирх", "хүс", "тохир", "тааруул", "төлөвл", "бод", "шийд", "захиал", "бүртг", "асуу", "хэл", "өг", "илгээ",
   "явуул", "харуул", "аял", "байр", "сана", "хүр", "зөвш", "дурл", "таар", "хар", "эхл", "эхэл", "дуус", "буц", "ирэ", "очи", "очо", "үзэ", "авъ", "хүлээ", "бич", "авч", "тод",
-  "yav", "gar", "och", "ir", "av", "hiy", "uz", "med", "sonirh", "hus", "tohir", "taaruul", "bod", "shiid", "zahial", "burtg", "asuu", "hel", "og", "ilgee", "ayal", "ehl", "buc", "bich", "huleel",
+  "yav", "yaw", "yv", "yw", "gar", "och", "ir", "av", "hiy", "uz", "med", "sonirh", "hus", "tohir", "taaruul", "bod", "shiid", "zahial", "burtg", "asuu", "hel", "og", "ilgee", "ayal", "ehl", "buc", "bich", "huleel",
 ];
 const VERB_ENDING = /^(?:х|ах|ох|эх|өх|үх|на|нэ|но|нө|ана|эна|с(?:ан|эн|он|өн)\p{L}*|сны\p{L}*|сний\p{L}*|аад|ээд|оод|өөд|даг|дэг|дог|дөг|вал|вэл|бал|бэл|маар|мээр|моор|мөөр|хаар|хээр|хоор|хөөр|ъя|ье|яа|ч|ж|аж|иж|ыж|ээ|оо|өө|аа|лаа|лээ|лоо|лөө|уул|үүл|аарай|ээрэй|оорой|өөрэй|гүй|ах\p{L}*|эх\p{L}*|ох\p{L}*|өх\p{L}*|h|ah|eh|oh|uh|aad|eed|ood|san|sen|dag|deg|val|vel|bal|bel|maar|meer|moor|muur|haar|heer|ya|ye|j|ch|aaraai|eerei|gui)$/u;
 

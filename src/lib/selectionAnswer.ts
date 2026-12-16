@@ -32,6 +32,32 @@ export function adultCountAnswer(history: Array<{ role: string; text: string }>,
   return last?.text.trim().endsWith(ADULT_COUNT_QUESTION) ? `${Number(picked[1])} том хүн` : null;
 }
 
+const PARTY_QUESTION = /(?:Хэдэн\s+хүн\s+явах\s+вэ|хэдүүлээ)/iu;
+
+/**
+ * "5" under «Хэдэн хүн явах вэ?» is five people (live 12-16: silence, twice). Not under a list of trips, numbered or
+ * bulleted with prices, where the number is a row; a number that picks one of the reply's own bulleted options is read as that option first.
+ */
+export function partyCountAnswer(history: Array<{ role: string; text: string }>, text: string): string | null {
+  const picked = NUMBER_ONLY.exec(text);
+  const count = picked ? Number(picked[1]) : 0;
+  if (count < 1 || count > 40) return null;
+  const last = history.findLast((message) => message.role === "assistant")?.text ?? "";
+  const rows = /^\s*\d{1,2}\.\s/mu.test(last) || (last.match(/^\s*•[^\n]*:/gmu)?.length ?? 0) > 1;
+  return PARTY_QUESTION.test(last) && !rows ? `${count} хүн` : null;
+}
+
+const CHILD_AGE_QUESTION = /хүүхэд(?:\s+тус\s+бүрийн)?\s+насыг\s+хэлнэ/iu;
+const AGES_ONLY = /^\s*\d{1,2}\s*(?:tai|тай)?(?:(?:\s*(?:,|and|ба|ba|bolon|болон)\s*|\s+)\d{1,2}\s*(?:tai|тай)?)*\s*[.!]*$/iu;
+
+/** «3tai 6tai», «5» under «Хүүхэд тус бүрийн насыг хэлнэ үү» are the children's ages (live 12-15: asked again). */
+export function childAgeAnswer(history: Array<{ role: string; text: string }>, text: string): string | null {
+  if (!AGES_ONLY.test(text)) return null;
+  const ages = (text.match(/\d{1,2}/g) ?? []).map(Number);
+  const last = history.findLast((message) => message.role === "assistant")?.text ?? "";
+  return CHILD_AGE_QUESTION.test(last) && ages.every((age) => age <= 17) ? `${ages.join(", ")} настай` : null;
+}
+
 /** The option the customer's bare number picks from the last reply, or null. */
 export function optionChosenByNumber(history: Array<{ role: string; text: string }>, text: string): string | null {
   const picked = NUMBER_ONLY.exec(text);

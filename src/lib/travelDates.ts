@@ -194,12 +194,34 @@ export function commaMonthDays(text: string): Array<{ month: number; day: number
     .filter(({ month, day }) => month >= 1 && month <= 12 && day >= 1 && day <= 31);
 }
 
+const MONTH_WORD = "(?:сарын|сарний|сард|сар|sar(?:iin|in|yn|un)?)";
+const DAY_NUMBER = "(?:3[01]|[12]\\d|0?[1-9])";
+const HYPHENED_MONTH_RE = /(\d)\s*-\s*(?=(?:сар(?:ын|ийн|д|аас)?|sar(?:iin|yn|in|d|aas)?)(?!\p{L}))/giu;
+/** "2 ой 9 сар", "1 настай 8 сар", "9 сартай": months of an age. */
+const AGE_MONTHS_RE = /(\d{1,2}\s*(?:ой|нас(?:тай)?|nas(?:tai)?))\s*\d{1,2}\s*(?:сар(?:тай)?|sar(?:tai)?)(?!\p{L})/giu;
+const MONTHS_OLD_RE = /(?<!\d)\d{1,2}\s*(?:сартай|sartai)(?!\p{L})/giu;
+/** "1 сарын эхээр 3 нд": the day says it; the part of the month is only how the customer got there. */
+const PART_BEFORE_DAY_RE = new RegExp(`(${MONTH_WORD})\\s+(?:эх(?:ээр|энд|ний)|дундуур|дунд|сүүлээр|сүүлд|ehe+r|ehen\\p{L}*|ehnii|dund\\p{L}*|su+l\\p{L}*)\\s+(?=${DAY_NUMBER}\\s*-?\\s*(?:нд|ны|nd)(?!\\p{L}))`, "giu");
+/** "1 сарын 2/3 нд", "1 сарын 2,3,4нд": several days of that one month, not a second month. */
+const MONTH_DAY_CHOICES_RE = new RegExp(`(?<!\\d)(\\d{1,2})\\s*(?:-?\\s*р\\s*)?${MONTH_WORD}\\s*(${DAY_NUMBER}(?:\\s*[,/]\\s*${DAY_NUMBER})+)(?![\\d.'])(?!\\s*(?:${MONTH_WORD}|сая|saya|хүн|hun|том|tom|хүүх|huuh|нас|nas))`, "giu");
+
+/** A customer's way of typing a date, rewritten to the shapes the readers below know. */
+function typedDateShapes(text: string): string {
+  return text
+    .replace(HYPHENED_MONTH_RE, "$1 ")
+    .replace(AGE_MONTHS_RE, "$1")
+    .replace(MONTHS_OLD_RE, " ")
+    .replace(PART_BEFORE_DAY_RE, "$1 ")
+    .replace(MONTH_DAY_CHOICES_RE, (_whole, month: string, days: string) => `${month}/${days.replace(/\s*[,/]\s*/g, ",")}`);
+}
+
 function explicitDateCandidates(
   text: string,
   now = new Date(),
   yearMode: YearInferenceMode = "roll-forward",
   applyRecentPastGrace = false,
 ): DateParts[] {
+  if (yearMode === "roll-forward") text = typedDateShapes(text);
   // In "<month> 2 дахь долоо хоног" the two is a week number, never a day.
   text = text.replace(MONTH_WEEK_RE, " ");
   const candidates: DateParts[] = [];
@@ -320,7 +342,7 @@ export function resolveRequestedMonth(
   text: string,
   now = new Date(),
 ): RequestedMonth | null {
-  text = latinMonthWordsAsDigits(text);
+  text = typedDateShapes(latinMonthWordsAsDigits(text));
   if (explicitDateCandidates(text, now).length > 0) return null;
   const today = getMongoliaDateParts(now);
   const normalized = text.toLowerCase();
@@ -435,7 +457,7 @@ function bareDaysOfMonth(text: string, now: Date): string[] | null {
 
 /** A comma-separated day list keeps its shared month; it is not a continuous range. */
 function sharedMonthDayList(text: string, now: Date): string[] | null {
-  const match = /(?<![\d./-])(\d{1,2})[./](\d{1,2}(?:\s*[,，]\s*\d{1,2})+)(?!\d)/u.exec(text.normalize("NFKC"));
+  const match = /(?<![\d./-])(\d{1,2})[./](\d{1,2}(?:\s*[,，]\s*\d{1,2})+)(?!\d)/u.exec(typedDateShapes(text.normalize("NFKC")));
   if (!match) return null;
   const month = Number(match[1]);
   const days = match[2].split(/\s*[,，]\s*/).map(Number);
@@ -886,7 +908,9 @@ export function hasDepartureDateAvailabilityIntent(text: string, now = new Date(
   const hasTravelOrPriceSignal =
     /\b(?:trip|trips|tour|tours|aylal|travel)\b|\u0430\u044f\u043b\u0430\u043b|\u0430\u044f\u043b\u043b\u0443\u0443\u0434|\u0430\u044f\u043b\u043b\u044b\u043d|\u0430\u044f\u043b\u0430\u0445/i.test(
       normalized,
-    );
+    )
+    // "Sonirhoj bn 12/25nd ywah": interest in going on a day, without the word "trip" (live 12-16: silence).
+    || (requestedDate !== null && /(?:сонирхож|sonirhoj|явъя|явна|явмаар|yavna|yawna|yvna|yavah|yawah|yvah|ywah)/u.test(normalized));
   if (requestedDate || requestedRange) return hasTravelOrPriceSignal;
   if (!requestedMonth) return false;
 
@@ -1148,7 +1172,7 @@ function buildRange(startYmd: string, endYmd: string): RequestedRange | null {
 
 export function resolveRequestedRange(text: string, now: Date): RequestedRange | "unsupported" | null {
   // «12-25-1-3» is 25 December to 3 January, typed with one mark for everything (12-14: silence).
-  const normalized = latinMonthWordsAsDigits(text.normalize("NFKC"))
+  const normalized = typedDateShapes(latinMonthWordsAsDigits(text.normalize("NFKC")))
     .replace(/(?<![\d./-])(1[0-2]|0?[1-9])-(3[01]|[12]\d|0?[1-9])-(1[0-2]|0?[1-9])-(3[01]|[12]\d|0?[1-9])(?![\d./-])/g, "$1.$2-$3.$4");
   // The calendar bounds of "at the end of the year" are not established by
   // the customer's words. Never silently replace that preference with any
@@ -1493,7 +1517,11 @@ export function buildDepartureDateAvailabilityReply(input: {
     return `${label} гарах аялал одоогоор байхгүй байна. Дараа нь гарах аяллууд:\n\n${options}`;
   };
 
-  const range = resolveRequestedRange(userText, now) ?? listedMonthsRange(userText, now);
+  // «2 сарын 8 наас хойш» is every departure from that day, not the days around it (live 12-15: silence).
+  const onward = fromDateOnward(userText, now);
+  const range = onward?.kind === "range"
+    ? { startYmd: onward.startYmd, endYmd: onward.endYmd, label: "", phrase: `${formatCustomerDate(onward.startYmd)}-аас хойш` }
+    : resolveRequestedRange(userText, now) ?? listedMonthsRange(userText, now);
   if (range === "unsupported") return "REFER";
   const bareDays = explicitDateCandidates(userText, now, "roll-forward", true).length ? null : bareDaysOfMonth(userText, now);
   const listedDays = sharedMonthDayList(userText, now) ?? (bareDays && bareDays.length > 1 ? bareDays : null);

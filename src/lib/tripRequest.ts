@@ -403,7 +403,7 @@ export function mergeTripSelection(tripId: string, request: TripRequest, previou
     : party?.passengers || [];
   // An answer to the child-age question refines the existing people even if
   // the supplied age moves them into another fare category.
-  if (same && request.passengerAgeFollowup && request.passengers.length && request.passengers.every(passenger => passenger.age !== undefined)) {
+  if (same && !alreadyMerged && request.passengerAgeFollowup && request.passengers.length && request.passengers.every(passenger => passenger.age !== undefined)) {
     const waiting = same.passengers.filter(passenger => passenger.kind !== "adult" && passenger.age === undefined);
     const waitingCount = waiting.reduce((count, passenger) => count + passenger.count, 0);
     const suppliedCount = request.passengers.reduce((count, passenger) => count + passenger.count, 0);

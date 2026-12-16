@@ -214,7 +214,7 @@ test("a trip card keeps the infant fare when its date groups carry none", () => 
     route_name: "Лумиа газар нислэг хосолсон аялал",
     infant_price: 555555,
     extra: {
-      price_groups: [{ dates: ["12 сарын 8", "12 сарын 15"], adult_price: 1111111, child_price: 999999 }],
+      price_groups: [{ dates: ["2099-12-08", "2099-12-15"], adult_price: 1111111, child_price: 999999 }],
     },
   });
   const reply = buildStructuredTripReply(

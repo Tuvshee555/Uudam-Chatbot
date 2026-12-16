@@ -1558,9 +1558,9 @@ export function queryWantsDirectFlight(query: string): boolean {
     normalized.includes("shuud нислэг") ||
     normalized.includes("shuud нислэгтэй") ||
     normalized.includes("direct flight") ||
-    // Typed fast on a phone: "shuud nudleg", "shud nisleg".
+    // Typed fast on a phone: "shuud nudleg", "shud nisleg", "shiud nislegtei", «шуул нтслэгтэй» (live 12-15).
     // (normText already turns a correctly typed "nislegtei" into Cyrillic.)
-    /(?:^|\s)shuu?d\s+(?:n[iu][sd]?l[ei]g|нислэг)/.test(normalized)
+    /(?:^|\s)(?:sh(?:uu?|iu+|yy|vv)[dl]|шуу?[дл])\s+(?:n[iu][sd]?l[ei]g|н[иүт]с?лэг|нтслэг|нислэг)/.test(normalized)
   );
 }
 

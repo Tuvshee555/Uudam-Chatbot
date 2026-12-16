@@ -252,7 +252,7 @@ test("a rejection after a list of several dates offers only dates not already sh
   try {
     const sender = "da-reject-list";
     await harness.turn(sender, "2,19 гарах норвис", { unavailable: true });
-    const list = await harness.turn(sender, "газрын аялал нь байгаа юу", { unavailable: true });
+    const list = await harness.turn(sender, "өөр газрын аялал байгаа юу", { unavailable: true });
     const shownBefore = textOf(list.sends);
     const result = await harness.turn(sender, "өдөр нь таарахгүй байна аа", { unavailable: true });
     const said = textOf(result.sends);

@@ -46,6 +46,7 @@ import {
   queryWantsLandOnlyEnhanced,
   resolveTripFromUserMessage,
   resolveViaConnection,
+  tripDurationDays,
 } from "./travelFastPathsSearch";
 import { AMBIGUOUS_REPLY_MARKER, DATE_NOT_SCHEDULED_HEADING, isPassengerCountOnly } from "./travelFastPathsPricing";
 import type { TravelTrip } from "./travelTypes";
@@ -202,6 +203,19 @@ export function hasUnsupportedOriginRequest(text: string): boolean {
     || /[a-z]{2,}(?:aas|ees|oos|uus)\s+(?:(?:aylal\w*|shuud|nisleg\w*)\s+){0,3}(?:ehle\w*|hodlo\w*|garah\w*)/iu.test(normalized)
     || /\b(?:depart(?:s|ing|ure)?|start(?:s|ing)?|leav(?:e|es|ing))\s+(?:from|in)\s+\p{L}/iu.test(normalized);
 }
+
+// «Өөр / бүх / аль нэг шууд нислэгтэй аялал»: asked beyond the destination on screen.
+const BEYOND_THIS_PLACE = /(?<!\p{L})(?:өөр|бусад|бүх|бүгд|нийт|хаашаа|хаана|ямар\s+улс|uur|oor|uor|busad|buh|bvh|bugd|niit|haashaa|haana)/iu;
+
+/** A destination word of the conversation on this trip: its name, its aliases or its stored destinations. */
+function tripGoesTo(trip: TravelTrip, places: string[]): boolean {
+  const stored = (trip.extra as { destinations?: unknown } | null | undefined)?.destinations;
+  const words = phoneticLatinText([getTripNameHaystack(trip), ...(Array.isArray(stored) ? stored : [])].join(" ")).split(/\s+/);
+  return places.map(phoneticLatinText).some((place) => words.some((word) => word === place || (place.length >= 5 && word.startsWith(place.slice(0, 5)))));
+}
+
+// «7,8 honog», «5 өдрийн аялал бна уу»: a trip length and nothing else.
+const LENGTH_ONLY = /^\s*(\d{1,2})(?:\s+(\d{1,2}))?\s*(?:хоног|өдөр|өдрийн|honog|udur|udriin)\p{L}*(?:\s+(?:аял\p{L}*|a[iy]\p{L}*|нь|ni|юу|уу|yu|uu|бна|бн|байна|bna|bn|бгаа|бга|bga|bgaa))*[\s?.!]*$/iu;
 
 const DATES_ONLY_RE = /^(?:огноо|огноог|өдөр|өдрүүд|гарах\s+өдөр(?:үүд)?|хэзээ|ogno|udur|hezee)(?:\s+(?:нь|ni|вэ|ve|юу|yu))*\s*[?.!]*$/iu;
 
@@ -425,7 +439,20 @@ export async function routeFastPathText(input: Parameters<typeof routeFastPathTe
   return route;
 }
 
+/** «Энэ шууд нислэгтэй юу» right after a picture the bot has not answered: «энэ» is the picture. */
+function asksAboutSentPicture(history: Array<{ role: string; text: string }>, text: string): boolean {
+  const unanswered = history.slice(history.findLastIndex((message) => message.role === "assistant") + 1);
+  return /(?:^|[\s,.!?])(?:энэ|ene|энийг|eni+g+)(?:[\s,.!?]|$)/iu.test(text)
+    && unanswered.some((message) => message.role === "user" && /илгээсэн\]$/iu.test(message.text.trim()));
+}
+
 async function routeCoveringPlaces(input: Parameters<typeof routeFastPathTextInner>[0]): Promise<FastPathRoute> {
+  // Live 12-16: a screenshot, then «Ene shuud nislegteimu», was answered with every direct flight. The picture's own
+  // pipeline names the trip or gets staff; this message is theirs too.
+  if (input.history && asksAboutSentPicture(input.history, input.text) && !destinationWords(input.text, input.trips).length
+    && !queryNamedPlaces(input.text, input.trips).places.length) {
+    return { matchText: markNoTrip(input.text), scopedClarify: null, unsupportedRequest: true };
+  }
   const route = await routeFastPathTextInner(input);
   if (!route.scopedClarify?.length || parseNumberedChoice(input.text) || resolveViaConnection(input.text, route.scopedClarify)?.status === "ambiguous") return route;
   // "A B C аялал" may ask for several trips at once, so a list need not have one trip holding every place;
@@ -829,24 +856,39 @@ async function routeFastPathTextInner(input: {
     }
   }
 
-  // «Шууд нислэгтэй аялал байна уу?» naming no place, after the customer asked about one destination: the trips of that
-  // kind that go THERE, not the whole catalogue's (live 12-10: on a connecting island trip, a direct-flight question got
-  // 24 trips of other countries). Offered trips of that kind are narrowed above; no trip of that kind there: the
-  // catalogue question below answers.
-  if (!choice && !tappedOwnButton && !queryNamedPlaces(text, trips).places.length && !destinationWords(text, trips).length
-    && (queryWantsDirectFlight(text) || queryWantsLandFlightCombo(text) || queryWantsLandOnlyEnhanced(text))
-    && pendingTrips.length <= 1 && !filterTripsByTransportIntent(text, pendingTrips).length
-    // On a trip that already is of that kind the question asks what ELSE exists: the catalogue answers (below).
-    && !filterTripsByTransportIntent(text, trips.filter((trip) => trip.id === previousSelection?.tripId)).length) {
-    const ledger = await getConstraintLedger(senderId);
-    if (ledger?.destinations.length) {
-      const there = filterTripsByTransportIntent(text, trips.filter((trip) => trip.status === "active"
-        && ledger.destinations.map(phoneticLatinText).some((place) => phoneticLatinText(getTripNameHaystack(trip)).split(/\s+/)
-          .some((word) => word === place || (place.length >= 5 && word.startsWith(place.slice(0, 5)))))));
-      if (there.length) {
-        await setClarificationState(senderId, there.map((trip) => trip.id));
-        return { matchText: text, scopedClarify: there };
-      }
+  // «Шууд нислэгтэй юу», «7,8 honog»: a kind or a length, naming no place, keeps the destination the conversation is
+  // about — the one the customer asked for, else the list on screen — and never lists other countries' trips (live 12-10
+  // and 12-15: after a Hainan list, the direct flights of every destination; «7,8 honog» on a 14-day trip was told its
+  // length). «Өөр / бүх … шууд нислэгтэй» asks beyond it: the catalogue answers.
+  const lengths = LENGTH_ONLY.exec(looseNorm(text));
+  const asksKind = queryWantsDirectFlight(text) || queryWantsLandFlightCombo(text) || queryWantsLandOnlyEnhanced(text);
+  if (!choice && !tappedOwnButton && (asksKind || lengths) && !queryNamedPlaces(text, trips).places.length
+    && !destinationWords(text, trips).length && !refersToThisTrip(text) && !BEYOND_THIS_PLACE.test(text)
+    // A list on screen that holds trips of the asked kind is narrowed by the code above and below, with its dates.
+    && !(asksKind && pendingTrips.length > 1 && filterTripsByTransportIntent(text, pendingTrips).length)) {
+    const asked = (await getConstraintLedger(senderId))?.destinations || [];
+    const there = asked.length ? trips.filter((trip) => trip.status === "active" && tripGoesTo(trip, asked)) : [];
+    const focused = trips.find((trip) => trip.id === previousSelection?.tripId);
+    // The destination still holds: most of the list on screen goes there, or there is no list and no other place's trip.
+    const holds = there.length > 0 && (pendingTrips.length
+      ? pendingTrips.filter((trip) => there.includes(trip)).length * 2 >= pendingTrips.length
+      : !focused || there.includes(focused));
+    const scope = holds ? there : pendingTrips.length > 1 ? listTrips : [];
+    const [fewest, most] = lengths ? [Number(lengths[1]), Number(lengths[2] || lengths[1])] : [0, 0];
+    const fits = (list: TravelTrip[]) => asksKind ? filterTripsByTransportIntent(text, list)
+      : list.filter((trip) => { const days = tripDurationDays(trip); return days !== null && days >= fewest && days <= most; });
+    const matching = fits(scope);
+    if (matching.length) {
+      await setClarificationState(senderId, matching.map((trip) => trip.id));
+      return { matchText: text, scopedClarify: matching };
+    }
+    if (holds) {
+      // Nothing of that kind or length goes there: said, with what does go there.
+      await setClarificationState(senderId, there.map((trip) => trip.id));
+      const wanted = lengths ? `${[...new Set([fewest, most])].join("–")} өдрийн`
+        : queryWantsLandFlightCombo(text) ? "газар + нислэг хосолсон" : queryWantsDirectFlight(text) ? "шууд нислэгтэй" : "газрын";
+      return { matchText: text, scopedClarify: there, informationalAlternatives: true,
+        scopedClarifyNote: `Энэ чиглэлд ${wanted} аялал одоогоор алга байна. Одоо байгаа аяллууд:` };
     }
   }
 
