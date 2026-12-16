@@ -76,17 +76,21 @@ export async function storedCoverVersionsInTime(tripIds: string[], now = new Dat
 
 /**
  * Draws the active published trips that have no current page, one at a time within 20 s, so a list's pages are normally
- * ready. Production only (the traffic sweep calls it at most every few minutes). Never throws.
+ * ready. Production only (the traffic sweep calls it at most every few minutes). Returns how many are still without one.
+ * Never throws.
  */
-export async function warmStaleTripCovers(now = new Date()): Promise<void> {
-  if (process.env.VERCEL_ENV !== "production" || !tripCardsEnabled()) return;
+export async function warmStaleTripCovers(now = new Date()): Promise<number> {
+  if (process.env.VERCEL_ENV !== "production" || !tripCardsEnabled()) return 0;
   try {
     const trips = (await listTrips({ status: "active", limit: 5000 })).filter((trip) => publishedTripWebsiteLink(trip));
     const stored = await storedCoverVersions(trips.map((trip) => trip.id), now);
     const missing = trips.filter((trip) => !stored.has(trip.id)).map((trip) => trip.id);
-    if (missing.length) await warmTripCards(missing, 30_000, 20_000);
+    if (!missing.length) return 0;
+    await warmTripCards(missing, 30_000, 20_000);
+    return missing.length - (await storedCoverVersions(missing, now)).size;
   } catch {
     // Only pictures: a list without them is today's text.
+    return 0;
   }
 }
 

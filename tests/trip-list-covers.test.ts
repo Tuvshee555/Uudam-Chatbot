@@ -332,6 +332,31 @@ test("warming pictures: a trip whose drawing fails is passed over (the rest are 
   }
 });
 
+test("a changed trip is drawn ahead on both bots, one asked for by a list only on its own", async (context) => {
+  const saved = { env: process.env.VERCEL_ENV, cards: process.env.TRIP_CARDS };
+  process.env.VERCEL_ENV = "production";
+  process.env.TRIP_CARDS = "on";
+  const hosts: string[] = [];
+  context.mock.method(globalThis, "fetch", async (input: RequestInfo | URL) => {
+    hosts.push(new URL(String(input)).host.split("-")[0]);
+    return Response.json({ version: "v" });
+  });
+  try {
+    const { warmTripCardsSoon, resetWarmStateForTests } = await import("../src/lib/tripCards/warm");
+    resetWarmStateForTests();
+    warmTripCardsSoon(["orvella"], { bothBrands: true });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    assert.deepEqual(hosts.sort(), ["magnai", "uudam"]);
+    hosts.length = 0;
+    warmTripCardsSoon(["tessaro"]);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    assert.deepEqual(hosts, ["uudam"]);
+  } finally {
+    if (saved.env === undefined) delete process.env.VERCEL_ENV; else process.env.VERCEL_ENV = saved.env;
+    if (saved.cards === undefined) delete process.env.TRIP_CARDS; else process.env.TRIP_CARDS = saved.cards;
+  }
+});
+
 test("a second brand may write its own drawing claims and prune its own pictures", async () => {
   const { classifyBrandWrite } = await import("../src/lib/brandWriteGuard");
   for (const sql of [

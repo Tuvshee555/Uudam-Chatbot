@@ -55,7 +55,7 @@ export type Brand = {
 const UUDAM_SITE = "https://uudamtravel.mn";
 const UUDAM_BOT = "https://uudam-chatbot.vercel.app";
 const MAGNAI_SITE_DEFAULT = "https://magnai-travel.vercel.app";
-const MAGNAI_BOT_DEFAULT = "https://magnai-chatbot.vercel.app";
+export const MAGNAI_BOT_DEFAULT = "https://magnai-chatbot.vercel.app";
 const MAGNAI_DEFAULT_DISCOUNT = 50_000;
 
 function siteUrl(raw: string | undefined, fallback: string): string {

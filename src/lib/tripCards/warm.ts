@@ -4,7 +4,7 @@
  * One trip at a time: three at once were drawn on one shared server, whose browser then died (2026-12-03).
  */
 import { waitUntil } from "@vercel/functions";
-import { getBrand } from "../brand";
+import { getBrand, MAGNAI_BOT_DEFAULT } from "../brand";
 import { tripCardsEnabled } from "./send";
 
 /** A trip whose drawing failed is not tried again for this long (on this instance): it was retried on every list turn. */
@@ -24,7 +24,7 @@ function remember(map: Map<string, number>, key: string, value: number): void {
   if (map.size > MAP_LIMIT) map.delete(map.keys().next().value!);
 }
 
-const keyOf = (tripId: string) => `${getBrand().key}:${tripId}`;
+const keyOf = (tripId: string, botUrl = getBrand().botUrl) => `${botUrl}:${tripId}`;
 
 /** Tests only. */
 export function resetWarmStateForTests(): void {
@@ -35,18 +35,20 @@ export function resetWarmStateForTests(): void {
 /**
  * After the response: an admin saving a trip never waits for its pictures. A trip list's missing covers ask at most
  * once per {@link SOON_DEBOUNCE_MS} per trip, so several customers asking for one destination do not queue the same
- * drawings (`debounce`).
+ * drawings (`debounce`). `bothBrands`: a changed trip is stale on both bots, and only the primary saves trips, so it
+ * asks the second brand's bot to draw too.
  */
-export function warmTripCardsSoon(tripIds: string[], options: { debounce?: boolean } = {}): void {
+export function warmTripCardsSoon(tripIds: string[], options: { debounce?: boolean; bothBrands?: boolean } = {}): void {
   const now = Date.now();
   const due = !options.debounce ? tripIds : tripIds.filter((id) => (askedAt.get(keyOf(id)) ?? 0) <= now - SOON_DEBOUNCE_MS);
   if (!due.length) return;
   for (const id of due) remember(askedAt, keyOf(id), now);
-  const work = warmTripCards(due).catch(() => {});
+  const bots = options.bothBrands && getBrand().isPrimary ? [getBrand().botUrl, MAGNAI_BOT_DEFAULT] : [getBrand().botUrl];
+  const work = Promise.all(bots.map((botUrl) => warmTripCards(due, 30_000, 20_000, botUrl).catch(() => {})));
   try { waitUntil(work); } catch { void work; }
 }
 
-export async function warmTripCards(tripIds: string[], waitMs = 30_000, budgetMs = 20_000): Promise<void> {
+export async function warmTripCards(tripIds: string[], waitMs = 30_000, budgetMs = 20_000, botUrl = getBrand().botUrl): Promise<void> {
   if (process.env.VERCEL_ENV !== "production" || !tripCardsEnabled()) return;
   const deadline = Date.now() + budgetMs;
   let failures = 0;
@@ -54,10 +56,10 @@ export async function warmTripCards(tripIds: string[], waitMs = 30_000, budgetMs
     if (Date.now() >= deadline) return;
     // A trip that keeps failing (a render error, too big to draw in time) is skipped for a while: it used to be first in
     // line on every list turn and every sweep, and every trip after it was never drawn (review 12-11).
-    if ((failedUntil.get(keyOf(id)) ?? 0) > Date.now()) continue;
-    const response = await fetch(`${getBrand().botUrl}/api/trip-cards?id=${encodeURIComponent(id)}`, { signal: AbortSignal.timeout(waitMs) }).catch(() => null);
+    if ((failedUntil.get(keyOf(id, botUrl)) ?? 0) > Date.now()) continue;
+    const response = await fetch(`${botUrl}/api/trip-cards?id=${encodeURIComponent(id)}`, { signal: AbortSignal.timeout(waitMs) }).catch(() => null);
     if (!response || response.status >= 500) {
-      remember(failedUntil, keyOf(id), Date.now() + FAILED_SKIP_MS);
+      remember(failedUntil, keyOf(id, botUrl), Date.now() + FAILED_SKIP_MS);
       if (++failures >= STOP_AFTER_FAILURES) return;
       continue;
     }

@@ -1,0 +1,36 @@
+# Keeps both bots' trip pages drawn before a customer asks. A trip edit already redraws them; this covers a new design
+# (after a deploy) and dates that passed at midnight in Ulaanbaatar. Draws pictures only: no model, no messages.
+name: Trip pages
+
+on:
+  deployment_status:
+  schedule:
+    - cron: '20 16 * * *'
+  workflow_dispatch:
+
+permissions: {}
+concurrency:
+  group: trip-pages
+  cancel-in-progress: true
+
+jobs:
+  draw:
+    if: github.event_name != 'deployment_status' || (github.event.deployment_status.state == 'success' && contains(github.event.deployment_status.environment, 'Production'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        brand: [uudam, magnai]
+    steps:
+      - name: Draw out-of-date pages
+        env:
+          URL: https://${{ matrix.brand }}-chatbot.vercel.app/api/trip-cards?warm=1
+        run: |
+          for round in $(seq 1 60); do
+            left=$(curl --silent --max-time 70 "$URL" | jq -r '.left // empty' || true)
+            echo "round $round: left=${left:-no answer}"
+            [ "$left" = "0" ] && exit 0
+            sleep 3
+          done
+          echo "::warning::some pages are still not drawn"

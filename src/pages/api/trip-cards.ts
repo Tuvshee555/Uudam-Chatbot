@@ -1,5 +1,6 @@
 /**
  * A trip's page for a phone (src/lib/tripCards).
+ *   GET ?warm=1               -> { left }; draws out-of-date pages for up to 20 s (.github/workflows/trip-pages.yml)
  *   GET ?id=<trip>            -> { version }; draws the page when the trip changed
  *   GET ?id=<trip>&v=..&n=1   -> that JPEG, as Messenger fetches it
  *   GET ?list=4&id=<trip>&v=..       -> the same page with its number in a trip list on it (tripCards/listPages.ts)
@@ -17,6 +18,7 @@ import { defaultImageFetcher } from "@/lib/catalogue/render/images";
 import { listTrips } from "@/lib/travelDb";
 import { stampListNumber } from "@/lib/tripCards/listNumber";
 import { PHOTO_VERSION_PREFIX, photoOfVersion, squarePhoto } from "@/lib/tripCards/listPhoto";
+import { warmStaleTripCovers } from "@/lib/tripCards/covers";
 import { ensureTripCards, readTripCard } from "@/lib/tripCards/store";
 
 export const config = { maxDuration: 60 };
@@ -57,6 +59,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   if (req.method !== "GET" && req.method !== "HEAD") {
     res.setHeader("Allow", "GET, HEAD");
     return res.status(405).json({ error: "Method not allowed" });
+  }
+  if (one(req.query.warm) === "1") {
+    res.setHeader("Cache-Control", "no-store");
+    return res.status(200).json({ left: await warmStaleTripCovers() });
   }
   const id = one(req.query.id);
   const version = one(req.query.v);
