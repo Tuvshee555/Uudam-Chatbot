@@ -31,6 +31,7 @@ import { prunePastDepartureDates, type ResolvedDepartureDate } from "../travelDa
 import type { AIChangeProposal, AITripAction, ConflictItem, TravelTrip, TripMutationFields } from "../travelTypes";
 import { tripDepartures, ubToday } from "./readTools";
 import { parseDateSeats } from "../departureSeats";
+import { planSetHotels } from "./setHotels";
 
 type Row = Record<string, unknown>;
 const record = (value: unknown): Row => (value && typeof value === "object" && !Array.isArray(value) ? (value as Row) : {});
@@ -370,6 +371,13 @@ function buildChangeDates(raw: Row, trip: TravelTrip, ctx: ProposalContext): Bui
   return { action: { ...base("patch", trip, ctx), summary: parts.join("; "), fields }, notes };
 }
 
+/** Every place the trip names its hotels, saved as one patch (setHotels.ts). */
+function buildSetHotels(raw: Row, trip: TravelTrip, ctx: ProposalContext): Built {
+  const plan = planSetHotels(trip, raw);
+  if (!plan.ok) return "already" in plan ? { already: plan.already } : { refuse: plan.reason };
+  return { action: { ...base("patch", trip, ctx), summary: plan.summary, fields: plan.fields }, notes: plan.notes };
+}
+
 function buildPatch(raw: Row, trip: TravelTrip, ctx: ProposalContext): Built {
   const fields = record(raw.fields);
   const out: Row = {};
@@ -425,10 +433,11 @@ export function buildAgentProposal(rawActions: unknown, replyText: string, ctx: 
   if (ctx.linkUnresolved && !ctx.linkTrips.size && items.length) {
     return { note: "Холбоосоос аль аялал болохыг олж чадсангүй, тиймээс юу ч өөрчлөхгүй. Аяллын нэрийг бичих эсвэл uudamtravel.mn дээрх хуудасных нь холбоосыг дахин хуулж оруулна уу.", fixable: false };
   }
-  for (const raw of items.slice(0, 40)) {
+  const hotelsFirst = [...items].sort((a, b) => Number(text(b.action) === "set_hotels") - Number(text(a.action) === "set_hotels"));
+  for (const raw of hotelsFirst.slice(0, 40)) {
     const verb = text(raw.action);
     if (verb === "fare_change_all") {
-      const built = buildFareChangeAll(raw, ctx);
+      const built = buildFareChangeAll(raw, { ...ctx, trips: ctx.trips.map((entry) => byId.get(entry.id) ?? entry) });
       const allowed = built.expanded.filter((action) => !ctx.linkTrips.size || ctx.linkTrips.has(action.trip_id));
       refusals.push(...built.refusals);
       fixable ||= built.fixable;
@@ -445,7 +454,9 @@ export function buildAgentProposal(rawActions: unknown, replyText: string, ctx: 
       continue;
     }
     // A patch on a partner trip: the planner's own reason (prices/dates vs other partner-owned facts).
-    const partnerPatch = partnerSourceUrl(trip) && verb === "patch" ? partnerEditProblem(trip, { action: "patch", fields: record(raw.fields) as TripMutationFields }) : null;
+    const partnerPatch = !partnerSourceUrl(trip) ? null
+      : verb === "patch" ? partnerEditProblem(trip, { action: "patch", fields: record(raw.fields) as TripMutationFields })
+        : verb === "set_hotels" ? `${name} ${PARTNER_EDIT_REASON}` : null;
     if (partnerPatch) {
       refusals.push(partnerPatch);
       continue;
@@ -455,6 +466,7 @@ export function buildAgentProposal(rawActions: unknown, replyText: string, ctx: 
     else if (verb === "set_date_sale") built = buildDateSale(raw, trip, ctx);
     else if (PLANNED_VERBS.has(verb)) built = buildPlanned(verb, raw, trip, ctx);
     else if (verb === "change_dates") built = buildChangeDates(raw, trip, ctx);
+    else if (verb === "set_hotels") built = buildSetHotels(raw, trip, ctx);
     else if (verb === "patch") built = buildPatch(raw, trip, ctx);
     else if (verb === "cancel" || verb === "delete") built = buildStatusVerb(verb, trip, ctx, text(raw.summary));
     else built = { refuse: `«${verb}» гэсэн үйлдэл байхгүй` };
@@ -463,6 +475,10 @@ export function buildAgentProposal(rawActions: unknown, replyText: string, ctx: 
     if (built.action) {
       const action = { ...built.action, summary: `${name} — ${built.action.summary}` };
       if (!actions.some((existing) => JSON.stringify(existing) === JSON.stringify(action))) actions.push(action);
+      if (verb === "set_hotels") {
+        const fields = record((action as StoredAction).fields);
+        byId.set(trip.id, { ...trip, ...fields, extra: { ...trip.extra, ...record(fields.extra) } } as TravelTrip);
+      }
     }
     for (const note of built.notes || []) conflicts.push({ text: `${name}: ${note}`, severity: "info", type: "agent_note" });
   }

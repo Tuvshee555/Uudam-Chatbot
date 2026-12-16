@@ -44,7 +44,7 @@ const ACTION_ITEM = {
   properties: {
     action: {
       type: "string",
-      enum: ["set_date_state", "set_date_price", "set_date_sale", "set_visibility", "patch_itinerary_day", "set_age_bands", "replace_photo", "add_hotel_photos", "fare_change_all", "change_dates", "append_notes", "patch", "cancel", "delete"],
+      enum: ["set_date_state", "set_date_price", "set_date_sale", "set_visibility", "patch_itinerary_day", "set_age_bands", "replace_photo", "add_hotel_photos", "set_hotels", "fare_change_all", "change_dates", "append_notes", "patch", "cancel", "delete"],
     },
     trip_id: { type: "string", description: "The exact trip_id from get_trip / search_trips / the resolved link. Required except fare_change_all with all_active and append_notes with trip_ids." },
     summary: { type: "string", description: "One short Mongolian line for the review card, e.g. «12/2: Дүүрсэн», «Сайтаас нуух»." },
@@ -84,6 +84,9 @@ const ACTION_ITEM = {
     },
     old_url: { type: "string", description: "replace_photo: the photo to replace or remove (one of the trip's photo URLs)." },
     position: { type: "integer", description: "replace_photo: 1-based position in the trip's photos list." },
+    hotels: { type: "array", items: { type: "string" }, description: "set_hotels: the trip's new hotel names, all of them, as the admin wrote them (a hotel link: the name on that page)." },
+    keep_fares_of: { type: "string", description: "set_hotels: when the old hotel price rows differ, the OLD hotel whose fares stay for the new hotels (from the admin's stated price)." },
+    stay_in_both: { type: "boolean", description: "set_hotels: true only when the travellers sleep in every named hotel in turn (\"A + B\"); otherwise the hotels are alternatives." },
     hotel_name: { type: "string", description: "add_hotel_photos: the hotel the photos show, as the trip names it (one of get_trip hotels, e.g. its program days' hotel)." },
     new_urls: { type: "array", items: { type: "string" }, description: "add_hotel_photos: the photos of that ONE hotel, URLs returned by host_image (never a raw outside link)." },
     new_url: { type: "string", description: "replace_photo: the new photo, a URL returned by host_image (never a raw outside link)." },

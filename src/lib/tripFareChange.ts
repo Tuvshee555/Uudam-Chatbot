@@ -157,8 +157,16 @@ export function applyFareChange(trip: TravelTrip, change: FareChange): FareChang
   // A base child/infant fare set or cleared (2026-11-27: «нярай үнэгүй» on a trip whose rows hold no infant tier saved a
   // bare 0, which the bot reads as "unknown", asking the customer to check): the documented-free rule follows it too.
   const freeStateMoved = (["child", "infant"] as const).some((kind) => kind in targets && (trip[`${kind}_price`] === 0) !== (fields[`${kind}_price`] === 0));
+  // The trip's own infant fare list is told to customers too: a new infant fare reaches it (2026-12-16, it kept the old one).
+  const infantSet = change.infant?.set;
+  const infantList = infantSet != null && Array.isArray(trip.extra?.infant_prices) ? (trip.extra.infant_prices as unknown[]).map(record) : [];
+  const staleInfantList = infantList.some((row) => typeof row.price === "number" && row.price !== infantSet);
+  if (staleInfantList) {
+    fields.extra = { infant_prices: infantList.map((row) => (typeof row.price === "number" ? { ...row, price: infantSet } : row)) };
+  }
   if (groupsChanged || freeStateMoved) {
     fields.extra = {
+      ...fields.extra,
       ...(groupsChanged ? { price_groups: nextGroups } : {}),
       child_rules: deriveChildRules(nextGroups as unknown as PriceGroup[], {
         child: (fields.child_price ?? trip.child_price) === 0,
