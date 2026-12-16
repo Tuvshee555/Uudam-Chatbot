@@ -32,6 +32,7 @@ import {
 import { BOOKING_WEBSITE_URL } from "../../lib/bookingWebsite";
 import { adultCountAnswer, childAgeAnswer, dayOfOfferedDate, mayNameADay, optionChosenByNumber, partyCountAnswer } from "../../lib/selectionAnswer";
 import { programOfferAccepted } from "../../lib/programOffer";
+import { otherPlacesOfferAccepted } from "../../lib/otherPlacesOffer";
 import { scheduleSweepsFromTraffic } from "../../lib/trafficSweep";
 import { loanAnswerFor, savedAnswerFor } from "../../lib/savedAnswers";
 import { isTripChoiceQuestion, listMultiPick, MULTI_PICK_LIMIT_REPLY, notOnListLine, parseNumberedChoice, routeFastPathText, type FastPathRoute } from "../../lib/fastPathRouting";
@@ -445,7 +446,7 @@ async function handleMessageTurn(
     && Number(text.trim().replace(/\D/gu, "")) <= (groundingPending?.candidateTripIds.length ?? 0)
     && Boolean(picksOnScreen(groundingPending, history.findLast((message) => message.role === "assistant")?.text));
   const listedDepartures = !rowAfterPicks && mayNameADay(text) ? departuresByTripName(withoutHiddenTrips(await listTrips({ limit: 5000 }))) : undefined;
-  if (!rowAfterPicks) text = programOfferAccepted(history, text) ?? adultCountAnswer(history, text) ?? childAgeAnswer(history, text) ?? optionChosenByNumber(history, text) ?? dayOfOfferedDate(history, text, listedDepartures) ?? partyCountAnswer(history, text) ?? text;
+  if (!rowAfterPicks) text = programOfferAccepted(history, text) ?? otherPlacesOfferAccepted(history, text) ?? adultCountAnswer(history, text) ?? childAgeAnswer(history, text) ?? optionChosenByNumber(history, text) ?? dayOfOfferedDate(history, text, listedDepartures) ?? partyCountAnswer(history, text) ?? text;
   // "<place> биш / хэрэггүй / орохгүй / -гүй / -аас бусад" rules that place out: only the rest is matched,
   // and the trips it names are left out of this turn's catalogue (negatedTrip.ts).
   const excludedTripIds = new Set<string>();
@@ -531,6 +532,8 @@ async function handleMessageTurn(
     verifyAlsoWith?: TravelTrip[];
     /** A trip list's cards: they go out instead of its text, which is stored (tripCards/listCovers.ts). */
     listCovers?: ListCover[];
+    /** Its own message after everything else, the trip pages included (otherPlacesOffer.ts). */
+    closingQuestion?: string;
   }) => {
     const presented = input.decision?.reply ?? presentAssistantReply({ reply: input.reply, userText: text,
       hasPriorReply: history.some((message) => message.role === "assistant"),
@@ -584,7 +587,9 @@ async function handleMessageTurn(
     }
     noteInbound((outcome) => { outcome.route = input.failTag; });
     // A trip answer that asks nothing gets the next question; the reply arms the follow-up (replyQuestion.ts).
-    const asked = await planReplyQuestion({ ...questionContext(), failTag: input.failTag, reply, decisionOutcome: input.decision?.outcome });
+    // A reply that ends on its own closing question gets no second one.
+    const asked = input.closingQuestion ? { reply, followUp: null }
+      : await planReplyQuestion({ ...questionContext(), failTag: input.failTag, reply, decisionOutcome: input.decision?.outcome });
     // A trip list goes out as one short line and each trip's page, numbered, in one album (else as swipeable cards). Its
     // checked text is what is stored, without the party-and-phone line: the list turn asks one thing, which trip.
     const listCards = input.listCovers && platform === "facebook" && token && !withInfantAskButton(reply).length ? listAsCards(reply, input.listCovers) : null;
@@ -685,6 +690,9 @@ async function handleMessageTurn(
     await sendTripCardsForReply({ platform, senderId, reply: linkSent ? `${reply}\n${linkSent}` : reply, token, trips: getGroundingTrips, replyRowId, buttons, trace,
       asked: getReplyMediaPolicy(text, reply).allowed || asksForTripInfo(text), picked: Boolean(pick) || parseNumberedChoice(text) !== null,
       firstAsk: { ...questionContext(), failTag: input.failTag, planTripId: input.decision?.plan.tripId }, notAfter: pick?.picturesBy });
+    if (input.closingQuestion && await sendPlatformMessage(platform, senderId, input.closingQuestion, token, pageId, igUserId, trace, { allowFallback: false })) {
+      await appendMessage(senderId, "assistant", input.closingQuestion).catch(() => null);
+    }
     await rememberTurn(noDataReply ? `${input.rememberSource}_handoff` : input.rememberSource);
     if (pauseAfterContactCapture) await pauseBookedCustomer(senderId);
     if (input.counter) recordCounter(input.counter, 1, { platform });
@@ -1748,6 +1756,7 @@ async function handleMessageTurn(
           ? undefined
           : buildClarificationButtons(displayed),
         listCovers: list?.covers ?? undefined,
+        closingQuestion: routed.closingQuestion,
       });
       return;
     }

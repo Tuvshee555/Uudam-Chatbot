@@ -96,6 +96,25 @@ test("one date at several prices shows the lowest with «-өөс» and says what
   assert.equal(buildTripCardContent(trip(), { now: NOW }).dependsOn, "", "one price depends on nothing");
 });
 
+// Live 2026-12-16: rows were grouped by price, so a later month stood above an earlier one and one line had no price.
+test("several prices: the dates go in calendar order, one line per month and price, every line with its price", async () => {
+  const { buildTripCardContent } = await load();
+  const fare = (dates: string[], adult_price: number) => ({ label: "Үнэ", dates, adult_price, child_price: 800_000 });
+  const mixed = trip({ departure_dates: ["2098-03-17", "2098-03-24", "2098-03-31", "2098-04-07", "2098-04-14", "2098-05-05"],
+    extra: { ...trip().extra, price_groups: [
+      fare(["2098-03-17", "2098-03-24", "2098-04-07", "2098-04-14"], 1_100_000),
+      fare(["2098-03-31", "2098-05-05"], 1_300_000),
+    ] } });
+  assert.deepEqual(rowsOf(buildTripCardContent(mixed, { now: NOW })), [
+    "3/17, 3/24: 1,100,000₮ · 800,000₮",
+    "3/31: 1,300,000₮ · 800,000₮",
+    "4/7, 4/14: 1,100,000₮ · 800,000₮",
+    "5/5: 1,300,000₮ · 800,000₮",
+  ]);
+  const flat = trip({ departure_dates: ["2098-03-17", "2098-04-07", "2098-05-05"] });
+  assert.deepEqual(rowsOf(buildTripCardContent(flat, { now: NOW })), ["3/17, 4/7, 5/5: 1,100,000₮ · 900,000₮"], "one price: one row");
+});
+
 test("a date on sale has its own row with the sale, and the regular fare stays on the others", async () => {
   const { buildTripCardContent } = await load();
   const { DEALS_KEY } = await import("../src/lib/departureDeals");

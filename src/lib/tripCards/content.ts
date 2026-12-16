@@ -162,12 +162,20 @@ export function buildTripCardContent(saved: TravelTrip, options: { phones?: stri
   const spoken = faresOf(lines);
   const of = (fares: Fare[], kind: string) => fares.filter((fare) => fare.kind === kind);
   const rows: Array<{ label: string; dates: string[]; adult: PagePrice | null; child: PagePrice | null; sale: string }> = [];
-  for (const date of [...new Set(groups.flatMap((group) => group.dates))].sort()) {
+  const dated = [...new Set(groups.flatMap((group) => group.dates))].sort().map((date) => {
     const fares = faresOf(groups.filter((group) => group.dates.includes(date)).flatMap((group) => group.lines));
     const row = { label: "", adult: lowest(of(fares, "Том хүн")), child: lowest(of(fares, "Хүүхэд")), sale: dealDateNote(trip, date) };
-    const same = rows.find((entry) => JSON.stringify([entry.adult, entry.child, entry.sale]) === JSON.stringify([row.adult, row.child, row.sale]));
-    if (same) same.dates.push(date);
-    else rows.push({ ...row, dates: [date] });
+    return { date, row, key: JSON.stringify([row.adult, row.child, row.sale]) };
+  });
+  // One price: every date in one row. Several: the dates in calendar order, one line per month and price, each line with
+  // its own price (live 12-16: grouped by price, February stood under December and its line had no price).
+  const onePrice = new Set(dated.map((entry) => entry.key)).size <= 1;
+  let previous: (typeof dated)[number] | null = null;
+  for (const entry of dated) {
+    const last = rows.at(-1);
+    if (last && previous && previous.key === entry.key && (onePrice || previous.date.slice(0, 7) === entry.date.slice(0, 7))) last.dates.push(entry.date);
+    else rows.push({ ...entry.row, dates: [entry.date] });
+    previous = entry;
   }
   if (block.kind === "undated") rows.push({ label: "", dates: [], adult: lowest(of(spoken, "Том хүн")), child: lowest(of(spoken, "Хүүхэд")), sale: "" });
   const rooms = block.kind === "rooms" ? block.lines.flatMap((line) => { const at = line.lastIndexOf(": "); return line.startsWith("• ") && at > 0 ? [{ label: clean(line.slice(2, at)), value: line.slice(at + 2) }] : []; }) : [];

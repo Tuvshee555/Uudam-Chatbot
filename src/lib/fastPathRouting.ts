@@ -56,6 +56,7 @@ import { buildTripRequest, mergeTripSelection, type TripSelection } from "./trip
 import { getRecentTripIds, getTripSelection, getTripSelectionAgeMs, setTripSelection } from "./tripSelectionState";
 import { contrastCandidates, detectContrastCue } from "./tripContrast";
 import { destinationWords, getConstraintLedger, ledgerCarryFor, recordConstraints } from "./constraintLedger";
+import { otherPlacesQuestion } from "./otherPlacesOffer";
 import { pointsBackAtTrip, verdictAgainstAnchor } from "./tripIdentity";
 import { websiteTripLinksInText } from "./bookingWebsite";
 import { asksForTripInfo } from "./reply";
@@ -206,6 +207,37 @@ export function hasUnsupportedOriginRequest(text: string): boolean {
 
 // «Өөр / бүх / аль нэг шууд нислэгтэй аялал»: asked beyond the destination on screen.
 const BEYOND_THIS_PLACE = /(?<!\p{L})(?:өөр|бусад|бүх|бүгд|нийт|хаашаа|хаана|ямар\s+улс|uur|oor|uor|busad|buh|bvh|bugd|niit|haashaa|haana)/iu;
+// «Өөр (чиглэлийн) шууд нислэгтэй»: that kind anywhere BUT the destination (otherPlacesOffer.ts).
+const OTHER_THAN_THIS_PLACE = /(?<!\p{L})(?:өөр|бусад|uur|oor|uor|busad)(?!\p{L})/iu;
+const kindWordOf = (text: string) => queryWantsLandFlightCombo(text) ? "газар + нислэг хосолсон"
+  : queryWantsDirectFlight(text) ? "шууд нислэгтэй" : "газрын";
+// A flight kind only: in «өөр газрын аялал» «газрын» is "another PLACE's", not "by land".
+const asksFlightKind = (text: string) => queryWantsDirectFlight(text) || queryWantsLandFlightCombo(text);
+
+/** The open trips going to the destination the customer asked for (constraint ledger), or none. */
+async function tripsToAskedPlace(senderId: string, trips: TravelTrip[]): Promise<TravelTrip[]> {
+  const asked = (await getConstraintLedger(senderId))?.destinations || [];
+  return asked.length ? trips.filter((trip) => trip.status === "active" && tripGoesTo(trip, asked)) : [];
+}
+
+/** Open trips of the kind the text asks, going anywhere but `there`. */
+function ofKindElsewhere(text: string, trips: TravelTrip[], there: TravelTrip[]): TravelTrip[] {
+  return filterTripsByTransportIntent(text, trips.filter((trip) => trip.status === "active" && !there.includes(trip)));
+}
+
+/**
+ * Owner, 12-16: «шууд нислэгтэй юу» after a destination gets that destination's trips, then «Өөр чиглэлийн шууд
+ * нислэгтэй аялал сонирхож байна уу?» when other places have such trips. Only a list of the destination's own trips,
+ * for a kind asked with no place named.
+ */
+async function withOtherPlacesQuestion(input: { senderId: string; text: string; trips: TravelTrip[] }, route: FastPathRoute): Promise<FastPathRoute> {
+  const { text, trips } = input;
+  if (!route.scopedClarify?.length || route.closingQuestion || !asksFlightKind(text) || BEYOND_THIS_PLACE.test(text)
+    || queryNamedPlaces(text, trips).places.length || destinationWords(text, trips).length) return route;
+  const there = await tripsToAskedPlace(input.senderId, trips);
+  if (!there.length || !route.scopedClarify.every((trip) => there.some((own) => own.id === trip.id))) return route;
+  return ofKindElsewhere(text, trips, there).length ? { ...route, closingQuestion: otherPlacesQuestion(kindWordOf(text)) } : route;
+}
 
 /** A destination word of the conversation on this trip: its name, its aliases or its stored destinations. */
 function tripGoesTo(trip: TravelTrip, places: string[]): boolean {
@@ -377,6 +409,8 @@ export type FastPathRoute = {
    * an informed follow-up, not a blind re-ask.
    */
   scopedClarifyNote?: string;
+  /** Asked after the list and its pages: «Өөр чиглэлийн шууд нислэгтэй аялал сонирхож байна уу?» (otherPlacesOffer.ts). */
+  closingQuestion?: string;
   /**
    * The exact trip the customer picked from our list. `matchText` carries
    * only its NAME, and two catalogue trips can share a name (a cheaper and
@@ -432,7 +466,8 @@ export function isTripChoiceQuestion(reply: string): boolean {
  * know (staff take it). Live 2026-11-07: a two-city ask got a list of one trip that held neither city.
  */
 export async function routeFastPathText(input: Parameters<typeof routeFastPathTextInner>[0]): Promise<FastPathRoute> {
-  const route = await routeCoveringPlaces(input);
+  const routed = await routeCoveringPlaces(input);
+  const route = await withOtherPlacesQuestion(input, routed).catch(() => routed);
   // The customer's constraints outlive any one trip (constraintLedger.ts); never a reason to fail a turn.
   await recordConstraints(input.senderId, { text: route.requestText || input.text, trips: input.trips,
     request: buildTripRequest(route.requestText || input.text, input.trips, route.understanding, input.now || new Date()) }).catch(() => {});
@@ -862,12 +897,21 @@ async function routeFastPathTextInner(input: {
   // length). «Өөр / бүх … шууд нислэгтэй» asks beyond it: the catalogue answers.
   const lengths = LENGTH_ONLY.exec(looseNorm(text));
   const asksKind = queryWantsDirectFlight(text) || queryWantsLandFlightCombo(text) || queryWantsLandOnlyEnhanced(text);
+  const placeAsked = () => tripsToAskedPlace(senderId, trips);
+  if (!choice && !tappedOwnButton && asksFlightKind(text) && !lengths && OTHER_THAN_THIS_PLACE.test(text)
+    && !queryNamedPlaces(text, trips).places.length && !destinationWords(text, trips).length) {
+    const there = await placeAsked();
+    const elsewhere = there.length ? ofKindElsewhere(text, trips, there) : [];
+    if (elsewhere.length) {
+      await setClarificationState(senderId, elsewhere.map((trip) => trip.id));
+      return { matchText: text, scopedClarify: elsewhere };
+    }
+  }
   if (!choice && !tappedOwnButton && (asksKind || lengths) && !queryNamedPlaces(text, trips).places.length
     && !destinationWords(text, trips).length && !refersToThisTrip(text) && !BEYOND_THIS_PLACE.test(text)
     // A list on screen that holds trips of the asked kind is narrowed by the code above and below, with its dates.
     && !(asksKind && pendingTrips.length > 1 && filterTripsByTransportIntent(text, pendingTrips).length)) {
-    const asked = (await getConstraintLedger(senderId))?.destinations || [];
-    const there = asked.length ? trips.filter((trip) => trip.status === "active" && tripGoesTo(trip, asked)) : [];
+    const there = await placeAsked();
     const focused = trips.find((trip) => trip.id === previousSelection?.tripId);
     // The destination still holds: most of the list on screen goes there, or there is no list and no other place's trip.
     const holds = there.length > 0 && (pendingTrips.length
@@ -885,8 +929,7 @@ async function routeFastPathTextInner(input: {
     if (holds) {
       // Nothing of that kind or length goes there: said, with what does go there.
       await setClarificationState(senderId, there.map((trip) => trip.id));
-      const wanted = lengths ? `${[...new Set([fewest, most])].join("–")} өдрийн`
-        : queryWantsLandFlightCombo(text) ? "газар + нислэг хосолсон" : queryWantsDirectFlight(text) ? "шууд нислэгтэй" : "газрын";
+      const wanted = lengths ? `${[...new Set([fewest, most])].join("–")} өдрийн` : kindWordOf(text);
       return { matchText: text, scopedClarify: there, informationalAlternatives: true,
         scopedClarifyNote: `Энэ чиглэлд ${wanted} аялал одоогоор алга байна. Одоо байгаа аяллууд:` };
     }

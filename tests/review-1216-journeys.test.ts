@@ -55,6 +55,26 @@ test("the chats of 12-16", async (context) => {
         assert.doesNotMatch(reply, OTHER, reply);
       });
     }
+    await context.test("the destination's direct flights, then «other places' direct flights?»; «тийм» lists only those", async () => {
+      await say("offer", "Велмор");
+      const reply = await said("offer", "Шууд нислэгтэй бна уу");
+      assert.match(reply, DIRECT_1, reply);
+      assert.doesNotMatch(reply, OTHER, reply);
+      assert.match(reply, /Өөр чиглэлийн шууд нислэгтэй аялал сонирхож байна уу\?$/u, reply);
+      const yes = await said("offer", "Тийм");
+      assert.match(yes, OTHER, yes);
+      assert.doesNotMatch(yes, DIRECT_1, yes);
+      assert.doesNotMatch(yes, DIRECT_2, yes);
+      await say("offer2", "Велмор");
+      const typed = await said("offer2", "Oor shuud nislegtei aylal bna uu");
+      assert.match(typed, OTHER, typed);
+      assert.doesNotMatch(typed, DIRECT_1, typed);
+    });
+    await context.test("no other place has that kind: no such question", async () => {
+      await say("nooffer", "Велмор");
+      const reply = await said("nooffer", "Gazar nisleg hosolson aylal");
+      assert.doesNotMatch(reply, /Өөр чиглэлийн/u, reply);
+    });
     await context.test("after «no departure that week», «direct flight» still means the destination asked", async () => {
       await say("miss", "Hi 3 sariin ehnii doloo honogt 7 hun velmor sonirhoj bn");
       const reply = await said("miss", "Shuud nislegtei");
