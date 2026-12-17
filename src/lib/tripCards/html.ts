@@ -56,21 +56,24 @@ function fareBlock(content: TripCardContent): string {
     if (fare.months.length) cells.push(`<div class="cell"><h3>Гарах өдөр</h3>${fare.months.map((month) => monthLine(month, oneDay(fare.months))).join("")}${saleNote(fare)}</div>`);
     // A price that is no figure («Үнэгүй»-like words) has no large line: it keeps its label.
     if (fare.adult && !hero) cells.push(`<div class="cell"><h3>${esc(content.priceLabel)}</h3>${money(fare.adult)}</div>`);
-    if (fare.child) cells.push(`<div class="cell"><h3>Хүүхэд${ages}</h3>${money(fare.child)}</div>`);
+    if (fare.child && !content.childBands) cells.push(`<div class="cell"><h3>Хүүхэд${ages}</h3>${money(fare.child)}</div>`);
     body = `${fare.months.length ? "" : schedule}${cells.length ? `<div class="cells">${cells.join("")}</div>` : ""}`;
   } else if (rows.length) {
     // One child price for every date is one line, not a column.
-    const oneChild = rows.every((fare) => fare.child && same(fare.child, rows[0].child));
-    const kids = !oneChild && rows.some((fare) => fare.child);
+    const sameChild = rows.every((fare) => fare.child && same(fare.child, rows[0].child));
+    const oneChild = !content.childBands && sameChild;
+    const kids = !sameChild && rows.some((fare) => fare.child);
     const words = rows.every((fare) => !fare.label && oneDay(fare.months));
     const heads = `<h3>${rows.every((fare) => fare.label) ? "" : "Гарах өдөр"}</h3><h3 class="r">${esc(content.priceLabel)}</h3>${kids ? `<h3 class="r">Хүүхэд</h3>` : ""}`;
     const lines = rows.map((fare) => `<div class="ds">${fare.label ? `<b class="label">${esc(fare.label)}</b>` : fare.months.map((month) => monthLine(month, words)).join("")}${saleNote(fare)}</div>`
       + `<div class="r a">${fare.adult ? money(fare.adult) : ""}</div>${kids ? `<div class="r k">${fare.child ? money(fare.child) : ""}</div>` : ""}`).join("");
     body = `<div class="fares${kids ? "" : " nokid"}${words ? " one" : ""}">${heads}${lines}</div>${rows.some((fare) => fare.months.length) ? "" : schedule}`;
     if (oneChild) notes.push(`Хүүхэд${ages} <span class="nb">${esc(rows[0].child!.amount)}${rows[0].child!.from ? "-өөс" : ""}</span>`);
-    else if (ages && kids) notes.push(`Хүүхэд${ages}`);
+    else if (ages && kids && !content.childBands) notes.push(`Хүүхэд${ages}`);
   } else body = schedule;
 
+  // Each age band with its own price: a child of one age is not told the price of another.
+  if (content.childBands) notes.push(`Хүүхэд ${content.childBands.map((band) => `${esc(band.ages)} <span class="nb">${esc(band.price.amount)}${band.price.from ? "-өөс" : ""}</span>`).join(" · ")}`);
   if (content.infant) notes.push(`Нярай <span class="nb">${esc(content.infant)}</span>`);
   if (content.dependsOn) notes.push(esc(content.dependsOn));
   return `${hero}${body}${loose}${notes.length ? `<p class="note">${notes.map((note) => `<span>${note}</span>`).join("")}</p>` : ""}`;

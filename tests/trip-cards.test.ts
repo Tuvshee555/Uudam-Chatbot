@@ -137,6 +137,23 @@ test("the child's ages are one band when the bands meet, and a baby's price is s
   assert.equal(bands([{ label: "Нярай", age_range: "0-23 сар", price: 250_000 }]).infant, "250,000₮");
 });
 
+// Live 2026-12-17: a trip with a 2–4 and a 4–12 child price printed «Хүүхэд 2–12 нас 3,990,000-өөс»: a ten-year-old read
+// the younger child's price. The bands' own prices now stand on the page; one price for every band stays one line.
+test("children priced by age: each band has its own price on the page; bands at one price stay one band", async () => {
+  const { buildTripCardContent } = await load();
+  const priced = (passenger_prices: unknown[]) => buildTripCardContent(trip({ child_price: null, departure_dates: ["2098-03-17", "2098-03-24"], extra: { ...trip().extra, price_groups: [
+    { label: "Үнэ", dates: ["2098-03-17", "2098-03-24"], adult_price: 1_100_000, passenger_prices }] } }), { now: NOW });
+  const young = { label: "Хүүхэд", age_range: "2-4 нас", price: 700_000 };
+  const older = { label: "Хүүхэд", age_range: "4-12 нас", price: 900_000 };
+  assert.deepEqual(priced([young, older]).childBands, [
+    { ages: "2–4 нас", price: { amount: "700,000₮", from: false } }, { ages: "4–12 нас", price: { amount: "900,000₮", from: false } }]);
+  assert.equal(priced([young, { ...older, price: 700_000 }]).childBands, undefined, "one price for both bands: no list of bands");
+  assert.equal(priced([{ ...young, age_range: "" }, older]).childBands, undefined, "a fare with no ages is not placed in a band");
+  const bed = priced([{ label: "Хүүхэд ор эзлэхгүй", age_range: "2-12 нас", price: 700_000 }, { label: "Хүүхэд ортой", age_range: "12-оос доош нас", price: 1_000_000 }]);
+  assert.deepEqual(bed.childBands?.map((band) => [band.ages, band.price.amount]), [["12-оос доош нас, ортой", "1,000,000₮"], ["2–12 нас, ор эзлэхгүй", "700,000₮"]]);
+  assert.equal(buildTripCardContent(trip(), { now: NOW }).childBands, undefined, "a plain trip's page is unchanged");
+});
+
 test("the programme is one short line a day: equal days once, «Өдөр 3» replaced by what happens, no arrows, no capitals", async () => {
   const { buildTripCardContent } = await load();
   const days = (itinerary_days: unknown[]) => buildTripCardContent(trip({ extra: { ...trip().extra, itinerary_days } }), { now: NOW }).days;

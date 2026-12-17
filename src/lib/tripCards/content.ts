@@ -38,6 +38,11 @@ export type TripCardContent = {
   /** The schedule staff wrote as text, for a trip without calendar dates. */
   schedule: string;
   childAges: string;
+  /**
+   * Each age band's own price, only when bands are priced differently (or a child with a bed and one without): the lowest
+   * price under one «2–12 нас» told a ten-year-old the price of a three-year-old.
+   */
+  childBands?: Array<{ ages: string; price: PagePrice }>;
   infant: string;
   /** «Үнэ буудлаас хамаарна», when the same date costs more in another hotel or package. */
   dependsOn: string;
@@ -137,6 +142,17 @@ function childAgesOf(scopes: string[]): string {
   return `${ranges[0][0]}–${Math.max(...ranges.map((range) => range[1]))} нас${conditions.size === 1 ? [...conditions][0] : ""}`;
 }
 
+/** The child bands that are priced differently, each with its own lowest price. Empty when one price fits every band. */
+function childBandsOf(fares: Fare[]): Array<{ ages: string; price: PagePrice }> {
+  // A fare with no ages said under others that have them: which band it belongs to is not known.
+  if (!fares.length || fares.some((fare) => !fare.scope)) return [];
+  const ages = [...new Set(fares.map((fare) => readableScope(fare.scope)))];
+  if (ages.length < 2) return [];
+  const bands = ages.map((band) => ({ ages: band, price: lowest(fares.filter((fare) => readableScope(fare.scope) === band)) }));
+  if (bands.some((band) => !band.price) || new Set(bands.map((band) => band.price!.amount)).size < 2) return [];
+  return bands as Array<{ ages: string; price: PagePrice }>;
+}
+
 function monthsOf(dates: string[], now: Date): PageMonth[] {
   const months: PageMonth[] = [];
   for (const iso of [...new Set(dates)].sort()) {
@@ -183,6 +199,7 @@ export function buildTripCardContent(saved: TravelTrip, options: { phones?: stri
   const named = (heading: string) => lines.some((line) => line.startsWith(heading));
   const choice = rows.some((row) => row.adult?.from || row.child?.from) ? [named("Буудал: "), named("Багц: ")] : [false, false];
   const infants = [...new Set(of(spoken, "Нярай").map((fare) => fare.value))];
+  const childBands = rows.some((row) => row.child) ? childBandsOf(of(spoken, "Хүүхэд")) : [];
   const photos = [...(trip.photo_urls || []), ...(Array.isArray(trip.extra?.itinerary_days) ? (trip.extra.itinerary_days as unknown[]).map((day) => (day as Row | null)?.photo) : [])];
   return {
     tripId: trip.id,
@@ -193,6 +210,7 @@ export function buildTripCardContent(saved: TravelTrip, options: { phones?: stri
     dates: rows.some((row) => row.dates.length) ? [] : monthsOf(open, now),
     schedule: clean(block.schedule),
     childAges: rows.some((row) => row.child) ? childAgesOf(of(spoken, "Хүүхэд").map((fare) => fare.scope)) : "",
+    ...(childBands.length ? { childBands } : {}),
     infant: infants.length === 1 && infants[0] !== INFANT_FARE_ASK ? infants[0] : "",
     dependsOn: choice[0] && choice[1] ? "Үнэ буудал, багцаас хамаарна" : choice[0] ? "Үнэ буудлаас хамаарна" : choice[1] ? "Үнэ багцаас хамаарна" : "",
     soldOut: block.kind === "sold_out" && trip.status !== "paused" && trip.status !== "cancelled",
