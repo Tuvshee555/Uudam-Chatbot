@@ -30,6 +30,7 @@ import {
 import { customerTurn, intentTextOf, joinContextAndTurn, markNoTrip } from "./customerTurn";
 import { unmetNote, unknownRequirementNote, widenedNote, type Understanding } from "./tripUnderstanding";
 import { NEAREST_DATES_MARKER } from "./dateAlternatives";
+import { asksReturnDate, departureForReturn, returnDateReply } from "./returnDate";
 import { DATE_REJECTION_MARKER, buildDateRejectionReply, datesAlreadyOffered, doesNotSuit, isDateRejection, rejectedDates, rejectedDayOfMonth, rejectionPool, rejectionPreference } from "./dateRejection";
 import { hasReferentialHint, isLikelyContextDependentText, lastAssistantReply, pickFastPathMatchText } from "./contextualText";
 import { departureMatchesScope, hasDepartureDateAvailabilityIntent, parseDepartureDateText, requestedDepartureScope, requestsDateWindow, resolveRequestedDate, resolveRequestedMonth, tripMatchesRequestedDate, tripDepartsInMonth } from "./travelDates";
@@ -434,6 +435,8 @@ export type FastPathRoute = {
   newTrip?: boolean;
   /** The customer turned down the date(s) on the table: the nearest other departures (dateRejection.ts). */
   dateAlternatives?: { reply: string; tripIds: string[] };
+  /** «3 нд яваад хэдэнд ирэх үү» under a chosen trip: when it gets back, from its departure and length (returnDate.ts). */
+  returnDate?: { reply: string; tripId: string };
   /**
    * The customer means a trip whose dates have ended (endedTrip.ts): named, shared as a link, or pointed back at
    * ("энэ аялал") right after its notice. The answer is about that trip; `requestText` carries the time asked.
@@ -737,6 +740,17 @@ async function routeFastPathTextInner(input: {
   if (pendingTrips.length && hiddenTrips.length && !choice && !tappedOwnButton && asksForOtherOptions(text)
     && !requestedDepartureScope(intentTextOf(text, trips), now) && resolve(text, trips).status === "not_found") {
     return { matchText: text, scopedClarify: hiddenTrips, scopedClarifyNote: "Бусад сонголтууд:" };
+  }
+
+  // «3 нд яваад хэдэнд ирэх үү» under a chosen trip asks when it gets back, not for a departure on that day
+  // (live 12-16: «1 сарын 3-нд гарах аялал алга» to a customer who had chosen the 3/3 departure).
+  if (!choice && !tappedOwnButton && asksReturnDate(text)) {
+    const focus = pendingTrips.length === 1 ? pendingTrips[0] : previousSelection ? trips.find((trip) => trip.id === previousSelection.tripId) : undefined;
+    const departure = focus ? departureForReturn(focus, text, previousSelection?.tripId === focus.id ? previousSelection.date : null, now) : null;
+    const reply = focus && departure ? returnDateReply(focus, departure, now) : null;
+    if (focus && reply) return { matchText: text, scopedClarify: null, returnDate: { reply, tripId: focus.id } };
+    // The departure is known but the trip does not say how long it lasts: no data, no answer; staff are told.
+    if (focus && departure) return { matchText: markNoTrip(text), scopedClarify: null, dateAlternatives: { reply: "REFER", tripIds: [] } };
   }
 
   // "Өдөр нь таарахгүй байна" / "өөр өдөр байгаа юу" under a trip or a list: the date on the table is the

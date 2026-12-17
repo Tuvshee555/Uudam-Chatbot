@@ -1513,6 +1513,16 @@ async function handleMessageTurn(
     return;
   }
 
+  // «3 нд яваад хэдэнд ирэх үү»: the return date of the chosen trip's departure (returnDate.ts).
+  {
+    const returned = (await getRouted()).returnDate;
+    if (returned) {
+      await deliverFastPathReply({ reply: sanitizeAssistantReply(returned.reply), failTag: "return_date", catalogTripIds: [returned.tripId],
+        rememberSource: "api.webhook.return_date", counter: "webhook.return_date_total" });
+      return;
+    }
+  }
+
   // "That date doesn't suit me": the nearest other departures of the same kind (dateRejection.ts). Staff hear
   // about it either way; a customer a consultant already works with is sold no other dates (dateMiss.ts rule).
   {

@@ -518,6 +518,15 @@ export default async function handler(
           await appendMessage(sessionId, "user", normalizedText);
           return returnHandoff();
         }
+        // Mirrors the webhook: «3 нд яваад хэдэнд ирэх үү» gets the return date (returnDate.ts).
+        if (route.returnDate) {
+          const safeReply = sanitizeAssistantReply(route.returnDate.reply);
+          factualScope = tripsNamedIn(safeReply, await getTrips());
+          await appendMessage(sessionId, "user", normalizedText);
+          await appendMessage(sessionId, "assistant", safeReply);
+          await rememberTurn();
+          return res.status(200).json({ reply: safeReply, buttons: [] });
+        }
         // Mirrors the webhook: "that date doesn't suit me" gets the nearest other departures (dateRejection.ts).
         if (route.dateAlternatives?.reply === "REFER") {
           await appendMessage(sessionId, "user", normalizedText);
