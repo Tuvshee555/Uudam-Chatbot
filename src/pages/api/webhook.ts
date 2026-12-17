@@ -11,6 +11,7 @@ import { sendQuickReplies as sendIgQuickReplies } from "../../lib/instagram";
 import { rateLimitAsync } from "../../lib/rateLimit";
 import { getClarificationState, picksOnScreen, setClarificationState } from "../../lib/clarificationState";
 import { getRecentTripIds, getTripSelection, setTripSelection } from "../../lib/tripSelectionState";
+import { narrowCardDatesToScope } from "../../lib/cardDateWindow";
 import { groundedTripIds, tripsNamedIn, ungroundedTripInReply, type GroundingContext } from "../../lib/tripGrounding";
 import { isLikelyCatalogMaintenanceText } from "../../lib/customerTextClassification";
 import { readBusinessData } from "../../lib/businessData";
@@ -2218,6 +2219,12 @@ async function handleMessageTurn(
       build: (layout) => withTripListLayout(layout, () => buildStructuredTripReply(structuredText, trips)) || "REFER",
     }) : null;
     if (structuredList) structuredTripReply = structuredList.body;
+    // The window the customer already asked for narrows the card's dates (cardDateWindow.ts).
+    if (structuredTripReply && !structuredTripReply.includes(AMBIGUOUS_REPLY_MARKER)) {
+      const windowed = await getTripSelection(senderId);
+      const windowedTrip = windowed?.dateScope ? trips.find((candidate) => candidate.id === windowed.tripId && structuredTripReply!.includes(candidate.route_name)) : undefined;
+      if (windowed && windowedTrip) structuredTripReply = narrowCardDatesToScope(structuredTripReply, windowedTrip, windowed.dateScope, new Date());
+    }
     if (structuredTripReply) {
       const safeStructuredReply = appendLeadCaptureCta(
         enforceWebsiteForPayment(sanitizeAssistantReply(structuredTripReply)),

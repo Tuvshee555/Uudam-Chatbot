@@ -102,3 +102,31 @@ test("the chat of 12-16 on the second brand: programme typo and «the date works
     await harness.close();
   }
 });
+
+/**
+ * Same chat: the customer said «late March, early April, 2 people» first, then picked the trip. The card listed every
+ * departure, the one leaving that day first, though the selection already held the window.
+ */
+test("a window asked before the trip pick narrows the picked trip's card to that window", async (context) => {
+  const harness = await conversationGateHarness(context);
+  harness.catalog([
+    trip("t1", "ТАРВИН АРЛЫН АЯЛАЛ-ЛХАГВА", ["2098-02-02", "2098-02-08", "2098-03-10", "2098-03-24", "2098-03-31", "2098-04-07", "2098-05-12"], [3_790_000, 3_190_000, null], { duration_text: "9 өдөр 8 шөнө", extra: dest }),
+    trip("t2", "ТАРВИН ГАЗАР НИСЛЭГ ХОСОЛСОН АЯЛАЛ", ["2098-03-27"], [2_790_000, 2_390_000, null], { extra: { transport_type: "land_flight", destinations: ["Тарвин"] } }),
+  ] as never);
+  const say = (sender: string, text: string) => harness.turn(sender, text, {}, undefined, { platform: "facebook" });
+  try {
+    await context.test("the card lists the window's departures only", async () => {
+      await say("win", "Тарвин 3 сарын сүүлээр 4 сарын эхээр 2 хүн бна");
+      const reply = textOf((await say("win", "1. ТАРВИН АРЛЫН АЯЛАЛ-ЛХАГВА")).sends);
+      assert.match(reply, /📅 Гарах өдрүүд:\n3\/24, 3\/31, 4\/7\n/u, reply);
+      assert.doesNotMatch(reply, /2\/2|2\/8|5\/12/u, reply);
+    });
+    await context.test("no window asked: the card keeps every departure", async () => {
+      await say("all", "Тарвин");
+      const reply = textOf((await say("all", "1. ТАРВИН АРЛЫН АЯЛАЛ-ЛХАГВА")).sends);
+      assert.match(reply, /2\/2, 2\/8, 3\/10, 3\/24, 3\/31, 4\/7, 5\/12/u, reply);
+    });
+  } finally {
+    await harness.close();
+  }
+});
