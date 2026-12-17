@@ -229,7 +229,7 @@ export function buildTripRequest(text: string, trips: TravelTrip[], understandin
     ["availability", /суудал|дүүрсэн|сул|боломжтой|байгаа\s*юу|байна\s*уу|available|seat|suudal/i],
     ["hotel", /буудал|hotel|buudal|\d\s*(?:од|od)|одтой/i],
     ["transport", /нислэг|онгоц|газраар|автобус|галт\s*тэрэг|nisleg|flight|transport/i],
-    ["program", /хөтөлбөр|hutulbur|program|itinerary/i],
+    ["program", /х[өо][тд][өо]лб[өо]р|hutulbur|hudulbur|program|itinerary/i],
     ["booking_terms", /виз|паспорт|урьдчилгаа|цуца?л|буцаалт|бичиг\s*баримт|үлдэгд|(?:хэзээ|хэдийд)\s+төл|visa|deposit|cancel|(?:^|[^a-z])viz(?:[^a-z]|$)|uridchilgaa|urdchilgaa|pasport|bichig\s*barimt|tsutsa?l|butsaalt|uldegd|hezee\s+tul/i],
     ["weather", /цаг\s*агаар|weather|tsag\s*agaar|хүйтэн|дулаан/i],
     ["photos", /зураг|photo|zurag/i],

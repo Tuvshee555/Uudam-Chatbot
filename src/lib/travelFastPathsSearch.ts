@@ -2162,9 +2162,10 @@ export function hasProgramIntent(text: string) {
   const normalized = normText(text);
   return (
     PROGRAM_QUERY_SIGNALS.some((signal) => normalized.includes(signal)) ||
-    /хөтөлбөр|зураг|өдөр\s*өдөр|program|pdf|itinerary|day\s*by\s*day/i.test(text) ||
-    // Latin typing: "hutulbur hary", "hotolbor", "hutulbut" (a real typo), "zurag".
-    /\b(?:k?h)[uoө]t[uoө]lb[uoө][rt]\w*|\bzurag\w*/i.test(text)
+    // «Хөдөлбөр» is «хөтөлбөр» typed with д (live 2026-12-16: «Хөдөлбөр сонирхоё» got no programme).
+    /х[өо][тд][өо]лб[өо]р|зураг|өдөр\s*өдөр|program|pdf|itinerary|day\s*by\s*day/i.test(text) ||
+    // Latin typing: "hutulbur hary", "hotolbor", "hutulbut" (a real typo), "hudulbur", "zurag".
+    /\b(?:k?h)[uoө][td][uoө]lb[uoө][rt]\w*|\bzurag\w*/i.test(text)
   );
 }
 

@@ -853,7 +853,7 @@ function isDepartureAvailabilityQuestion(text: string): boolean {
       normalized,
     );
   const hasQuestionSignal =
-    /байна|baina|\?|уу|uu|юу|бий|байгаа|бга|бну|bga|bnu|боломж|bolomj|available|гарах|garah|явах|yavah/.test(
+    /байна|baina|\?|уу|uu|юу|бий|байгаа|бга|бну|bga|bnu|боломж|bolomj|available|гарах|garah|явах|yavah|болж|болох|болно|bolj|boloh|bolno/.test(
       normalized,
     );
 
@@ -866,6 +866,8 @@ const BARE_DATE_FILLER = new Set([
   "nd", "нд", "д", "т", "нь", "ны", "ний", "nii", "ni", "ын", "ийн", "уу", "үү", "юу", "вэ", "бэ", "бна",
   "bna", "bnu", "bnuu", "байна", "байгаа", "bga", "бий", "yu", "uu", "ok", "ок", "эхээр", "сүүлээр",
   "дундуур", "ehend", "suuleer", "эхэнд", "сүүлд", "хооронд", "hoorond", "sard", "сард",
+  // «3.31 нд бга гэсэн биздээ»: the customer says the date exists (live 2026-12-16).
+  "бгаа", "bgaa", "гэсэн", "биздээ", "бизээ", "bizdee", "шүү", "дээ",
 ]);
 
 function isBareDateOrMonthMessage(text: string): boolean {

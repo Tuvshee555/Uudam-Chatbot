@@ -59,3 +59,46 @@ test("the chat of 12-16 on the second brand: when the chosen trip gets back", as
     await harness.close();
   }
 });
+
+/**
+ * Same chat, the rest of its mistakes. After a trip and its date were chosen the customer wrote «Хөдөлбөр сонирхоё»
+ * (a typo of «хөтөлбөр», the programme), «2.3 нд явж болж бна» (the date works for me) and «2.3 нд бга гэсэн биздээ»
+ * (the date exists, I saw it). The first got only a price echo, the other two nothing at all: «болж» and «биздээ» were
+ * read as a place no trip goes to. Staff answer the date with its seats and the programme with the days.
+ */
+const days = [{ day: 1, title: "Улаанбаатар – Тарвин" }, { day: 2, title: "Тарвин хотын аялал" }, { day: 3, title: "Чөлөөт өдөр" }];
+const withProgramme = () => [
+  trip("t1", "ТАРВИН АРЛЫН АЯЛАЛ-ЛХАГВА", ["2098-03-24", "2098-03-31", "2098-04-07"], [3_790_000, 3_190_000, null], { duration_text: "9 өдөр 8 шөнө", extra: { ...dest, itinerary_days: days } }),
+  trip("t2", "ТАРВИН ГАЗАР НИСЛЭГ ХОСОЛСОН АЯЛАЛ", ["2098-03-27"], [2_790_000, 2_390_000, null], { extra: { transport_type: "land_flight", destinations: ["Тарвин"], itinerary_days: days } }),
+];
+
+test("the chat of 12-16 on the second brand: programme typo and «the date works» statements", async (context) => {
+  const harness = await conversationGateHarness(context);
+  harness.catalog(withProgramme());
+  const say = (sender: string, text: string) => harness.turn(sender, text, {}, undefined, { platform: "facebook" });
+  const chosen = async (sender: string) => {
+    await say(sender, "Тарвин");
+    await say(sender, "ТАРВИН АРЛЫН АЯЛАЛ-ЛХАГВА");
+    await say(sender, "3/31 ных хэд бэ");
+  };
+  try {
+    await context.test("«Хөдөлбөр сонирхоё» gets the days of the programme", async () => {
+      await chosen("prog");
+      const reply = textOf((await say("prog", "Хөдөлбөр сонирхоё")).sends);
+      assert.match(reply, /1-р өдөр: Улаанбаатар – Тарвин/u, reply);
+      assert.match(reply, /3-р өдөр: Чөлөөт өдөр/u, reply);
+    });
+    await context.test("«3.31 нд явж болж бна» gets that date's seats", async () => {
+      await chosen("can");
+      const turn = await say("can", "3.31 нд явж болж бна");
+      assert.match(textOf(turn.sends), /3 сарын 31: захиалга нээлттэй, 10 суудал үлдсэн/u, textOf(turn.sends));
+    });
+    await context.test("«3/31 нд бга гэсэн биздээ» gets that date's seats, not silence", async () => {
+      await chosen("saw");
+      const turn = await say("saw", "3/31 нд бга гэсэн биздээ");
+      assert.match(textOf(turn.sends), /3 сарын 31: захиалга нээлттэй, 10 суудал үлдсэн/u, textOf(turn.sends));
+    });
+  } finally {
+    await harness.close();
+  }
+});
