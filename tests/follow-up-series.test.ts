@@ -148,6 +148,8 @@ test("follow-up series rules", async (context) => {
     assert.equal(readStaffText("Маргааш оройдоо эргээд хэлье гэж бодож байна шүү", none), null);
     assert.equal(readStaffText("Урьдчилгаа 500,000₮ төлөөд баталгаажуулна", none), null);
     assert.equal(readStaffText("Хөтөлбөр нь энэ байна", none), "info", "«хөтөлбөр» is not «төлбөр»");
+    assert.equal(readStaffText("та хэзээ явахаар сонирхож байгаа", none), "info", "a consultant's own question about the trip");
+    assert.equal(readStaffText("аялал 1 сарын 2, 3-нд гарна", none), "info");
   });
 
   await context.test("a consultant who only gave trip information: the series goes on, an hour after their message", () => {
@@ -170,6 +172,7 @@ test("follow-up series rules", async (context) => {
     assert.equal(stopped(chat("Урьдчилгаа 500,000₮ төлөөд суудлаа баталгаажуулна")), "business_talk");
     assert.equal(stopped(chat("Гэрээгээ оффис дээр ирж хийнэ")), "business_talk");
     assert.equal(stopped(chat("10% хямдрал байгаа")), "business_talk");
+    assert.equal(stopped(chat("20-ны аяллууд 100,000 хямдарсан байгаа")), "business_talk");
     assert.equal(stopped(chat("Хаан банк 5012345678")), "business_talk");
     assert.equal(stopped(chat(LINK, "Маргааш очоод төлбөрөө төлье")), "business_talk", "the customer's own buying talk after the consultant");
     assert.equal(stopped(chat("Автобус 07:00 цагт төв талбайгаас хөдөлнө гэж жолооч хэлсэн шүү")), "staff_unreadable", "not sure means no message");
@@ -183,12 +186,23 @@ test("follow-up series rules", async (context) => {
   await context.test("a check-in a consultant pasted counts as one of the three", () => {
     const nudged = { armed: null, thread: [customer(T0, "Норвел хотын аялал үнэ"), bot(T0 + 1000, CARD), staff(T0 + 90 * MIN, BUSY)] };
     assert.equal(waiting({ ...nudged, now: T0 + 3 * HOUR }).reason, "second_not_due", "message 1 was the consultant's");
-    assert.equal(sent({ ...nudged, now: T0 + 5 * HOUR + 45 * MIN }).kind, "phone");
-    const twice = { armed: null, thread: [...nudged.thread, staff(T0 + 4 * HOUR, "Сайн байна уу. Та аяллаа сонгосон уу? 7700 0000 дугаарт холбогдоорой")] };
+    // The bot's first own message is still about the chat; the consultant already gave the number, so no «call us» again.
+    const second = sent({ ...nudged, now: T0 + 5 * HOUR + 45 * MIN });
+    assert.deepEqual([second.step, second.kind], [2, "generic"]);
+    assert.equal(waiting({ ...nudged, state: { spellKey: T0, step: 1, lastAt: T0 + 5 * HOUR + 45 * MIN }, now: T0 + 10 * HOUR }).reason, "waits_for_final");
+    const twice = { armed: null, thread: [...nudged.thread, staff(T0 + 4 * HOUR, "Өдрийн мэнд, манайх ачаалал ихтэй байгаа тул шууд залгана уу - 7700 0000")] };
     assert.equal(waiting({ ...twice, now: T0 + 6 * HOUR }).reason, "waits_for_final");
     const last = sent({ ...twice, now: T0 + 23 * HOUR + MIN });
     assert.equal(last.kind, "final");
     assert.equal(last.step, 3);
+    // The consultant already asked «did you pick your trip?»: the series does not ask it again.
+    const asked = { armed: null, thread: [...nudged.thread, staff(T0 + 4 * HOUR, "Сайн байна уу. Та аяллаа сонгосон уу? 7700 0000 дугаарт холбогдоорой")] };
+    assert.equal(stopped({ ...asked, now: T0 + 6 * HOUR }), "final_already_asked");
+    assert.equal(stopped({ armed: null, thread: [customer(T0, "Норвел хотын аялал үнэ"), bot(T0 + 1000, CARD), staff(T0 + 3 * HOUR, asked.thread.at(-1)!.text)], now: T0 + 23 * HOUR + MIN }), "final_already_asked");
+    // A consultant's «call us», however late, is their answer when nobody had answered the customer: not a nudge.
+    const late = sent({ armed: null, pause: "operator_reply", thread: [customer(T0, "Норвел хотын аялал үнэ"), staff(T0 + 3 * HOUR, BUSY)], now: T0 + 4 * HOUR + 15 * MIN });
+    assert.deepEqual([late.step, late.kind], [1, "after_call_us"]);
+    assert.match(late.text, /уучлаарай/u, "the customer's question was never answered");
   });
 
   await context.test("a dry run beside the old follow-up reads that message as if it had not been sent", () => {
@@ -199,6 +213,20 @@ test("follow-up series rules", async (context) => {
     assert.ok(dry.text.endsWith(NEXT_QUESTION_PROGRAM));
     // With the series on, a follow-up sent just before the switch is message 1.
     assert.equal(waiting(withOld).reason, "second_not_due");
+  });
+
+  await context.test("the bot's «which trip?» left unanswered is asked again, not «did you see the information?»", () => {
+    const clarify = sent({ armed: null, thread: [customer(T0, "Хөтөлбөр"), bot(T0 + 1000, "Аль аялал вэ?")], now: T0 + 75 * MIN });
+    assert.equal(clarify.kind, "ask_again");
+    assert.match(clarify.text, /чиглэл|ямар аялал/u);
+    assert.doesNotMatch(clarify.text, /үзэж амжсан|үзсэн үү/u, "nothing was sent to look at");
+  });
+
+  await context.test("a silence first looked at late gets the last message alone, not message 1 an hour before it", () => {
+    const late = waiting({ now: T0 + 22 * HOUR });
+    assert.equal(late.reason, "waits_for_final");
+    assert.equal(late.nextAt, T0 + 23 * HOUR);
+    assert.equal(sent({ now: T0 + 23 * HOUR + MIN }).kind, "final");
   });
 
   await context.test("the send time is spread per customer, never more than ten minutes", () => {

@@ -103,7 +103,7 @@ test("follow-up series journeys: three messages to a silent customer, a consulta
       assert.match(afterLink ?? "", /илгээсэн/u, `about what the consultant sent: ${afterLink}`);
       assert.doesNotMatch(afterLink, /₮|\d{4}-\d{2}|Норвел|НОРВЕЛ/u, "no price, date or trip name of its own");
       const [afterBusy] = to(run, "s-busy");
-      assert.match(afterBusy ?? "", /чиглэл|ямар аялал/u, `«call us» gave no trip information, so it asks what they look for: ${afterBusy}`);
+      assert.match(afterBusy ?? "", /уучлаарай/u, `«call us» stood in for an answer, so the question is still open: ${afterBusy}`);
       assert.deepEqual(to(run, "s-biz"), []);
       assert.deepEqual(to(run, "s-unread"), []);
       assert.deepEqual(to(run, "s-manual"), []);

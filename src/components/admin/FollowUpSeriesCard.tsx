@@ -17,7 +17,7 @@ const MODES: Array<{ mode: SeriesMode; label: string; hint: string }> = [
 ];
 
 const KINDS: Record<string, string> = {
-  question: "1. Чатын асуулт", generic: "1. Мэдээлэл үзсэн үү", after_link: "1. Ажилтны линкийн дараа", after_call_us: "1. «Залгаарай» хариуны дараа",
+  question: "1. Чатын асуулт", generic: "1. Мэдээлэл үзсэн үү", after_link: "1. Ажилтны линкийн дараа", after_call_us: "1. Хариулаагүй үлдсэн асуултын дараа", ask_again: "1. Аль аялал гэж дахин асуух",
   phone: "2. Утас", final: "3. Сүүлийн",
 };
 
@@ -25,7 +25,7 @@ const REASONS: Record<string, string> = {
   staff_unreadable: "Ажилтны бичсэнийг дүрэм уншиж чадаагүй", business_talk: "Худалдан авалтын яриа (төлбөр, гэрээ, хямдрал…)",
   phone_given: "Утасны дугаараа өгсөн", lead_in_progress: "Хүсэлт ажилтан дээр байгаа", customer_file: "Файл, зураг илгээсэн",
   customer_declined: "Татгалзсан", customer_need: "Ажилтанд очих асуулт", window_closed: "24 цаг өнгөрсөн", no_room: "Цаг багтаагүй",
-  series_complete: "Гурвуулаа явсан", paused: "Ажилтан хариулж байгаа", no_customer_in_thread: "Чат уншигдаагүй",
+  series_complete: "Гурвуулаа явсан", final_already_asked: "Ажилтан «сонгосон уу» гэж асуучихсан", paused: "Ажилтан хариулж байгаа", no_customer_in_thread: "Чат уншигдаагүй",
   before_send: "Илгээхийн өмнө өөрчлөгдсөн", takeover_blocked: "Ажилтан авсан", send_failed: "Илгээж чадаагүй",
 };
 

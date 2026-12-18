@@ -17,7 +17,7 @@
  * Pure: everything here is decided from what it is handed (followUpSeries.ts reads the database and Meta).
  */
 import { isQuietHour, NOT_AN_ANSWER, STAFF_NEEDS } from "./followUp";
-import { SERIES_AFTER_CALL_US, SERIES_AFTER_LINK, SERIES_FINAL, SERIES_FINAL_NO_NUMBER, SERIES_GENERIC, SERIES_PHONE,
+import { SERIES_AFTER_LINK, SERIES_AFTER_NO_ANSWER, SERIES_ASK_AGAIN, SERIES_FINAL, SERIES_FINAL_NO_NUMBER, SERIES_GENERIC, SERIES_PHONE,
   SERIES_PHONE_NO_NUMBER, SERIES_QUESTION_LEADS, seriesGreeting } from "./followUpSeriesText";
 import { classifyMessageNeed, isSocialMessage } from "./messageNeed";
 import { isNextQuestionText, withoutNextQuestion } from "./nextQuestionText";
@@ -85,7 +85,7 @@ export type SeriesInput = {
   ignoreLegacyFollowUp?: boolean;
 };
 
-export type SeriesKind = "question" | "generic" | "after_link" | "after_call_us" | "phone" | "final";
+export type SeriesKind = "question" | "generic" | "ask_again" | "after_link" | "after_call_us" | "phone" | "final";
 
 export type SeriesPlan =
   | { action: "send"; step: 1 | 2 | 3; kind: SeriesKind; text: string; final: boolean; staffChat: boolean; nextAt: number | null }
@@ -101,19 +101,21 @@ const WORD_START = String.raw`(?<![\p{L}])`;
  */
 const BUSINESS = new RegExp(`${WORD_START}(?:`
   + "данс|банк|голомт|qpay|кюпэй|гэрээ|пасс?порт|урьдчилгаа|урьдчилж|төлбөр|төлөх|төлье|төлъе|төлнө|төлсөн|төллөө|төлчих|төлж|төлөлт"
-  + "|шилжүүл|захиал|бүртгүүл|бүртгэл|хямдр|хөнгөл|урамшуул|нэхэмжлэ|баримт|зээл|лизинг|цуцл|буцаалт|буцаан\\s+олг"
+  + "|шилжүүл|захиал|бүртгүүл|бүртгэл|хямд|хөнгөл|урамшуул|нэхэмжлэ|баримт|зээл|лизинг|цуцл|буцаалт|буцаан\\s+олг"
   + "|оффис|офис|хаяг|очъё|очиё|очно|очих|очлоо|уулзъя|уулзах|ирээрэй|залгая|залгъя|залгалаа|залгасан|ярьсан|ярилцсан|ярилаа"
   + "|dans|bank|geree|pass?port|uridchilgaa|tulbur|tolbor|tolbur|tuluh|tulnu|tulsun|tulluu|tulj"
-  + "|shiljuul|zahial|zaxial|burtguul|hyamdr|hymdr|hungul|hongol|nehemjle|barimt|zeel|lizing|tsutsl|cucl"
+  + "|shiljuul|zahial|zaxial|burtguul|hyamd|hymd|himd|hungul|hongol|nehemjle|barimt|zeel|lizing|tsutsl|cucl"
   + "|office|of+is|hayag|xayag|ochno|ochih|ochyo|ochii|uulz|zalgay|zalgalaa|zalgasan|yarisan|yarsan"
   + ")", "iu");
 
 /** «We are busy, call us» and «which trip are you interested in?»: a consultant's stand-in for an answer. */
+/** A consultant already asked the last message's question in this silence. */
+const FINAL_ASKED = /аяллаа\s+сонго|сонгож\s+амж|явахаа\s+шийд|ayllaa\s+songo/iu;
 const CALL_US = /ачаалал\s+ихтэй|шууд\s+залга|дугаар(?:т|луу|руу)?\s+(?:шууд\s+)?(?:холбогд|залга)|холбоо\s+барих\s+дугаар|сонирхож\s+бай(?:на|гаа)\s*(?:вэ|уу|бэ|\?)|аяллаа\s+сонгосон/iu;
 
 /** Words of trip information and plain courtesy. Up to three letters: the whole word; longer: the word's start. */
 const INFO_WORDS = new Set([
-  "та", "нь", "ба", "за", "уу", "үү", "юу", "вэ", "бэ", "бий", "он", "оны", "онд", "бол", "бна", "бн", "нас", "том", "хүн", "сар", "тус", "нэг", "тав", "ес", "мөн", "энэ", "тэр", "виз", "хот", "улс", "өдөр", "шөнө",
+  "хэд", "аль", "юм", "шүү", "даа", "аа", "ээ", "өө", "ок", "ok", "та", "нь", "ба", "за", "уу", "үү", "юу", "вэ", "бэ", "бий", "он", "оны", "онд", "бол", "бна", "бн", "нас", "том", "хүн", "сар", "тус", "нэг", "тав", "ес", "мөн", "энэ", "тэр", "виз", "хот", "улс", "өдөр", "шөнө",
 ]);
 const INFO_STEMS = [
   "сайн", "байна", "байгаа", "байх", "өдрийн", "өдрөөр", "мэнд", "оройн", "өглөөний", "танд", "таны", "танай", "манай", "эдгээр", "болон", "эсвэл", "гэхдээ", "харин", "тийм", "алга",
@@ -121,6 +123,8 @@ const INFO_STEMS = [
   "сарын", "сард", "гарна", "гарах", "гарч", "явна", "явах", "хөдөл", "хөдл", "буцна", "буцах", "ирнэ", "ирэх", "нисл", "шууд", "дамж", "галт", "тэрэг", "автобус", "газар", "газраар",
   "буудал", "буудл", "зочид", "одтой", "хоол", "багт", "орсон", "ороогүй", "суудал", "суудл", "дүүр", "үлдсэн", "нээлттэй", "визгүй", "шаардлага", "хэрэг", "дээр", "доор",
   "эндээс", "үзээрэй", "үзнэ", "харна", "харж", "болно", "вэб", "сайт", "линк", "холбоос", "мэдээл", "дэлгэрэнгүй", "баярлалаа", "хуваарь", "хуваари", "чиглэл", "далай",
+  "хэзээ", "хаашаа", "хаана", "хэдэн", "хэдүүлээ", "ямар", "сонирх", "бичээрэй", "бичнэ", "хэлээрэй", "асуу", "хариу", "өгье", "өгнө", "аваарай", "үзэх",
+  "сорри", "уучлаарай", "ороод", "дараад", "дарж", "тохир", "таар", "болох",
   "амралт", "багц", "хувил", "сонголт", "боломж", "нийт", "бүр", "хоёр", "гурав", "гурван", "дөрөв", "дөрвөн", "таван", "зургаа", "долоо", "найм", "есөн", "арав", "арван",
   "хорин", "гучин", "орчим", "хүртэл", "хойш", "өмнө", "эхээр", "сүүлээр", "ойрын", "дараагийн", "шинэ", "жил", "цагаан", "наадам", "илгээ", "явуул",
 ];
@@ -232,7 +236,6 @@ export function planSeries(input: SeriesInput): SeriesPlan {
     .filter((word) => word.length >= 4).map((word) => word.slice(0, 5)));
 
   // A consultant in the chat: only trip information, and nothing that came to anything.
-  let lastStaffKind: StaffTextKind | null = null;
   if (staffChat) {
     if (!staffTexts.length) return stop("staff_unreadable");
     const firstStaffAt = Math.min(...staffTexts.map((message) => message.at));
@@ -240,8 +243,7 @@ export function planSeries(input: SeriesInput): SeriesPlan {
     if (staffTexts.some((message) => BUSINESS.test(message.text)) || sinceStaff.some((message) => BUSINESS.test(message.text))) return stop("business_talk");
     if (sinceStaff.some((message) => message.attachment)) return stop("customer_file");
     for (const message of [...staffTexts].sort((a, b) => a.at - b.at)) {
-      lastStaffKind = readStaffText(message.text, input.isPasted, known);
-      if (!lastStaffKind) return stop("staff_unreadable");
+      if (!readStaffText(message.text, input.isPasted, known)) return stop("staff_unreadable");
     }
   }
 
@@ -262,8 +264,12 @@ export function planSeries(input: SeriesInput): SeriesPlan {
   const sameSpell = input.state.spellKey === input.spellKey;
   const ownSteps = sameSpell ? input.state.step : 0;
   const ownLastAt = sameSpell ? input.state.lastAt : null;
-  const staffNudges = after.filter((message) => message.from === "staff" && message.at - previousAt(message) >= NUDGE_GAP_MS
+  // A consultant's pasted text is a nudge only when someone had already answered the customer: as the first message
+  // after the customer's, however late, it is their answer.
+  const staffNudges = after.filter((message) => message.from === "staff" && message !== spoken[0] && message.at - previousAt(message) >= NUDGE_GAP_MS
     && (CALL_US.test(message.text) || input.isPasted(message.text)));
+  // «Did you pick your trip?» already asked by a consultant in this silence: the series does not ask it again.
+  const finalAsked = after.some((message) => message.from === "staff" && FINAL_ASKED.test(message.text));
   const legacy = input.ignoreLegacyFollowUp ? [] : legacyFollowUps;
   const sent = ownSteps + staffNudges.length + legacy.length;
   const nudgeTimes = [ownLastAt, ...staffNudges.map((message) => message.at), ...legacy.map((message) => message.at)].filter((at): at is number => at !== null);
@@ -278,32 +284,46 @@ export function planSeries(input: SeriesInput): SeriesPlan {
     ({ action: "send", step, kind, text, final: kind === "final", staffChat, nextAt });
 
   if (now >= finalAt) {
+    if (finalAsked) return stop("final_already_asked");
     if (now < lastAnyAt + SERIES_FIRST_DELAY_MS) return before("final_after_last_message", lastAnyAt + SERIES_FIRST_DELAY_MS);
     if (lastNudgeAt !== null && now < lastNudgeAt + FINAL_GAP_MS) return before("final_after_last_nudge", lastNudgeAt + FINAL_GAP_MS);
     return send((sent + 1) as 1 | 2 | 3, "final", wording(firstPhone(input.phones) ? SERIES_FINAL : SERIES_FINAL_NO_NUMBER, input, "final"), null);
   }
   // Thanks or «ok» closed the chat: only the last message, at its time.
-  if (closer || sent >= 2) return wait(closer ? "closer_waits_for_final" : "waits_for_final", finalAt);
+  const untilFinal = (reason: string): SeriesPlan => (finalAsked ? stop("final_already_asked") : wait(reason, finalAt));
+  if (closer || sent >= 2) return untilFinal(closer ? "closer_waits_for_final" : "waits_for_final");
 
   const dueAt = sent === 0
     ? lastAnyAt + SERIES_FIRST_DELAY_MS + jitter
     : Math.max((lastNudgeAt ?? lastAnyAt) + SERIES_SECOND_DELAY_MS + jitter, lastAnyAt + SERIES_FIRST_DELAY_MS);
-  if (dueAt > finalAt - ROOM_BEFORE_FINAL_MS) return wait("waits_for_final", finalAt);
+  // No room before the last message (also when this silence is first looked at late): the last message alone.
+  if (Math.max(dueAt, now) > finalAt - ROOM_BEFORE_FINAL_MS) return untilFinal("waits_for_final");
   if (now < dueAt) return wait(sent === 0 ? "first_not_due" : "second_not_due", dueAt);
 
-  if (sent === 1) {
-    return send(2, "phone", wording(firstPhone(input.phones) ? SERIES_PHONE : SERIES_PHONE_NO_NUMBER, input, "phone"), finalAt);
+  const step = (sent + 1) as 1 | 2 | 3;
+  // The bot's first own message is about the chat, also after a consultant's nudge; its second is the phone, unless a
+  // consultant's nudge already gave a number to call.
+  if (ownSteps + legacy.length > 0) {
+    if (staffNudges.some((message) => CALL_US.test(message.text) && /\d{4}[\s-]?\d{4}/.test(message.text))) return untilFinal("waits_for_final");
+    return send(step, "phone", wording(firstPhone(input.phones) ? SERIES_PHONE : SERIES_PHONE_NO_NUMBER, input, "phone"), finalAt);
   }
   const nextAt = Math.min(now + SERIES_SECOND_DELAY_MS, finalAt);
-  // Message 1, about this chat. The bot spoke last and armed its own next question: that question, under one line.
-  // In a dry run beside the old follow-up, that follow-up already took the armed question: its text is the question.
-  const legacyQuestion = input.ignoreLegacyFollowUp && lastSpoken?.from === "bot" ? legacyFollowUps.at(-1)?.text.trim() ?? null : null;
+  // Message 1 is about what the customer was last told. A consultant's nudge is not that: what came before it is.
+  const context = after.findLast((message) => !staffNudges.includes(message)) ?? null;
+  const contextStaffKind = context?.from === "staff" ? readStaffText(context.text, input.isPasted, known) : null;
+  // The bot spoke last and armed its own next question: that question, under one line. In a dry run beside the old
+  // follow-up, that follow-up already took the armed question: its text is the question.
+  const legacyQuestion = input.ignoreLegacyFollowUp && context?.from === "bot" ? legacyFollowUps.at(-1)?.text.trim() ?? null : null;
   const armed = legacyQuestion
-    ?? (input.armed && lastSpoken?.from === "bot" && input.armed.at >= lastCustomer.at - 5 * MIN && input.armed.text.trim() ? input.armed.text.trim() : null);
-  if (armed) return send(1, "question", `${wording(SERIES_QUESTION_LEADS, input, "lead")}\n${armed}`, nextAt);
-  if (lastSpoken?.from === "staff" && lastStaffKind === "call_us") return send(1, "after_call_us", wording(SERIES_AFTER_CALL_US, input, "call_us"), nextAt);
-  if (lastSpoken?.from === "staff" && lastStaffKind === "link") return send(1, "after_link", wording(SERIES_AFTER_LINK, input, "link"), nextAt);
-  return send(1, "generic", wording(SERIES_GENERIC, input, "generic"), nextAt);
+    ?? (input.armed && context?.from === "bot" && input.armed.at >= lastCustomer.at - 5 * MIN && input.armed.text.trim() ? input.armed.text.trim() : null);
+  if (armed) return send(step, "question", `${wording(SERIES_QUESTION_LEADS, input, "lead")}\n${armed}`, nextAt);
+  // «Call us» stood in for an answer: the customer's question is still open.
+  if (contextStaffKind === "call_us") return send(step, "after_call_us", wording(SERIES_AFTER_NO_ANSWER, input, "call_us"), nextAt);
+  if (contextStaffKind === "link") return send(step, "after_link", wording(SERIES_AFTER_LINK, input, "link"), nextAt);
+  // The bot's own short question («which trip?») went unanswered: nothing was sent to look at yet.
+  const lastBotAfter = after.findLast((message) => message.from === "bot" && message.text.trim())?.text ?? "";
+  if (context?.from === "bot" && lastBotAfter.length < 160 && !/₮|https?:\/\//u.test(lastBotAfter)) return send(step, "ask_again", wording(SERIES_ASK_AGAIN, input, "ask_again"), nextAt);
+  return send(step, "generic", wording(SERIES_GENERIC, input, "generic"), nextAt);
 }
 
 export { checkInKey };

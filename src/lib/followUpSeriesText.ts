@@ -25,8 +25,17 @@ export const SERIES_AFTER_LINK: readonly string[] = [
   "{hi}, илгээсэн аяллаас сонирхсон нь байна уу? Асуух зүйл байвал бичээрэй 😊",
 ];
 
-/** Message 1 after a consultant's «we are busy, call us» or «which trip?» text: the customer has no trip information yet. */
-export const SERIES_AFTER_CALL_US: readonly string[] = [
+/**
+ * Message 1 after a consultant's «we are busy, call us» or pasted check-in stood in for an answer: the customer's question
+ * was never answered. If they write it again, the bot answers.
+ */
+export const SERIES_AFTER_NO_ANSWER: readonly string[] = [
+  "{hi}, чатаар хариулж амжаагүйд уучлаарай. Асуултаа дахин бичвэл хариулъя, эсвэл дугаараа үлдээвэл манай зөвлөх залгана.",
+  "{hi}. Түрүүн завгүй байж хариулж чадаагүйд уучлаарай. Та асуултаа дахин бичээрэй, эсвэл дугаараа үлдээвэл бид залгая 🙏",
+];
+
+/** Message 1 after the bot's own «which trip?» went unanswered: no trip information has been sent yet. */
+export const SERIES_ASK_AGAIN: readonly string[] = [
   "{hi}, та аль чиглэлд, хэзээ аялахаар төлөвлөж байгаагаа бичээрэй, тохирох аяллуудыг илгээе.",
   "{hi}. Та ямар аялал сонирхож байгаа вэ? Чиглэл, сараа бичвэл тохирох аяллуудыг илгээнэ 😊",
 ];
