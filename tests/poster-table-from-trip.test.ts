@@ -5,6 +5,7 @@ import { posterTableFromTrip } from "../src/lib/poster/priceTableFromTrip";
 import { followedPosterPriceTable, rebuiltPosterTable } from "../src/lib/poster/posterTableFollow";
 import { posterFareColumns } from "../src/lib/poster/tripMapper";
 import { splitPackagedHotel } from "../src/lib/poster/packageRows";
+import { resolveTripOfferFareCard } from "../src/lib/tripOffers";
 import type { TravelTrip } from "../src/lib/travelTypes";
 import { applyTestEnv } from "./helpers/env";
 
@@ -102,4 +103,53 @@ test("a full date keeps its prices on the poster, and an infant fare kept on the
   assert.ok(built.table);
   assert.deepEqual(built.table.columns, ["Том хүн", "Хүүхэд 2-11 нас", "Нярай 0-2 нас"]);
   assert.deepEqual((built.table.rows as Array<{ dates: string }>).map((row) => row.dates), ["2099 оны 2 сарын 10", "2099 оны 2 сарын 17"]);
+});
+
+test("labels that differ only in punctuation share a column, and an undated row covers the dates no dated row prices", () => {
+  const subject = trip({
+    price_groups: [
+      { adult_price: 1_000_000, passenger_prices: [{ label: "Хүүхэд оргүй", price: 800_000 }] },
+      { dates: ["2099-02-17"], adult_price: 900_000, passenger_prices: [{ label: "Хүүхэд (оргүй)", price: 700_000 }] },
+    ],
+  });
+  const built = posterTableFromTrip(subject, NOW);
+  assert.ok(built.table);
+  assert.deepEqual(built.table.columns, ["Том хүн", "Хүүхэд оргүй"]);
+  assert.deepEqual(built.table.rows, [
+    { dates: "2099 оны 2 сарын 10, 24", cells: ["1,000,000₮", "800,000₮"] },
+    { dates: "2099 оны 2 сарын 17", cells: ["900,000₮", "700,000₮"] },
+  ]);
+});
+
+test("a free infant kept only among the trip's child rules gets its column", () => {
+  const subject = trip(
+    { price_groups: [], age_rules: {}, child_rules: [{ label: "Нярай", price: 0, note: "Үнэгүй", age_range: "" }] },
+    { departure_dates: ["2099-02-10"] },
+  );
+  const built = posterTableFromTrip(subject, NOW);
+  assert.ok(built.table);
+  assert.deepEqual(built.table.columns, ["Том хүн", "Хүүхэд", "Нярай"]);
+  assert.deepEqual(built.table.rows, [{ dates: "2099 оны 2 сарын 10", cells: ["1,000,000₮", "800,000₮", "Үнэгүй"] }]);
+});
+
+test("one child fare written with and without its age is one column, and a band with no amount gets none", () => {
+  const subject = trip({
+    age_rules: {},
+    price_groups: [
+      { dates: ["2099-02-10"], adult_price: 1_000_000, passenger_prices: [{ label: "Хүүхэд", price: 800_000 }] },
+      { dates: ["2099-02-17"], adult_price: 1_100_000, passenger_prices: [{ label: "Хүүхэд", age_range: "2-11", price: 900_000 }, { label: "Нярай", age_range: "асуух", price: null }] },
+    ],
+  });
+  const built = posterTableFromTrip(subject, NOW);
+  assert.ok(built.table);
+  assert.deepEqual(built.table.columns, ["Том хүн", "Хүүхэд"]);
+});
+
+test("a date whose infant box says «асуух» still quotes its adult and child fares", () => {
+  const subject = trip({
+    age_rules: {},
+    price_groups: [{ dates: ["2099-02-10"], adult_price: 1_100_000, passenger_prices: [{ label: "Хүүхэд", age_range: "2-11", price: 900_000 }, { label: "Нярай", age_range: "асуух", price: null }] }],
+  });
+  const fare = resolveTripOfferFareCard(subject, { date: "2099-02-10" }, NOW);
+  assert.equal(fare.status, "ready");
 });

@@ -347,3 +347,21 @@ test("a report with no difference says everything agrees", () => {
   assert.match(report, /1 trips checked, 0 with differences/);
   assert.match(report, /Everything agrees/);
 });
+
+test("poster: an age band written in another order or with other punctuation is no difference; another band is", () => {
+  const banded = (band: string) => trip({ age_rules: {}, price_groups: [
+    { dates: DATES, adult_price: 1_000_000, passenger_prices: [{ label: "Хүүхэд", age_range: band, price: 800_000 }] },
+  ] });
+  const table = (header: string) => ({ ...poster(), price_table: { columns: ["Том хүн", header], rows: [{ dates: "2 сарын 10, 17, 24", cells: ["1,000,000₮", "800,000₮"] }] } });
+  assert.deepEqual(posterDifferences(banded("2-11 нас, ор эзлэхгүй"), table("Хүүхэд 2-11 нас (ор эзлэхгүй)"), NOW), []);
+  assert.deepEqual(codes(posterDifferences(banded("2-12 нас"), table("Хүүхэд 2-11 нас"), NOW)), ["poster_fare_wording"]);
+});
+
+test("poster: an infant band with no amount that the poster leaves out is no difference; a free one is", () => {
+  const banded = (infant: Record<string, unknown>) => trip({ age_rules: {}, price_groups: [
+    { dates: DATES, adult_price: 1_000_000, passenger_prices: [{ label: "Хүүхэд", price: 800_000 }, infant] },
+  ] });
+  const table = { ...poster(), price_table: { columns: ["Том хүн", "Хүүхэд"], rows: [{ dates: "2 сарын 10, 17, 24", cells: ["1,000,000₮", "800,000₮"] }] } };
+  assert.deepEqual(posterDifferences(banded({ label: "Нярай", price: null }), table, NOW), []);
+  assert.notDeepEqual(posterDifferences(banded({ label: "Нярай", price: 0, note: "Үнэгүй" }), table, NOW), []);
+});

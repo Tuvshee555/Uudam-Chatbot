@@ -30,6 +30,9 @@ function ubToday(now: Date): string {
 
 type Tier = { header: string; infant: boolean; price: number | null; free: boolean };
 
+/** One column per passenger tier: rows that punctuate a label differently («оргүй», «(оргүй)») share it. */
+const columnKey = (header: string) => header.toLowerCase().replace(/[()[\],.]/g, " ").replace(/\s+/g, " ").trim();
+
 /** The header a passenger tier is printed under: its own label, with the age band added when the label lacks it. */
 function tierHeader(label: string, ageRange: string, infant: boolean): string {
   const base = label || (infant ? "Нярай" : "Хүүхэд");
@@ -91,11 +94,14 @@ export type TripPrices = {
 function baseFareRow(trip: TripPrices): Row | null {
   if (trip.adult_price == null) return null;
   const ages = record(trip.extra.age_rules);
+  // An infant fare the trip keeps only among its child rules (often a free one) is still quoted to customers.
+  const infantRule = records(trip.extra.child_rules)
+    .find((rule) => num(rule.price) != null && isInfantShapedAge(text(rule.label).toLowerCase(), text(rule.age_range)));
   return {
     dates: trip.departure_dates,
     adult_price: trip.adult_price,
     child_price: trip.child_price,
-    infant_price: trip.infant_price,
+    infant_price: trip.infant_price ?? (infantRule ? num(infantRule.price) : null),
     child_age: text(ages.child),
     infant_age: text(ages.infant),
   };
@@ -115,12 +121,19 @@ export function posterTableFromTrip(trip: TripPrices, now: Date): PosterTableFro
 
   type Draft = { seller: string; dates: string[]; dateText: string; adult: string; tiers: Tier[]; single: number | null };
   const drafts: Draft[] = [];
+  // A row with no date of its own prices the departures no dated row covers. Written without dates, the reader could
+  // not place it and the date lost its fare.
+  const dated = new Set(groups.flatMap((group) => pricingDays(group, now)));
+  const uncovered = dated.size
+    ? pricingDays({ dates: trip.departure_dates }, now).filter((day) => day >= today && !dated.has(day))
+    : [];
   for (const group of groups) {
     // A full date keeps its row: the card still prints its prices (the partner page does too). Cancelled is gone.
     if (text(group.status) === "cancelled") continue;
-    const allDays = pricingDays(group, now);
-    const days = allDays.filter((day) => day >= today);
     const stored = Array.isArray(group.dates) ? group.dates.map(String).filter(Boolean) : [];
+    const own = pricingDays(group, now);
+    const allDays = own.length || stored.length ? own : uncovered;
+    const days = allDays.filter((day) => day >= today);
     // A row dated only in the past sells nothing any more.
     if (allDays.length && !days.length) continue;
     // A row with no calendar day ("Баасан гараг бүр", or none) keeps its own date text.
@@ -139,9 +152,22 @@ export function posterTableFromTrip(trip: TripPrices, now: Date): PosterTableFro
   const infantHeaders: string[] = [];
   for (const draft of drafts) {
     for (const tier of draft.tiers) {
+      // A band nobody gave a fare for («асуух») would be a column of dashes.
+      if (tier.price == null && !tier.free) continue;
       const list = tier.infant ? infantHeaders : childHeaders;
-      if (!list.includes(tier.header)) list.push(tier.header);
+      if (!list.some((header) => columnKey(header) === columnKey(tier.header))) list.push(tier.header);
     }
+  }
+  // «Хүүхэд» on one date and «Хүүхэд 2-11» on another are one passenger: a second column would leave each row a dash,
+  // which the fare reader takes for a second band with no amount.
+  for (const header of [...childHeaders]) {
+    const tiers = drafts.flatMap((draft) => draft.tiers.map((tier) => ({ draft, tier })));
+    const base = childHeaders.find((other) => columnKey(header).startsWith(`${columnKey(other)} `)
+      && /^[\d\s-]+( нас)?$/.test(columnKey(header).slice(columnKey(other).length + 1))
+      && !drafts.some((draft) => [other, header].every((name) => draft.tiers.some((tier) => columnKey(tier.header) === columnKey(name)))));
+    if (!base) continue;
+    tiers.filter(({ tier }) => columnKey(tier.header) === columnKey(header)).forEach(({ tier }) => { tier.header = base; });
+    childHeaders.splice(childHeaders.indexOf(header), 1);
   }
   const hasSeller = drafts.some((draft) => draft.seller);
   const hasSingle = drafts.some((draft) => draft.single != null);
@@ -155,7 +181,7 @@ export function posterTableFromTrip(trip: TripPrices, now: Date): PosterTableFro
 
   const cellsOf = (draft: Draft): string[] => {
     const passenger = (header: string) => {
-      const tier = draft.tiers.find((entry) => entry.header === header);
+      const tier = draft.tiers.find((entry) => columnKey(entry.header) === columnKey(header));
       if (!tier || tier.price == null) return "-";
       return tier.free ? "Үнэгүй" : money(tier.price);
     };

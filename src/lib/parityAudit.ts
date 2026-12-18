@@ -415,6 +415,10 @@ function fromPosterTable(quote: Quote | undefined): quote is Quote {
   return Boolean(quote?.prices.some((price) => !price.startsWith("(") && !quote.inherited.includes(price)));
 }
 
+/** A fare label without punctuation, «нас» or word order: «4-11 нас (ор эзлэхгүй)» and «ор эзлэхгүй, 4–11» say one thing. */
+const sameWords = (label: string) => [...new Set(label.replace(/[–—]/g, "-").replace(/[()[\],.;:]/g, " ").split(/\s+/)
+  .filter((word) => word && !/^нас(наас)?$/i.test(word)))].sort().join(" ");
+
 export function posterDifferences(trip: TravelTrip, poster: Row | null, now: Date): ParityDifference[] {
   if (!poster) {
     return [difference("poster", 3, "poster_missing", "Постер алга — вэбсайт руу синк зогсоно", "the trip's poster is missing, so the website sync fails")];
@@ -441,7 +445,11 @@ export function posterDifferences(trip: TravelTrip, poster: Row | null, now: Dat
     // Said of the reader, not the poster: a row labelled "2027: 01/03 - 01/10" is on the PDF
     // even when the reader dates it elsewhere.
     const whyUnread = (date: string) => (rowDays.has(date) ? "a poster row is dated this day, but its prices cannot be read" : "the date reader places no poster row on this day");
-    const compare = (date: string, label: string, mine: Quote, theirs: Quote) => {
+    // A band with no amount («нярай асуух») is no price, so a poster that leaves it out differs in nothing.
+    const amounts = (list: string[]) => list.filter((fare) => !fare.endsWith("(no amount)"));
+    const compare = (date: string, label: string, botQuote: Quote, posterQuote: Quote) => {
+      const mine = { ...botQuote, prices: amounts(botQuote.prices), labelled: amounts(botQuote.labelled) };
+      const theirs = { ...posterQuote, prices: amounts(posterQuote.prices), labelled: amounts(posterQuote.labelled) };
       if (!isDeepStrictEqual(mine.prices, theirs.prices)) {
         const theirsOnly = theirs.prices.filter((fare) => !mine.prices.includes(fare));
         if (theirsOnly.length && theirsOnly.every((fare) => theirs.inherited.includes(fare))) {
@@ -450,7 +458,7 @@ export function posterDifferences(trip: TravelTrip, poster: Row | null, now: Dat
         } else {
           changed.push({ date, detail: `${label}: chatbot ${only(mine.prices, theirs.prices)} · poster ${shown(theirs, theirsOnly).join("; ") || "(not quoted)"}` });
         }
-      } else if (!isDeepStrictEqual(mine.labelled, theirs.labelled)) {
+      } else if (!isDeepStrictEqual(mine.labelled.map(sameWords), theirs.labelled.map(sameWords))) {
         wording.push({ date, detail: `${label}: chatbot ${only(mine.labelled, theirs.labelled)} · poster ${only(theirs.labelled, mine.labelled)}` });
       }
     };

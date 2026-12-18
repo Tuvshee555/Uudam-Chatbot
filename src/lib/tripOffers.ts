@@ -344,9 +344,10 @@ function fares(raw: Row, trip: TravelTrip, id: string, now: Date, base: boolean)
     const band = age ? ageBand(age) : null;
     const issues: string[] = [];
     if (!kind) issues.push("passenger_category_unknown");
-    if (age && !band) issues.push("invalid_age_band");
     if (kind === "adult" && band?.unit === "month" && band.maxExclusive !== null && band.maxExclusive <= 36) issues.push("passenger_category_age_conflict");
     const fare = money(data, (str(data.currency) || currency).toUpperCase(), kind || "child", scalar);
+    // Words in the age box of a band with no amount («асуух») are a note, not a broken age: they silenced the whole date.
+    if (age && !band && !(fare.kind === "unknown" && !/\d/.test(age))) issues.push("invalid_age_band");
     if (fare.kind === "unknown" && fare.reason !== "fare_not_confirmed") issues.push(fare.reason);
     // A label with no age ("Хүүхэд 1,2–1,4 м өндөр") still names who the fare is for, and so does
     // what a label says beside its age ("Хүүхэд 6-11 нас оргүй": the no-bed fare, not every 6-11).

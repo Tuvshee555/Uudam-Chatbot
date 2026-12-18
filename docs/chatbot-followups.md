@@ -509,3 +509,11 @@ Shipped: a 2–10 trip list is one short line plus one album of the trips' pages
 - **Stored pictures** that a newer set replaced and no stored chat shows are deleted daily (`src/lib/chatRetention.ts`, 2026-12-12).
 - **No real-model check of this change.** The one `qa:live` run on 2026-12-12 met an OpenAI account with no credit, so
   its replies came from the rules alone. The owner keeps that account empty on purpose.
+
+### Poster tables matched to the chatbot and website (same day)
+
+- Poster builder: punctuation variants of a band share a column; an undated price row covers the dates no dated row
+  prices; a free infant kept only in `child_rules` is printed; a band with no amount gets no column.
+- Fare reader: words in the age box of a band with no amount no longer make the whole date a contradiction.
+- Nightly check: word order, punctuation and «нас» are not a fare wording difference; a band with no amount is not a
+  price.
