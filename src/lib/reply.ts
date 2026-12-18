@@ -67,7 +67,9 @@ export function isWhichTripQuestion(reply: string): boolean {
 
 export function whichTripClarifyReply(text: string): string {
   if (asksForTripInfo(text)) return TRIP_INFO_REPLY;
-  const english = !/[\u0400-\u04FF]/.test(text) && /\b(?:you|your|the|about|can|could|tell|ad|ads|please|info|information|details|hello|hi|how|much|price|tour|trip|travel)\b/i.test(text);
+  // «hi medeelel uguuch» is Mongolian with a greeting on it, not English (live 12-18).
+  const mongolian = /\b(?:medee?lel|medelel|uguu\p{L}*|ugnu|avii|avya|bn|bna|baina|bga|yu|uu|ve|hed|une|aylal|ayalal|sain)\b/iu.test(text);
+  const english = !mongolian && !/[\u0400-\u04FF]/.test(text) && /\b(?:you|your|the|about|can|could|tell|ad|ads|please|info|information|details|hello|hi|how|much|price|tour|trip|travel)\b/i.test(text);
   return english ? WHICH_TRIP_CLARIFY_REPLY_EN : WHICH_TRIP_CLARIFY_REPLY;
 }
 

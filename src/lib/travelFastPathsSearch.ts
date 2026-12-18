@@ -8,6 +8,7 @@ import { readableTripName } from "./tripNameText";
 import { commaMonthDays, filterFutureDepartureDates, requestedDepartureScope, sortDepartureDatesForDisplay, type ResolvedDepartureDate } from "./travelDates";
 import { isAttributeWord } from "./travelModeWords";
 import { withBookableDepartureDates } from "./departureAvailability";
+import { withPricedDepartureDates } from "./pricedDepartureDates";
 import { repairBirthYearAgeBands } from "./birthYearAgeBands";
 import { getPosterPdfPublicUrl, isUsableStoredPdfUrl } from "./poster/pdfUrl";
 import type { TravelTrip } from "./travelOps";
@@ -627,7 +628,7 @@ function sanitizeGroup(
  * data exactly as entered.
  */
 export function sanitizeTripForCustomers(trip: TravelTrip): TravelTrip {
-  trip = withBookableDepartureDates(trip);
+  trip = withPricedDepartureDates(withBookableDepartureDates(trip));
   if (!isRecord(trip.extra)) return trip;
   // "ХҮҮХЭД -2014-2015 ОН" saved as "14-20 нас" (see birthYearAgeBands.ts).
   const extra = repairBirthYearAgeBands(trip.extra);
@@ -1024,7 +1025,8 @@ export function findTripMatches(text: string, trips: TravelTrip[], options?: Tri
     // The whole message sitting inside an alias only names the trip when the message has a word of
     // its own: "уулын аялал" (a mountain trip) is inside "<city> - <peak> уулын аялал" and got that
     // one trip's card.
-    const distinctQuery = queryWords.some((word) => word.length >= 3 && !DESCRIPTIVE_NOUN_RE.test(word));
+    // A kind of flight in Latin is no word of its own either: a bare «Shuud» sat inside the alias «шууд нислэгтэй <хот>».
+    const distinctQuery = queryWords.some((word) => word.length >= 3 && !DESCRIPTIVE_NOUN_RE.test(word) && phoneticKeywordTokens(word).length > 0);
     let sharedHit: string[] | null = null;
     for (const alias of aliases) {
       const aliasNorm = normText(alias);
@@ -1558,6 +1560,8 @@ export function queryWantsDirectFlight(query: string): boolean {
     normalized.includes("shuud нислэг") ||
     normalized.includes("shuud нислэгтэй") ||
     normalized.includes("direct flight") ||
+    // A bare «Shuud» is the direct flight, not a trip whose title happens to hold the word (live 12-18: a sold-out one).
+    /^\s*(?:shuud|шууд)(?:\s+(?:uu|yu|үү|уу|юу))?\s*[?.!]*\s*$/.test(normalized) ||
     // Typed fast on a phone: "shuud nudleg", "shud nisleg", "shiud nislegtei", «шуул нтслэгтэй» (live 12-15).
     // (normText already turns a correctly typed "nislegtei" into Cyrillic.)
     /(?:^|\s)(?:sh(?:uu?|iu+|yy|vv)[dl]|шуу?[дл])\s+(?:n[iu][sd]?l[ei]g|н[иүт]с?лэг|нтслэг|нислэг)/.test(normalized)
@@ -2163,7 +2167,7 @@ export function hasProgramIntent(text: string) {
   return (
     PROGRAM_QUERY_SIGNALS.some((signal) => normalized.includes(signal)) ||
     // «Хөдөлбөр» is «хөтөлбөр» typed with д (live 2026-12-16: «Хөдөлбөр сонирхоё» got no programme).
-    /х[өо][тд][өо]лб[өо]р|зураг|өдөр\s*өдөр|program|pdf|itinerary|day\s*by\s*day/i.test(text) ||
+    /х[аөо][тд][өо]лб[өо]р|зураг|өдөр\s*өдөр|program|pdf|itinerary|day\s*by\s*day/i.test(text) ||
     // Latin typing: "hutulbur hary", "hotolbor", "hutulbut" (a real typo), "hudulbur", "zurag".
     /\b(?:k?h)[uoө][td][uoө]lb[uoө][rt]\w*|\bzurag\w*/i.test(text)
   );

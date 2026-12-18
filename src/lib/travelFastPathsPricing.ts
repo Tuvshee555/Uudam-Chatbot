@@ -9,7 +9,7 @@ import { departureMatchesScope, filterFutureDepartureDates, isPlaceholderDepartu
 import { formatPriceRange } from "./priceRange";
 import { INFANT_FARE_ASK } from "./infantFareAsk";
 import { lowestAdultFareFrom, resolveTripOffer, resolveTripOfferFareCard, type PassengerKind, type ResolvedTripOffer } from "./tripOffers";
-import { buildFarePriceLines, displayAgeBand, onSaleDepartureText, shortDate, upcomingDepartures } from "./tripFareBlock";
+import { buildFarePriceLines, dateIsOnSale, displayAgeBand, onSaleDepartureText, shortDate, upcomingDepartures } from "./tripFareBlock";
 import { verifyTripReply } from "./tripReplyVerification";
 import { customerDate } from "./customerDate";
 import { BOOKING_WEBSITE_URL } from "./bookingWebsite";
@@ -1874,7 +1874,8 @@ export const DATE_NOT_SCHEDULED_HEADING = "Тэр хугацаанд гарах 
 
 export function buildDateNotScheduledReply(trips: TravelTrip[], now = new Date()): string | null {
   const scheduled = trips
-    .map((trip) => ({ trip, dates: upcomingDepartures(trip, now) }))
+    // Only dates still on sale: full ones were listed as «Гарах өдрүүд» (live 12-16).
+    .map((trip) => ({ trip, dates: upcomingDepartures(trip, now).filter((date) => dateIsOnSale(trip, date, now)) }))
     .filter(({ trip, dates }) => trip.status === "active" && dates.length > 0);
   if (!scheduled.length) return null;
   const shown = scheduled.slice(0, MAX_COMPACT_TRIPS);

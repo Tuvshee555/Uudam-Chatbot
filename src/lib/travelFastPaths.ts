@@ -67,7 +67,7 @@ import {
   type TripProgramReplyResult,
 } from "./travelFastPathsSearch";
 import { buildTripProgramReply } from "./travelFastPathsProgram";
-import { phoneticTokenMatches } from "./travelTextNorm";
+import { GENERIC_ROUTE_WORDS, phoneticTokenMatches } from "./travelTextNorm";
 import { aliasOccursInText } from "./aliasMatch";
 import { OPEN_ALTERNATIVES_HEADING } from "./endedTripWording";
 import { CUSTOMER_TURN_MARK, customerTurn, intentTextOf, joinContextAndTurn } from "./customerTurn";
@@ -1566,7 +1566,8 @@ export function buildSoldOutPrecedenceReply(text: string, trips: TravelTrip[]): 
   // A date is not a name: "[сар].[өдөр] nd yavaad …" matched a sold-out trip
   // whose NAME ends in that date on its digits alone and was told that trip
   // was full, though the customer never named any destination (2026-09-22).
-  if (!topUnavailable.matchedWords.some((word) => /\p{L}{4,}/u.test(word))) return null;
+  // Nor is a kind of trip: a bare «Shuud» was told a sold-out direct-flight trip was full (live 12-18).
+  if (!topUnavailable.matchedWords.some((word) => /\p{L}{4,}/u.test(word) && !GENERIC_ROUTE_WORDS.has(word))) return null;
   const topActive = findTripMatches(
     text,
     trips.filter((trip) => trip.status === "active"),

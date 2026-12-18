@@ -211,7 +211,7 @@ const GROUP_WORD = /(?:^|\s)(?:групп\p{L}*|group|олуулаа|олон\s+
 // ── transport / pick-up / ticket only ────────────────────────────────────────────────────────────
 
 const TICKET_TOKEN = /^(?:тийз|тийзээ|тийзийг|тийзний|тийзнээс|тийзэнд|тасалбар|тасалбараа|билет|билетээ|билетийг|билетүүд|ticket|tickets|tiiz|tiz|tizee|bilet|biletee)$/u;
-const TICKET_ONLY_MARK = /(?:^|\s)(?:л|l|зөвхөн|only|тусад|тусдаа|нэг\s+тал(?:ын|даа)|буцах|буцахдаа|одоо\s+л|дан|dan)(?=\s|$)|аялалд?\s+биш|аялалгүй|ayl?ald?\s+bish|ayl?al\s+bui|tusad|tusdaa/u;
+const TICKET_ONLY_MARK = /(?:^|\s)(?:л|l|зөвхөн|only|тусад|тусдаа|дангаар\p{L}*|dangaa?r\p{L}*|нэг\s+тал(?:ын|даа)|буцах|буцахдаа|одоо\s+л|дан|dan)(?=\s|$)|аялалд?\s+биш|аялалгүй|ayl?ald?\s+bish|ayl?al\s+bui|tusad|tusdaa/u;
 /** "Only the flight": «дан нислэг», «dan nisleg», «зөвхөн нислэг». */
 const FLIGHT_ONLY = /(?:^|\s)(?:дан|dan|зөвхөн|zuvhun|zuwhun)\s+(?:нислэг|nisleg|онгоц|ongots)\p{L}*/u;
 const PICKUP = /хүн\s+(?:авах|авдаг|авна|авч\s+(?:болох|чадах))|хүн\s+хүргэ|хүн\s+тээв|ачаа\s+тээв|hun\s+(?:avah|avdag|avna)|угтан\s+авах|угтаж\s+авах|тосож\s+авах|нисэх\s+буудл\p{L}*\s+(?:аас|ээс|оос|өөс)?\s*(?:авах|угт|авч)|airport\s+(?:pick\s?up|transfer)|\bpick\s?-?up\b/u;

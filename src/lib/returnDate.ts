@@ -5,9 +5,9 @@
  * («27», «16ны нислэгээр буцна»): the return date is the departure plus the trip's length, which is its own data.
  */
 import { customerDate } from "./customerDate";
-import { parseDepartureDateText } from "./travelDates";
+import { parseDepartureDateText, splitReturnClause } from "./travelDates";
 import type { TravelTrip } from "./travelTypes";
-import { upcomingDepartures } from "./tripFareBlock";
+import { dateIsOnSale, upcomingDepartures } from "./tripFareBlock";
 
 const ARRIVE = String.raw`(?:ир(?:эх|нэ)|ir(?:eh|ne)|буц(?:ах|на|аж\s+ир\p{L}*)|buts(?:ah|na))`;
 /** «хэдэнд ирэх», «хэзээ буцах», «буцаж ирэх өдөр», or a date followed by «ирэх үү». */
@@ -20,6 +20,24 @@ const LEAVING = /(?:яваад|явбал|явсан|явна|явж|гарва�
 const DAY = /(?:^|[^\d./-])(\d{1,2})\s*(?:-?\s*(?:нд|ны|ний|нь))(?!\p{L})/iu;
 
 export const asksReturnDate = (text: string): boolean => RETURN_QUESTION.test(text);
+
+/** «3.5 irheer», «3 сарын 5-нд ирэхээр»: the day the customer wants to be back, with no leaving day typed. */
+const BACK_BY = /(?<![\d./])(\d{1,2}(?:\s*(?:[./]|сарын|sariin)\s*\d{1,2})?)\s*-?\s*(?:нд|ны|ний|nd|ni)?\s*(?:ир(?:эхээр|эхэд)|буцахаар|ir(?:heer|hed|eheer|ehed)|butsahaar)(?!\p{L})/iu;
+
+export function wantedReturnDate(text: string, now: Date): string | null {
+  if (splitReturnClause(text)) return null; // the leaving day is typed too: a departure search
+  const typed = BACK_BY.exec(text)?.[1];
+  if (!typed) return null;
+  const dates = parseDepartureDateText(/^\d{1,2}$/.test(typed) ? `${typed}-нд` : typed.replace(/sariin/i, "сарын"), now);
+  return dates.length === 1 ? dates[0] : null;
+}
+
+/** The on-sale departure of the trip that gets back on that day, or null. */
+export function departureReturningOn(trip: TravelTrip, back: string, now: Date): string | null {
+  const days = tripDays(trip);
+  if (!days) return null;
+  return upcomingDepartures(trip, now).find((date) => dateIsOnSale(trip, date, now) && lastDay(date, days) === back) ?? null;
+}
 
 /** Whole days of «9 өдөр 8 шөнө», «14 хоног», «9 өдөр»; null when the trip does not say. */
 export function tripDays(trip: TravelTrip): number | null {

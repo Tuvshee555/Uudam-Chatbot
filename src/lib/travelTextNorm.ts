@@ -288,6 +288,8 @@ export const PROGRAM_QUERY_SIGNALS = [
 // Misspelled place names are handled by snapMisspelledWords(), which compares
 // against the live catalog's own words — never a city list in code.
 const ALIAS_REPLACEMENTS: Array<[RegExp, string]> = [
+  // A slip for «хөтөлбөр»: unread, it was taken for an unknown place and nothing was said (live 12-17).
+  [/х(?:а|ө)(?:т|д)өлб(?:ө|о)р/gi, "хөтөлбөр"],
   [/\bnaadam\b/gi, "наадам"],
   [/наадмын/gi, "наадам"],
   [/\bnisleggvi\b/gi, "нислэггүй"],

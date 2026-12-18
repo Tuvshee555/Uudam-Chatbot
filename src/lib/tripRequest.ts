@@ -68,6 +68,8 @@ const WORD_THEN_COUNT_PAIR = new RegExp(`(${PARTY_WORD})\\s*[:-]?\\s*(\\d{1,2})\
 
 function parsePassengerText(text: string): { passengers: RequestedPassenger[]; unsupported: boolean } {
   text = canonicalPartyWords(text)
+    // «3н том хүн»: the case ending typed on the number, which left the party unread (live 12-17: no total).
+    .replace(/(?<![\d.,-])(\d{1,2})\s*-?\s*(?:н|нь)(?=\s+(?:том|tom|хүүх|huuh|хүн))/giu, "$1")
     // «том хүн 3 хүүхэд 2», «tom hun 2, huuhed 1 nyarai 1»: every count stands after its word. Read as written it gave
     // three children and no adult, so the counts are put before their words first.
     .replace(WORD_THEN_COUNT_CHAIN, (chain) => chain.replace(WORD_THEN_COUNT_PAIR, "$2 $1, "))
@@ -229,13 +231,13 @@ export function buildTripRequest(text: string, trips: TravelTrip[], understandin
     ["availability", /суудал|дүүрсэн|сул|боломжтой|байгаа\s*юу|байна\s*уу|available|seat|suudal/i],
     ["hotel", /буудал|hotel|buudal|\d\s*(?:од|od)|одтой/i],
     ["transport", /нислэг|онгоц|газраар|автобус|галт\s*тэрэг|nisleg|flight|transport/i],
-    ["program", /х[өо][тд][өо]лб[өо]р|hutulbur|hudulbur|program|itinerary/i],
+    ["program", /х[аөо][тд][өо]лб[өо]р|hutulbur|hudulbur|program|itinerary/i],
     ["booking_terms", /виз|паспорт|урьдчилгаа|цуца?л|буцаалт|бичиг\s*баримт|үлдэгд|(?:хэзээ|хэдийд)\s+төл|visa|deposit|cancel|(?:^|[^a-z])viz(?:[^a-z]|$)|uridchilgaa|urdchilgaa|pasport|bichig\s*barimt|tsutsa?l|butsaalt|uldegd|hezee\s+tul/i],
     ["weather", /цаг\s*агаар|weather|tsag\s*agaar|хүйтэн|дулаан/i],
     ["photos", /зураг|photo|zurag/i],
     ["comparison", /харьцуул|ялгаа|compare/i],
     ["budget", /хамгийн\s*хямд|төсөв|budget|cheapest/i],
-    ["discount", /хямдрал|discount|promo|хөнгөлөлт|hyamdral|hungulult|hungulolt|hongolol/i],
+    ["discount", /хямдрал|discount|promo|хөнгөлөлт|hyamdral|hiamdral|hymdral|hamdral|hungulult|hungulolt|hongolol/i],
     // Latin-typed follow-ups ("hezee garah ve", "hool bagtsan uu") and the meeting point / solo
     // traveller questions found no topic and fell to silence when the model was not consulted.
     ["dates", /hezee|garah\s*(?:udur|odor|ognoo)|ogno|хэзээ|огноо/i],

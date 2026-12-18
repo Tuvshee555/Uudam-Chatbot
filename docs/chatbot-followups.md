@@ -4,6 +4,20 @@ Open customer-experience failures confirmed by conversation replay. Each one sta
 the test suite where possible, until a journey proves it fixed. Evidence: `docs/chatbot-forensic-audit.md`,
 `docs/chatbot-conversation-quality.md`.
 
+## 2026-12-18 — real chats 12-16 .. 12-18 (journeys in `tests/review-1218-journeys.test.ts`)
+
+Fixed (each with a journey that fails without it):
+- A date with a saved price was denied because the trip's plain date list stopped before it.
+- A return day («… irheer») is answered with the departure that gets back then, not read as a leaving day.
+- «…-аас нисэх үү» and «how big is the group» go to staff instead of getting a price or a list.
+- A bare «shuud» means direct flight, not a sold-out trip with that word in its name.
+- Child age ranges are not dates; several day lists of two months, «3н том хүн», programme typos and «only the ticket» in Latin are read.
+
+Open (silent with a staff lead):
+- A town spelled another way than the data has it, typed in Latin in two words.
+- A leaving day and a return day typed together under a numbered list.
+- A list pick with a date after it does not keep the date.
+
 ## 2026-12-15 — real chats 12-12 .. 12-15 (journeys in `tests/review-1215-journeys.test.ts`)
 
 Fixed (each with a test that fails without it):

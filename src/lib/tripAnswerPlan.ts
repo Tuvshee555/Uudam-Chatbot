@@ -7,6 +7,7 @@ import type { FastPathRoute } from "./fastPathRouting";
 import { buildTripRequest, mergeTripSelection, type TripRequest, type TripSelection, type TripTopic } from "./tripRequest";
 import { normalizeTripOffers, resolveTripOffer, resolveTripOfferFareCard, type PassengerKind, type TripOfferResult } from "./tripOffers";
 import { evaluateTripRequirement, tripTransport, type TripRequirement } from "./tripFacts";
+import { isFlightOriginAsk } from "./requestedFacts";
 import { tripDurationDays, getTripBrochureAsset, getTripWebsiteLink } from "./travelFastPathsSearch";
 import { dateSeatNote, departureAvailability, departureIsClosed, openDateWording } from "./departureAvailability";
 import { compactReplyOptions, presentAssistantReply, replyPreferences } from "./chatbotReplyPolicy";
@@ -350,13 +351,16 @@ export function buildTripAnswerPlan(input: {
       answeredTopics: [], missingTopics: request.topics, missingFacts: ["price.package"], mediaUrls: [], brochureUrl: null,
     };
   }
-  if (request.requestedFacts?.length) {
+  // «…-ээс нисэх юм уу» under a land trip is answered by its transport («Газрын аялал»).
+  const transportAnswers = ["land", "direct_flight"].includes(String(tripTransport(trip)));
+  const unsourced = (request.requestedFacts || []).filter((fact) => !(transportAnswers && isFlightOriginAsk(fact.evidence)));
+  if (unsourced.length) {
     // The catalog has no typed source for these requested properties. A hotel
     // name, a fare, or another answered topic cannot establish them.
     return {
       status: "handoff", tripId: trip.id, selection, request, reply: "REFER", offer: null,
       answeredTopics: [], missingTopics: request.topics,
-      missingFacts: [...new Set(request.requestedFacts.map(fact => fact.field))], mediaUrls: [], brochureUrl: null,
+      missingFacts: [...new Set(unsourced.map(fact => fact.field))], mediaUrls: [], brochureUrl: null,
     };
   }
   if (isOptionalExtrasQuestion(intentText)) {

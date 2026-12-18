@@ -30,7 +30,7 @@ import {
 import { customerTurn, intentTextOf, joinContextAndTurn, markNoTrip } from "./customerTurn";
 import { unmetNote, unknownRequirementNote, widenedNote, type Understanding } from "./tripUnderstanding";
 import { NEAREST_DATES_MARKER } from "./dateAlternatives";
-import { asksReturnDate, departureForReturn, returnDateReply } from "./returnDate";
+import { asksReturnDate, departureForReturn, departureReturningOn, returnDateReply, wantedReturnDate } from "./returnDate";
 import { DATE_REJECTION_MARKER, buildDateRejectionReply, datesAlreadyOffered, doesNotSuit, isDateRejection, rejectedDates, rejectedDayOfMonth, rejectionPool, rejectionPreference } from "./dateRejection";
 import { hasReferentialHint, isLikelyContextDependentText, lastAssistantReply, pickFastPathMatchText } from "./contextualText";
 import { departureMatchesScope, hasDepartureDateAvailabilityIntent, parseDepartureDateText, requestedDepartureScope, requestsDateWindow, resolveRequestedDate, resolveRequestedMonth, tripMatchesRequestedDate, tripDepartsInMonth } from "./travelDates";
@@ -301,7 +301,7 @@ export function parseNumberedChoice(text: string): { index: number; namePrefix: 
   if (ordinal) return { index: Number(ordinal[1]) - 1, namePrefix: "" };
   const numbered = /^\s*(\d{1,2})\s*(?:[.)]\s*([\s\S]*))?$/u.exec(text);
   // «2.6-2.12 -ны аялал» is two dates, not row 2 of a list: a dotted date closed by another date or a day suffix.
-  if (!numbered || /^\s*\d{1,2}\.\d{1,2}\s*(?:[-–—]|\s*(?:ны|ний|нд|nd|nii)(?!\p{L}))/u.test(text)) return null;
+  if (!numbered || /^\s*\d{1,2}\.\d{1,2}\s*(?:[-–—]|\s*(?:ны|ний|нд|nd|nii)(?!\p{L})|\s*(?:яв|гар|ирэ|буц|yav|yvaa?d|gar|irh|ireh|buts))/u.test(text)) return null;
   const namePrefix = (numbered[2] || "").replace(/(?:\.\.\.|…)\s*$/u, "").trim();
   return { index: Number(numbered[1]) - 1, namePrefix };
 }
@@ -751,6 +751,18 @@ async function routeFastPathTextInner(input: {
     if (focus && reply) return { matchText: text, scopedClarify: null, returnDate: { reply, tripId: focus.id } };
     // The departure is known but the trip does not say how long it lasts: no data, no answer; staff are told.
     if (focus && departure) return { matchText: markNoTrip(text), scopedClarify: null, dateAlternatives: { reply: "REFER", tripIds: [] } };
+  }
+
+  // «3.5 irheer» is the day they want to be BACK: the departure that returns then, never a departure on that day
+  // (live 12-17: told that no trip leaves that day). None, or no trip in hand: staff are told.
+  // «3.5» also reads as row 3 of a list, so a typed choice does not rule this out.
+  const back = !tappedOwnButton ? wantedReturnDate(text, now) : null;
+  if (back) {
+    const focus = pendingTrips.length === 1 ? pendingTrips[0] : previousSelection ? trips.find((trip) => trip.id === previousSelection.tripId) : undefined;
+    const departure = focus ? departureReturningOn(focus, back, now) : null;
+    const reply = focus && departure ? returnDateReply(focus, departure, now) : null;
+    if (focus && reply) return { matchText: text, scopedClarify: null, returnDate: { reply, tripId: focus.id } };
+    return { matchText: markNoTrip(text), scopedClarify: null, dateAlternatives: { reply: "REFER", tripIds: [] } };
   }
 
   // "Өдөр нь таарахгүй байна" / "өөр өдөр байгаа юу" under a trip or a list: the date on the table is the

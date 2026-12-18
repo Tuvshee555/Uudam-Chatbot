@@ -20,7 +20,16 @@ const PROPERTY_FAMILIES: Array<{ field: RequestedFactField; hotelOnly?: boolean;
   // "Нислэг хэдэн цагт" (at what o'clock) is the itinerary's clock time, answered from data: only a
   // duration ("хэдэн цаг нисэх", "нислэг хэдэн цаг") is unsupported.
   { field: "other.unsupported", pattern: /(?:^|\s)(?:хэдэн|хэд|heden|hed)\s+(?:цаг|tsag)(?![\p{L}])\s*(?:нис\S*|яв\S*|nis\S*|yav\S*)|(?:^|\s)(?:нислэг\S*|нисэх|nisleg\S*|niseh)\s+(?:хэдэн\s+цаг(?![\p{L}])|хугацаа\S*|heden\s+tsag(?![\p{L}])|hugatsaa\S*)|flight\s+(?:time|hours|duration)/iu },
+  // «Нийт хэдэн хүн явдаг вэ» asks how big the group is, not how many the customer brings (live 12-17: the price again).
+  { field: "other.unsupported", pattern: /(?:^|\s)(?:(?:хэдэн|хэд|heden|hed)\s+(?:хүн|hun)\S*\s+(?:явдаг|yavdag)|(?:нийт|niit)\s+(?:хэдэн|хэд|heden|hed)\s+(?:хүн|hun)\S*\s+(?:явах|явдаг|байдаг|yavah|yavdag|baidag))/iu },
+  // «…-аас нисэх үү» asks where the flight leaves from: not a new search and not the price (live 12-18).
+  // «… нисдэг аялал байна уу» is a search, so a message naming a trip word is left alone.
+  { field: "other.unsupported", pattern: /^(?!.*(?:аял|ayl|ayal)).*(?:аас|ээс|оос|өөс|aas|ees|oos)\s+(?:(?:шууд|shuud)\s+)?(?:нисэх|нисдэг|niseh|nisdeg|nisne)(?:\s+(?:юм\s+)?(?:үү|уу|юу|uu|yu))?[\s?.!]*$/iu },
 ];
+
+/** A «does it fly from there?» fact: a land or direct-flight trip's transport answers it, a land+flight one does not. */
+export const isFlightOriginAsk = (evidence: string) => /(?:нисэх|нисдэг|niseh|nisdeg|nisne)(?:\s+(?:юм\s+)?(?:үү|уу|юу|uu|yu))?\s*$/iu.test(evidence)
+  && /(?:аас|ээс|оос|өөс|aas|ees|oos)\s/iu.test(evidence);
 
 const fieldSet = new Set<string>(REQUESTED_FACT_FIELDS);
 const evidenceIn = (evidence: string, text: string) => {

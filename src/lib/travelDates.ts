@@ -206,8 +206,12 @@ const PART_BEFORE_DAY_RE = new RegExp(`(${MONTH_WORD})\\s+(?:эх(?:ээр|эн�
 const MONTH_DAY_CHOICES_RE = new RegExp(`(?<!\\d)(\\d{1,2})\\s*(?:-?\\s*р\\s*)?${MONTH_WORD}\\s*(${DAY_NUMBER}(?:\\s*[,/]\\s*${DAY_NUMBER})+)(?![\\d.'])(?!\\s*(?:${MONTH_WORD}|сая|saya|хүн|hun|том|tom|хүүх|huuh|нас|nas))`, "giu");
 
 /** A customer's way of typing a date, rewritten to the shapes the readers below know. */
+/** «3 хүүхэд 6-10 том хүн», «6-10 настай»: a range of ages beside a head count, not June 10 (live 12-18). */
+const PARTY_AGE_RANGE_RE = /(?<=\d\s*(?:хүүх|huuh|huhe)\p{L}*\s*)\d{1,2}\s*[-–]\s*\d{1,2}(?!\s*(?:-?\s*(?:нд|ны|ний|nd|ni|сар|sar)))|(?<![\d./-])\d{1,2}\s*[-–]\s*\d{1,2}(?=\s*(?:настай|нас(?!\p{L})|nastai|nas(?!\p{L})|том\s*хүн|tom\s*hun))/giu;
+
 function typedDateShapes(text: string): string {
   return text
+    .replace(PARTY_AGE_RANGE_RE, " ")
     .replace(HYPHENED_MONTH_RE, "$1 ")
     .replace(AGE_MONTHS_RE, "$1")
     .replace(MONTHS_OLD_RE, " ")
@@ -424,7 +428,7 @@ export type RequestedDepartureScope =
   | { kind: "month"; year: number; month: number }
   | { kind: "unsupported" };
 
-const BARE_DAY_LIST_RE = /(?<![\d./:-])((?:[12]\d|3[01]|0?[1-9])(?:\s*(?:[,，]|-|ба|болон|эсвэл|\s)\s*(?:[12]\d|3[01]|0?[1-9]))*)\s*-?\s*(?:нд|ны|ний|ндээ|nd|nii)(?![\p{L}\d])/iu;
+const BARE_DAY_LIST_RE = /(?<![\d./:-])((?:[12]\d|3[01]|0?[1-9])(?:\s*(?:[,，]|-|ба|болон|эсвэл|\s)\s*(?:[12]\d|3[01]|0?[1-9]))*)\s*-?\s*(?:нд|ны|нийх|ний|ндээ|nd|niih|nii|nih)(?![\p{L}\d])/iu;
 
 /**
  * «29 30 ны аялахын хөтөлбөр», «30нд явах аялал»: a day with no month means the next time that day comes round —
@@ -457,11 +461,10 @@ function bareDaysOfMonth(text: string, now: Date): string[] | null {
 
 /** A comma-separated day list keeps its shared month; it is not a continuous range. */
 function sharedMonthDayList(text: string, now: Date): string[] | null {
-  const match = /(?<![\d./-])(\d{1,2})[./](\d{1,2}(?:\s*[,，]\s*\d{1,2})+)(?!\d)/u.exec(typedDateShapes(text.normalize("NFKC")));
-  if (!match) return null;
-  const month = Number(match[1]);
-  const days = match[2].split(/\s*[,，]\s*/).map(Number);
-  const dates = days.map(day => resolveRequestedDate(`${month} сарын ${day}`, now)?.ymd || null);
+  // Every such list in the message: «12 sar 5,6,7 udruud 1sar8,9» names five days of two months (live 12-17: silence).
+  const matches = [...typedDateShapes(text.normalize("NFKC")).matchAll(/(?<![\d./-])(\d{1,2})[./](\d{1,2}(?:\s*[,，]\s*\d{1,2})+)(?!\d)/gu)];
+  if (!matches.length) return null;
+  const dates = matches.flatMap((match) => match[2].split(/\s*[,，]\s*/).map((day) => resolveRequestedDate(`${Number(match[1])} сарын ${Number(day)}`, now)?.ymd || null));
   return dates.every((date): date is string => date !== null) ? [...new Set(dates)] : [];
 }
 
@@ -503,7 +506,7 @@ function fromDateOnward(text: string, now: Date): RequestedDepartureScope | null
 // Latin drops the vowel: «12.10,11 yvaad 16 nd ireh» (live 12-07) was not split, and «16 nd» was lost.
 const LEAVE_VERB_RE = /(?<![\p{L}])(?:яв(?:ж|аад|ах|на|ъя)|гар(?:аад|ч|ах|на)|эхл(?:ээд|эх)|ya?[vw]a?(?:j|aad|ah|na)|gar(?:aad|ch|ah|na)|ehl(?:eed|eh))(?![\p{L}])/giu;
 // "ирэх" before a time word is "next" ("ирэх сард", "ирэх 1 сард"), not "coming back".
-const RETURN_VERB_RE = /(?<![\p{L}])(?:буц\p{L}*|ир(?:эх|нэ|дэг|ж|ээд|сэн)\p{L}*|buts\p{L}*|ir(?:eh|ne|deg|j|eed)\p{L}*)(?![\p{L}])(?!\s+(?:\d|сар|жил|он|долоо|хоног|sar|jil|on|doloo))/iu;
+const RETURN_VERB_RE = /(?<![\p{L}])(?:буц\p{L}*|ир(?:эх|нэ|дэг|ж|ээд|сэн)\p{L}*|buts\p{L}*|ir(?:eh|ne|deg|j|eed|he|hed)\p{L}*)(?![\p{L}])(?!\s+(?:\d|сар|жил|он|долоо|хоног|sar|jil|on|doloo))/iu;
 
 /**
  * "12/30-нд явж 1 сарын эхээр буцдаг аялал": two times, the day of leaving and the days of coming
