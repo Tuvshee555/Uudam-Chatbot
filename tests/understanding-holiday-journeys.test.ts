@@ -36,7 +36,7 @@ test("holiday / calendar journeys (invented catalogue)", async (context) => {
   };
   const fresh = () => `hol-${++serial}`;
   /** Every date printed on a trip card ("📅 12/3, 12/10") as "12/3". */
-  const dates = (reply: string) => reply.split("\n").filter((line) => line.startsWith("📅")).flatMap((line) => line.slice(2).split(",").map((date) => date.trim()).filter(Boolean));
+  const dates = (reply: string) => reply.split("\n").filter((line) => line.startsWith("📅")).flatMap((line) => line.slice(2).replace(/\s*…\s*$/u, "").split(",").map((date) => date.trim()).filter(Boolean));
   const inFebruaryWindow = (date: string) => /^(?:1\/(?:3[01])|2\/(?:[1-9]|1[0-6]))$/.test(date);
   const WINDOW = /\(2027 оны 2 сарын 6–9 орчим\)/u;
   try {

@@ -1765,7 +1765,7 @@ export function buildAmbiguousTripReply(
     // Next departures: customers pick by date, and a "none that month" re-ask
     // is useless without them.
     const dates = listed.dates.slice(0, scope?.kind === "dates" ? scope.dates.length : full ? 3 : 2);
-    const card = formatTripListCard(index + 1, trip, { duration: full || ASKS_LENGTH.test(askedTime) ? trip.duration_text : null, fare, dates, note: listed.soldOut ? "Суудал дүүрсэн" : "" }, now);
+    const card = formatTripListCard(index + 1, trip, { duration: full || ASKS_LENGTH.test(askedTime) ? trip.duration_text : null, fare, dates, moreDates: listed.dates.length > dates.length, note: listed.soldOut ? "Суудал дүүрсэн" : "" }, now);
     // A card the checker would reject is cut back to the trip's name: a name-only
     // row is always true, and a rejected list meant silence for the customer.
     return card.includes("\n") && verifyTripReply({ reply: card, trips: [trip], now }) !== card ? `${index + 1}. ${trip.route_name}` : card;
@@ -1813,7 +1813,7 @@ function isOnlyOffer(trip: TravelTrip, value: string): boolean {
 export function formatTripListCard(
   number: number,
   trip: TravelTrip,
-  details: { duration?: string | null; fare?: string; dates?: string[]; note?: string },
+  details: { duration?: string | null; fare?: string; dates?: string[]; note?: string; moreDates?: boolean },
   now = new Date(),
 ): string {
   return [
@@ -1822,7 +1822,8 @@ export function formatTripListCard(
     details.fare ? `💰 ${details.fare}` : "",
     // A weekly schedule ("Ням гараг бүр") is text, not a date: printed as is. Run through
     // the month/day formatter it became "undefined/undefined" (live 2026-10-30).
-    details.dates?.length ? `📅 ${details.dates.map((date) => /^\d{4}-\d{2}-\d{2}$/.test(date) ? shortDate(date, now) : date).join(", ")}` : "",
+    // "…": the trip leaves on more dates than the row shows (live 2026-12-03: "12/7, 12/9" read as the only two of five).
+    details.dates?.length ? `📅 ${details.dates.map((date) => /^\d{4}-\d{2}-\d{2}$/.test(date) ? shortDate(date, now) : date).join(", ")}${details.moreDates ? " …" : ""}` : "",
     details.note || "",
   ].filter(Boolean).join("\n");
 }

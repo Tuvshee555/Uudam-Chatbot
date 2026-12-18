@@ -99,12 +99,16 @@ export type Listing = {
   unknownPlace?: string[];
 };
 
-function nextDepartures(trip: TravelTrip, now: Date): string[] {
+function openDepartures(trip: TravelTrip, now: Date): string[] {
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ulaanbaatar", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
   const availability = normalizeTripOffers(trip, now).filter((offer) => offer.source !== "discount").flatMap((offer) => offer.availability);
   const allowed = new Set(availability.filter((row) => row.date >= today && ["open", "unknown"].includes(row.status)).map((row) => row.date));
   for (const row of availability) if (!["open", "unknown"].includes(row.status)) allowed.delete(row.date);
-  return [...allowed].sort().slice(0, 2);
+  return [...allowed].sort();
+}
+
+function nextDepartures(trip: TravelTrip, now: Date): string[] {
+  return openDepartures(trip, now).slice(0, 2);
 }
 
 function soonestKey(trip: TravelTrip, now: Date): string {
@@ -182,6 +186,7 @@ function detailCard(number: number, trip: TravelTrip, now: Date, withLength: boo
   const price = priceDetail(trip, now);
   return formatTripListCard(number, trip, {
     duration: withLength ? trip.duration_text : null, fare: price ? price[0].toUpperCase() + price.slice(1) : "", dates: nextDepartures(trip, now),
+    moreDates: openDepartures(trip, now).length > 2,
   }, now);
 }
 
@@ -420,7 +425,7 @@ function whenListing(pool: TravelTrip[], when: When, now: Date, limit = MAX_COMP
     const price = priceDetail(trip, now, (when.scope || when.span) && dates.length === 1 ? dates[0] : undefined);
     const shownDates = dates.slice(0, when.scope?.kind === "dates" ? when.scope.dates.length : limit > MAX_COMPACT ? 4 : 2);
     const card = formatTripListCard(listed.length + 1, trip, {
-      fare: price ? price[0].toUpperCase() + price.slice(1) : "", dates: shownDates,
+      fare: price ? price[0].toUpperCase() + price.slice(1) : "", dates: shownDates, moreDates: dates.length > shownDates.length,
     }, now);
     if ([...lines, "", card, ...footer(listed.length + 1)].join("\n").length > MAX_MESSAGE_CHARS) break;
     lines.push("", card);
@@ -528,7 +533,7 @@ export function holidayWindowListing(input: { pool: TravelTrip[]; resolution: Re
       const price = priceDetail(trip, now, dates.length === 1 ? dates[0] : undefined);
       const shownDates = dates.slice(0, limit > MAX_COMPACT ? 4 : 2);
       const card = [formatTripListCard(listed.length + 1, trip, {
-        fare: price ? price[0].toUpperCase() + price.slice(1) : "", dates: shownDates, note: line || "",
+        fare: price ? price[0].toUpperCase() + price.slice(1) : "", dates: shownDates, moreDates: dates.length > shownDates.length, note: line || "",
       }, now), input.party?.length ? partyFareLine(trip, shownDates, input.party, now) : null].filter(Boolean).join("\n");
       if ([...lines, "", card, ...footer(listed.length + 1)].join("\n").length > MAX_MESSAGE_CHARS) break;
       lines.push("", card);

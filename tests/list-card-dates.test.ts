@@ -17,6 +17,8 @@ test("a weekly schedule prints as written; real departure dates keep their month
   assert.match(formatTripListCard(1, trip("w", "ВЭЛМОР ДӨРВӨН ХОТЫН АЯЛАЛ", []), { dates: ["Ням гараг бүр"] }, now), /^📅 Ням гараг бүр$/m);
   assert.match(formatTripListCard(2, trip("d", "ВЭЛМОР НУУРЫН АЯЛАЛ", []), { dates: ["2098-03-08", "2098-03-22"] }, now), /^📅 3\/8, 3\/22$/m);
   assert.match(formatTripListCard(3, trip("m", "ВЭЛМОР ХОЛИМОГ АЯЛАЛ", []), { dates: ["2098-03-08", "Ням гараг бүр"] }, now), /^📅 3\/8, Ням гараг бүр$/m);
+  // Live 2026-12-03: a row with the first two of five dates read as the only two.
+  assert.match(formatTripListCard(4, trip("f", "ВЭЛМОР ТАВАН ГАРАЛТ", []), { dates: ["2098-03-08", "2098-03-22"], moreDates: true }, now), /^📅 3\/8, 3\/22 …$/m);
   assert.equal(shortDate("Ням гараг бүр", now), "Ням гараг бүр");
   assert.equal(shortDate("2098-03-08", now), "3/8");
   assert.equal(shortDate("2099-06-01", now), "2099.6.1", "a date over a year away keeps its year");
