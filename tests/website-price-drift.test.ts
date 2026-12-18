@@ -33,7 +33,9 @@ test("a date price written from one hotel option, or a stale «from» price, is 
   assert.equal(websitePricesDiffer(tarvin, { ...site, price: 3_100_000 }, dates(3_100_000, 2_500_000), NOW), true);
 });
 
-test("a date the website does not hold yet is not drift", () => {
+test("a date the website does not hold yet is sent again; a date cancelled there is left alone", () => {
   const site = { price: 2_500_000, childPrice: null, infantPrice: null };
-  assert.equal(websitePricesDiffer(tarvin, site, dates(3_100_000, 2_500_000).slice(1), NOW), false);
+  assert.equal(websitePricesDiffer(tarvin, site, dates(3_100_000, 2_500_000).slice(1), NOW), true);
+  const cancelled = dates(3_900_000, 2_500_000).map((row, index) => (index === 0 ? { ...row, status: "CANCELLED" } : row));
+  assert.equal(websitePricesDiffer(tarvin, site, cancelled, NOW), false);
 });

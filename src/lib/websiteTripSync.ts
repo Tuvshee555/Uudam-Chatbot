@@ -931,9 +931,9 @@ export async function queueDriftedWebsitePrices(now = new Date()): Promise<strin
   const sites = (await bookingPool().query<WebsitePrices & { source: string }>(
     `SELECT "sourceTripId" AS source, price, "childPrice", "infantPrice" FROM "Trip" WHERE "sourceTripId"=ANY($1::text[])`, [ids])).rows;
   const dates = (await bookingPool().query<WebsiteDatePrices & { source: string }>(
-    `SELECT t."sourceTripId" AS source, d."startDate"::text AS "startDate", d.price, d."childPrice", d."infantPrice"
+    `SELECT t."sourceTripId" AS source, d."startDate"::text AS "startDate", d.price, d."childPrice", d."infantPrice", d.status::text AS status
        FROM "Departure" d JOIN "Trip" t ON t.id = d."tripId"
-      WHERE t."sourceTripId"=ANY($1::text[]) AND d.status <> 'CANCELLED' AND d."startDate" >= CURRENT_DATE`, [ids])).rows;
+      WHERE t."sourceTripId"=ANY($1::text[]) AND d."startDate" >= CURRENT_DATE - INTERVAL '2 days'`, [ids])).rows;
   const drifted = trips.filter(trip => {
     const site = sites.find(row => row.source === trip.id);
     if (!site) return false;

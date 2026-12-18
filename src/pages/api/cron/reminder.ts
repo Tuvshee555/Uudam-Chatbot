@@ -47,7 +47,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     // Website prices that drifted from the trips are queued first, so this flush repairs them too.
     waitUntil(queueDriftedWebsitePrices()
       .catch((error) => logWarn("website_price_check_failed", { message: error instanceof Error ? error.message : String(error) }))
-      .then(() => flushWebsiteSync(undefined, 30)));
+      // One flush stops after 40 seconds, about eight trips: go on until the queue is empty.
+      .then(async () => {
+        for (let round = 0; round < 6; round++) if (!(await flushWebsiteSync(undefined, 30)).processed) break;
+      }));
     // Daily cleanup of the error log (7-day retention). Also prunes hourly as
     // errors arrive, but a quiet week would otherwise never trigger that.
     waitUntil(pruneErrorLogs().then(() => {}).catch(() => {}));
