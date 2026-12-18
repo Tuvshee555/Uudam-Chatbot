@@ -91,6 +91,21 @@ evidence that the chatbot works.
 
 <!-- BEGIN:nextjs-agent-rules -->
 
+## Operating notes (verified 2026-12-18; Claude memory notes are per machine, these are shared)
+
+- **Production data is read-only for audits.** Use `pg` with every query inside `BEGIN READ ONLY … ROLLBACK`, scripts and exports under `tmp/`
+  (gitignored; exports hold customer text). Never run the app, `listTrips()` or the QA scripts against the production database:
+  `listTrips()` schedules trip-schedule maintenance writes and `ensureTravelSchema()` runs `ALTER`/`CREATE` statements. A deliberate write goes
+  through `connectedTripMutation` (poster version = rollback point, website sync queued) after a backup, as `scripts/apply-photo-plan.ts` does.
+- **Which model answers:** Claude when `AI_PROVIDER=anthropic` and `ANTHROPIC_API_KEY` are set (env.ts), OpenAI as the backup. Production secrets live
+  only in Vercel; `.env.local` (gitignored) holds the database URLs and the OpenAI key.
+- **`npm run gate` compares with `tmp/replay-gate-baseline.json`, which is gitignored: every machine has its own baseline.** It prints decisions that
+  moved since that machine last saved it, not since the last commit. To see what one change moves, run the gate on `main` with and without it and diff.
+- **Photos live on our own media service** (Cloudflare R2, `src/lib/mediaHost.ts`). Cloudinary was disabled on 2026-12-02; trips keep their old
+  Cloudinary links, which `mediaUrl` maps to the new host. Never add a Cloudinary dependency.
+- **After a merge run `npm ci`** (merges bring new dependencies), then `npm run typecheck`, `npm test`, `npm run qa:conversations` (all mocked).
+- `gh` is not installed on the home PC; use plain git, and `npx vercel ls uudam-chatbot --prod` to see deployments.
+
 ## This is NOT the Next.js you know
 
 This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
