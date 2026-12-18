@@ -58,6 +58,24 @@ test("echo enforcement journeys", async (context) => {
       const answered = await fb("self", "Норвел хотын аялал үнэ");
       assert.equal(answered.sends.length, 1);
     });
+
+    await context.test("4. the echo of a check-in already sent to others pauses nobody", async () => {
+      const checkIn = "Сайн байна уу. Та аяллаа сонгосон уу? Дэлгэрэнгүй мэдээлэл хүсвэл холбоо барих дугаараа үлдээгээрэй, баярлалаа";
+      const echoed = async (sender: string) => {
+        await fb(sender, "Норвел хотын аялал үнэ");
+        harness.thread(sender, { messages: [
+          { from: "customer", text: "Норвел хотын аялал үнэ", agoMs: 3 * 60_000 },
+          { from: "page", text: checkIn, agoMs: 0, source: "mobile", id: `m_${sender}` },
+        ] });
+        await harness.echoTurn(sender, { appId: "777000333", mid: `m_${sender}`, text: checkIn });
+        return harness.pauseState(sender)?.pause_reason ?? null;
+      };
+      assert.equal(await echoed("paste-a"), "operator_reply");
+      assert.equal(await echoed("paste-b"), "operator_reply");
+      assert.equal(await echoed("paste-c"), null);
+      const answered = await fb("paste-c", "Норвел хотын аялал үнэ");
+      assert.equal(answered.sends.length, 1);
+    });
   } finally {
     await harness.close();
   }

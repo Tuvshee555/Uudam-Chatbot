@@ -517,3 +517,12 @@ Shipped: a 2–10 trip list is one short line plus one album of the trips' pages
 - Fare reader: words in the age box of a band with no amount no longer make the whole date a contradiction.
 - Nightly check: word order, punctuation and «нас» are not a fare wording difference; a band with no amount is not a
   price.
+
+### A pasted check-in no longer switches the bot off (2026-12-18)
+
+- Consultants paste the same nudge («did you choose your trip?», «our chat is busy, call us») to dozens of customers.
+  Each one paused the bot, so a customer who then said yes to the bot's own question got nothing.
+- `src/lib/staffCheckIn.ts`: 60+ letters (links aside), the same words sent to two or more other customers in 30 days,
+  nothing about money, papers or a booking. Everything else a consultant writes still takes over.
+- **Still open:** the first two customers to get a brand-new pasted text are still paused, since nothing yet shows it
+  was pasted.

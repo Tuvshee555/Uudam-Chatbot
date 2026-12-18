@@ -293,6 +293,32 @@ test("staff takeover journeys on Facebook", async (context) => {
       assert.equal(answered.sends.length, 1,
         "the release cleared the staff-risk hold: one failed lookup does not silence a handed-back customer");
     });
+
+    await context.test("a check-in pasted to many customers silences nobody; a written reply still does", async () => {
+      const checkIn = "Сайн байна уу. Та аяллаа сонгосон уу? Дэлгэрэнгүй мэдээлэл хүсвэл холбоо барих дугаараа үлдээгээрэй, баярлалаа. 7700";
+      const sent = async (sender: string, text: string, ago: number) => {
+        const botMid = await opened(sender);
+        harness.thread(sender, { messages: [
+          { from: "customer", text: "Норвел хотын аялал үнэ", agoMs: 10 * MIN },
+          { from: "page", id: botMid, source: "web", text: "НОРВЕЛ ХОТЫН АЯЛАЛ", agoMs: 10 * MIN - 2_000 },
+          { from: "page", id: `m_${sender}_note`, source: "mobile", text, agoMs: ago },
+        ] });
+        return fb(sender, "Хүүхдийн үнэ хэд вэ?", one);
+      };
+      // The first two to get it are still read as a take-over: nothing yet says it was pasted.
+      assert.equal((await sent("note-a", checkIn, 2 * MIN)).sends.length, 0);
+      assert.equal((await sent("note-b", checkIn.replace("7700", "8800"), 2 * MIN)).sends.length, 0);
+      const third = await sent("note-c", checkIn, 2 * MIN);
+      assert.match(answeredPrice(third), /1,591,000₮/, "the third customer is answered");
+      assert.equal(harness.pauseState("note-c"), null);
+      const own = await sent("note-d", "Таны хүссэн өрөөг зочид буудлаас лавлаад өнөөдөртөө багтаан эргэж хэлье, түр хүлээнэ үү", 2 * MIN);
+      assert.equal(own.sends.length, 0, "a reply written for one customer still takes over");
+      // A trip link is what staff answer a question with, however many customers get the same one.
+      const link = "https://travel.example/mn/trips/norvel-hotyn-urt-hayagtai-aylal-shuud-nislegtei-zurgaan-udur-tavan-shunu";
+      await sent("link-a", link, 2 * MIN);
+      await sent("link-b", link, 2 * MIN);
+      assert.equal((await sent("link-c", link, 2 * MIN)).sends.length, 0, "a link still takes over");
+    });
   } finally {
     await harness.close();
   }

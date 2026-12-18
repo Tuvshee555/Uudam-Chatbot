@@ -263,6 +263,10 @@ export async function conversationGateHarness(context: TestContext, options: {
         && params.slice(1).some((part) => typeof part === "string" && JSON.stringify(entry.attachments).includes(part)));
       return result(found ? [{ one: 1 }] : []);
     }
+    // What staff wrote to everyone else (staffCheckIn.ts).
+    if (/SELECT sender_id AS who, text AS said FROM travel_conversations/i.test(sql)) {
+      return result(history.filter((row) => row.role === "staff" && row.sender_id !== params[0]).map((row) => ({ who: row.sender_id, said: row.text })));
+    }
     if (/SELECT[\s\S]*FROM travel_conversations/i.test(sql)) {
       const rows = history.filter(row => row.sender_id === sender);
       return /id > \$2/.test(sql) ? result(rows.filter(row => row.id > Number(params[1])))

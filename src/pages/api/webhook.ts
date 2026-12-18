@@ -69,6 +69,7 @@ import { ensureTravelSchema } from "../../lib/travelSchema";
 import { analyzeBeforeReply, buildTripIndexLines, shouldAnalyzeBeforeReply } from "../../lib/replyReasoning";
 import { buildContactReply, contactSettingsOf, isAddressRequest, isPhoneRequest, isRepeatOfLastReply } from "../../lib/contactReplies";
 import { detectStaffTakeover, fetchThreadMessages, markStaffReply, takeoverRisk, type TakeoverCheck } from "../../lib/staffTakeover";
+import { isStaffCheckIn } from "../../lib/staffCheckIn";
 import { isStaffTakeoverSendBlocked } from "../../lib/takeoverGuard";
 import { classifyEcho, echoEnforcementEnabled, recordEchoEvent, verifyHumanEcho, type EchoVerdict } from "../../lib/echoObserver";
 import { asksForTripInfo, isWhichTripQuestion, AI_OUTAGE_HANDOFF_REPLY, BANK_ACCOUNT_REQUEST_REPLY, enforcePaymentNeverSelfConfirmed, enforceWebsiteForPayment, extractButtons, guardInventedBookingTerms, guardInventedCommercialClaims, guardUnverifiedDates, guardUnverifiedPrices, hasBankAccountRequest, hasPaymentClaimIntent, isReferReply, PAYMENT_VERIFICATION_DEFERRAL_REPLY, reconcilePhotoAttachmentReply, rewriteRepeatedGenericClarifier, sanitizeAssistantReply, shouldSilenceNoDataReply, stripRepeatedGreeting, whichTripClarifyReply } from "../../lib/reply";
@@ -3129,6 +3130,12 @@ export default async function handler(
                       pageId, appId: echo.appId || null, verdict: proven.verdict, reason: proven.reason });
                     recordCounter("webhook.echo_not_human_total", 1, { verdict: proven.verdict });
                   }
+                  continue;
+                }
+                // A copy-pasted check-in sent to many customers is kept in the history and silences nobody.
+                if (await isStaffCheckIn(customerId, proven.text)) {
+                  if (echo.mid) await dbAppendStaffMessages(customerId, [{ mid: echo.mid, text: proven.text, at: proven.at }]).catch(() => {});
+                  logInfo("webhook.staff_check_in", { requestId: trace.requestId, customerHash: hashIdentifier(customerId), pageId });
                   continue;
                 }
                 // A consultant replied: the bot stays out of this conversation until staff press

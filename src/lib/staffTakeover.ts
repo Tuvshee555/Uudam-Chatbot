@@ -22,6 +22,7 @@
  * A lookup that fails says so ("unverified"); it never reads as "no consultant".
  */
 import { GRAPH_API_BASE } from "./metaGraph";
+import { isStaffCheckIn } from "./staffCheckIn";
 
 // The database is loaded on use, so the classification above stays importable on its own.
 const db = () => import("./neonDb");
@@ -285,9 +286,21 @@ export async function detectStaffTakeover(input: { lookup: ThreadLookup; pageId:
   const context = await takeoverContext({ messages: input.lookup.messages, pageId: input.pageId, senderId: input.senderId });
   return {
     status: "checked",
-    staff: latestStaffReply({ messages: input.lookup.messages, now: input.now, ...context }),
+    staff: await latestTakeover({ messages: input.lookup.messages, now: input.now, ...context }, input.senderId),
     staffMessages: staffMessagesInThread(input.lookup.messages, context),
   };
+}
+
+/** The latest consultant message that takes the conversation over: a check-in sent to many customers does not (staffCheckIn.ts). */
+async function latestTakeover(input: Parameters<typeof latestStaffReply>[0], senderId: string) {
+  let messages = input.messages;
+  for (;;) {
+    const staff = latestStaffReply({ ...input, messages });
+    if (!staff) return null;
+    const sent = messages.find((message) => message.from?.id === input.pageId && Date.parse(String(message.created_time)) === staff.at.getTime());
+    if (!sent || !(await isStaffCheckIn(senderId, String(sent.message ?? "")))) return staff;
+    messages = messages.filter((message) => message !== sent);
+  }
 }
 
 /**
