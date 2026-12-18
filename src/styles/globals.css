@@ -41,10 +41,10 @@
   --color-line: #e5e6e3;
   --color-line-strong: #d1d4d0;
 
-  /* Text — neutral ink */
+  /* Text — neutral ink. Secondary text is near-black too (owner, 2026-12-18: no gray writing). */
   --color-ink: #17191a;
-  --color-ink-muted: #5a6163;
-  --color-ink-subtle: #8d9395;
+  --color-ink-muted: #2a3133;
+  --color-ink-subtle: #4a5254;
 
   /* Status */
   --color-success: #1f7a4d;
@@ -177,6 +177,13 @@
     text-wrap: balance;
   }
 
+  /* A box never takes the colour of the label around it: what is typed is always dark. */
+  input,
+  textarea,
+  select {
+    color: var(--color-ink);
+  }
+
   /* One unified focus system for the whole product */
   :focus-visible {
     outline: 2px solid var(--color-brand);
@@ -204,6 +211,13 @@
   input[type="radio"] {
     accent-color: var(--color-brand);
   }
+}
+
+/* Only the example in an empty box is light, so it cannot be mistaken for something typed. Unlayered: it has to
+   beat the placeholder utilities. */
+input::placeholder,
+textarea::placeholder {
+  color: #9aa1a3 !important;
 }
 
 /* ============================================================
