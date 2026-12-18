@@ -6,15 +6,20 @@
  * found the cache expired and paid the full write. A read restarts the hour, and a call with max_tokens 0 is billed
  * as that read alone (no answer is written), so one shortly before the hour is up saves forty times its price.
  *
- * The clock is the webhook's own traffic: "seen" receipts and messages arrive all day (trafficSweep.ts). Both bots
- * share the notepad and the cached text, so one touch serves both. Only a text that is still cached is touched: an
- * expired one is left for the next real question to write. The text kept on the notepad is the same fixed part,
- * with no customer's words in it.
+ * The clock is the webhook's own traffic: "seen" receipts and messages arrive all day (trafficSweep.ts). Only a text
+ * that is still cached is touched: an expired one is left for the next real question to write. The text kept on the
+ * notepad is the same fixed part, with no customer's words in it.
+ *
+ * Each bot keeps its own text warm (2026-12-18). The two bots share the notepad but not the text: the second brand's
+ * catalogue carries its own prices, so its reply prompt is a different one. With one note for both, only the bot that
+ * answered last was kept warm and the other paid a full write on its next answer (61% of the reply prompt was read from
+ * the cache in the five days before, where one text kept warm reads about 90%).
  *
  * The database stays asleep: touches are added up on the notepad and recorded with the next real answer.
  */
 import type Anthropic from "@anthropic-ai/sdk";
 import { createHash } from "node:crypto";
+import { getBrand } from "./brand";
 import { logInfo, logWarn } from "./observability";
 import { notePrefix, notes, notesConfigured } from "./sharedNotes";
 
@@ -29,9 +34,16 @@ const TOUCH_BEFORE_MS = 57 * MINUTE;
 /** No question for this long (night): the cache is left to expire. */
 const STOP_AFTER_UNUSED_MS = 8 * 60 * MINUTE;
 const BODY_SECONDS = 24 * 3600;
-const SOURCES = ["api.webhook", "trip_understanding"];
+/**
+ * The reply prompt only. The which-trip prompt was touched too until 2026-12-18: every one of its 25 touches that week
+ * wrote the text anew (6,200 tokens at twice the input price) instead of reading it, for a reason not found. Left
+ * alone, its next real question writes it once, which costs the same or less than a touch that writes.
+ */
+const SOURCES = ["api.webhook"];
 
 const key = (name: string) => `${notePrefix()}ai-warm:${name}`;
+/** One note per bot: each has its own text. */
+const lastKey = (source: string) => key(`last:${source}:${getBrand().key}`);
 const savedBodies = new Set<string>();
 
 /** After a real call that cached `prefix` for an hour. Returns the touched tokens not yet recorded as spend. */
@@ -42,7 +54,7 @@ export async function rememberWarmPrefix(source: string, prefix: WarmPrefix, sta
   const last: LastCall = { hash, at: startedAt, used: startedAt };
   const done = await notes([
     ["GETDEL", key(`unrecorded:${source}`)],
-    ["SET", key(`last:${source}`), JSON.stringify(last), "EX", 3600],
+    ["SET", lastKey(source), JSON.stringify(last), "EX", 3600],
     savedBodies.has(hash) ? ["EXPIRE", key(`body:${hash}`), BODY_SECONDS] : ["SET", key(`body:${hash}`), body, "EX", BODY_SECONDS],
   ]);
   if (done) savedBodies.add(hash);
@@ -62,7 +74,7 @@ export async function touchWarmPrefixes(send: (prefix: WarmPrefix) => Promise<{ 
   if (!notesConfigured() || now - lastLook < 3 * MINUTE) return 0;
   lastLook = now;
   let touched = 0;
-  const read = await notes(SOURCES.map((source) => ["GET", key(`last:${source}`)]));
+  const read = await notes(SOURCES.map((source) => ["GET", lastKey(source)]));
   for (const [index, source] of SOURCES.entries()) {
     try {
       if (!read?.[index]) continue;
@@ -74,7 +86,8 @@ export async function touchWarmPrefixes(send: (prefix: WarmPrefix) => Promise<{ 
       const { cacheRead, cacheWrite } = await send(JSON.parse(String(claim[1])) as WarmPrefix);
       touched += 1;
       await notes([
-        ["SET", key(`last:${source}`), JSON.stringify({ ...last, at: now } satisfies LastCall), "EX", 3600],
+        // A touch that wrote found nothing to keep warm: it is not repeated. The next real question starts again.
+        cacheWrite ? ["DEL", lastKey(source)] : ["SET", lastKey(source), JSON.stringify({ ...last, at: now } satisfies LastCall), "EX", 3600],
         ["INCRBY", key(`unrecorded:${source}`), cacheRead + cacheWrite],
       ]);
       logInfo("ai.cache_kept_warm", { source, cacheRead, cacheWrite, ageMinutes: Math.round((now - last.at) / MINUTE) });

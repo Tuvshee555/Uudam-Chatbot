@@ -23,9 +23,15 @@ ended on the bot and 13 of its 47 messages were answered.
   read (a picture, a text of their own): no message. The conversation is handed back to the bot before the message
   goes, as «Ботод буцаах» does, so the customer's reply is answered; a consultant who writes again takes it over again.
 - **Switch:** Bot tab → «Дуугүй болсон хэрэглэгчид дагалдах мессеж»: off / dry run / on (`extra.follow_up_series`,
-  or `FOLLOW_UP_SERIES`). **It ships in dry run**: it records what it would send (`travel_follow_up_series_log`,
-  shown in the same card with the reasons it stayed out) and sends nothing; the old 30-minute follow-up keeps running
-  until the series is switched on, and is then replaced by message 1.
+  or `FOLLOW_UP_SERIES`). A dry run records what it would send (`travel_follow_up_series_log`, shown in the same card
+  with the reasons it stayed out) and sends nothing, and the old 30-minute follow-up keeps running beside it. With the
+  series on, that follow-up is replaced by message 1.
+- **On since 2026-12-18** (owner: "make it live"), for both brands. Before the switch the rules were replayed,
+  read-only, over the 41 real chats of the last day: 18 would get a message; six corrections came out of reading them
+  (a consultant's late «call us» is their answer, not a nudge; after it message 1 says the question was not answered
+  and asks for it again; the bot's «which trip?» is asked again; a consultant's «did you pick?» and phone number are
+  not repeated; «хямдарсан» is discount talk; a silence first seen late gets the last message alone).
+- A message first written by the series never states a fact. When a customer answers it, the normal bot answers.
 
 Open:
 - A consultant's picture is unreadable to the rules (a poster or a bank slip look the same), so those chats get nothing.

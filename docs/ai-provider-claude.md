@@ -48,3 +48,34 @@ When Sonnet is overloaded or rate-limited, Haiku answers instead of nobody.
    `AI_PROVIDER=anthropic AI_OPENAI_BACKUP=off EVAL_RUN_APPROVED=1 npm run qa:live`.
    It must report 0 fact issues. Compare it with the last OpenAI report.
 3. Add `AI_PROVIDER=anthropic` in Vercel (production) and redeploy. To revert, remove it and redeploy.
+
+## Where the money goes (measured 2026-12-18)
+
+Production, 14–18 December (5 days, `travel_ai_usage`): $7.06, about $1.40 a day. Prices used: Sonnet 5.5 $2 / $10 per
+million tokens in / out, cache read $0.10, cache write 2× input for the one-hour cache (Anthropic's price list as
+bundled on 2026-11-03; check the live pricing page before relying on them).
+
+| Call | Model | Calls | Read from cache | Cost | Per call |
+|---|---|---|---|---|---|
+| Which trip is meant (`trip_understanding`) | Sonnet | 304 | 86% | $2.07 | $0.0068 |
+| Free-form reply (`api.webhook`) | Sonnet | 69 | 61% | $1.82 | $0.0264 |
+| Customer photos and documents (`customer_documents.extract`) | Sonnet | 82 | 0% | $1.24 | $0.0151 |
+| Admin: trip files, assistant, card rewrite (`travel.ops.*`) | Sonnet | 27 | part | $1.42 | — |
+| About a thousand small Haiku calls (`api.webhook.*`) | Haiku | ~1,000 | 0% | $0.30 | $0.0003 |
+
+Owner, 2026-12-18: lower the cost only where no accuracy is lost. So nothing here changes a model, a prompt or an
+effort level; only how the same prompt is cached.
+
+- **Each bot keeps its own reply prompt warm** (`promptKeepWarm.ts`). The second brand's catalogue carries its own
+  prices, so its reply prompt is a different text; with one note for both bots, only the one that answered last was
+  kept warm and the other paid a full write (about $0.07) on its next answer.
+- **The which-trip prompt is no longer touched.** Every one of its 25 keep-warm touches that week wrote the text anew
+  (6,200 tokens at twice the input price) instead of reading it; the cause was not found. Those writes were also not in
+  the spend table, which counts a touch as a read.
+- **A touch that writes is not repeated** until a real answer comes.
+
+Expected: a few dollars a month (roughly a sixth of the bill); read `travel_ai_usage` after a week (the reply call's
+"read from cache" share should rise from 61%, and `ai.cache_touch_wrote` should stop appearing in the error log).
+
+Not done, because each trades accuracy for cost and needs a paid evaluation first: a cheaper model for which-trip
+understanding, for replies, or for reading customer photos; a smaller catalogue in the reply prompt.

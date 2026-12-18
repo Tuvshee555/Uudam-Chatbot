@@ -99,6 +99,7 @@ function fakeNotepad() {
       const at = String(name); const had = store.get(at) ?? null;
       if (verb === "GET") return had;
       if (verb === "GETDEL") { store.delete(at); return had; }
+      if (verb === "DEL") { store.delete(at); return had === null ? 0 : 1; }
       if (verb === "INCRBY") { store.set(at, String(Number(had ?? 0) + Number(value))); return Number(store.get(at)); }
       if (verb === "SET") { if (flag === "NX" && had !== null) return null; store.set(at, String(value)); return "OK"; }
       return 1;
@@ -127,6 +128,56 @@ test("a cached prompt is touched shortly before its hour is up, by one instance,
   assert.equal(await warm.touchWarmPrefixes(send, START + 90 * MINUTE), 1);
   assert.equal(await warm.rememberWarmPrefix("api.webhook", PREFIX, START + 95 * MINUTE), 32_000, "both touches, recorded once");
   assert.equal(await warm.rememberWarmPrefix("api.webhook", PREFIX, START + 96 * MINUTE), 0);
+});
+
+test("each bot keeps its own reply prompt warm; the which-trip prompt is not touched; a touch that writes is not repeated", async () => {
+  const warm = await import("../src/lib/promptKeepWarm");
+  fakeNotepad();
+  warm.resetKeepWarmForTests();
+  const sent: unknown[] = [];
+  const send = async (prefix: unknown) => { sent.push(prefix); return { cacheRead: 16_000, cacheWrite: 0 }; };
+  // The second brand's catalogue carries its own prices: its prompt is another text.
+  const OTHER = { ...PREFIX, messages: [{ role: "user" as const, content: "CATALOGUE WITH OTHER PRICES" }] };
+  try {
+    assert.equal(await warm.rememberWarmPrefix("api.webhook", PREFIX, START), 0);
+    process.env.BRAND = "magnai";
+    assert.equal(await warm.rememberWarmPrefix("api.webhook", OTHER, START + 30 * MINUTE), 0);
+    delete process.env.BRAND;
+    // 45 minutes after the first bot's answer, 15 after the second's: the first bot's text is the one about to expire.
+    assert.equal(await warm.touchWarmPrefixes(send, START + 45 * MINUTE), 1);
+    assert.deepEqual(sent, [PREFIX], "the first bot's own text, although the other bot answered after it");
+    process.env.BRAND = "magnai";
+    warm.resetKeepWarmForTests();
+    assert.equal(await warm.touchWarmPrefixes(send, START + 75 * MINUTE), 1);
+    assert.deepEqual(sent, [PREFIX, OTHER]);
+    delete process.env.BRAND;
+
+    // The which-trip prompt: every touch of it wrote the text anew in production, so it is left alone.
+    warm.resetKeepWarmForTests();
+    sent.length = 0;
+    assert.equal(await warm.rememberWarmPrefix("trip_understanding", PREFIX, START + 100 * MINUTE), 0);
+    assert.equal(await warm.touchWarmPrefixes(send, START + 145 * MINUTE), 0);
+    assert.deepEqual(sent, [], "nothing is kept on the notepad for it, so nothing is sent");
+  } finally {
+    delete process.env.BRAND;
+  }
+});
+
+test("a touch that wrote the text anew is not repeated until a real answer comes", async () => {
+  const warm = await import("../src/lib/promptKeepWarm");
+  fakeNotepad();
+  warm.resetKeepWarmForTests();
+  let calls = 0;
+  const wrote = async () => { calls += 1; return { cacheRead: 0, cacheWrite: 16_000 }; };
+  await warm.rememberWarmPrefix("api.webhook", PREFIX, START);
+  assert.equal(await warm.touchWarmPrefixes(wrote, START + 45 * MINUTE), 1);
+  warm.resetKeepWarmForTests();
+  assert.equal(await warm.touchWarmPrefixes(wrote, START + 90 * MINUTE), 0, "no chain of writes");
+  assert.equal(calls, 1);
+  // The next real answer starts the hour again.
+  assert.equal(await warm.rememberWarmPrefix("api.webhook", PREFIX, START + 100 * MINUTE), 16_000, "the write is still counted as spend");
+  warm.resetKeepWarmForTests();
+  assert.equal(await warm.touchWarmPrefixes(wrote, START + 145 * MINUTE), 1);
 });
 
 test("never touched: an expired text (it would be a full-price write), and one nobody asked for in eight hours", async () => {
