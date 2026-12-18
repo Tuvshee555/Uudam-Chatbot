@@ -28,18 +28,26 @@ export type WarmPrefix = Pick<Anthropic.MessageCreateParamsNonStreaming, "model"
 type LastCall = { hash: string; at: number; used: number };
 
 const MINUTE = 60_000;
-const TOUCH_AFTER_MS = 40 * MINUTE;
+/** From 35 minutes on: the touch needs a webhook call or the scheduled job to arrive inside the window, and a missed one is a full write. */
+const TOUCH_AFTER_MS = 35 * MINUTE;
 /** Later than this the hour may be over before the touch arrives, and it would pay for a full write. */
 const TOUCH_BEFORE_MS = 57 * MINUTE;
-/** No question for this long (night): the cache is left to expire. */
-const STOP_AFTER_UNUSED_MS = 8 * 60 * MINUTE;
+/**
+ * No question for this long: the cache is left to expire. Twelve hours carries the text from the evening's last
+ * question to the morning's first one: a night of touches costs about a third of the morning's full write.
+ */
+const STOP_AFTER_UNUSED_MS = 12 * 60 * MINUTE;
 const BODY_SECONDS = 24 * 3600;
 /**
- * The reply prompt only. The which-trip prompt was touched too until 2026-12-18: every one of its 25 touches that week
- * wrote the text anew (6,200 tokens at twice the input price) instead of reading it, for a reason not found. Left
- * alone, its next real question writes it once, which costs the same or less than a touch that writes.
+ * The reply prompt and the which-trip prompt. Until 2026-12-18 every touch of the which-trip prompt wrote the text anew
+ * (6,200 tokens at twice the input price, 25 times in a week) instead of reading it: its cached head ended in a line
+ * break, which the API drops at the end of a message, so the touch never matched what the real question had cached.
+ * The head no longer ends in white space (anthropicChat.ts toClaudeContent), proven with a four-call probe that day.
  */
-const SOURCES = ["api.webhook"];
+const SOURCES = ["api.webhook", "trip_understanding"];
+/** Prompts whose cached head begins with the day's date (tripUnderstanding.ts «Today: …»). */
+const DATED_SOURCES: ReadonlySet<string> = new Set(["trip_understanding"]);
+const ulaanbaatarDay = (at: number) => new Date(at + 8 * 3600_000).toISOString().slice(0, 10);
 
 const key = (name: string) => `${notePrefix()}ai-warm:${name}`;
 /** One note per bot: each has its own text. */
@@ -80,6 +88,8 @@ export async function touchWarmPrefixes(send: (prefix: WarmPrefix) => Promise<{ 
       if (!read?.[index]) continue;
       const last = JSON.parse(String(read[index])) as LastCall;
       if (!touchIsDue(last, now)) continue;
+      // A text that opens with today's date is dead at midnight in Ulaanbaatar: the next question writes a new one.
+      if (DATED_SOURCES.has(source) && ulaanbaatarDay(now) !== ulaanbaatarDay(last.used)) continue;
       // One bot, one instance touches it.
       const claim = await notes([["SET", key(`claim:${last.hash}:${last.at}`), 1, "NX", "EX", 1800], ["GET", key(`body:${last.hash}`)]]);
       if (!claim?.[0] || !claim[1]) continue;

@@ -121,6 +121,9 @@ test("a cached prompt is touched shortly before its hour is up, by one instance,
   const send = async (prefix: unknown) => { sent.push(prefix); return { cacheRead: 16_000, cacheWrite: 0 }; };
   assert.equal(await warm.rememberWarmPrefix("api.webhook", PREFIX, START), 0);
   assert.equal(await warm.touchWarmPrefixes(send, START + 20 * MINUTE), 0, "still fresh");
+  warm.resetKeepWarmForTests();
+  assert.equal(await warm.touchWarmPrefixes(send, START + 34 * MINUTE), 0, "not before 35 minutes");
+  warm.resetKeepWarmForTests();
   assert.equal(await warm.touchWarmPrefixes(send, START + 45 * MINUTE), 1);
   assert.deepEqual(sent, [PREFIX], "exactly the cached text, nothing of a customer's");
   warm.resetKeepWarmForTests();
@@ -130,7 +133,7 @@ test("a cached prompt is touched shortly before its hour is up, by one instance,
   assert.equal(await warm.rememberWarmPrefix("api.webhook", PREFIX, START + 96 * MINUTE), 0);
 });
 
-test("each bot keeps its own reply prompt warm; the which-trip prompt is not touched; a touch that writes is not repeated", async () => {
+test("each bot keeps its own prompts warm: the reply prompt and the which-trip prompt", async () => {
   const warm = await import("../src/lib/promptKeepWarm");
   fakeNotepad();
   warm.resetKeepWarmForTests();
@@ -152,15 +155,31 @@ test("each bot keeps its own reply prompt warm; the which-trip prompt is not tou
     assert.deepEqual(sent, [PREFIX, OTHER]);
     delete process.env.BRAND;
 
-    // The which-trip prompt: every touch of it wrote the text anew in production, so it is left alone.
+    // The which-trip prompt is kept warm too, and a call nobody listed is not.
     warm.resetKeepWarmForTests();
     sent.length = 0;
-    assert.equal(await warm.rememberWarmPrefix("trip_understanding", PREFIX, START + 100 * MINUTE), 0);
-    assert.equal(await warm.touchWarmPrefixes(send, START + 145 * MINUTE), 0);
-    assert.deepEqual(sent, [], "nothing is kept on the notepad for it, so nothing is sent");
+    assert.equal(await warm.rememberWarmPrefix("trip_understanding", OTHER, START + 100 * MINUTE), 0);
+    assert.equal(await warm.rememberWarmPrefix("customer_documents.extract", PREFIX, START + 100 * MINUTE), 0);
+    assert.equal(await warm.touchWarmPrefixes(send, START + 145 * MINUTE), 1);
+    assert.deepEqual(sent, [OTHER], "only the which-trip text; the reply text of 45 was touched too long ago");
   } finally {
     delete process.env.BRAND;
   }
+});
+
+test("the which-trip text opens with the date: it is not kept warm past midnight in Ulaanbaatar; the reply text is", async () => {
+  const warm = await import("../src/lib/promptKeepWarm");
+  fakeNotepad();
+  warm.resetKeepWarmForTests();
+  const sent: unknown[] = [];
+  const send = async (prefix: unknown) => { sent.push(prefix); return { cacheRead: 8_000, cacheWrite: 0 }; };
+  const DATED = { ...PREFIX, messages: [{ role: "user" as const, content: "Today: 2098-06-01 …" }] };
+  // 23:30 in Ulaanbaatar (15:30 UTC).
+  const evening = Date.UTC(2098, 5, 1, 15, 30);
+  await warm.rememberWarmPrefix("api.webhook", PREFIX, evening);
+  await warm.rememberWarmPrefix("trip_understanding", DATED, evening);
+  assert.equal(await warm.touchWarmPrefixes(send, evening + 45 * MINUTE), 1, "00:15 the next day");
+  assert.deepEqual(sent, [PREFIX], "yesterday's date is no longer asked about; the reply text carries on through the night");
 });
 
 test("a touch that wrote the text anew is not repeated until a real answer comes", async () => {
@@ -180,12 +199,13 @@ test("a touch that wrote the text anew is not repeated until a real answer comes
   assert.equal(await warm.touchWarmPrefixes(wrote, START + 145 * MINUTE), 1);
 });
 
-test("never touched: an expired text (it would be a full-price write), and one nobody asked for in eight hours", async () => {
+test("never touched: an expired text (it would be a full-price write), and one nobody asked for in twelve hours", async () => {
   const warm = await import("../src/lib/promptKeepWarm");
   const last = { hash: "h", at: START, used: START };
   assert.equal(warm.touchIsDue(last, START + 50 * MINUTE), true);
   assert.equal(warm.touchIsDue(last, START + 59 * MINUTE), false);
-  assert.equal(warm.touchIsDue({ ...last, used: START - 9 * 60 * MINUTE }, START + 50 * MINUTE), false);
+  assert.equal(warm.touchIsDue({ ...last, used: START - 9 * 60 * MINUTE }, START + 50 * MINUTE), true, "through the night: the morning's full write costs three times the touches");
+  assert.equal(warm.touchIsDue({ ...last, used: START - 13 * 60 * MINUTE }, START + 50 * MINUTE), false);
 });
 
 test("no notepad, or the API refuses: nothing breaks", async () => {

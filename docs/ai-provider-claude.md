@@ -69,13 +69,30 @@ effort level; only how the same prompt is cached.
 - **Each bot keeps its own reply prompt warm** (`promptKeepWarm.ts`). The second brand's catalogue carries its own
   prices, so its reply prompt is a different text; with one note for both bots, only the one that answered last was
   kept warm and the other paid a full write (about $0.07) on its next answer.
-- **The which-trip prompt is no longer touched.** Every one of its 25 keep-warm touches that week wrote the text anew
-  (6,200 tokens at twice the input price) instead of reading it; the cause was not found. Those writes were also not in
+- **A cached head never ends in white space** (`anthropicChat.ts` `toClaudeContent`). Every one of the 25 keep-warm
+  touches of the which-trip prompt that week wrote the text anew (6,200 tokens at twice the input price) instead of
+  reading it: its head ended in a line break, and the API drops white space at the end of a message, so a touch (the
+  head alone, last in the message) never matched what the real question had cached. Proven with a four-call probe on an
+  invented prompt (about $0.045): head ending in a line break, touch writes; ending in a letter, touch reads. The line
+  break now starts the text after the head; the model reads the same characters. Those writes were also missing from
   the spend table, which counts a touch as a read.
 - **A touch that writes is not repeated** until a real answer comes.
+- **The window is wider and the night is bridged for the reply prompt**: a touch from 35 minutes on (was 40), for
+  twelve hours after the last question (was eight), and the scheduled follow-up job touches too. The which-trip text
+  opens with the day's date, so it is not kept past midnight in Ulaanbaatar.
 
-Expected: a few dollars a month (roughly a sixth of the bill); read `travel_ai_usage` after a week (the reply call's
-"read from cache" share should rise from 61%, and `ai.cache_touch_wrote` should stop appearing in the error log).
+**Cache writes were the largest single cost**: about 125,000 tokens a day written to the one-hour cache at $4 a million
+(65,000 for which-trip, 60,000 for replies), plus 22,000 a day by the failing touches: roughly $0.60 of the $1.40 a
+day. Each prompt should now be written about once a day per bot plus once per catalogue change.
+
+Expected: roughly $8 to $11 a month less (from about $42 to about $31 to $34), an estimate from the token counts above.
+Check after a week in `travel_ai_usage`: the "read from cache" share should rise (replies from 61%, which-trip from
+86%), the cost per call should fall (replies from $0.026, which-trip from $0.0068), and `ai.cache_touch_wrote` should
+no longer appear in the error log.
+
+What is left after that is mostly not cache: reading customer photos (about $7 a month), admin work (about $8), the
+answers themselves. Reaching $20 to $25 needs a cheaper model on one step, which is a trade: measure it first by
+running the cheap model silently beside the current one on real messages and comparing, never by switching blind.
 
 Not done, because each trades accuracy for cost and needs a paid evaluation first: a cheaper model for which-trip
 understanding, for replies, or for reading customer photos; a smaller catalogue in the reply prompt.

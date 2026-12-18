@@ -136,10 +136,17 @@ export function toClaudeContent(parts: OpenAIPart[], cacheBefore?: string, cache
     }
     const at = !cached && cacheBefore ? part.text.indexOf(cacheBefore) : -1;
     if (at > 0) {
-      cached = true;
-      blocks.push({ type: "text", text: part.text.slice(0, at), cache_control: cacheControl });
-      blocks.push({ type: "text", text: part.text.slice(at) });
-      continue;
+      // The cached head never ends in white space: line breaks at its end move to the text after it (the whole
+      // text stays the same). A keep-warm request sends the head as the last block of the message, and the API
+      // drops white space at the end of a message, so a head ending in a line break was written anew on every
+      // touch instead of read (measured 2026-12-18: 25 of 25 touches of the which-trip prompt in a week).
+      const head = part.text.slice(0, at).replace(/\s+$/u, "");
+      if (head) {
+        cached = true;
+        blocks.push({ type: "text", text: head, cache_control: cacheControl });
+        blocks.push({ type: "text", text: part.text.slice(head.length) });
+        continue;
+      }
     }
     if (cache.firstPart && part === parts[0] && part.text) { blocks.push({ type: "text", text: part.text, cache_control: cacheControl }); continue; }
     if (part.text) blocks.push({ type: "text", text: part.text });

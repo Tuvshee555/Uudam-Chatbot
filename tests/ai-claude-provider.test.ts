@@ -143,9 +143,12 @@ test("which-trip understanding: the date and catalogue head is cached, the conve
   const { toClaudeContent } = await import("../src/lib/anthropicChat");
   const user = "Today: 2030-01-02\n\nCatalog (key | name | length | next departures):\nT1 | Альфа | 5 өдөр\n\nConversation so far:\nCustomer: сайн уу\n\nCustomer's new message: альфа";
   assert.deepEqual(toClaudeContent([{ text: user }], "\nConversation so far:"), [
-    { type: "text", text: "Today: 2030-01-02\n\nCatalog (key | name | length | next departures):\nT1 | Альфа | 5 өдөр\n", cache_control: { type: "ephemeral" } },
-    { type: "text", text: "\nConversation so far:\nCustomer: сайн уу\n\nCustomer's new message: альфа" },
+    // The head ends on a letter, never a line break: a keep-warm request that ends with a line break does not read the cache.
+    { type: "text", text: "Today: 2030-01-02\n\nCatalog (key | name | length | next departures):\nT1 | Альфа | 5 өдөр", cache_control: { type: "ephemeral" } },
+    { type: "text", text: "\n\nConversation so far:\nCustomer: сайн уу\n\nCustomer's new message: альфа" },
   ]);
+  const blocks = toClaudeContent([{ text: user }], "\nConversation so far:");
+  assert.equal(blocks.map((block) => ("text" in block ? block.text : "")).join(""), user, "the model reads the same text, split one character earlier");
   assert.deepEqual(toClaudeContent([{ text: "no marker here" }], "\nConversation so far:"), [{ type: "text", text: "no marker here" }]);
 });
 

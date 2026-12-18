@@ -1,5 +1,6 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { safeSecretCompare } from "../../../lib/adminAuth";
+import { keepClaudeCacheWarm } from "../../../lib/anthropicChat";
 import { nudgeIsDue } from "../../../lib/nudgeDue";
 import { runNudgeSweeps } from "../../../lib/trafficSweep";
 
@@ -22,6 +23,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   if (req.method !== "GET" && req.method !== "POST") return res.status(405).end();
   if (!isCronAuthorized(req)) return res.status(401).json({ error: "unauthorized" });
   res.setHeader("Cache-Control", "no-store");
+  // The cached prompts are also kept from expiring here (promptKeepWarm.ts): at night few webhook calls come to do it.
+  // The notepad alone is read, so the database stays asleep.
+  await keepClaudeCacheWarm().catch(() => 0);
   // Nothing is due: answered from the shared notepad, the database stays asleep.
   if (!await nudgeIsDue()) return res.status(200).json({ ok: true, candidates: 0, sent: 0, skipped: {}, nothingDue: true });
   const failed = { ok: false, candidates: 0, sent: 0, skipped: {}, disabled: "error" };
