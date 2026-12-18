@@ -4,6 +4,7 @@ import { Badge, Button, Card, EmptyState, IconButton, Icons, Input, Spinner, Swi
 import type { ControlState, CustomerDocument, PageControlState, PauseRow, RecentRow, TravelBotSettings } from "@/lib/adminTypes";
 import { SectionHeading, TabHeader } from "./AdminShared";
 import { ContactInfoCard } from "./ContactInfoCard";
+import { FollowUpSeriesCard } from "./FollowUpSeriesCard";
 import { contactSettingsOf } from "@/lib/contactReplies";
 import { DURATIONS, ensureOk, formatTime, shortId, timeLeft } from "@/lib/adminUtils";
 
@@ -837,6 +838,7 @@ export function BotTab({
       />
 
       <ContactInfoCard key={JSON.stringify(contactSettingsOf(settings?.extra))} settings={settings} apiFetch={apiFetch} onSettingsChanged={onSettingsChanged} />
+      <FollowUpSeriesCard settings={settings} apiFetch={apiFetch} onSettingsChanged={onSettingsChanged} />
       <ReminderCard settings={settings} apiFetch={apiFetch} onSettingsChanged={onSettingsChanged} />
 
       <Card className="p-4">

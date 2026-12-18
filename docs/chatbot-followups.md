@@ -4,6 +4,37 @@ Open customer-experience failures confirmed by conversation replay. Each one sta
 the test suite where possible, until a journey proves it fixed. Evidence: `docs/chatbot-forensic-audit.md`,
 `docs/chatbot-conversation-quality.md`.
 
+## 2026-12-18 — the follow-up series (`src/lib/followUpSeries.ts`, journeys in `tests/follow-up-series-journeys.test.ts`)
+
+Owner: customers get their answer and go quiet; a catch-up brings some back and staff cannot do it by hand. Fifteen
+days of real chats before that day: 262 of 428 finished chats ended on a consultant's message (mostly a website link
+or a pasted «we are busy, call us»), where the one 30-minute follow-up never ran; it reached 20 of the 105 chats that
+ended on the bot and 13 of its 47 messages were answered.
+
+- **Up to three messages** while the customer stays silent, all inside Meta's 24 hours from the customer's last
+  message: (1) an hour after the last message in the chat, about that chat (the bot's own next question, or what staff
+  sent); (2) about four hours later, the phone; (3) the last, 23 hours after the customer's last message («did you
+  pick your trip?»). A reply ends it. Nothing between 22:00 and 09:00; the last one is pulled back to 21:00.
+- **No model call, ever** (owner: "cost nearly zero"). The decision is rules (`followUpSeriesRules.ts`), the wording
+  is fixed text with several versions (`followUpSeriesText.ts`): no price, date or trip name of its own, no button.
+- **After a consultant wrote**, only when everything they wrote is trip information the rules can read (a link, a
+  price, a date, a programme, a pasted text) and nothing came of it. Payment, contract, passport, deposit, discount,
+  the office, a call, a phone number, a file, a booking lead, «Би хариулна», or a consultant's text the rules cannot
+  read (a picture, a text of their own): no message. The conversation is handed back to the bot before the message
+  goes, as «Ботод буцаах» does, so the customer's reply is answered; a consultant who writes again takes it over again.
+- **Switch:** Bot tab → «Дуугүй болсон хэрэглэгчид дагалдах мессеж»: off / dry run / on (`extra.follow_up_series`,
+  or `FOLLOW_UP_SERIES`). **It ships in dry run**: it records what it would send (`travel_follow_up_series_log`,
+  shown in the same card with the reasons it stayed out) and sends nothing; the old 30-minute follow-up keeps running
+  until the series is switched on, and is then replaced by message 1.
+
+Open:
+- A consultant's picture is unreadable to the rules (a poster or a bank slip look the same), so those chats get nothing.
+- A consultant's hand-typed text with a word the rules do not know gets nothing. The card counts these
+  («Ажилтны бичсэнийг дүрэм уншиж чадаагүй»); read the count before deciding whether more words are worth adding.
+- Customers quiet for more than 24 hours cannot be reached by the bot (Meta); a person in the inbox still can.
+- Whether three messages in a day cost blocks or angry replies is not measured yet: watch the first week after switching on.
+- `npm run qa:live` was not run for this change: it is a paid model run, and the series calls no model.
+
 ## 2026-12-18 — real chats 12-16 .. 12-18 (journeys in `tests/review-1218-journeys.test.ts`)
 
 Fixed (each with a journey that fails without it):

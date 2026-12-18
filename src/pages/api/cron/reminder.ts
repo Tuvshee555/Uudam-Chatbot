@@ -14,6 +14,7 @@ import { pruneErrorLogs } from "../../../lib/errorLogStore";
 import { runChatRetention } from "../../../lib/chatRetention";
 import { runDailyHealthCheck } from "../../../lib/dailyHealthCheck";
 import { retryDueCustomerImages } from "../../../lib/customerImageIngest";
+import { pruneSeriesLog } from "../../../lib/followUpSeries";
 
 // Vercel cron secret — must match CRON_SECRET env var.
 // FAIL CLOSED in production: a missing secret used to mean "allow everyone",
@@ -43,6 +44,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     await dropOldDrawingClaims();
     await warmTripCards(active, 30_000, 270_000);
   }).catch(() => {}));
+  // The follow-up series' own record of what it sent or would have sent: 45 days are kept.
+  waitUntil(pruneSeriesLog());
   if (getBrand().isPrimary) {
     // Website prices that drifted from the trips are queued first, so this flush repairs them too.
     waitUntil(queueDriftedWebsitePrices()

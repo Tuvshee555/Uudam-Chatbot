@@ -54,6 +54,9 @@ evidence that the chatbot works.
   route of any project (demo chat, bot, webhook, eval route). One Anthropic account pays for several projects; a test
   script on another project's live demo emptied it in a day and left this bot without AI.
 - Routine tests never call a model: `scripts/run-tests.mjs` strips every provider key and runs with a mock.
+- The follow-up series (`src/lib/followUpSeries.ts`: up to three messages to a customer who went quiet) never calls a
+  model (owner, 2026-12-18: "I want cost to be nearly a zero"). Its decisions are rules and its wording is fixed text;
+  do not add a model call to it. When the rules are not sure, it sends nothing.
 - Every script that spends model credit (`qa:live`, golden questions, catalogue demo, real-conversation
   replay, mimic scoring) goes through `scripts/lib/evalGuard.mjs`. It uses the normal `OPENAI_API_KEY`
   (or an optional `EVAL_OPENAI_API_KEY`) and refuses unless `EVAL_RUN_APPROVED=1` is set for the run, the

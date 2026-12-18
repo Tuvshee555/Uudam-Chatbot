@@ -26,6 +26,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   if (!await nudgeIsDue()) return res.status(200).json({ ok: true, candidates: 0, sent: 0, skipped: {}, nothingDue: true });
   const failed = { ok: false, candidates: 0, sent: 0, skipped: {}, disabled: "error" };
   // Also the one message after a «Get Started» tap followed by silence (getStartedNudge.ts), same cadence.
-  const { followUp, getStarted } = await runNudgeSweeps();
-  return res.status(followUp?.ok ? 200 : 503).json({ ...(followUp ?? failed), getStarted: getStarted ?? failed });
+  // And the follow-up series (followUpSeries.ts): counts only, like the others.
+  const { followUp, getStarted, series } = await runNudgeSweeps();
+  return res.status(followUp?.ok ? 200 : 503).json({ ...(followUp ?? failed), getStarted: getStarted ?? failed, series: series ?? failed });
 }

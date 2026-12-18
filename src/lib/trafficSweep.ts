@@ -15,6 +15,8 @@
 import { waitUntil } from "@vercel/functions";
 import { FOLLOW_UP_DEFAULT_DELAY_MINUTES, followUpDelayMinutes, isQuietHour, oldestWaitingFollowUp, runFollowUpSweep, type FollowUpSweepResult } from "./followUp";
 import { getStartedNudgeDelayMinutes, oldestWaitingTap, runGetStartedNudgeSweep, type GetStartedNudgeResult } from "./getStartedNudge";
+import { nextSeriesDue, runFollowUpSeriesSweep, type SeriesSweepResult } from "./followUpSeries";
+import { followUpSeriesMode } from "./followUpSeriesMode";
 import { queryNeon } from "./neonDb";
 import { clearNudgeDue, nudgeIsDue, setNudgeDue } from "./nudgeDue";
 import { notesConfigured } from "./sharedNotes";
@@ -57,16 +59,19 @@ export function afterQuietHours(at: number): number {
 }
 
 /** Notes when the next waiting message is due. One that could not go now (a thread that did not load) is tried again in 5 minutes. */
-async function noteNextNudge(switchedOff: { followUp: boolean; getStarted: boolean }): Promise<void> {
+async function noteNextNudge(switchedOff: { followUp: boolean; getStarted: boolean; series: boolean }): Promise<void> {
   const now = new Date();
   const extra = ((await getTravelBotSettings())?.extra ?? {}) as Record<string, unknown>;
-  const [answeredAt, tappedAt] = await Promise.all([
-    switchedOff.followUp ? null : oldestWaitingFollowUp(now),
+  const [answeredAt, tappedAt, seriesAt] = await Promise.all([
+    // With the series on, the old follow-up waits for nothing: its question is the series' first message.
+    switchedOff.followUp || followUpSeriesMode(extra) === "on" ? null : oldestWaitingFollowUp(now),
     switchedOff.getStarted ? null : oldestWaitingTap(now),
+    switchedOff.series ? null : nextSeriesDue(now),
   ]);
   const due = [
     ...(answeredAt === null ? [] : [answeredAt + followUpDelayMinutes(extra) * 60_000]),
     ...(tappedAt === null ? [] : [tappedAt + getStartedNudgeDelayMinutes(extra) * 60_000]),
+    ...(seriesAt === null ? [] : [seriesAt]),
     // Switched off (bot paused, photo-only): look again later, staff may switch it back on.
     ...(switchedOff.followUp || switchedOff.getStarted ? [now.getTime() + 2 * FOLLOW_UP_DEFAULT_DELAY_MINUTES * 60_000] : []),
   ];
@@ -74,7 +79,7 @@ async function noteNextNudge(switchedOff: { followUp: boolean; getStarted: boole
 }
 
 /** Both sweeps once, then the time of the next one. The scheduled job and customer traffic both come here. */
-export async function runNudgeSweeps(): Promise<{ followUp: FollowUpSweepResult | null; getStarted: GetStartedNudgeResult | null }> {
+export async function runNudgeSweeps(): Promise<{ followUp: FollowUpSweepResult | null; getStarted: GetStartedNudgeResult | null; series: SeriesSweepResult | null }> {
   // Cleared first: a customer armed while the sweeps run writes a time of their own.
   if (notesConfigured()) await clearNudgeDue();
   const followUp = await runFollowUpSweep().catch((error) => {
@@ -85,12 +90,17 @@ export async function runNudgeSweeps(): Promise<{ followUp: FollowUpSweepResult 
     logWarn("traffic_sweep.get_started_failed", { message: error instanceof Error ? error.name : "unknown" });
     return null;
   });
+  // The follow-up series (followUpSeries.ts): up to three messages to a customer who stays silent. A dry run sends nothing.
+  const series = await runFollowUpSeriesSweep().catch((error) => {
+    logWarn("traffic_sweep.series_failed", { message: error instanceof Error ? error.name : "unknown" });
+    return null;
+  });
   if (notesConfigured()) {
-    await noteNextNudge({ followUp: Boolean(followUp?.disabled), getStarted: Boolean(getStarted?.disabled) })
+    await noteNextNudge({ followUp: Boolean(followUp?.disabled), getStarted: Boolean(getStarted?.disabled), series: Boolean(series?.disabled) })
       // Not known when the next one is due: the next call looks again.
       .catch(() => setNudgeDue(Date.now()));
   }
-  return { followUp, getStarted };
+  return { followUp, getStarted, series };
 }
 
 /** Runs both sweeps when this call holds the slot. Never throws. `quiet`: nobody wrote, so only for a message that is due. */

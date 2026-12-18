@@ -24,6 +24,10 @@
  * - not a demo: or Instagram sender; quiet hours 22:00–09:00 Ulaanbaatar: wait until 09:00, inside the
  *   20 h window, else nothing;
  * - extra.follow_up_enabled !== false and FOLLOW_UP_ENABLED is not "off".
+ *
+ * Since 2026-12-18 the follow-up series (followUpSeries.ts) sends up to three messages, also after a consultant who
+ * only gave trip information. While the series is off or in its dry run, this sweep runs as before; once the series
+ * is on, this sweep is off and the question armed here is the series' first message, an hour after the answer.
  */
 import { getEnv, pageTokenForRecipient } from "./env";
 import { classifyMessageNeed, isSocialMessage, type MessageNeed } from "./messageNeed";
@@ -35,6 +39,7 @@ import { ownedBrandSql } from "./brand";
 import { hashIdentifier, logInfo, logWarn, recordCounter } from "./observability";
 import type { NextQuestion } from "./nextQuestion";
 import { noteNudgeArmed } from "./nudgeDue";
+import { followUpSeriesMode } from "./followUpSeriesMode";
 import { isNextQuestionText, withoutNextQuestion } from "./nextQuestionText";
 import { classifyThread, fetchThreadMessages, latestStaffReply, staffMessagesInThread, takeoverContext, takeoverRisk } from "./staffTakeover";
 import { isStaffTakeoverSendBlocked } from "./takeoverGuard";
@@ -56,9 +61,9 @@ const QUIET_UNTIL_HOUR = 9;
 const UB_OFFSET_HOURS = 8;
 const SWEEP_LIMIT = 25;
 /** Needs the bot hands to staff (needDispatch.ts): their typed lead is staff's to answer. */
-const STAFF_NEEDS: ReadonlySet<MessageNeed> = new Set(["social", "business_group", "commercial_policy", "transport_only", "existing_booking", "complaint"]);
+export const STAFF_NEEDS: ReadonlySet<MessageNeed> = new Set(["social", "business_group", "commercial_policy", "transport_only", "existing_booking", "complaint"]);
 /** Bot messages that are not an answer the customer could be asked about (defence beside the arming). */
-const NOT_AN_ANSWER = [
+export const NOT_AN_ANSWER: readonly RegExp[] = [
   /систем\s+түр\s+саат/iu, /^(?:📞\s*)?Манай\s+утасны\s+дугаар/imu, /^📍?\s*Манай\s+оффис/imu, /Файл\s+хүлээн\s+авлаа/iu,
   /Таны\s+хүсэлтийг\s+хүлээн\s+авлаа/iu, /зөвлөхөд\s+дамжууллаа/iu, /Дугаарыг\s+бүртгэлээ/iu, /утасны\s+дугаар\S*\s+(?:үлдээ|бич)/iu,
   /одоогоор\s+тодорхойгүй\s+байна\.\s+Хүний\s+ажилтан/iu, /Түр\s+хүлээнэ\s+үү/iu, /дансны\s+мэдээлл/iu, /^Зүгээр\s+ээ/iu,
@@ -219,6 +224,8 @@ export async function runFollowUpSweep(options: { now?: Date } = {}): Promise<Fo
   const settings = await getTravelBotSettings();
   const extra = (settings?.extra ?? {}) as Record<string, unknown>;
   if (extra.follow_up_enabled === false) return { ...result, disabled: "settings" };
+  // The series is on: this question is its first message (followUpSeries.ts), an hour after the answer.
+  if (followUpSeriesMode(extra) === "on") return { ...result, disabled: "series" };
   const control = await getBotControl();
   if (control.bot_paused) return { ...result, disabled: "bot_paused" };
   if (control.photo_only) return { ...result, disabled: "photo_only" };

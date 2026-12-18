@@ -39,7 +39,9 @@ export async function conversationGateHarness(context: TestContext, options: {
 } = {}) {
   applyTestEnv({ NEON_DATABASE_URL: "postgres://fixture:fixture@127.0.0.1:1/conversation-gate",
     BOOKING_DATABASE_URL: undefined, TRIP_UNDERSTANDING: "on", STAFF_NOTIFY_PSIDS: undefined,
-    TELEGRAM_BOT_TOKEN: undefined, TELEGRAM_STAFF_CHAT_IDS: undefined, ...options.env });
+    TELEGRAM_BOT_TOKEN: undefined, TELEGRAM_STAFF_CHAT_IDS: undefined,
+    // The follow-up series reads every quiet customer's thread: off unless a journey is about it (follow-up-series-journeys).
+    FOLLOW_UP_SERIES: "off", FOLLOW_UP_TYPING_MS: "0", ...options.env });
   const realFetch = globalThis.fetch;
   let liveCalls = 0;
   context.mock.timers.enable({ apis: ["Date"], now: new Date("2098-02-01T04:00:00Z") });
@@ -95,6 +97,15 @@ export async function conversationGateHarness(context: TestContext, options: {
   // The follow-up columns of travel_senders (followUp.ts) and each sender's platform (dbTrackSender).
   const followUps = new Map<string, { slot: string; question: string; armedAt: string | null; sentAt: string | null }>();
   const senderPlatform = new Map<string, string>();
+  // The follow-up series' columns of travel_senders and its log (followUpSeries.ts).
+  const series = new Map<string, { spellAt: string | null; step: number; lastAt: string | null; nextAt: string | null; done: boolean }>();
+  const seriesLog: Array<{ senderId: string; step: number; kind: string; outcome: string; reason: string; staffChat: boolean; text: string }> = [];
+  /** Facebook customers with a stored message newer than `windowStart`, each with the time of their last one. */
+  const seriesCustomers = (windowStart: string) => [...senderPlatform.entries()].filter(([id, platform]) => platform === "facebook" && !id.startsWith("demo:"))
+    .flatMap(([id]) => {
+      const last = history.filter((row) => row.sender_id === id && row.role === "user").at(-1);
+      return last && new Date(last.created_at).toISOString() > new Date(windowStart).toISOString() ? [{ id, lastUser: new Date(last.created_at).toISOString() }] : [];
+    });
   // «Get Started» taps (dbMarkGetStarted) and when each was handled by the nudge sweep (getStartedNudge.ts).
   const getStarted = new Map<string, { tappedAt: string; nudgedAt: string | null }>();
   const iso = (value: unknown) => new Date(String(value)).toISOString();
@@ -150,6 +161,59 @@ export async function conversationGateHarness(context: TestContext, options: {
       Object.assign(state, { sentAt: new Date(String(params[2])).toISOString(),
         ...(sql.includes("follow_up_slot = ''") ? { slot: "", question: "" } : {}) });
       return result([{ sender_id: sender }]);
+    }
+    // The follow-up series (followUpSeries.ts): customers by their last stored message, the state of each silence,
+    // the atomic claim of one message, and the record of what was sent, recorded (dry run) or ruled out.
+    if (/SELECT s\.sender_id, s\.series_spell_at AS spell_at/i.test(sql)) {
+      const [windowStart, quietBy, nowAt, limit] = params.map(String);
+      return result(seriesCustomers(windowStart).filter(({ id, lastUser }) => {
+        const state = series.get(id);
+        return lastUser <= iso(quietBy) && (state?.spellAt !== lastUser || (!state.done && (!state.nextAt || state.nextAt <= iso(nowAt))));
+      }).sort((a, b) => a.lastUser.localeCompare(b.lastUser)).slice(0, Number(limit)).map(({ id, lastUser }) => {
+        const state = series.get(id);
+        return { sender_id: id, spell_at: state?.spellAt ?? null, step: state?.step ?? 0, last_at: state?.lastAt ?? null,
+          question: followUps.get(id)?.question ?? "", armed_at: followUps.get(id)?.armedAt ?? null, last_user: lastUser };
+      }));
+    }
+    if (/SELECT MIN\(CASE WHEN s\.series_spell_at/i.test(sql)) {
+      const firstLook = Number(/INTERVAL '(\d+) minutes'/.exec(sql)?.[1] ?? 55) * 60_000;
+      const times = seriesCustomers(String(params[0])).flatMap(({ id, lastUser }) => {
+        const state = series.get(id);
+        if (state?.spellAt !== lastUser) return [Date.parse(lastUser) + firstLook];
+        return state.done || !state.nextAt ? [] : [Date.parse(state.nextAt)];
+      });
+      return result([{ at: times.length ? new Date(Math.min(...times)).toISOString() : null }]);
+    }
+    if (/UPDATE travel_senders SET series_spell_at = \$2::timestamptz,\s+series_step = CASE/i.test(sql)) {
+      const spellAt = iso(params[1]);
+      const state = series.get(sender);
+      const same = state?.spellAt === spellAt;
+      series.set(sender, { spellAt, step: same ? state!.step : 0, lastAt: same ? state!.lastAt : null, done: Boolean(params[2]), nextAt: params[3] ? iso(params[3]) : null });
+      return result();
+    }
+    if (/UPDATE travel_senders SET series_spell_at = \$2::timestamptz, series_step = \$4/i.test(sql)) {
+      const spellAt = iso(params[1]);
+      const state = series.get(sender);
+      const free = state?.spellAt !== spellAt ? Number(params[2]) === 0 : state.step === Number(params[2]) && !state.done;
+      if (!free) return result();
+      series.set(sender, { spellAt, step: Number(params[3]), lastAt: iso(params[4]), done: Boolean(params[5]), nextAt: params[6] ? iso(params[6]) : null });
+      return result([{ sender_id: sender }]);
+    }
+    if (/INSERT INTO travel_follow_up_series_log/i.test(sql)) {
+      seriesLog.push({ senderId: sender, step: Number(params[3]), kind: String(params[4]), outcome: String(params[5]), reason: String(params[6]),
+        staffChat: Boolean(params[7]), text: String(params[8]) });
+      return result();
+    }
+    if (/SELECT kind, lead_status, assigned_to, contact_phone, created_at FROM travel_leads/i.test(sql)) {
+      return result(leads.filter((lead) => lead.sender_id === sender && Date.now() - Date.parse(lead.created_at) < 14 * 86_400_000)
+        .map((lead) => ({ kind: lead.kind, lead_status: lead.lead_status, assigned_to: (lead as { assigned_to?: string }).assigned_to ?? "",
+          contact_phone: lead.contact_phone, created_at: lead.created_at })));
+    }
+    // «Ботод буцаах» (dbResumeSender): the pause is cleared and bot_released_at is set.
+    if (/UPDATE travel_senders\s+SET paused = FALSE, pause_reason = '', paused_at = NULL, expires_at = NULL, msg_count = 0/i.test(sql)) {
+      pauses.delete(sender);
+      released.set(sender, new Date().toISOString());
+      return result();
     }
     // The traffic sweep's one-row lock (trafficSweep.ts): one claim per 4 minutes of the mocked clock.
     if (/INSERT INTO travel_sweep_lock/i.test(sql)) {
@@ -503,6 +567,14 @@ export async function conversationGateHarness(context: TestContext, options: {
     /** The follow-up columns of travel_senders for this customer (followUp.ts). */
     followUpState(senderId: string) { return followUps.get(senderId) ?? null; },
     getStartedState(senderId: string) { return getStarted.get(senderId) ?? null; },
+    /** The follow-up series' state for this customer, and everything it recorded (followUpSeries.ts). */
+    seriesState(senderId: string) { return series.get(senderId) ?? null; },
+    seriesLog(senderId?: string) { return seriesLog.filter((row) => !senderId || row.senderId === senderId); },
+    /** A consultant's message as the thread read stores it (role 'staff'), `agoMs` before now. */
+    staffRow(senderId: string, text: string, agoMs = 0) {
+      history.push(Object.assign({ id: (history.at(-1)?.id || 0) + 1, sender_id: senderId, role: "staff", text, attachments: [],
+        created_at: new Date(Date.now() - agoMs).toISOString() }, { mid: `m_staff_${++serial}` }) as never);
+    },
     /** Runs `hook` once, when this customer's Messenger thread is next read. */
     onThreadRead(senderId: string, hook: () => void) { threadHooks.set(senderId, hook); },
     /** The metadata of every Messenger text send so far. */
