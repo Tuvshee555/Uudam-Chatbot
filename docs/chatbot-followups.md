@@ -11,10 +11,11 @@ Fixed (each with a journey that fails without it):
 - A return day («… irheer») is answered with the departure that gets back then, not read as a leaving day.
 - «…-аас нисэх үү» and «how big is the group» go to staff instead of getting a price or a list.
 - A bare «shuud» means direct flight, not a sold-out trip with that word in its name.
+- A place typed another way than the data has it is asked about («Та … чиглэлийг асууж байна уу?») instead of silence.
+- Website: a date's price box could hold a dearer hotel's price; the nightly job now requeues any trip whose website prices drifted.
 - Child age ranges are not dates; several day lists of two months, «3н том хүн», programme typos and «only the ticket» in Latin are read.
 
 Open (silent with a staff lead):
-- A town spelled another way than the data has it, typed in Latin in two words.
 - A leaving day and a return day typed together under a numbered list.
 - A list pick with a date after it does not keep the date.
 

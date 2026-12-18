@@ -9,7 +9,7 @@ import { waitUntil } from "@vercel/functions";
 import { logWarn } from "../../../lib/observability";
 import { warmTripCards } from "../../../lib/tripCards/warm";
 import { dropOldDrawingClaims } from "../../../lib/tripCards/covers";
-import { flushWebsiteSync } from "../../../lib/websiteTripSync";
+import { flushWebsiteSync, queueDriftedWebsitePrices } from "../../../lib/websiteTripSync";
 import { pruneErrorLogs } from "../../../lib/errorLogStore";
 import { runChatRetention } from "../../../lib/chatRetention";
 import { runDailyHealthCheck } from "../../../lib/dailyHealthCheck";
@@ -44,7 +44,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     await warmTripCards(active, 30_000, 270_000);
   }).catch(() => {}));
   if (getBrand().isPrimary) {
-    waitUntil(flushWebsiteSync(undefined, 30));
+    // Website prices that drifted from the trips are queued first, so this flush repairs them too.
+    waitUntil(queueDriftedWebsitePrices()
+      .catch((error) => logWarn("website_price_check_failed", { message: error instanceof Error ? error.message : String(error) }))
+      .then(() => flushWebsiteSync(undefined, 30)));
     // Daily cleanup of the error log (7-day retention). Also prunes hourly as
     // errors arrive, but a quiet week would otherwise never trigger that.
     waitUntil(pruneErrorLogs().then(() => {}).catch(() => {}));

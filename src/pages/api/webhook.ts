@@ -1,3 +1,4 @@
+import { didYouMeanPlace } from "../../lib/placeDidYouMean";
 import type { NextApiRequest, NextApiResponse } from "next";
 import { waitUntil } from "@vercel/functions";
 import { isUrsgalHubDelivery, primeUrsgalHubToken, ursgalHubConfig, ursgalHubDeliveryProblem } from "../../lib/ursgalHub";
@@ -2422,6 +2423,20 @@ async function handleMessageTurn(
       rememberSource: "api.webhook.generic_trip_request_ai",
       counter: "webhook.generic_trip_request_total",
     });
+    return;
+  }
+  // Before silence: a place typed another way than the data has it is asked about (placeDidYouMean.ts).
+  const meant = isReferReply(aiReply) || shouldSilenceNoDataReply(aiReply) ? didYouMeanPlace(text, await getTrips()) : null;
+  if (meant) {
+    await deliverFastPathReply({
+      reply: buildAmbiguousTripReply(meant.trips, `Та «${meant.place}» чиглэлийг асууж байна уу?`),
+      catalogTripIds: meant.trips.map((trip) => trip.id),
+      failTag: "place_did_you_mean",
+      rememberSource: "api.webhook.place_did_you_mean",
+      counter: "webhook.place_did_you_mean_total",
+    });
+    // The rows are numbered: «1» picks one.
+    if (meant.trips.length > 1) await setClarificationState(senderId, meant.trips.map((trip) => trip.id));
     return;
   }
   if (isReferReply(aiReply)) {

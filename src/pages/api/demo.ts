@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { didYouMeanPlace } from "../../lib/placeDidYouMean";
 import type { NextApiRequest, NextApiResponse } from "next";
 import { groundedTripIds, tripsNamedIn } from "../../lib/tripGrounding";
 import { displayedClarificationTrips } from "../../lib/clarificationOptions";
@@ -1141,6 +1142,13 @@ export default async function handler(
       );
       // REFER (or legacy SILENT) = the model has no data for this question.
       // Mirror production: stay silent customer-side for missing data.
+      const meant = isReferReply(rawFixed) ? didYouMeanPlace(normalizedText, reasoningTrips) : null;
+      if (meant) {
+        const reply = buildAmbiguousTripReply(meant.trips, `Та «${meant.place}» чиглэлийг асууж байна уу?`);
+        await appendMessage(sessionId, "assistant", reply);
+        await rememberTurn();
+        return res.status(200).json({ reply, buttons: [], mediaUrls: [], brochureUrl: null });
+      }
       if (isReferReply(rawFixed)) {
         recordCounter("demo.ai_refer_total", 1, {});
         return returnHandoff();

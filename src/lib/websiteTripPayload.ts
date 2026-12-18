@@ -260,8 +260,11 @@ export function websiteTripPayload(source: TravelTrip, schedule: WebsiteDepartur
         ? "PAUSED" : websiteStatus(availability.status, availability.seatsLeft, availability.low === true), seatsLeft: availability.seatsLeft,
     };
   });
-  const primaryDate = departures.find(departure => departure.status === "OPEN" && departure.price !== null)
-    || departures.find(departure => departure.price !== null);
+  // The «from» price is the cheapest date a customer can still pick, the rule the website's cards use. It was the
+  // next date's fare: a holiday date showed as «from» while cheaper dates were on sale.
+  const priced = departures.filter(departure => departure.price !== null);
+  const pickable = priced.filter(departure => departure.status === "OPEN" || departure.status === "ALMOST_FULL");
+  const primaryDate = [...(pickable.length ? pickable : priced)].sort((left, right) => left.price! - right.price!)[0];
   // Some published trips intentionally have no departure date yet. Keep their
   // canonical base fares on the website card instead of projecting a zero price.
   const baseAdultPrice = typeof trip.adult_price === "number" && Number.isFinite(trip.adult_price) ? trip.adult_price : null;

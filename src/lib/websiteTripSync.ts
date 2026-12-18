@@ -19,6 +19,7 @@ import { sameParityValue } from "./tripWebsiteParityValue";
 import { MAX_DATE_SEATS, departureSeatsAfterTripEdit } from "./departureSeats";
 import type { WebsiteSyncRow } from "./websiteSyncStatus";
 import { websiteDepartureDateKey } from "./websiteDepartureDate";
+import { websitePricesDiffer, type WebsiteDatePrices, type WebsitePrices } from "./websitePriceDrift";
 import { currentWebsiteDepartureRows } from "./websiteDepartureRows";
 import { BOOKING_WEBSITE_URL } from "./bookingWebsite";
 import { newWebsiteTripSlug } from "./websiteTripSlug";
@@ -918,6 +919,34 @@ export async function restoreDepartureRows(rows: DepartureStateRow[]): Promise<{
   } finally {
     client.release();
   }
+}
+
+/** Nightly: every trip whose website prices differ from what a sync would write today is queued to be sent again. */
+export async function queueDriftedWebsitePrices(now = new Date()): Promise<string[]> {
+  if (isSecondaryBrand() || !process.env.BOOKING_DATABASE_URL) return [];
+  await ensureConnectedTripSchema();
+  const trips = await withNeonClient(async db => (await db.query(
+    `SELECT * FROM travel_trip_entries WHERE status IN ('active','sold_out','paused')`)).rows as TravelTrip[]) || [];
+  const ids = trips.map(trip => trip.id);
+  const sites = (await bookingPool().query<WebsitePrices & { source: string }>(
+    `SELECT "sourceTripId" AS source, price, "childPrice", "infantPrice" FROM "Trip" WHERE "sourceTripId"=ANY($1::text[])`, [ids])).rows;
+  const dates = (await bookingPool().query<WebsiteDatePrices & { source: string }>(
+    `SELECT t."sourceTripId" AS source, d."startDate"::text AS "startDate", d.price, d."childPrice", d."infantPrice"
+       FROM "Departure" d JOIN "Trip" t ON t.id = d."tripId"
+      WHERE t."sourceTripId"=ANY($1::text[]) AND d.status <> 'CANCELLED' AND d."startDate" >= CURRENT_DATE`, [ids])).rows;
+  const drifted = trips.filter(trip => {
+    const site = sites.find(row => row.source === trip.id);
+    if (!site) return false;
+    try { return websitePricesDiffer(trip, site, dates.filter(row => row.source === trip.id), now); }
+    catch (error) {
+      logWarn("website_price_check_failed", { tripId: trip.id, error: error instanceof Error ? error.message.slice(0, 200) : "unknown" });
+      return false;
+    }
+  }).map(trip => trip.id);
+  if (drifted.length) {
+    await queryNeon(`UPDATE trip_website_sync SET revision=revision+1, updated_at=NOW(), last_error=NULL WHERE trip_id=ANY($1::text[])`, [drifted]);
+  }
+  return drifted;
 }
 
 export async function flushWebsiteSync(tripId?: string, limit = 5) {
