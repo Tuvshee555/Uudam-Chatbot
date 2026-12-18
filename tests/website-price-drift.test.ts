@@ -39,3 +39,9 @@ test("a date the website does not hold yet is sent again; a date cancelled there
   const cancelled = dates(3_900_000, 2_500_000).map((row, index) => (index === 0 ? { ...row, status: "CANCELLED" } : row));
   assert.equal(websitePricesDiffer(tarvin, site, cancelled, NOW), false);
 });
+
+test("a date already past is not missing from the website", () => {
+  const later = new Date("2098-02-20T04:00:00Z");
+  const site = { price: 2_500_000, childPrice: null, infantPrice: null };
+  assert.equal(websitePricesDiffer(tarvin, site, dates(3_100_000, 2_500_000).slice(1), later), false);
+});

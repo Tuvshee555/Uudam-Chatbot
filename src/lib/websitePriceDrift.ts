@@ -17,7 +17,9 @@ const same = (left: number | null | undefined, right: number | null | undefined)
 export function websitePricesDiffer(trip: TravelTrip, site: WebsitePrices, dates: WebsiteDatePrices[], now = new Date()): boolean {
   const today = websiteTripPayload(trip, websiteDepartureSchedule(trip, now), now);
   if (!same(site.price, today.price ?? 0)) return true;
-  return today.departures.some((departure) => {
+  // The schedule keeps past departures; the website has no need of them.
+  const ulaanbaatarDay = new Date(now.getTime() + 8 * 3_600_000).toISOString().slice(0, 10);
+  return today.departures.filter((departure) => departure.start.slice(0, 10) >= ulaanbaatarDay).some((departure) => {
     const row = dates.find((entry) => websiteDepartureDateKey(entry.startDate) === departure.start.slice(0, 10));
     if (!row) return true;
     // A date cancelled on the website keeps whatever it held.

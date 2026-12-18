@@ -925,8 +925,9 @@ export async function restoreDepartureRows(rows: DepartureStateRow[]): Promise<{
 export async function queueDriftedWebsitePrices(now = new Date()): Promise<string[]> {
   if (isSecondaryBrand() || !process.env.BOOKING_DATABASE_URL) return [];
   await ensureConnectedTripSchema();
-  const trips = await withNeonClient(async db => (await db.query(
-    `SELECT * FROM travel_trip_entries WHERE status IN ('active','sold_out','paused')`)).rows as TravelTrip[]) || [];
+  // With the website's sold-out dates applied, as a sync reads them: the «from» price is the cheapest date on sale.
+  const trips = await withWebsiteDepartureAvailability(await withNeonClient(async db => (await db.query(
+    `SELECT * FROM travel_trip_entries WHERE status IN ('active','sold_out','paused')`)).rows as TravelTrip[]) || []);
   const ids = trips.map(trip => trip.id);
   const sites = (await bookingPool().query<WebsitePrices & { source: string }>(
     `SELECT "sourceTripId" AS source, price, "childPrice", "infantPrice" FROM "Trip" WHERE "sourceTripId"=ANY($1::text[])`, [ids])).rows;
