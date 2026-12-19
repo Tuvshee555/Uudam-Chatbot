@@ -100,6 +100,7 @@ export const FILL_SYSTEM = [
     "infant": {"amount": number, "message": number} | null
   },
   "extra": {"amount": number, "per_person": boolean, "note": string, "message": number} | null,  // an added cost our side stated and the customer accepted (single room, sleeper berth, test): the amount as stated, per_person when each traveller pays it
+  "discount": {"amount": number, "per_person": boolean, "note": string, "message": number} | null,  // a sum our side agreed to take off («хүн бүрээс 100 мянга хасъя»), as stated; null when our side wrote the reduced price itself, which belongs in "prices"
   "phone": string | null,                 // the customer's own number
   "address": string | null,               // the customer's home address, only if they wrote it
   "names": [{"passport": 1, "surname": string, "given": string}],  // each passport in PASSPORTS spelled in Mongolian Cyrillic
@@ -107,7 +108,7 @@ export const FILL_SYSTEM = [
   "doubts": [string]                      // at most 3 short Mongolian sentences for the consultant; [] when nothing is unclear
 }`,
   "`amount` is in full tugrik: «3.5 сая» is 3500000. `message` is the # number of the message that states it.",
-  "The newest agreement wins over an older one. A discount our side agreed for this customer is the price.",
+  "The newest agreement wins over an older one. A reduced price our side wrote for this customer is the price. A percentage without a sum is neither a price nor a discount: say it in doubts.",
   "Headcount: a number the chat states is always reported, even when an age, or which price a teenager pays, is unclear. «4 people, 2 of them children aged 16 and 12» is adults 2 and two children; the prices by age are worked out elsewhere.",
   "Trip: when the customer named a place and a day and one trip in TRIPS goes to that place on that day, that is the trip. When two or more fit equally, use null.",
   "A trip page our side sent is written [page of T3, departure YYYY-MM-DD]. It names the exact trip and day being discussed: it settles which of several similar trips is meant, unless the chat later moves to another.",
@@ -146,6 +147,8 @@ export function fillPrompt(input: FillInput): FillPrompt {
 /* ------------------------------------------------ reading the answer ------------------------------------------------- */
 
 type Quoted = { amount: number; message: number };
+/** A sum added to or taken off the total. */
+type Adjustment = Quoted & { note: string; perPerson: boolean };
 export type FillAnswer = {
   trip: string | null;
   couldBe: string[];
@@ -155,7 +158,8 @@ export type FillAnswer = {
   adults: number | null;
   children: Array<{ age: number | null; unit: "year" | "month" }>;
   prices: Record<TierKey, Quoted | null>;
-  extra: (Quoted & { note: string; perPerson: boolean }) | null;
+  extra: Adjustment | null;
+  discount: Adjustment | null;
   phone: string;
   address: string;
   names: Array<{ passport: number; surname: string; given: string }>;
@@ -170,6 +174,10 @@ const whole = (value: unknown, max: number): number | null => (typeof value === 
 const quoted = (value: unknown): Quoted | null => {
   const amount = whole(record(value).amount, 1_000_000_000);
   return amount ? { amount, message: whole(record(value).message, 10_000) ?? 0 } : null;
+};
+const adjusted = (value: unknown): Adjustment | null => {
+  const sum = quoted(value);
+  return sum ? { ...sum, note: line(record(value).note), perPerson: record(value).per_person === true } : null;
 };
 const person = (value: Record<string, unknown>) => `${line(value.surname, 60)} ${line(value.given, 60)}`.trim();
 
@@ -190,7 +198,6 @@ export function parseFillAnswer(raw: string): FillAnswer | null {
   const data = lastObject(raw);
   if (!Object.keys(data).length) return null;
   const prices = record(data.prices);
-  const extra = quoted(data.extra);
   return {
     trip: line(data.trip, 12) || null,
     couldBe: list(data.could_be).map((id) => line(id, 12)).filter(Boolean).slice(0, 4),
@@ -200,7 +207,8 @@ export function parseFillAnswer(raw: string): FillAnswer | null {
     adults: whole(data.adults, 500),
     children: list(data.children).slice(0, 60).map(record).map((child) => ({ age: whole(child.age, 216), unit: child.unit === "month" ? "month" : "year" })),
     prices: { adult: quoted(prices.adult), child: quoted(prices.child), smallChild: quoted(prices.small_child), infant: quoted(prices.infant) },
-    extra: extra ? { ...extra, note: line(record(data.extra).note), perPerson: record(data.extra).per_person === true } : null,
+    extra: adjusted(data.extra),
+    discount: adjusted(data.discount),
     phone: line(data.phone, 20).replace(/\D/g, ""),
     address: line(data.address),
     names: list(data.names).map(record).flatMap((name) => {
@@ -259,7 +267,7 @@ export function answerProblems(answer: FillAnswer | null, prompt: FillPrompt, in
   const trip = tripOf(answer, prompt, input);
   if (answer.trip && !trip) problems.push(`"${answer.trip}" is not an id in TRIPS.`);
   if (trip && answer.date && !leavesOn(trip, answer.date, input.now)) problems.push(`${answer.trip} does not leave on ${answer.date}.`);
-  for (const [key, quote] of Object.entries({ ...answer.prices, extra: answer.extra })) {
+  for (const [key, quote] of Object.entries({ ...answer.prices, extra: answer.extra, discount: answer.discount })) {
     if (quote && !sourceOf(quote, prompt.messages)) problems.push(`${key}: ${quote.amount} is not stated in message #${quote.message} by the BOT or a CONSULTANT.`);
   }
   return problems;
@@ -460,6 +468,17 @@ function priceOf(tier: TierKey, answer: FillAnswer, prompt: FillPrompt, trip: Tr
   return "";
 }
 
+/** The price already has the discount in it: stated with or after it and below the trip's own fare, or lower by exactly that sum. */
+function discountInPrice(discount: Adjustment, answer: FillAnswer, prompt: FillPrompt, fares: ContractFares | null): boolean {
+  return TIER_KEYS.some((tier) => {
+    const price = answer.prices[tier];
+    if (!price || !sourceOf(price, prompt.messages)) return false;
+    const listed = fares?.tiers[tier]?.amount;
+    if (listed === undefined) return price.message >= discount.message;
+    return price.amount < listed && (price.message >= discount.message || listed - price.amount === discount.amount);
+  });
+}
+
 /** Doubts that only repeat a rule above: passports against the headcount, and a price the chat never states. */
 const CHECKED_BY_RULES = /паспорт|үнэ(?![а-яөүё]).{0,60}(?:заагаа|хэлэгдээ|хэлээ|тодорхой|тохиролцогдоо)гүй/iu;
 
@@ -506,11 +525,23 @@ export function assembleDraft(answer: FillAnswer, prompt: FillPrompt, input: Fil
     flag("check", "childPrice", `Хүүхдийн өөр үнэ бас байна: ${fares.others.map((fare) => `${fare.label || "хүүхэд"} ${formatMoney(fare.amount)}₮`).join(", ")}.`);
   }
 
-  const extraSource = answer.extra ? sourceOf(answer.extra, prompt.messages) : null;
-  const payers = answer.extra?.perPerson ? counts.adult + counts.child + counts.smallChild : 0;
-  patch.extraCost = extraSource ? formatMoney(answer.extra!.amount * Math.max(payers, 1)) : "";
-  patch.extraCostNote = extraSource ? answer.extra!.note : "";
-  if (extraSource) flag("check", "extraCost", `Нэмэлт зардал ${payers > 1 ? `${formatMoney(answer.extra!.amount)}₮ × ${payers} хүн = ` : ""}${patch.extraCost}₮${patch.extraCostNote ? ` (${patch.extraCostNote})` : ""}. Нийт дүнд нэмэгдсэн.`, extraSource.text);
+  const people = counts.adult + counts.child + counts.smallChild;
+  const sumText = ({ amount, perPerson, note }: Adjustment) => `${formatMoney(amount)}₮${perPerson ? ` × ${people} хүн = ${formatMoney(amount * people)}₮` : ""}${note ? ` (${note})` : ""}`;
+  const { extra } = answer;
+  // The sum is already printed beside it: only a reason is worth a note on the paper.
+  const discount = answer.discount && { ...answer.discount, note: /\d|хас/i.test(answer.discount.note) ? "" : answer.discount.note };
+  const extraSource = extra ? sourceOf(extra, prompt.messages) : null;
+  if (extra && extraSource) {
+    Object.assign(patch, { extraCost: formatMoney(extra.amount), extraPer: extra.perPerson ? "person" : "", extraCostNote: extra.note });
+    flag("check", "extraCost", `Нэмэлт зардал ${sumText(extra)}. Нийт дүнд нэмэгдсэн.`, extraSource.text);
+  }
+  const discountSource = discount ? sourceOf(discount, prompt.messages) : null;
+  if (discount && discountSource && discountInPrice(discount, answer, prompt, fares)) {
+    flag("check", "discount", `Хөнгөлөлт ${sumText(discount)} үнэд аль хэдийн орсон гэж үзээд дахин хасаагүй. Шалгаарай.`, discountSource.text);
+  } else if (discount && discountSource) {
+    Object.assign(patch, { discount: formatMoney(discount.amount), discountPer: discount.perPerson ? "person" : "", discountNote: discount.note });
+    flag("check", "discount", `Хөнгөлөлт ${sumText(discount)}. Нийт дүнгээс хассан.`, discountSource.text);
+  }
 
   const typedPhone = answer.phone.length === 8 && prompt.messages.some((message) => message.role === "user" && message.text.replace(/\D/g, "").includes(answer.phone));
   patch.travelerPhone = typedPhone ? answer.phone : input.phones[0] ?? "";

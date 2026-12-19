@@ -35,7 +35,12 @@ export type ContractData = {
   infantCount: string;
   infantPrice: string;
   extraCost: string;
+  /** "person": each traveller pays it; "" : once, on the total. The same for the discount. */
+  extraPer: string;
   extraCostNote: string;
+  discount: string;
+  discountPer: string;
+  discountNote: string;
   totalPrice: string;
   travelerFullName: string;
   travelerRegister: string;
@@ -97,7 +102,7 @@ export const EMPTY_CONTRACT: ContractData = {
   touristName: "", tripCountry: DEFAULT_COUNTRY, tripDestination: "", tripYear: "", tripMonth: "", tripDay: "",
   startYear: "", startMonth: "", startDay: "", endYear: "", endMonth: "", endDay: "", duration: "",
   adultCount: "", adultPrice: "", childCount: "", childPrice: "", smallChildCount: "", smallChildPrice: "", infantCount: "", infantPrice: "",
-  extraCost: "", extraCostNote: "", totalPrice: "",
+  extraCost: "", extraPer: "", extraCostNote: "", discount: "", discountPer: "", discountNote: "", totalPrice: "",
   travelerFullName: "", travelerRegister: "", travelerAddress: "", travelerPhone: "", travelerSignatureText: "", socialConsent: "",
 };
 

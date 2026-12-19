@@ -40,9 +40,19 @@ export const TIERS = [
 export const tierShown = (data: ContractData, tier: (typeof TIERS)[number]): boolean =>
   tier.count === "adultCount" || Boolean(data[tier.count].trim() && data[tier.count].trim() !== "0");
 
+/** Who an amount "per person" is counted for: everyone but the infants, who have no seat of their own. */
+export const payingPeople = (data: ContractData): number => toCount(data.adultCount) + toCount(data.childCount) + toCount(data.smallChildCount);
+
+/** The extra cost, or the discount, as it changes the total. */
+export const adjustment = (data: ContractData, field: "extraCost" | "discount"): number =>
+  toNumber(data[field]) * (data[field === "discount" ? "discountPer" : "extraPer"] === "person" ? payingPeople(data) : 1);
+
 export function contractTotal(data: ContractData): number {
-  return TIERS.reduce((sum, tier) => sum + toNumber(data[tier.count]) * toNumber(data[tier.price]), 0) + toNumber(data.extraCost);
+  return TIERS.reduce((sum, tier) => sum + toNumber(data[tier.count]) * toNumber(data[tier.price]), 0) + adjustment(data, "extraCost") - adjustment(data, "discount");
 }
+
+/** Blanks that hold an amount of money, written with commas on the paper. */
+export const MONEY_FIELDS: ReadonlySet<ContractField> = new Set<ContractField>(["adultPrice", "childPrice", "smallChildPrice", "infantPrice", "extraCost", "discount", "totalPrice"]);
 
 const totalText = (data: ContractData): string => {
   const total = contractTotal(data);

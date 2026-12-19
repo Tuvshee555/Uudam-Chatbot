@@ -220,14 +220,30 @@ test("an extra cost needs our own message too", async () => {
   const { draft } = await draftOf([answer({ extra: { amount: 250_000, note: "ганц өрөө", message: 5 } })], { messages });
   assert.deepEqual([draft.patch.extraCost, draft.patch.extraCostNote], ["250,000", "ганц өрөө"]);
   const refused = await draftOf([answer({ extra: { amount: 250_000, note: "x", message: 1 } })], { messages });
-  assert.equal(refused.draft.patch.extraCost, "");
+  assert.equal(refused.draft.patch.extraCost, undefined);
 });
 
 test("an extra cost each person pays is multiplied, and the sum is shown", async () => {
   const messages = [...CHAT, says("staff", "Тасалбар нэг хүн 250,000₮ нэмэгдэнэ")];
   const { draft, text } = await draftOf([answer({ extra: { amount: 250_000, per_person: true, note: "тасалбар", message: 5 } })], { messages });
-  assert.equal(draft.patch.extraCost, "750,000");
+  assert.deepEqual([draft.patch.extraCost, draft.patch.extraPer], ["250,000", "person"]);
   assert.match(text, /250,000₮ × 3 хүн = 750,000₮/);
+});
+
+test("a sum our side takes off becomes the discount, unless the price already has it", async () => {
+  const off = (message: number, patch: Row = {}) => ({ discount: { amount: 100_000, per_person: true, note: "олуулаа", message }, ...patch });
+  const list = { adult: { amount: 3_590_000, message: 2 } };
+  const messages = [CHAT[0], CHAT[1], says("staff", "Хүн бүрээс 100,000₮ хасъя"), says("user", "100 мянга хасна гэсэн шүү"), says("staff", "Том хүн 3,490,000₮ болно")];
+  const taken = await draftOf([answer(off(3, { prices: list }))], { messages });
+  assert.deepEqual([taken.draft.patch.adultPrice, taken.draft.patch.discount, taken.draft.patch.discountPer], ["3,590,000", "100,000", "person"]);
+  assert.match(taken.text, /Хөнгөлөлт 100,000₮ × 3 хүн = 300,000₮ \(олуулаа\)\. Нийт дүнгээс хассан/);
+  const repeated = await draftOf([answer({ ...off(3, { prices: list }), discount: { amount: 100_000, per_person: true, note: "Хүн бүрээс 100,000₮ хасна", message: 3 } })], { messages });
+  assert.equal(repeated.draft.patch.discountNote, "", "a note that only repeats the sum is not printed");
+  const already = await draftOf([answer(off(3, { prices: { adult: { amount: 3_490_000, message: 5 } } }))], { messages });
+  assert.deepEqual([already.draft.patch.adultPrice, already.draft.patch.discount], ["3,490,000", undefined], "never taken off twice");
+  assert.match(already.text, /үнэд аль хэдийн орсон/);
+  const customers = await draftOf([answer(off(4, { prices: list }))], { messages });
+  assert.equal(customers.draft.patch.discount, undefined, "the customer's word is not a discount");
 });
 
 test("a lower price only the customer wrote is shown to staff and never used", async () => {

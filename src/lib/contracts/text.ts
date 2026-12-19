@@ -3,9 +3,9 @@
  * changed sentence can never be right in one and old in another.
  *
  * In a text: {field} is a blank of the contract, {org.x} is our own detail from the settings, **bold**, and
- * {@payment} / {@extra} are the parts of clause 3.1 that depend on who travels.
+ * {@payment} / {@notes} are the parts of clause 3.1 that depend on who travels and what was added or taken off.
  */
-import { TIERS, tierShown } from "./form";
+import { payingPeople, TIERS, tierShown, toNumber } from "./form";
 import type { ContractData, ContractField, ContractOrganizer } from "./types";
 
 export type ContractBlock =
@@ -29,7 +29,7 @@ export const CONTRACT_PAGES: ContractBlock[][] = [
     clause("2.1 Энэхүү Гэрээ нь {startYear} оны {startMonth} дүгээр сарын {startDay}-ний өдрөөс {endYear} оны {endMonth} дугаар сарын {endDay}-ны өдрийг дуустал {duration} өдрийн /сарын/ хугацаатай байна."),
     clause("2.2 Гэнэтийн болон давагдашгүй хүчин зүйлийн шинжтэй нөхцөл байдлын улмаас Жуулчлал зохион байгуулагч нь ажлыг хугацаанд нь гүйцэтгэж чадахгүйд хүрвэл жуулчинд нэн даруй мэдэгдэж жуулчин нь нэмэлт хугацаа тогтоож өгнө."),
     heading("3. Ажил үйлчилгээний төлбөр"),
-    clause("3.1 Жуулчлалын үйлчилгээний нийт төлбөр - {@payment} НИЙТ ТӨЛӨХ - {totalPrice}₮{@extra}. Аяллын урьдчилгаа төлбөр хүн тус бүр 30-50% төлж, аяллын суудлаа баталгаажуулна. Аяллын үлдэгдэл төлбөрийг нислэгтэй аяллын аялагчид аялал явахаас 14 хоногийн өмнө, газрын аяллын аялагчид 7 хоногийн өмнө төлж дуусгана. {org.bankAccount} данс руу аяллын төлбөрийг шилжүүлнэ."),
+    clause("3.1 Жуулчлалын үйлчилгээний нийт төлбөр - {@payment} НИЙТ ТӨЛӨХ - {totalPrice}₮{@notes}. Аяллын урьдчилгаа төлбөр хүн тус бүр 30-50% төлж, аяллын суудлаа баталгаажуулна. Аяллын үлдэгдэл төлбөрийг нислэгтэй аяллын аялагчид аялал явахаас 14 хоногийн өмнө, газрын аяллын аялагчид 7 хоногийн өмнө төлж дуусгана. {org.bankAccount} данс руу аяллын төлбөрийг шилжүүлнэ."),
     clause("3.3 Аяллын урьдчилгаа төлбөр аяллын төрөл, онцлог, хугацаанааас хамаарч өөр өөр байж болно."),
     clause("3.4 Аливаа төлбөрийн үлдэгдлийг аялал эхлэхээс багадаа 10 өдрийн өмнө төлж барагдуулна."),
     clause("3.5 Аяллын төлбөрийг тоот төгрөгийн дансанд шилжүүлэх буюу бэлнээр төлнө."),
@@ -83,11 +83,20 @@ export type ContractPiece =
   | { kind: "field"; field: ContractField; bold: boolean }
   | { kind: "org"; key: keyof ContractOrganizer; bold: boolean };
 
-function expand(text: string, data: ContractData): string {
-  return text
-    .replace("{@payment}", () => TIERS.filter((tier) => tierShown(data, tier)).map((tier) => `{${tier.count}} ${tier.label}${tier.count === "adultCount" ? "*" : ""} {${tier.price}}₮`).join(" + "))
-    .replace("{@extra}", () => (data.extraCostNote.trim() || data.extraCost.trim() ? " (Тайлбар: {extraCostNote})" : ""));
+/** Every amount that makes the total stands in the clause, so the customer can add it up. */
+function payment(data: ContractData): string {
+  const people = (per: string) => (per === "person" ? ` × ${payingPeople(data)} хүн` : "");
+  return [
+    TIERS.filter((tier) => tierShown(data, tier)).map((tier) => `{${tier.count}} ${tier.label}${tier.count === "adultCount" ? "*" : ""} {${tier.price}}₮`).join(" + "),
+    toNumber(data.extraCost) ? ` + нэмэлт {extraCost}₮${people(data.extraPer)}` : "",
+    toNumber(data.discount) ? ` - хөнгөлөлт {discount}₮${people(data.discountPer)}` : "",
+  ].join("");
 }
+
+const notes = (data: ContractData): string =>
+  `${data.extraCostNote.trim() || data.extraCost.trim() ? " (Тайлбар: {extraCostNote})" : ""}${data.discountNote.trim() ? " (Хөнгөлөлт: {discountNote})" : ""}`;
+
+const expand = (text: string, data: ContractData): string => text.replace("{@payment}", () => payment(data)).replace("{@notes}", () => notes(data));
 
 /** One line of the contract cut into plain text, blanks and our own details. */
 export function piecesOf(text: string, data: ContractData): ContractPiece[] {

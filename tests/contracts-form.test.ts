@@ -108,17 +108,39 @@ test("a Cyrillic name is accepted only when it spells the passport's Latin one",
 });
 
 test("every blank the wording uses exists, and every blank of the contract is somewhere in the wording", () => {
-  const data = contractDataFrom({ childCount: "1", smallChildCount: "1", infantCount: "1", extraCost: "1" });
+  const data = contractDataFrom({ childCount: "1", smallChildCount: "1", infantCount: "1", extraCost: "1", discount: "1", discountNote: "x" });
   const lines = [...CONTRACT_PAGES.flat().flatMap((block) => ("text" in block ? [block.text] : [])), ...TOURIST_LINES, ...ORGANIZER_LINES, "{contractYear}{contractMonth}{contractDay}"];
   const pieces = lines.flatMap((line) => piecesOf(line, data));
   const used = new Set(pieces.flatMap((piece) => (piece.kind === "field" ? [piece.field] : [])));
   for (const field of used) assert.ok(CONTRACT_FIELDS.includes(field), field);
-  const elsewhere = new Set(["contractNumberPrefix", "contractNumberSuffix", "socialConsent", "extraCost"]);
+  const elsewhere = new Set(["contractNumberPrefix", "contractNumberSuffix", "socialConsent", "extraPer", "discountPer"]);
   assert.deepEqual(CONTRACT_FIELDS.filter((field) => !elsewhere.has(field) && !used.has(field as never)), []);
   for (const piece of pieces) {
     if (piece.kind === "org") assert.ok(piece.key in ORG, piece.key);
     if (piece.kind === "text") assert.doesNotMatch(piece.text, /[{}*]{2}|\{/, piece.text);
   }
+});
+
+test("money is added or taken off, once or for each person, and the paper shows the whole sum", async () => {
+  let form = patchForm(newContractForm(NUMBER, NOW), { adultCount: "3", adultPrice: "1,000,000", childCount: "1", childPrice: "500,000", infantCount: "1", infantPrice: "100,000" });
+  form = changeField(form, "discount", "50,000");
+  assert.equal(form.data.totalPrice, "3,550,000", "taken off once");
+  form = changeField(form, "discountPer", "person");
+  assert.equal(form.data.totalPrice, "3,400,000", "taken off for four people; the infant has no seat");
+  form = changeField(form, "extraCost", "20,000");
+  form = changeField(form, "extraPer", "person");
+  assert.equal(form.data.totalPrice, "3,480,000");
+  form = changeField(form, "adultCount", "4");
+  assert.equal(form.data.totalPrice, "4,450,000", "one more person moves both sums");
+  form = patchForm(form, { extraCostNote: "купе", discountNote: "олуулаа" });
+  const xml = await (await JSZip.loadAsync(await Packer.toBuffer(contractDocument(form.data, ORG)))).file("word/document.xml")!.async("string");
+  const text = xml.replace(/<[^>]+>/g, "");
+  assert.ok(text.includes("4 том хүн* 1,000,000₮ + 1 том хүүхэд 500,000₮ + 1 нярай 100,000₮ + нэмэлт 20,000₮ × 5 хүн - хөнгөлөлт 50,000₮ × 5 хүн НИЙТ ТӨЛӨХ - 4,450,000₮ (Тайлбар: купе) (Хөнгөлөлт: олуулаа)"), text.match(/3\.1.{0,300}/)?.[0]);
+});
+
+test("a contract saved before the discount existed reads with none", () => {
+  const old = contractDataFrom({ adultCount: "2", adultPrice: "100000", extraCost: "5000", totalPrice: "205,000" });
+  assert.deepEqual([old.discount, old.discountPer, old.extraPer, contractTotal(old)], ["", "", "", 205_000]);
 });
 
 test("clause 3.1 leaves out children nobody brought", () => {

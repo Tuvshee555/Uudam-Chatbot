@@ -1,10 +1,9 @@
 /** The contract as a Word file, built from the same wording as the page (text.ts). Loaded only when the button is pressed. */
 import { AlignmentType, Document, HeadingLevel, Packer, Paragraph, TextRun } from "docx";
-import { formatMoney, toNumber } from "./form";
+import { formatMoney, MONEY_FIELDS, toNumber } from "./form";
 import { CONSENT_QUESTION, CONTRACT_PAGES, ORGANIZER_LINES, piecesOf, TOURIST_LINES } from "./text";
-import { contractNumberOf, type ContractData, type ContractField, type ContractOrganizer } from "./types";
+import { contractNumberOf, type ContractData, type ContractOrganizer } from "./types";
 
-const MONEY: ReadonlySet<ContractField> = new Set<ContractField>(["adultPrice", "childPrice", "smallChildPrice", "infantPrice", "totalPrice"]);
 const BLANK = "______";
 
 type Options = { bold?: boolean; size?: number; center?: boolean; after?: number };
@@ -13,7 +12,7 @@ const runs = (text: string, data: ContractData, organizer: ContractOrganizer, op
   piecesOf(text, data).map((piece) => {
     const value = piece.kind === "text" ? piece.text
       : piece.kind === "org" ? organizer[piece.key] || BLANK
-      : MONEY.has(piece.field) ? (toNumber(data[piece.field]) ? formatMoney(toNumber(data[piece.field])) : BLANK)
+      : MONEY_FIELDS.has(piece.field) ? (toNumber(data[piece.field]) ? formatMoney(toNumber(data[piece.field])) : BLANK)
       : data[piece.field].trim() || BLANK;
     return new TextRun({ text: value, bold: options.bold || piece.bold, size: options.size ?? 22 });
   });

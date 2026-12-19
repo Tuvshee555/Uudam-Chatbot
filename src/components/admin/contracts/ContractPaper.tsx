@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { cx } from "@/components/ui";
-import { formatMoney, toNumber, toTitleCase } from "@/lib/contracts/form";
+import { formatMoney, MONEY_FIELDS, toNumber, toTitleCase } from "@/lib/contracts/form";
 import { CONSENT_QUESTION, CONTRACT_PAGES, ORGANIZER_LINES, piecesOf, TOURIST_LINES, type ContractBlock } from "@/lib/contracts/text";
 import type { ConsentChoice, ContractData, ContractField, ContractSettings } from "@/lib/contracts/types";
 import styles from "./contractPaper.module.css";
@@ -12,13 +12,12 @@ const BLANKS: Partial<Record<ContractField, [placeholder: string, width: number]
   touristName: ["Жуулчны нэр, регистр", 230], tripCountry: ["улс", 60], tripDestination: ["аяллын чиглэл", 120], tripYear: ["он", 44], tripMonth: ["сар", 38], tripDay: ["өдөр", 44],
   startYear: ["он", 44], startMonth: ["сар", 38], startDay: ["өдөр", 44], endYear: ["он", 44], endMonth: ["сар", 38], endDay: ["өдөр", 44], duration: ["хугацаа", 72],
   adultCount: ["тоо", 40], childCount: ["тоо", 40], smallChildCount: ["тоо", 40], infantCount: ["тоо", 40],
-  adultPrice: ["үнэ", 92], childPrice: ["үнэ", 92], smallChildPrice: ["үнэ", 92], infantPrice: ["үнэ", 92], totalPrice: ["нийт дүн", 112], extraCostNote: ["тайлбар", 160],
+  adultPrice: ["үнэ", 92], childPrice: ["үнэ", 92], smallChildPrice: ["үнэ", 92], infantPrice: ["үнэ", 92], totalPrice: ["нийт дүн", 112], extraCost: ["нэмэлт", 80], extraCostNote: ["тайлбар", 160], discount: ["хөнгөлөлт", 80], discountNote: ["шалтгаан", 120],
   travelerFullName: ["овог нэр", 190], travelerRegister: ["регистр", 150], travelerAddress: ["хаяг", 220], travelerPhone: ["утас", 150], travelerSignatureText: ["", 150],
 };
-const MONEY: ReadonlySet<ContractField> = new Set<ContractField>(["adultPrice", "childPrice", "smallChildPrice", "infantPrice", "totalPrice"]);
 const NAMES: ReadonlySet<ContractField> = new Set<ContractField>(["touristName", "travelerFullName"]);
 
-const shown = (field: ContractField, value: string) => (MONEY.has(field) && toNumber(value) ? formatMoney(toNumber(value)) : value.trim());
+const shown = (field: ContractField, value: string) => (MONEY_FIELDS.has(field) && toNumber(value) ? formatMoney(toNumber(value)) : value.trim());
 
 type Change = (field: ContractField, value: string) => void;
 

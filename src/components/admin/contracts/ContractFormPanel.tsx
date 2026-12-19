@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { cx, Icons, Input, Select } from "@/components/ui";
 import type { ContractFares, ContractTripOption } from "@/lib/contracts/fares";
-import { contractTotal, formatMoney, TIERS, toNumber, toTitleCase, type ContractForm } from "@/lib/contracts/form";
+import { adjustment, contractTotal, formatMoney, payingPeople, TIERS, toNumber, toTitleCase, type ContractForm } from "@/lib/contracts/form";
 import type { ConsentChoice, ContractField } from "@/lib/contracts/types";
 
 export type TripChoice = { tripId: string; date: string | null; hotel: string | null; package: string | null };
@@ -162,14 +162,23 @@ export function ContractFormPanel({ picker, fares, onAutoTotal, onConsent, ...pr
             );
           })}
         </div>
-        <div className="grid grid-cols-2 gap-2">
-          <Field {...props} field="extraCost" label="Нэмэлт зардал" money />
-          <Field {...props} field="extraCostNote" label="Тайлбар" />
-        </div>
+        {([["extraCost", "extraPer", "extraCostNote", "Нэмэх (+)", "Нийт дүн дээр", "Хүн бүр дээр", "Юуны нэмэлт"], ["discount", "discountPer", "discountNote", "Хасах (−)", "Нийт дүнгээс", "Хүн бүрээс", "Хасах шалтгаан"]] as const).map(([amount, per, note, label, once, each, reason]) => (
+          <div key={amount} className="space-y-2 rounded-lg border border-line p-2.5">
+            <div className="grid grid-cols-2 items-end gap-2">
+              <Field {...props} field={amount} label={label} money />
+              <Select aria-label={`${label}: хэнээс`} value={data[per]} onChange={(event) => props.onChange(per, event.target.value)}>
+                <option value="">{once}</option>
+                <option value="person">{each}</option>
+              </Select>
+            </div>
+            {toNumber(data[amount]) > 0 && data[per] === "person" && <p className="text-[13px] text-ink">{formatMoney(toNumber(data[amount]))}₮ × {payingPeople(data)} хүн = <strong>{formatMoney(adjustment(data, amount))}₮</strong></p>}
+            {(toNumber(data[amount]) > 0 || data[note].trim()) && <Field {...props} field={note} label={reason} />}
+          </div>
+        ))}
         <Field {...props} field="totalPrice" label="Нийт төлөх дүн" money />
         {!auto.total && toNumber(data.totalPrice) !== total && (
           <p className="rounded-lg bg-warning-soft px-3 py-2 text-[13px] text-ink">
-            Тоо × үнээр {formatMoney(total)}₮ гарч байна. <button type="button" onClick={onAutoTotal} className="font-semibold text-brand underline">Автоматаар бодох</button>
+            Тооцоогоор {formatMoney(total)}₮ гарч байна. <button type="button" onClick={onAutoTotal} className="font-semibold text-brand underline">Автоматаар бодох</button>
           </p>
         )}
       </Section>

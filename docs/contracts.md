@@ -5,6 +5,7 @@ The travel contract, written in the admin. It replaced a separate site (December
 - **Wording** lives once, in `src/lib/contracts/text.ts`. The page, the PDF and the Word file are all made from it.
 - **Our side** (company, signer, bank line, signature and stamp pictures, number prefix) is in the database, edited
   with the settings button in the tab. Never in the code: the repository is public.
+- **Total** = people × price + «Нэмэх» − «Хасах», each once or per person (infants not counted). Clause 3.1 prints every part.
 - **Number**: the newest contract's number plus one, skipping numbers in use. A new prefix starts again at 1.
 - **PDF** is the browser's own print of `ContractPrintCopy`: always 3 A4 sheets; long names make the letters smaller.
 - **Deleting** only hides a contract (`deleted_at`).
