@@ -46,6 +46,7 @@ const FUNCTION_WORDS = new Set<string>([
   // questions, fillers, particles
   "юу", "уу", "үү", "вэ", "бэ", "билүү", "юмуу", "юмаа", "юм", "лээ", "шүү", "даа", "дээ", "аа", "байна", "байгаа", "байх", "байдаг", "байсан", "байвал", "байлаа", "байхгүй", "байгаагүй",
   // «12 сарын 29, 30-нд бхгүй юу» read as a place no trip has, and got silence (12-13)
+  "наар", "наана", "авий", "сонгох", "сонгоё", "сонголоо", "songoh", "songoy", "tasalbar", "тасалбар", "сонирх", "avei", "haaguur", "хаагуур", "hugatsaa", "hugatsa", "hugacaa", "hugaca", "танилцуулга", "танилцуулгыг", "taniltsuulga",
   "бхгүй", "бхгуй", "байхгуй", "bhgui", "bhgvi", "bhgu", "baihgui", "baihgu",
   "бна", "бнаа", "бнуу", "бга", "бгаа", "бгаюу", "бол", "болох", "болно", "болов", "болж", "болоод", "биздээ", "бизээ", "bizdee", "bolj", "боломжтой", "болзошгүй", "чадах", "чадна", "хэрэв", "хэрэг", "хэрэгтэй",
   "ямар", "хаашаа", "хаана", "хаанаас", "хэн", "хэнд", "яг", "аль", "хэд", "хэдэн", "хэрхэн", "яаж", "яагаад", "ийм", "иймэрхүү", "тийм", "ингэж", "тэгж", "гэж", "гээд", "гэсэн", "гэдэг", "нь", "ч", "л", "бээ", "сайн", "баярлалаа",
@@ -84,11 +85,14 @@ const ASKING_WORDS = new Set<string>([
 /** «Let me see it» as typed: "хари", "хариа", "харъя", "харж", "hari", "hariya", "khari". */
 const LET_ME_SEE = /^(?:хар(?:[иы]й?[ая]?|[ъь]я|и?ж)|k?har(?:i?y?a?|i?j))$/u;
 
+/** «Programme» in Latin letters, any vowels and ending: "hotolbor", "hutulburtei", "xutulbur". */
+const LATIN_PROGRAMME = /^[hx][aeouv]t[aeouv]?lb[aeouv]?r\p{L}*$/u;
+
 /** Verb stems (a verb is a stem plus an ending, see VERB_ENDING). Cyrillic and Latin typing. */
 const VERB_STEMS = [
   "гар", "яв", "оч", "ир", "ав", "хий", "үз", "мэд", "сонирх", "хүс", "тохир", "тааруул", "төлөвл", "бод", "шийд", "захиал", "бүртг", "асуу", "хэл", "өг", "илгээ",
-  "явуул", "харуул", "аял", "байр", "сана", "хүр", "зөвш", "дурл", "таар", "хар", "эхл", "эхэл", "дуус", "буц", "ирэ", "очи", "очо", "үзэ", "авъ", "хүлээ", "бич", "авч", "тод",
-  "yav", "yaw", "yv", "yw", "gar", "och", "ir", "av", "hiy", "uz", "med", "sonirh", "hus", "tohir", "taaruul", "bod", "shiid", "zahial", "burtg", "asuu", "hel", "og", "ilgee", "ayal", "ehl", "buc", "bich", "huleel",
+  "танилц", "танилцуул", "явуул", "харуул", "аял", "байр", "сана", "хүр", "зөвш", "дурл", "таар", "хар", "эхл", "эхэл", "дуус", "буц", "ирэ", "очи", "очо", "үзэ", "авъ", "хүлээ", "бич", "авч", "тод",
+  "taniltsuul", "yav", "yaw", "yv", "yw", "gar", "och", "ir", "av", "hiy", "uz", "med", "sonirh", "hus", "tohir", "taaruul", "bod", "shiid", "zahial", "burtg", "asuu", "hel", "og", "ilgee", "ayal", "ehl", "buc", "bich", "huleel",
 ];
 const VERB_ENDING = /^(?:х|ах|ох|эх|өх|үх|на|нэ|но|нө|ана|эна|с(?:ан|эн|он|өн)\p{L}*|сны\p{L}*|сний\p{L}*|аад|ээд|оод|өөд|даг|дэг|дог|дөг|вал|вэл|бал|бэл|маар|мээр|моор|мөөр|хаар|хээр|хоор|хөөр|ъя|ье|яа|ч|ж|аж|иж|ыж|ээ|оо|өө|аа|лаа|лээ|лоо|лөө|уул|үүл|аарай|ээрэй|оорой|өөрэй|гүй|ах\p{L}*|эх\p{L}*|ох\p{L}*|өх\p{L}*|h|ah|eh|oh|uh|aad|eed|ood|san|sen|dag|deg|val|vel|bal|bel|maar|meer|moor|muur|haar|heer|ya|ye|j|ch|aaraai|eerei|gui)$/u;
 
@@ -120,11 +124,11 @@ function isTypedFunctionWord(word: string): boolean {
  * "байна уу" / "байгаа юу" typed as one word: "bainu", "bainuu", "bnauu", "бнауу", "bgayu", "байгаюу". Read as a
  * place no trip goes to, it silenced "<holiday> aylal bainu" although the trips were there (live 2026-12-03).
  */
-const JOINED_QUESTION = /^(?:b(?:ai)?n+a*u+|b(?:ai)?ga+y?u+|б(?:ай)?н+а*у+|б(?:ай)?га+ю+у*)$/u;
+const JOINED_QUESTION = /^(?:бай?нн?у+|b(?:ai)?n+a*u+|b(?:ai)?ga+y?u+|б(?:ай)?н+а*у+|б(?:ай)?га+ю+у*)$/u;
 
 export function isVerbOrFunctionWord(word: string): boolean {
   if (FUNCTION_WORDS.has(word) || CALENDAR_FOLLOWUP_WORDS.has(word) || JOINED_QUESTION.test(word)) return true;
-  if (isTypedFunctionWord(word) || ASKING_WORDS.has(collapseRuns(word)) || LET_ME_SEE.test(collapseRuns(word))) return true;
+  if (isTypedFunctionWord(word) || ASKING_WORDS.has(collapseRuns(word)) || LET_ME_SEE.test(collapseRuns(word)) || LATIN_PROGRAMME.test(word)) return true;
   // A light verb in any form ("болгооч", "өгөөч", "bolgooch") is a verb, never a place.
   if (LIGHT_VERB.test(word)) return true;
   // "аялал" in any case ("аяллыг", "аялалд") and its Latin spellings: the word for a trip is never a place.

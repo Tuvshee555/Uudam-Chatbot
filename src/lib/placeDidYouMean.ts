@@ -15,7 +15,7 @@ const CYRILLIC: Record<string, string> = {
 };
 
 /** One spelling for Cyrillic and every common Latin way of typing it: о/ө/у/ү are one vowel, doubles are one. */
-function skeleton(text: string): string {
+export function skeleton(text: string): string {
   return [...text.toLowerCase().replace(/ö/g, "o").replace(/ü/g, "o")]
     .map((char) => CYRILLIC[char] ?? char).join("")
     .replace(/kh/g, "h").replace(/sh/g, "s").replace(/ch/g, "c").replace(/zh/g, "j")
@@ -34,7 +34,9 @@ function slip(a: string, b: string): 0 | 1 | 2 {
   while (at < a.length && a[at] === b[at]) at++;
   if (a.length === b.length) {
     if (a[at] === b[at + 1] && a[at + 1] === b[at] && a.slice(at + 2) === b.slice(at + 2)) return 1;
-    return a.slice(at + 1) === b.slice(at + 1) ? 2 : 0;
+    if (a.slice(at + 1) === b.slice(at + 1)) return 2;
+    // The right letters in the wrong order («Ханайн»): no other place is spelled with them.
+    return a.length >= 6 && [...a].sort().join("") === [...b].sort().join("") ? 2 : 0;
   }
   const [longer, shorter] = a.length > b.length ? [a, b] : [b, a];
   return longer.slice(at + 1) === shorter.slice(at) ? 2 : 0;

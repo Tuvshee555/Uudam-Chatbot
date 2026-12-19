@@ -27,6 +27,11 @@ export type GroundingContext = {
    * points away from it as "not that one" does, so the earlier trips count as evidence the same way.
    */
   ruledOutTripIds?: string[];
+  /**
+   * What the customer is looking at without naming it: the trips of the ad that opened the chat, or the numbered list a
+   * row was already picked from when they type another number (adContext.ts openedTripIds).
+   */
+  openedTripIds?: string[];
   /** Legacy caller field. A router's newly selected IDs cannot authorize themselves. */
   routedTripIds?: string[];
   /** Explicit alternatives produced by a deterministic catalog/clarification builder. */
@@ -107,9 +112,11 @@ export function groundedTripIds(context: GroundingContext): Set<string> {
     const trip = tripFromRecentMenu(context.customerText, context.history, context.trips);
     return new Set(trip ? [trip.id] : []);
   }
+  const opened = context.openedTripIds || [];
   const back = detectContrastCue(context.customerText) || context.ruledOutTripIds?.length ? context.recentTripIds || [] : [];
-  if (context.pendingTripIds?.length) return new Set([...context.pendingTripIds, ...back, ...catalog]);
-  if (context.selectionTripId) return new Set([context.selectionTripId, ...back, ...catalog]);
+  if (context.pendingTripIds?.length) return new Set([...context.pendingTripIds, ...back, ...opened, ...catalog]);
+  if (context.selectionTripId) return new Set([context.selectionTripId, ...back, ...opened, ...catalog]);
+  if (opened.length) return new Set([...opened, ...catalog]);
   const recent = context.history.slice(-RECENT_TURNS).reverse();
   for (const role of ["user", "assistant"] as const) {
     for (const message of recent) {

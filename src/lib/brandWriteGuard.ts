@@ -26,6 +26,8 @@ export const SECONDARY_WRITABLE_TABLES = new Set([
   "travel_outbound_messages",
   "travel_echo_events",
   "travel_ad_referrals",
+  // What each of its ads shows, read once (adStore.ts).
+  "travel_ads",
   "travel_ai_usage",
   "travel_error_logs",
   "travel_sweep_lock",

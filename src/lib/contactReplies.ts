@@ -15,7 +15,7 @@
 export type ContactSettings = { phones: string; address: string };
 
 const WHO = String.raw`(?:(?:та\s*нар(?:ын)?|танай|манай|оффис(?:ын)?|офис(?:ын)?|компани(?:йн)?|ta\s*nar(?:iin)?|tanai|manai|of+is(?:iin)?|kompani(?:in)?)\s+)*`;
-const TAIL = String.raw`(?:\s+(?:нь|ni|хаана|haana|хэд\s*вэ|хэд|вэ|бэ|уу|юу|бий\s*юу|байна\s*уу|бна\s*уу|бну|өгөөч|өгч\s*уу|өгнө\s*үү|өгөөрэй|явуулаач|явуулна\s*уу|хэлээч|хэлээрэй|hed\s*ve|hed|ve|be|uu|yu|bii\s*yu|bna\s*uu|bnu|ugch\s*uu|ugooch|uguuch|ugnu|ugooroi|yavuulaach|yavuulna\s*uu|heleech|heleerei|please))*`;
+const TAIL = String.raw`(?:\s+(?:нь|ni|хаана|haana|хэд\s*вэ|хэд|вэ|бэ|уу|юу|бий\s*юу|байна\s*уу|бна\s*уу|бну|өгөөч|өгч\s*уу|өгнө\s*үү|өгөөрэй|явуулаач|явуулаарай|явуулаад\s*өгөөч|явуулна\s*уу|хэлээч|хэлээрэй|hed\s*ve|hed|ve|be|uu|yu|bii\s*yu|bna\s*uu|bnu|ugch\s*uu|ugooch|uguuch|ugnu|ugooroi|yavuulaach|yavuulna\s*uu|heleech|heleerei|please))*`;
 const PHONE_REQUEST = new RegExp(
   `^${WHO}(?:холбоо\\s+барих(?:\\s+дугаар(?:аа|ыг)?)?|утас(?:ны)?(?:\\s+дугаар(?:аа|ыг)?)?|дугаар(?:аа|ыг)?\\s+(?:өгөөч|өгч\\s*уу|явуулаач|хэд\\s*вэ|хэлээч)|holboo\\s+barih(?:\\s+dugaar(?:aa|iig)?)?|utas(?:nii|ni)?(?:\\s+dugaar(?:aa|iig)?)?|dugaar(?:aa|iig)?\\s+(?:ugch\\s*uu|ugooch|uguuch|yavuulaach|hed\\s*ve|heleech)|phone(?:\\s+number)?|contact\\s+number)${TAIL}$`,
   "iu",

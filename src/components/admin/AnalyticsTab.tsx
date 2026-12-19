@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Alert, Badge, Button, Card, Icons, Skeleton, cx } from "@/components/ui";
 import { ADMIN_ISSUE_LABELS, type AnalyticsResponse, type CoverageTopic, type OverviewData, type SilenceReason } from "@/lib/adminAnalyticsTypes";
 import type { TabKey } from "@/lib/adminTypes";
+import { AdSourcesCard } from "./AdSourcesCard";
 import { TabHeader } from "./AdminShared";
 import { PartnerWatchCard } from "./PartnerWatchCard";
 import { QualityPanel } from "./QualityPanel";
@@ -347,6 +348,8 @@ export function AnalyticsTab({
                 detail={`Захиалгын хүсэлт ${number(overview.bookingRequests)}`} />
             </div>
           ) : <EmptyNote>Энэ хугацааны тоог ачаалж чадсангүй. Шинэчилнэ үү.</EmptyNote>}
+
+          <AdSourcesCard apiFetch={apiFetch} days={periodDays} refresh={refresh} />
 
           <QualityPanel apiFetch={apiFetch} />
 

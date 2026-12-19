@@ -30,7 +30,9 @@ import {
 import { customerTurn, intentTextOf, joinContextAndTurn, markNoTrip } from "./customerTurn";
 import { unmetNote, unknownRequirementNote, widenedNote, type Understanding } from "./tripUnderstanding";
 import { NEAREST_DATES_MARKER } from "./dateAlternatives";
-import { asksReturnDate, departureForReturn, departureReturningOn, returnDateReply, wantedReturnDate } from "./returnDate";
+import { asksReturnDate, departureForReturn, departureReturningOn, returnDateReply, returningTripsReply, tripsReturningOn, wantedReturnDate } from "./returnDate";
+import { answerFromAd, getAdContext } from "./adContext";
+import { departuresBefore, offeredList, programmesOfList, rememberOfferedList, type ReadyReply } from "./listFollowUps";
 import { DATE_REJECTION_MARKER, buildDateRejectionReply, datesAlreadyOffered, doesNotSuit, isDateRejection, rejectedDates, rejectedDayOfMonth, rejectionPool, rejectionPreference } from "./dateRejection";
 import { hasReferentialHint, isLikelyContextDependentText, lastAssistantReply, pickFastPathMatchText } from "./contextualText";
 import { departureMatchesScope, hasDepartureDateAvailabilityIntent, parseDepartureDateText, requestedDepartureScope, requestsDateWindow, resolveRequestedDate, resolveRequestedMonth, tripMatchesRequestedDate, tripDepartsInMonth } from "./travelDates";
@@ -42,6 +44,7 @@ import {
   isGenericTripRequest,
   phoneticLatinText,
   queryNamedPlaces,
+  tripMentionsAllPlaces,
   queryWantsDirectFlight,
   queryWantsLandFlightCombo,
   queryWantsLandOnlyEnhanced,
@@ -49,7 +52,7 @@ import {
   resolveViaConnection,
   tripDurationDays,
 } from "./travelFastPathsSearch";
-import { AMBIGUOUS_REPLY_MARKER, DATE_NOT_SCHEDULED_HEADING, isPassengerCountOnly } from "./travelFastPathsPricing";
+import { AMBIGUOUS_REPLY_MARKER, DATE_NOT_SCHEDULED_HEADING, confirmsFares, isPassengerCountOnly } from "./travelFastPathsPricing";
 import type { TravelTrip } from "./travelTypes";
 import { isKnownGreetingPhrase } from "./greetingPhrases";
 import { SMART_BUTTON_LABEL_LIST } from "./smartButtonLabels";
@@ -297,7 +300,7 @@ function dateFollowup(text: string, now: Date): string | null {
  * 2026-09-15 / 09-16 chats).
  */
 export function parseNumberedChoice(text: string): { index: number; namePrefix: string } | null {
-  const ordinal = /^\s*(\d{1,2})\s*-?\s*(?:р|дугаар|дахь|dahi)(?:\s+(?:нь|аялал|ni))?\s*[.!?]?\s*$/iu.exec(text);
+  const ordinal = /^\s*(\d{1,2})\s*-?\s*(?:р|дугаар|дахь|dahi)(?:\s+(?:нь|аялал|маршрут|хувилбар|сонголт|marshrut|ni))?\s*[.!?]?\s*$/iu.exec(text);
   if (ordinal) return { index: Number(ordinal[1]) - 1, namePrefix: "" };
   const numbered = /^\s*(\d{1,2})\s*(?:[.)]\s*([\s\S]*))?$/u.exec(text);
   // «2.6-2.12 -ны аялал» is two dates, not row 2 of a list: a dotted date closed by another date or a day suffix.
@@ -437,6 +440,10 @@ export type FastPathRoute = {
   dateAlternatives?: { reply: string; tripIds: string[] };
   /** «3 нд яваад хэдэнд ирэх үү» under a chosen trip: when it gets back, from its departure and length (returnDate.ts). */
   returnDate?: { reply: string; tripId: string };
+  /** A whole answer built from the trips' own data (listFollowUps.ts, returnDate.ts): sent as it is. */
+  ready?: ReadyReply;
+  /** The trip of the ad the customer came from: the first row of the list. */
+  leadTripId?: string;
   /**
    * The customer means a trip whose dates have ended (endedTrip.ts): named, shared as a link, or pointed back at
    * ("энэ аялал") right after its notice. The answer is about that trip; `requestText` carries the time asked.
@@ -568,6 +575,7 @@ async function routeFastPathTextInner(input: {
       return { matchText: markNoTrip(text), scopedClarify: null, unsupportedRequest: true };
     }
     await clearClarificationState(senderId);
+    if (offered.includes(trip.id)) await rememberOfferedList(senderId, offered);
     // A trip new to the selection starts from what the customer already said about the party and the time.
     const carry = previousSelection?.tripId === trip.id ? null : ledgerCarryFor(await getConstraintLedger(senderId), trip, now);
     const selection = mergeTripSelection(trip.id, buildTripRequest(requestText, trips, understanding, now), previousSelection, carry);
@@ -711,6 +719,33 @@ async function routeFastPathTextInner(input: {
         .filter((trip): trip is TravelTrip => Boolean(trip) && !pendingTrips.includes(trip as TravelTrip))
     : [];
   const listTrips = [...pendingTrips, ...hiddenTrips];
+  const openRows = choice && !pendingTrips.length ? await offeredList(senderId) : [];
+
+  if (!choice && !tappedOwnButton) {
+    const programmes = programmesOfList(text, pendingTrips);
+    if (programmes) {
+      await setClarificationState(senderId, pendingTrips.map((trip) => trip.id), hiddenTrips.map((trip) => trip.id));
+      return { matchText: text, scopedClarify: null, ready: programmes };
+    }
+    const focus = pendingTrips.length === 1 ? pendingTrips[0] : !pendingTrips.length ? tripInPlay : undefined;
+    const before = focus ? departuresBefore(text, focus, now) : null;
+    if (before) return { matchText: text, scopedClarify: null, ready: before };
+  }
+  // «7» right after «6» was answered: row 7 of the same numbered list, whose pictures are still on screen (live 12-17: silence).
+  if (choice && !choice.namePrefix && !pendingTrips.length && previousSelection) {
+    const row = trips.find((trip) => trip.status === "active" && trip.id === openRows[choice.index]);
+    if (row && row.id !== previousSelection.tripId) return chose(row);
+  }
+  // What the ad the chat opened from shows answers a message that names no trip (adContext.ts).
+  if (!pendingTrips.length && !previousSelection && !tappedOwnButton && !choice?.namePrefix) {
+    const fromAd = answerFromAd({ context: await getAdContext(senderId), text, trips, previousReply, now,
+      lastUserText: input.history?.findLast((message) => message.role === "user")?.text });
+    if (fromAd && "trip" in fromAd) return chose(fromAd.trip, undefined, fromAd.pick, true);
+    if (fromAd) {
+      const listed = fromAd.first ? [fromAd.first, ...fromAd.list.filter((trip) => trip.id !== fromAd.first!.id)] : fromAd.list;
+      return { matchText: text, scopedClarify: listed, ...(fromAd.first ? { leadTripId: fromAd.first.id } : {}) };
+    }
+  }
 
   // The adult fare the customer quotes picks among the trips in scope (the list on screen, or the ad's trips):
   // «Том хүний үнэ <amount>₮ байхад нярайны үнэ ямар байна?» (an ad's stock question, live 12-05, twice) got silence.
@@ -762,6 +797,16 @@ async function routeFastPathTextInner(input: {
     const departure = focus ? departureReturningOn(focus, back, now) : null;
     const reply = focus && departure ? returnDateReply(focus, departure, now) : null;
     if (focus && reply) return { matchText: text, scopedClarify: null, returnDate: { reply, tripId: focus.id } };
+    // No single trip in hand, or it does not get back then: the trips on screen that do, else those of the place asked
+    // for, else any open trip (live 12-16: silence).
+    const asked = pendingTrips.length ? [] : await tripsToAskedPlace(senderId, trips);
+    for (const pool of [listTrips, asked, ...(focus || asked.length ? [] : [trips])]) {
+      const found = tripsReturningOn(pool, back, now);
+      const several = returningTripsReply(found, back, now);
+      if (!several) continue;
+      await setClarificationState(senderId, found.map((row) => row.trip.id));
+      return { matchText: text, scopedClarify: null, ready: { reply: several, tripIds: found.map((row) => row.trip.id), tag: "returning_on" } };
+    }
     return { matchText: markNoTrip(text), scopedClarify: null, dateAlternatives: { reply: "REFER", tripIds: [] } };
   }
 
@@ -987,7 +1032,7 @@ async function routeFastPathTextInner(input: {
   // understanding model reaches the same conclusion (its rule 4) at the price of a model call
   // and a round trip, so it is not asked. A pending "which trip?" list is handled above.
   if (previousSelection && !pendingTrips.length && !choice && !tappedOwnButton
-    && isGenericTripRequest(text) && !isKnownGreetingPhrase(text)) {
+    && (isGenericTripRequest(text) || (confirmsFares(text) && resolve(text, trips).status === "not_found")) && !isKnownGreetingPhrase(text)) {
     const focused = trips.find((trip) => trip.id === previousSelection.tripId);
     if (focused && buildTripRequest(text, trips, undefined, now).topics.length) return chose(focused);
   }
@@ -1015,6 +1060,15 @@ async function routeFastPathTextInner(input: {
     if (byHotel) return chose(byHotel);
   }
 
+  // «Хайнан, Дананг» after a trip was chosen: places no one trip holds together, and nothing else asked, are that list.
+  if (!choice && !tappedOwnButton && !buildTripRequest(text, trips, undefined, now).topics.length && !unknownPlaceTokens(text, trips).length) {
+    const places = queryNamedPlaces(text, trips).places;
+    const found = places.length > 1 && !trips.some((trip) => tripMentionsAllPlaces(trip, places)) ? resolve(text, trips) : null;
+    if (found?.status === "ambiguous") {
+      await setClarificationState(senderId, found.candidates.map((trip) => trip.id));
+      return { matchText: text, scopedClarify: found.candidates };
+    }
+  }
 
   // --- 0. Understanding: one reading of the whole message decides the trip. ---
   // A numbered pick ("2", "2. <name>…") and a tap on one of our own buttons

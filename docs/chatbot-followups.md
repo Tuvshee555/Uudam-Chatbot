@@ -4,6 +4,35 @@ Open customer-experience failures confirmed by conversation replay. Each one sta
 the test suite where possible, until a journey proves it fixed. Evidence: `docs/chatbot-forensic-audit.md`,
 `docs/chatbot-conversation-quality.md`.
 
+## 2026-12-19 — which ad a customer came from, and the chats of 12-16 .. 12-19 (`tests/review-1219-journeys.test.ts`, `tests/ad-trips.test.ts`)
+
+Meta names the ad on the first event (id, cut-off title, post id, picture); its post text is not readable with our
+permissions. What the picture prints is now read ONCE per ad (Haiku, three tries, 25 a day for all instances) and kept
+in `travel_ads` (`adStore.ts`). Plain code compares its place, days and fares with the trips (`adTrips.ts`) on every click.
+
+- Order: trips staff set for the ad, then the picture, the title, the kind of trip advertised (`tripsOfAd`).
+- The ad's trips are kept beside the chat for six hours (`adContext.ts`), never as a selected trip. They answer only a
+  message that names no trip, place or kind: «Аяллын хөтөлбөр», «Une», «medeelel», «3», «энэ аялал…», a first «Hi».
+- Admin: «Тойм» → «Аль зараас ирсэн бэ» (people per ad, phones left, matched trips, change them, old-price warning);
+  a conversation shows the ad its customer opened.
+
+Also fixed, each with a journey:
+- After «Та … чиглэлийг асууж байна уу?» a number picked from the search order, not from the list as shown: another
+  trip was answered.
+- Day-only questions («12/23d suudal bga u», «1/14 nii ayalal», «12.25-наас»), «14 нөөс өмнө», «1.3 irheer» with no trip
+  in hand, «Хэдэнд монголд ирэх вэ», a second row number after a pick, «Аяллын хөтөлбөр» under a list (each trip's page).
+- A first message that is only a number, with nothing to explain it, is asked where the customer wants to go.
+- Fares read back to be confirmed, «Нэг хүний хэд билээ», two places at once, «Хаягаа явуулаарай», letters in the wrong order.
+- One ad click was logged twice (Meta reports it twice).
+
+Free replay of the same chats (139 people, 292 messages, no model): silent 73 → 47 before the last round of fixes.
+
+Open:
+- The always-on video ad of the second brand often opens with a lone «3»; nothing Meta sends says what it stands for.
+- «Шинжилгээний жагсаалт» (the list of tests) under a list of check-up trips still gets the trips, not the tests.
+- A departure and a return day together («12.26 yavaad 1.3 irheer») go to staff when no trip fits both.
+- `npm run qa:live` was not run: the OpenAI balance it uses is empty on purpose.
+
 ## 2026-12-18 — the follow-up series (`src/lib/followUpSeries.ts`, journeys in `tests/follow-up-series-journeys.test.ts`)
 
 Owner: customers get their answer and go quiet; a catch-up brings some back and staff cannot do it by hand. Fifteen

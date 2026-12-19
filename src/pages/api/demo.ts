@@ -18,6 +18,7 @@ import { isKnownGreetingPhrase, isThanksOnly, MID_CONVERSATION_GREETING_REPLY, T
 import { stripTripNamesForIntent } from "../../lib/customerTurn";
 import { buildCatalogListingReply } from "../../lib/catalogListing";
 import { getClarificationState, setClarificationState } from "../../lib/clarificationState";
+import { openedTripIds } from "../../lib/adContext";
 import { buildTripWeatherReply, isWeatherTurn } from "../../lib/tripWeather";
 import { buildScopedNotScheduledReply } from "../../lib/dateNotScheduled";
 import { hasUnsupportedOriginRequest, routeFastPathText, type FastPathRoute } from "../../lib/fastPathRouting";
@@ -250,8 +251,8 @@ export default async function handler(
         return sendJson(body);
       };
       const history = await getHistory(sessionId);
-      const [groundingSelection, groundingClarification, groundingRecent] = await Promise.all([
-        getTripSelection(sessionId), getClarificationState(sessionId), getRecentTripIds(sessionId),
+      const [groundingSelection, groundingClarification, groundingRecent, groundingOpened] = await Promise.all([
+        getTripSelection(sessionId), getClarificationState(sessionId), getRecentTripIds(sessionId), openedTripIds(sessionId, normalizedText),
       ]);
       const detectedPhone = customerPhoneIn(normalizedText);
       const phoneCollected =
@@ -520,8 +521,9 @@ export default async function handler(
           return returnHandoff();
         }
         // Mirrors the webhook: «3 нд яваад хэдэнд ирэх үү» gets the return date (returnDate.ts).
-        if (route.returnDate) {
-          const safeReply = sanitizeAssistantReply(route.returnDate.reply);
+        const finished = route.returnDate ?? route.ready;
+        if (finished) {
+          const safeReply = sanitizeAssistantReply(finished.reply);
           factualScope = tripsNamedIn(safeReply, await getTrips());
           await appendMessage(sessionId, "user", normalizedText);
           await appendMessage(sessionId, "assistant", safeReply);
@@ -565,7 +567,7 @@ export default async function handler(
           // A short answer may omit the trip name; validate its hidden identity
           // against customer evidence captured before the router selected it.
           const allowed = groundedTripIds({ customerText: normalizedText, history,
-            selectionTripId: groundingSelection?.tripId, recentTripIds: groundingRecent,
+            selectionTripId: groundingSelection?.tripId, recentTripIds: groundingRecent, openedTripIds: groundingOpened,
             pendingTripIds: [...(groundingClarification?.candidateTripIds || []), ...(groundingClarification?.hiddenTripIds || [])],
             trips: await getTrips() });
           currentSelection = plan.selection;
@@ -1145,6 +1147,7 @@ export default async function handler(
       const meant = isReferReply(rawFixed) ? didYouMeanPlace(normalizedText, reasoningTrips) : null;
       if (meant) {
         const reply = buildAmbiguousTripReply(meant.trips, `Та «${meant.place}» чиглэлийг асууж байна уу?`);
+        if (meant.trips.length > 1) await setClarificationState(sessionId, displayedClarificationTrips(reply, meant.trips).map((trip) => trip.id), meant.trips.map((trip) => trip.id));
         await appendMessage(sessionId, "assistant", reply);
         await rememberTurn();
         return res.status(200).json({ reply, buttons: [], mediaUrls: [], brochureUrl: null });

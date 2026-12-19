@@ -83,6 +83,7 @@ import { conversationLeadContext } from "../../lib/leadContext";
 import { commercialFactsText } from "../../lib/commercialFacts";
 import { mayNegateTrip, ruleOutNegatedTrips } from "../../lib/negatedTrip";
 import { pickReferral, rememberAdReferral } from "../../lib/adReferral";
+import { adGreetingFor, numberWithoutList, openedTripIds, WHERE_TO_REPLY } from "../../lib/adContext";
 import { dbAppendAdminMessage, dbClaimGoodbye, dbClaimQuickInfo, dbReleaseQuickInfo, dbGetRecentAdminMessages, dbPauseSender, getBotControl, getTravelBotSettings, isPagePaused, listTrips, } from "../../lib/travelOps";
 import { dbAppendStaffMessages, dbHasRecentStaffMessage } from "../../lib/travelDb";
 import { hasDepartureDateAvailabilityIntent, requestedDepartureScope, requestedReturnScope, requestsDateWindow } from "../../lib/travelDates";
@@ -434,12 +435,13 @@ async function handleMessageTurn(
   const replyStartedAt = Date.now();
   // How long the checks above took (sender, pause, the Messenger thread): the customer waits for them too.
   logInfo("webhook.checks_done", { requestId: trace?.requestId, correlationId: trace?.correlationId, platform, checksMs: replyStartedAt - turnStartedAt });
-  const [history, customerMemory, groundingPending, groundingSelection, groundingRecent] = await Promise.all([
+  const [history, customerMemory, groundingPending, groundingSelection, groundingRecent, groundingOpened] = await Promise.all([
     pick ? pick.history : getHistory(senderId),
     getCustomerMemoryText(senderId),
     getClarificationState(senderId),
     getTripSelection(senderId),
     getRecentTripIds(senderId),
+    openedTripIds(senderId, text),
   ]);
   // "1" under a bulleted hotel / package / date question is that option, not a number with no list.
   // "тийм" under the follow-up's programme offer is the «Хөтөлбөр үзэх» button (programOffer.ts).
@@ -509,7 +511,7 @@ async function handleMessageTurn(
   const findUngroundedTrip = async (reply: string, catalogTripIds?: string[]): Promise<TravelTrip | null> =>
     ungroundedTripInReply(reply, {
       customerText: text, history, pendingTripIds: [...(groundingPending?.candidateTripIds || []), ...(groundingPending?.hiddenTripIds || [])],
-      selectionTripId: groundingSelection?.tripId || null, recentTripIds: groundingRecent, catalogTripIds, trips: await getGroundingTrips(),
+      selectionTripId: groundingSelection?.tripId || null, recentTripIds: groundingRecent, openedTripIds: groundingOpened, catalogTripIds, trips: await getGroundingTrips(),
       ruledOutTripIds: [...excludedTripIds],
     });
   let currentSelection: TripSelection | null = null;
@@ -553,7 +555,7 @@ async function handleMessageTurn(
     // against evidence frozen before routing, not the newly written selection.
     const ungroundedPlan = !missingData && input.decision && !answerPlanHasCustomerEvidence(input.decision.plan.tripId, {
       customerText: text, history, pendingTripIds: [...(groundingPending?.candidateTripIds || []), ...(groundingPending?.hiddenTripIds || [])],
-      selectionTripId: groundingSelection?.tripId || null, recentTripIds: groundingRecent, catalogTripIds: input.catalogTripIds,
+      selectionTripId: groundingSelection?.tripId || null, recentTripIds: groundingRecent, openedTripIds: groundingOpened, catalogTripIds: input.catalogTripIds,
       trips: await getGroundingTrips(), ruledOutTripIds: [...excludedTripIds],
     });
     const ungroundedTrip = missingData ? null : await findUngroundedTrip(reply, input.catalogTripIds);
@@ -893,9 +895,12 @@ async function handleMessageTurn(
   // with the text is still processed by scheduleAttachmentDocumentPipeline.
   if (isKnownGreetingPhrase(text)) {
     await storeCustomerText().catch(() => {});
+    const advertised = await adGreetingFor(senderId, async () => withoutHiddenTrips(await listTrips({ limit: 5000 })));
     await deliverFastPathReply({
-      // A new customer's first «Сайн уу» also gets the website (owner, 2026-12-16); later greetings stay one line.
-      reply: senderMsgCount === 1
+      // From an ad that sells one trip: that trip is offered. A new customer's first «Сайн уу» also gets the website
+      // (owner, 2026-12-16); later greetings stay one line.
+      ...(advertised ? { catalogTripIds: [advertised.tripId] } : {}),
+      reply: advertised ? advertised.reply : senderMsgCount === 1
         ? `Бүх аялал, үнэ, хөтөлбөр: ${BOOKING_WEBSITE_URL}\n${MID_CONVERSATION_GREETING_REPLY}`
         : MID_CONVERSATION_GREETING_REPLY,
       failTag: "greeting_fast_path",
@@ -914,7 +919,14 @@ async function handleMessageTurn(
       getClarificationState(senderId),
       getCollectState(senderId),
     ]);
-    if (!pendingClarification && !(pendingBooking && pendingBooking.step !== "done")) {
+    const earlier = !pendingClarification && !(pendingBooking && pendingBooking.step !== "done")
+      ? await numberWithoutList(senderId, text, senderMsgCount === 1) : "known";
+    if (earlier === "ask") {
+      await storeCustomerText().catch(() => {});
+      await deliverFastPathReply({ reply: WHERE_TO_REPLY, failTag: "first_number", rememberSource: "api.webhook.first_number" });
+      return;
+    }
+    if (earlier === "none") {
       await storeCustomerText().catch(() => {});
       logInfo("webhook.bare_number_silent", {
         requestId: trace?.requestId,
@@ -1524,6 +1536,12 @@ async function handleMessageTurn(
         rememberSource: "api.webhook.return_date", counter: "webhook.return_date_total" });
       return;
     }
+    const ready = (await getRouted()).ready;
+    if (ready) {
+      await deliverFastPathReply({ reply: sanitizeAssistantReply(ready.reply), failTag: ready.tag, catalogTripIds: ready.tripIds,
+        rememberSource: `api.webhook.${ready.tag}`, counter: "webhook.ready_reply_total" });
+      return;
+    }
   }
 
   // "That date doesn't suit me": the nearest other departures of the same kind (dateRejection.ts). Staff hear
@@ -1742,7 +1760,7 @@ async function handleMessageTurn(
         trips: scoped, platform, token, staffOwned: waitingForConsultant || pauseAfterContactCapture,
         pendingIds: groundingPending?.candidateTripIds, previousReply, customerText: text,
         build: (layout) => buildAmbiguousTripReply(scoped, routed.scopedClarifyNote || undefined,
-          { ...(routed.scopedClarifyNote ? { askToChoose: true } : {}), customerText: routed.requestText || text, layout }),
+          { ...(routed.scopedClarifyNote ? { askToChoose: true } : {}), customerText: routed.requestText || text, layout, firstId: routed.leadTripId }),
       }) : null;
       const list = laidOut && (!totalReply || laidOut.kept) ? laidOut : null;
       const clarifyBody = list ? list.body : routed.scopedClarifyNote
@@ -1753,7 +1771,7 @@ async function handleMessageTurn(
               routed.scopedClarifyNote,
               { askToChoose: !routed.informationalAlternatives, customerText: routed.requestText || text },
             )
-        : totalReply || buildAmbiguousTripReply(routed.scopedClarify, undefined, { customerText: routed.requestText || text });
+        : totalReply || buildAmbiguousTripReply(routed.scopedClarify, undefined, { customerText: routed.requestText || text, firstId: routed.leadTripId });
       // The ONE ordered list: clarification state, buttons and picture numbers all follow it.
       const displayed = list ? list.displayed : displayedClarificationTrips(clarifyBody, routed.scopedClarify);
       if (!routed.informationalAlternatives && displayed.length) {
@@ -2429,15 +2447,16 @@ async function handleMessageTurn(
   // Before silence: a place typed another way than the data has it is asked about (placeDidYouMean.ts).
   const meant = isReferReply(aiReply) || shouldSilenceNoDataReply(aiReply) ? didYouMeanPlace(text, await getTrips()) : null;
   if (meant) {
+    const reply = buildAmbiguousTripReply(meant.trips, `Та «${meant.place}» чиглэлийг асууж байна уу?`);
     await deliverFastPathReply({
-      reply: buildAmbiguousTripReply(meant.trips, `Та «${meant.place}» чиглэлийг асууж байна уу?`),
+      reply,
       catalogTripIds: meant.trips.map((trip) => trip.id),
       failTag: "place_did_you_mean",
       rememberSource: "api.webhook.place_did_you_mean",
       counter: "webhook.place_did_you_mean_total",
     });
-    // The rows are numbered: «1» picks one.
-    if (meant.trips.length > 1) await setClarificationState(senderId, meant.trips.map((trip) => trip.id));
+    // «2» is row 2 as SHOWN (soonest first), never the second trip found: live 12-18 it answered about another trip.
+    if (meant.trips.length > 1) await setClarificationState(senderId, displayedClarificationTrips(reply, meant.trips).map((trip) => trip.id), meant.trips.map((trip) => trip.id));
     return;
   }
   if (isReferReply(aiReply)) {

@@ -12,7 +12,7 @@ import { dateIsOnSale, upcomingDepartures } from "./tripFareBlock";
 const ARRIVE = String.raw`(?:ир(?:эх|нэ)|ir(?:eh|ne)|буц(?:ах|на|аж\s+ир\p{L}*)|buts(?:ah|na))`;
 /** «хэдэнд ирэх», «хэзээ буцах», «буцаж ирэх өдөр», or a date followed by «ирэх үү». */
 const RETURN_QUESTION = new RegExp(
-  `(?:хэдэнд|хэзээ|хэдний\\s*өдөр|хэд\\s*дэх\\s*өдөр|hedend|hezee)\\s*${ARRIVE}(?!\\p{L})`
+  `(?:хэдэнд|хэзээ|хэдний\\s*өдөр|хэд\\s*дэх\\s*өдөр|hedend|hezee)\\s*(?:(?:буцаад|эргээд|монголд\\p{L}*|монгол\\s*руу|уб|улаанбаатарт?|butsaad|ergeed|mongold|mongol\\s*ruu|ub)\\s+){0,2}${ARRIVE}(?!\\p{L})`
   + `|буцаж\\s*ир(?:эх|нэ)|butsaj\\s*ir(?:eh|ne)|буцах\\s*өдөр|butsah\\s*udur`
   + `|\\d{1,2}\\s*(?:[./-]\\s*\\d{1,2}\\s*)?(?:-?\\s*(?:нд|ны|ний))\\s*ир(?:эх|нэ)\\s*(?:үү|уу|вэ)`, "iu");
 /** The date typed is the one the trip leaves on («3 нд яваад»); without it the date typed is when it ends. */
@@ -79,4 +79,19 @@ export function returnDateReply(trip: TravelTrip, departure: string, now: Date):
   const days = tripDays(trip);
   if (!days) return null;
   return `${customerDate(departure, now)}-нд гарвал ${customerDate(lastDay(departure, days), now)}-нд ирнэ (${String(trip.duration_text).replace(/\s+/g, " ").trim()}).`;
+}
+
+/** Trips (soonest first) that get back on that day, with the day each leaves: «1.3 irheer» asked about several trips. */
+export function tripsReturningOn(trips: TravelTrip[], back: string, now: Date): Array<{ trip: TravelTrip; departure: string }> {
+  return trips.filter((trip) => trip.status === "active").flatMap((trip) => {
+    const departure = departureReturningOn(trip, back, now);
+    return departure ? [{ trip, departure }] : [];
+  }).sort((a, b) => a.departure.localeCompare(b.departure));
+}
+
+/** «Тэр өдөр буцаж ирэх аяллууд:» with each one's own day of leaving, or null when nothing gets back then. */
+export function returningTripsReply(found: Array<{ trip: TravelTrip; departure: string }>, back: string, now: Date): string | null {
+  if (!found.length) return null;
+  return ["Тэр өдөр буцаж ирэх аяллууд:", "", ...found.slice(0, 8).map(({ trip, departure }, index) => `${index + 1}. ${trip.route_name.trim()}\n${returnDateReply(trip, departure, now)}`),
+    "", "Аль аяллыг нь сонирхож байна вэ? Дугаарыг нь бичээрэй 😊"].join("\n");
 }

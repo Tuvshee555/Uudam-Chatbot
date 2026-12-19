@@ -211,6 +211,8 @@ const PARTY_AGE_RANGE_RE = /(?<=\d\s*(?:хүүх|huuh|huhe)\p{L}*\s*)\d{1,2}\s*[
 
 function typedDateShapes(text: string): string {
   return text
+    // «2 sar.n 3» is «2 сарын 3» (live 12-17: the dates were listed again to a customer who had just named one).
+    .replace(/(?<!\d)(\d{1,2})\s*(?:сар|sar)\s*\.\s*(?:iin|yn|n|ын|н)(?!\p{L})\s*(?=\d)/giu, "$1 сарын ")
     .replace(PARTY_AGE_RANGE_RE, " ")
     .replace(HYPHENED_MONTH_RE, "$1 ")
     .replace(AGE_MONTHS_RE, "$1")
@@ -885,11 +887,20 @@ function isBareDateOrMonthMessage(text: string): boolean {
   return rest.length === 0;
 }
 
+/** Words around a day that only ask whether something leaves then: seats, tickets, "from", "is there" in any spelling. */
+const DAY_ASK_WORD = /^(?:суудал\p{L}*|suudal\p{L}*|тасалбар\p{L}*|tasalbar\p{L}*|аял\p{L}*|a[iy]a?l\p{L}*|сул|sul|д|d|b|a|аас|ээс|оос|өөс|наас|нээс|ноос|нөөс|эхл\p{L}*|ehl\p{L}*|өдрүүд\p{L}*|өдөр\p{L}*|udruud\p{L}*|udur|наар|орчим|хавьд|хавьцаа|бай?нн?у+|bai?nn?u+|бн[ау]+|bn[au]+|бга+|bga+|байгаа|baigaa|бий|bii|bhgui|бхгүй|байхгүй|байгаа[юу]+|bgayu|u|y|мэдээлэл|medeelel|авъ?[яь]а?|авий|авии|avii|avya|awii|сонгох|сонгоё|сонголоо|songoh)$/u;
+/** «12/23d suudal bga u», «12.25-наас эхлэх үү», «12 sar 28,29,30 udruud 1sar1,2»: a day and nothing else but the question (silent, live 12-16..18). */
+function asksOnlyAboutDays(text: string): boolean {
+  const words = text.normalize("NFKC").toLowerCase()
+    .replace(/\d{1,2}\s*-?\s*(?:р\s*)?(?:сарын|сард|сар|sard|sar(?:iin|in|yn|un)?)(?!\p{L})/gu, " ").replace(/\d+/g, " ").replace(/[^\p{L}\s]+/gu, " ").split(/\s+/).filter(Boolean);
+  return words.length > 0 && words.every((word) => BARE_DATE_FILLER.has(word) || DAY_ASK_WORD.test(word));
+}
+
 export function hasDepartureDateAvailabilityIntent(text: string, now = new Date()): boolean {
   const requestedDate = resolveRequestedDate(text, now);
   const requestedMonth = resolveRequestedMonth(text, now);
   const requestedRange = resolveRequestedRange(text, now);
-  if (!requestedDate && !requestedMonth && !requestedRange) return false;
+  if (!requestedDate && !requestedMonth && !requestedRange) return Boolean(fromDateOnward(text, now)) && asksOnlyAboutDays(text);
   if (isDepartureAvailabilityQuestion(text)) return true;
   // Unsupported week constraints still belong to the date path, which hands
   // them to staff silently. A price-only question keeps its existing owner.
@@ -897,7 +908,7 @@ export function hasDepartureDateAvailabilityIntent(text: string, now = new Date(
   // A date or month on its own, typically answering "which departure?" after a
   // trip card ("10sar", "9-19 nd"). It used to reach no fast path and the trip
   // card came back as "✈️ … Энэ аялал шууд нислэгтэй" with no dates at all.
-  if (isBareDateOrMonthMessage(text)) return true;
+  if (isBareDateOrMonthMessage(text) || asksOnlyAboutDays(text)) return true;
   // «12.10,11 yvaad 16 nd ireh» (live 12-07): a day of leaving and a day of coming back ask for a trip without the word.
   if ((requestedDate || requestedRange) && requestedReturnScope(text, now)) return true;
   if (requestedRange && MONTH_WEEK_RE.test(text)) {

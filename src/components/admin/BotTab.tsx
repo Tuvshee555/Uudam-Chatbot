@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { mediaUrl, uploadEndpoint } from "@/lib/mediaHost";
 import { Badge, Button, Card, EmptyState, IconButton, Icons, Input, Spinner, Switch, Textarea, cx, useToast } from "@/components/ui";
 import type { ControlState, CustomerDocument, PageControlState, PauseRow, RecentRow, TravelBotSettings } from "@/lib/adminTypes";
+import type { AdSource } from "@/lib/adOverviewTypes";
+import { AdSourceLine } from "./AdSourcesCard";
 import { SectionHeading, TabHeader } from "./AdminShared";
 import { ContactInfoCard } from "./ContactInfoCard";
 import { FollowUpSeriesCard } from "./FollowUpSeriesCard";
@@ -149,6 +151,7 @@ export function BotTab({
     created_at?: string;
   };
   const [chatHistory, setChatHistory] = useState<ChatHistoryMessage[]>([]);
+  const [adSources, setAdSources] = useState<AdSource[]>([]);
   const [chatLoading, setChatLoading] = useState(false);
   const [chatError, setChatError] = useState(false);
   const [customerDocuments, setCustomerDocuments] = useState<CustomerDocument[]>([]);
@@ -167,6 +170,7 @@ export function BotTab({
     const request = ++chatRequestRef.current;
     setSelectedSender(senderId);
     setChatHistory([]);
+    setAdSources([]);
     setCustomerDocuments([]);
     setChatError(false);
     setCustomerDocumentsError(false);
@@ -178,7 +182,10 @@ export function BotTab({
           const res = await apiFetch(`/api/admin/conversation?sender_id=${encodeURIComponent(senderId)}`);
           if (!res.ok) throw new Error("Conversation request failed");
           const data = await res.json();
-          if (request === chatRequestRef.current) setChatHistory(Array.isArray(data.messages) ? data.messages : []);
+          if (request === chatRequestRef.current) {
+            setChatHistory(Array.isArray(data.messages) ? data.messages : []);
+            setAdSources(Array.isArray(data.ads) ? data.ads : []);
+          }
         } catch {
           if (request === chatRequestRef.current) setChatError(true);
         } finally {
@@ -362,6 +369,7 @@ export function BotTab({
             <h2 className="text-sm font-semibold text-ink">Харилцан яриа</h2>
             {!chatLoading && !chatError && <span className="text-xs tabular-nums text-ink-muted">{chatHistory.length} зурвас</span>}
           </div>
+          <AdSourceLine sources={adSources} />
           {chatLoading && (
             <div className="flex items-center justify-center gap-3 py-16 text-sm text-ink-muted" role="status">
               <Spinner className="h-5 w-5 text-brand" /> Яриаг ачаалж байна…

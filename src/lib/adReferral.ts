@@ -12,6 +12,8 @@ import { queryNeon } from "./neonDb";
 import { logInfo, logWarn } from "./observability";
 import { tripsForWebsiteReference } from "./bookingWebsite";
 import { GRAPH_API_BASE } from "./metaGraph";
+import { adRecordFor } from "./adStore";
+import { setAdContext, tripsOfAd } from "./adContext";
 
 export type AdReferral = {
   source?: string;
@@ -113,14 +115,23 @@ export async function rememberAdReferral(input: {
       : null);
     const adTrips = trip || exactRef ? [] : tripsFromAdText(referralText(input.referral, postText), input.trips);
     if (adTrips.length > 1) await setClarificationState(input.senderId, [], adTrips.map((candidate) => candidate.id));
+    // What the ad's picture prints says more than its cut-off title; it answers the messages that name no trip (adContext.ts).
+    const record = exactRef ? null : await adRecordFor(input.referral);
+    const sold = exactRef ? null : tripsOfAd({ title: referralText(input.referral, postText), imageText: record?.imageText ?? "",
+      staffTripIds: record?.staffTripIds ?? [], trips: input.trips });
+    await setAdContext(input.senderId, sold ? { adId: String(input.referral.ad_id ?? ""), tripIds: sold.trips.map((own) => own.id) } : null);
     logInfo("webhook.ad_referral", {
       source: input.referral.source ?? null, type: input.referral.type ?? null, adId: input.referral.ad_id ?? null,
       postId: input.referral.ads_context_data?.post_id ?? null, titleLength: input.referral.ads_context_data?.ad_title?.length ?? 0,
-      postTextLength: postText.length, matchedTripId: trip?.id ?? null,
+      postTextLength: postText.length, matchedTripId: trip?.id ?? null, adTrips: sold?.trips.length ?? 0, adReadBy: sold?.by ?? null,
     });
     await ensureTable();
-    await queryNeon(`INSERT INTO travel_ad_referrals (sender_id, platform, referral, post_text, matched_trip_id) VALUES ($1,$2,$3::jsonb,$4,$5)`,
-      [input.senderId, input.platform, JSON.stringify(input.referral).slice(0, 4000), postText, trip?.id ?? null]).catch(() => null);
+    // Meta reports one click twice (the opened thread, then the first message): counted once.
+    await queryNeon(`INSERT INTO travel_ad_referrals (sender_id, platform, referral, post_text, matched_trip_id)
+      SELECT $1,$2,$3::jsonb,$4,$5 WHERE NOT EXISTS (SELECT 1 FROM travel_ad_referrals WHERE sender_id = $1 AND created_at > now() - interval '15 minutes'
+        AND referral->>'ad_id' IS NOT DISTINCT FROM $6::text AND referral->>'ref' IS NOT DISTINCT FROM $7::text)`,
+      [input.senderId, input.platform, JSON.stringify(input.referral).slice(0, 4000), postText, trip?.id ?? (sold?.trips.length === 1 ? sold.trips[0].id : null),
+        input.referral.ad_id ?? null, input.referral.ref ?? null]).catch(() => null);
     return trip;
   } catch (error) {
     logWarn("webhook.ad_referral_failed", { message: error instanceof Error ? error.message : String(error) });

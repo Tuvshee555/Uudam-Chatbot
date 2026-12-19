@@ -127,11 +127,14 @@ const THANKS_CORE_WORDS = new Set([
   // "bayarlalaa" is the most common typed spelling (it came back as "Аль аялал вэ?").
   "bayarlalaa", "bayarlaa", "bayarla", "bayarlalaaa", "baiarlalaa", "bairlaa", "bayrlalaaa",
 ]);
+/** «Бачрлалаа», «bayrlalaaa»: the word with a wrong or missing letter in the middle. */
+const THANKS_MISTYPED = /^(?:ба\p{L}{0,3}рлала+|ba\p{L}{0,3}rlala+)$/u;
 const THANKS_FILLER_WORDS = new Set([
   "за", "zaa", "za", "ok", "ок", "okay", "маш", "их", "танд", "танай", "тань", "аа", "you", "very", "much",
   // "за баярлалаа, хүлээж байя" — thanks while waiting for staff.
   "хүлээж", "хүлээе", "хүлээнэ", "хүлээлээ", "huleej", "huleeye", "huleene", "бай", "байя", "байъя", "baiy", "baiya",
   // "ойлголоо баярлалаа", "за мэдлээ баярлалаа": an acknowledgement with the thanks (held-out 2026-11-02).
+  "үзсэн", "үзлээ", "болсон", "оо", "uzsen", "uzlee", "bolson", "oo",
   "ойлголоо", "oilgoloo", "ойлгосон", "oilgoson", "мэдлээ", "medlee", "тэгье", "tegye", "окей", "okey",
 ]);
 
@@ -150,7 +153,7 @@ export function isThanksOnly(text: string): boolean {
   if (tokens.length === 0 || tokens.length > 4) return false;
   let sawCore = false;
   for (const token of tokens) {
-    if (THANKS_CORE_WORDS.has(token)) {
+    if (THANKS_CORE_WORDS.has(token) || THANKS_MISTYPED.test(token)) {
       sawCore = true;
       continue;
     }

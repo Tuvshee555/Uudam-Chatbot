@@ -71,6 +71,9 @@ const DIRECT_FLIGHT_NEGATIVE_PATTERNS = [
   /газрын\s+аялал/i,
 ];
 
+/** «tom hun 3say690, huuhed 2say690, zuw uu»: the fares read back to be confirmed (live 12-17: silence). */
+export const confirmsFares = (text: string): boolean => /\d\s*(?:сая|say)(?!\p{L})[\s\S]*(?:зөв|зүв|z[ouö][wv])\s*(?:үү|уу|uu|vv)/iu.test(text);
+
 export function hasPriceIntent(text: string) {
   return (
     /үнэ|хэд\s+вэ|хэдээр|хэд\s+болох|нийт|price|cost|total/i.test(text) ||
@@ -78,12 +81,13 @@ export function hasPriceIntent(text: string) {
     /(?:^|[^\p{L}])төлбөр/iu.test(text) ||
     // "хэд байсан бэ?", "хэд бэ", "хэдэн төгрөг": asked in the customer's own
     // words, not borrowed from an "үнэ" in the bot's previous reply.
-    /хэд(?:эн)?\s*(?:байсан|бэ|төг\S*|мөнгө|болж)/i.test(text) ||
+    /хэд(?:эн)?\s*(?:байсан|бэ|билээ|билүү|төг\S*|мөнгө|болж)/i.test(text) ||
+    confirmsFares(text) ||
     // The same asked in Latin letters ("une hed ve", "huuhed hed ve"): read as
     // no question at all, it went to the model, which answered "anything else?".
     // "vne": ү typed as v ("<attraction> bagtsan vne" got the inclusions without the price whenever
     // the model was not consulted, e.g. during the 2026-10-30 credit outage).
-    /(?:^|[^a-z])(?:une|unee|unii|uniin|unetei|vne|vnee|vnii|vniin|vnetei)(?:[^a-z]|$)|(?:^|[^a-z])hed(?:en)?\s*(?:ve|vee|be|bolh\S*|tug\S*|mungu)(?:[^a-z]|$)/i.test(text) ||
+    /(?:^|[^a-z])(?:une|unee|unii|uniin|unetei|vne|vnee|vnii|vniin|vnetei)(?:[^a-z]|$)|(?:^|[^a-z])hed(?:en)?\s*(?:ve|vee|be|bile+|bilu+|bolh\S*|tug\S*|mungu)(?:[^a-z]|$)/i.test(text) ||
     /(\d{1,2}\s*(?:настай|нас|сар|сартай)\s*(?:хүүхэд|нярай)?|(?:хүүхэд|нярай)\s*\d{1,2}\s*(?:настай|нас|сар|сартай))/i.test(text) ||
     // "huuhed hed", "nyarai hed", "хүүхэд хэд": a fare kind and "how much" with no "вэ" (held-out 2026-11-02).
     /(?:^|[^\p{L}])(?:huuhed|huuhdiin|nyarai|tom\s*hun|хүүхэд|хүүхдийн|нярай|том\s*хүн)\s+(?:hed|heden|хэд|хэдэн)(?:[^\p{L}]|$)/iu.test(text) ||
@@ -1689,7 +1693,7 @@ export function withTripListLayout<T>(layout: "cards" | "compact", build: () => 
 export function buildAmbiguousTripReply(
   trips: TravelTrip[],
   heading?: string,
-  options: { askToChoose?: boolean; customerText?: string; layout?: "cards" | "compact" } = {},
+  options: { askToChoose?: boolean; customerText?: string; layout?: "cards" | "compact"; firstId?: string } = {},
   now = new Date(),
 ) {
   // The asked time is read without the trips' own names: "… 1,2,3-р сарын аялал хэзээ" is no question about March
@@ -1707,7 +1711,10 @@ export function buildAmbiguousTripReply(
   // order among equally fitting trips is arbitrary (2026-12-09: an island's list showed three late departures
   // and hid the soonest ones under «Өөр 5 сонголт бий»). A list that shows them all keeps its order.
   // Under numbered pictures the list is always soonest-first: the pictures follow the rows' order.
-  const candidates = compact || inScope.length > limit ? soonestFirst(inScope, scope, now) : inScope;
+  const soonest = compact || inScope.length > limit ? soonestFirst(inScope, scope, now) : inScope;
+  // The trip of the ad the customer came from leads the list (adContext.ts).
+  const lead = options.firstId ? soonest.filter((trip) => trip.id === options.firstId) : [];
+  const candidates = lead.length ? [...lead, ...soonest.filter((trip) => trip.id !== options.firstId)] : soonest;
   const asksPrice = /үнэ|үнэтэй|хэд|price|une|vne|hed/i.test(text);
   const asksAdult = /том\s*хүн|adult|tom\s*hun/i.test(text);
   const asksChild = /хүүх|child|huuh|huvh/i.test(text);
