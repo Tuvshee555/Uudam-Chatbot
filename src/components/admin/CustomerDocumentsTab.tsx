@@ -439,6 +439,29 @@ export function CustomerDocumentsTab({
     finally { setBusyId(null); }
   }
 
+  const REREAD_ERRORS: Record<string, string> = {
+    already_reread: "Энэ паспортыг өмнө нь дахин уншсан. «Засах» дээр гараар бичнэ үү.",
+    image_unavailable: "Зургийг нээж чадсангүй.",
+    read_failed: "AI уншиж чадсангүй. Дараа дахин оролдоно уу.",
+  };
+
+  /** One passport photo read again for its missing copy fields (one AI call; the server allows it once per passport). */
+  async function rereadDocument(doc: CustomerDocument) {
+    setBusyId(doc.id);
+    try {
+      const response = await apiFetch("/api/admin/customer-documents", {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: doc.id, reread: true }),
+      });
+      const json = (await response.json().catch(() => ({}))) as { document?: CustomerDocument; outcome?: string };
+      if (!response.ok || !json.document) { toast.error(REREAD_ERRORS[json.outcome || ""] || "Дахин уншиж чадсангүй."); return; }
+      setDocuments((previous) => previous.map((item) => item.id === doc.id ? json.document! : item));
+      if (json.outcome === "updated") toast.success("Паспортын мэдээлэл нөхөгдлөө.");
+      else toast.info("Зургаас шинэ мэдээлэл уншигдсангүй. «Засах» дээр гараар бичнэ үү.");
+    } catch { toast.error("Дахин уншиж чадсангүй."); }
+    finally { setBusyId(null); }
+  }
+
   function openEdit(doc: CustomerDocument) {
     setEditing(doc);
     setEditFields(editFieldsFromDocument(doc));
@@ -787,6 +810,7 @@ export function CustomerDocumentsTab({
                         onRestore={(target) => void restoreDocument(target)}
                         onPurge={(target) => void purgeDocument(target)}
                         onRetry={(target) => void retryDocument(target)}
+                        onReread={(target) => void rereadDocument(target)}
                         onZoom={setZoomUrl}
                         showSender={false}
                         showDeleted={showDeleted}
@@ -822,6 +846,7 @@ export function CustomerDocumentsTab({
                   onRestore={(target) => void restoreDocument(target)}
                   onPurge={(target) => void purgeDocument(target)}
                   onRetry={(target) => void retryDocument(target)}
+                        onReread={(target) => void rereadDocument(target)}
                   onOpenPerson={openPerson}
                   onZoom={setZoomUrl}
                   senderLabel={senderNameById.get(doc.sender_id)}

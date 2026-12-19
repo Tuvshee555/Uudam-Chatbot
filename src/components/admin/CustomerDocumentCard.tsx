@@ -266,6 +266,7 @@ export function DocumentCard({
   onRestore,
   onPurge,
   onRetry,
+  onReread,
   onOpenPerson,
   onZoom,
   senderLabel,
@@ -280,6 +281,8 @@ export function DocumentCard({
   onRestore: (doc: CustomerDocument) => void;
   onPurge: (doc: CustomerDocument) => void;
   onRetry: (doc: CustomerDocument) => void;
+  /** Reads the photo once more for a passport's missing fields (one model call, once per passport). */
+  onReread?: (doc: CustomerDocument) => void;
   onOpenPerson?: (senderId: string) => void;
   senderLabel?: string;
   showSender: boolean;
@@ -296,6 +299,10 @@ export function DocumentCard({
   const busy = busyId === doc.id;
   const side = isPaperKind(category) && documentKind(doc) === "image";
   const expiry = passport ? expiryNote(passport) : null;
+  // Offered while a copy field is empty and the photo has not been re-read yet.
+  const canReread = Boolean(passport && onReread && !showDeleted && !busy && documentKind(doc) === "image" && doc.stored_url
+    && (!passport.registerNumber || !passport.surname || !passport.givenName)
+    && !compactValue(record(doc.extracted_json?.passport).reread_at));
 
   const actions = busy ? (
     <Spinner className="mx-2 h-4 w-4 text-brand" />
@@ -396,6 +403,16 @@ export function DocumentCard({
                   .filter(Boolean)
                   .join(" · ")}
               </p>
+            )}
+            {canReread && (
+              <button
+                type="button"
+                onClick={() => onReread?.(doc)}
+                title="Зургийг AI-аар дахин уншуулж овог, нэр, регистрийг нөхнө. Нэг паспортыг нэг л удаа."
+                className="ml-2 mt-1.5 inline-flex items-center gap-1.5 rounded text-xs font-semibold text-brand hover:text-brand-hover"
+              >
+                <Icons.refresh size={13} /> Зургаас дахин унших
+              </button>
             )}
           </>
         ) : rows.length === 0 ? (

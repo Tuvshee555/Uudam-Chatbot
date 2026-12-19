@@ -605,7 +605,7 @@ function tripFares(trip: Record<string, unknown>): number[] {
     .filter((value): value is number => typeof value === "number" && value > 0);
 }
 
-async function extractImageData(
+export async function extractImageData(
   image: DownloadedImage,
   trace?: { requestId?: string; correlationId?: string },
 ) {

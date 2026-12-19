@@ -115,6 +115,14 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       if (!Number.isInteger(id) || id <= 0) {
         return res.status(400).json({ error: "valid id is required" });
       }
+      // One passport photo read again for the fields staff copy: one model call, once per passport.
+      if (req.body?.reread === true) {
+        const { rereadPassport } = await import("../../../lib/passportReread");
+        const result = await rereadPassport(id);
+        if ("document" in result) return res.status(200).json({ ok: true, outcome: result.outcome, document: adminCustomerDocument(result.document) });
+        const status = result.outcome === "not_found" ? 404 : result.outcome === "read_failed" || result.outcome === "image_unavailable" ? 502 : 409;
+        return res.status(status).json({ error: result.outcome, outcome: result.outcome });
+      }
       if (req.body?.retry === true) {
         const row = await requeueCustomerImage(id);
         if (!row) return res.status(404).json({ error: "image_not_retryable" });

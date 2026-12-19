@@ -1,7 +1,28 @@
-import { useEffect } from "react";
+import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { Icons, Logo, Modal, cx } from "@/components/ui";
 import type { TabKey } from "@/lib/adminTypes";
 import { AdminSidebarItem, NAV_GROUPS } from "./AdminSidebarItem";
+
+/**
+ * Which groups the person opened or folded by hand, kept in this browser ({ groupId: open }). Read through
+ * a small store so the first paint matches the server's (which cannot see it); when the browser refuses
+ * storage (a private window) the choice lasts until the page is closed.
+ */
+const FOLD_KEY = "admin.nav.groups";
+let foldMemory = "{}";
+const foldListeners = new Set<() => void>();
+const subscribeFolds = (listener: () => void) => {
+  foldListeners.add(listener);
+  return () => { foldListeners.delete(listener); };
+};
+function readFolds(): string {
+  try { return window.localStorage.getItem(FOLD_KEY) || foldMemory; } catch { return foldMemory; }
+}
+function writeFolds(value: string) {
+  foldMemory = value;
+  try { window.localStorage.setItem(FOLD_KEY, value); } catch { /* kept in memory only */ }
+  for (const listener of foldListeners) listener();
+}
 
 export function AdminNavigation({
   tab,
@@ -31,28 +52,57 @@ export function AdminNavigation({
     return () => media.removeEventListener("change", closeOnDesktop);
   }, [mobileOpen, onClose]);
 
+  const savedFolds = useSyncExternalStore(subscribeFolds, readFolds, () => "{}");
+  const chosen = useMemo<Record<string, boolean>>(() => {
+    try {
+      const saved: unknown = JSON.parse(savedFolds);
+      return saved && typeof saved === "object" ? (saved as Record<string, boolean>) : {};
+    } catch { return {}; }
+  }, [savedFolds]);
+  const toggleGroup = (id: string, open: boolean) => writeFolds(JSON.stringify({ ...chosen, [id]: open }));
+
   function links() {
     return (
-      <nav aria-label="Удирдлагын цэс" className="space-y-6">
-        {NAV_GROUPS.map((group) => (
-          <div key={group.label}>
-            <p className="mb-1.5 px-3 text-[10.5px] font-bold uppercase tracking-[0.08em] text-ink-muted">
-              {group.label}
-            </p>
-            <div className="space-y-0.5">
-              {group.items.map((item) => (
-                <AdminSidebarItem
-                  key={item.key}
-                  icon={item.icon}
-                  label={item.label}
-                  active={tab === item.key}
-                  badge={badges[item.key]}
-                  onClick={() => onSelect(item.key)}
-                />
-              ))}
+      <nav aria-label="Удирдлагын цэс" className="space-y-4">
+        {NAV_GROUPS.map((group) => {
+          const holdsOpenTab = group.items.some((item) => item.key === tab);
+          const open = holdsOpenTab || (chosen[group.id] ?? !group.folded);
+          const unread = group.items.reduce((sum, item) => sum + (badges[item.key] || 0), 0);
+          return (
+            <div key={group.id}>
+              <button
+                type="button"
+                onClick={() => toggleGroup(group.id, !open)}
+                aria-expanded={open}
+                disabled={holdsOpenTab}
+                title={holdsOpenTab ? undefined : open ? "Нуух" : "Харуулах"}
+                className="mb-1 flex min-h-8 w-full items-center gap-1.5 rounded-md px-3 text-[10.5px] font-bold uppercase tracking-[0.08em] text-ink-muted transition-colors enabled:hover:bg-surface-sunken enabled:hover:text-ink focus-visible:outline-brand"
+              >
+                <Icons.chevronRight size={13} className={cx("shrink-0 transition-transform duration-150", open && "rotate-90")} />
+                <span className="flex-1 text-left">{group.label}</span>
+                {!open && unread > 0 && (
+                  <span className="min-w-5 rounded-full bg-danger px-1.5 py-0.5 text-center text-[10px] font-bold tabular-nums tracking-normal text-white">
+                    {unread > 99 ? "99+" : unread}
+                  </span>
+                )}
+              </button>
+              {open && (
+                <div className="space-y-0.5">
+                  {group.items.map((item) => (
+                    <AdminSidebarItem
+                      key={item.key}
+                      icon={item.icon}
+                      label={item.label}
+                      active={tab === item.key}
+                      badge={badges[item.key]}
+                      onClick={() => onSelect(item.key)}
+                    />
+                  ))}
+                </div>
+              )}
             </div>
-          </div>
-        ))}
+          );
+        })}
       </nav>
     );
   }

@@ -103,6 +103,21 @@ test("the photo reader is asked for surname, given name and register number as t
   assert.match(prompt, /Never change its letters to another alphabet/);
 });
 
+test("a re-read fills only the fields that were empty and marks the passport as re-read", async () => {
+  const { mergeRereadPassport } = await import("../src/lib/passportReread");
+  const merged = mergeRereadPassport(
+    { full_name: "NERTEST OVOGTEST", passport_number: "E0000006", register_number: "", surname: "Typed-By-Staff" },
+    { surname: "OVOGTEST", given_name: "NERTEST", register_number: "UB90010112", passport_number: "E9999999", full_name: "OVOGTEST NERTEST" },
+    "2026-12-19T00:00:00.000Z",
+  );
+  assert.deepEqual(merged.filled, ["given_name", "register_number"]);
+  assert.equal(merged.passport.surname, "Typed-By-Staff", "what staff typed stays");
+  assert.equal(merged.passport.passport_number, "E0000006", "a stored value is never replaced");
+  assert.equal(merged.passport.full_name, "NERTEST OVOGTEST");
+  assert.equal(merged.passport.reread_at, "2026-12-19T00:00:00.000Z");
+  assert.deepEqual(mergeRereadPassport({ surname: "A" }, {}, "t").filled, []);
+});
+
 test("a customer's phone: mobile numbers they typed, never a number of ours or of a shared post", () => {
   assert.deepEqual(customerPhonesIn("миний дугаар 9900-0011, эсвэл 88000022"), ["99000011", "88000022"]);
   assert.deepEqual(customerPhonesIn("7700 0033 руу залгасан"), [], "a landline is not a customer's mobile");
