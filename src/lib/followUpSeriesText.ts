@@ -40,6 +40,18 @@ export const SERIES_ASK_AGAIN: readonly string[] = [
   "{hi}. Та ямар аялал сонирхож байгаа вэ? Чиглэл, сараа бичвэл тохирох аяллуудыг илгээнэ 😊",
 ];
 
+/** Message 1 after the bot sent a list of trips and nobody picked one: about that list, not «which direction?» again. */
+export const SERIES_AFTER_LIST: readonly string[] = [
+  "{hi}, илгээсэн аяллуудаас сонирхсон нь байна уу? Нэр эсвэл дугаарыг нь бичвэл дэлгэрэнгүйг илгээе 😊",
+  "{hi}. Дээрх аяллуудаас аль нь таалагдсан бэ? Нэр эсвэл дугаарыг нь бичээрэй, дэлгэрэнгүйг нь илгээнэ.",
+];
+
+/** Message 1 after the bot answered and a consultant then asked the customer something of their own («when? how many of you?»). */
+export const SERIES_AFTER_STAFF_QUESTION: readonly string[] = [
+  "{hi}, дээрх асуултад хариулбал танд тохирох мэдээллийг илгээе. Эсвэл дугаараа үлдээвэл бид залгая 🙏",
+  "{hi}. Дээрх асуултын хариуг бичвэл тохирох мэдээллийг илгээнэ, эсвэл дугаараа үлдээвэл манай зөвлөх залгана.",
+];
+
 /** Message 2: the phone. */
 export const SERIES_PHONE: readonly string[] = [
   "Утсаар ярих нь амар бол дугаараа үлдээгээрэй, манай зөвлөх залгаад дэлгэрэнгүй тайлбарлаж өгнө. Эсвэл {phone} дугаарт залгаарай.",

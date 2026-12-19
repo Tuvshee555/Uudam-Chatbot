@@ -196,6 +196,8 @@ test("write guard: a secondary may write only its customer tables", () => {
     "-- update travel_trip_entries\nSELECT 1",
     "SELECT 'UPDATE travel_trip_entries SET x=1' AS text",
     "INSERT INTO travel_sweep_lock (id, last_run_at) VALUES (2, NOW()) ON CONFLICT (id) DO UPDATE SET last_run_at = NOW()",
+    // The follow-up series' own log: refused until 2026-12-19, so the second brand's Bot tab showed nothing it had sent.
+    "INSERT INTO travel_follow_up_series_log (sender_id, brand, spell_at, step, kind, outcome, reason, staff_chat, text) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
   ];
   for (const sql of allowed) assert.equal(classifyBrandWrite(sql).allowed, true, sql);
   const blocked: Array<[string, string]> = [

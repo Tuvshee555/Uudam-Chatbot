@@ -32,6 +32,15 @@ ended on the bot and 13 of its 47 messages were answered.
   and asks for it again; the bot's «which trip?» is asked again; a consultant's «did you pick?» and phone number are
   not repeated; «хямдарсан» is discount talk; a silence first seen late gets the last message alone).
 - A message first written by the series never states a fact. When a customer answers it, the normal bot answers.
+- **First morning read (2026-12-19, 24 messages sent, every one read against its chat):** three corrections.
+  A customer who named a place and got a list of trips was asked «which direction, and when?» (6 of 8 such messages:
+  on Messenger the list is pictures under one short line, so the thread read like a bare «which trip?»); they are now
+  asked about the trips that were sent (`after_list`). A consultant's own question after the bot's answer («which date,
+  how many of you?») got «sorry we could not answer earlier»; it now points at that question (`staff_question`). The
+  second brand's sends were not logged (`travel_follow_up_series_log` was missing from `SECONDARY_WRITABLE_TABLES`),
+  so its card was empty; its messages had gone out.
+- Left as it is: a pasted «we are busy, call us» two minutes after the bot's full answer still gets the apology
+  message. Read the answered share of `after_call_us` before changing it.
 
 Open:
 - A consultant's picture is unreadable to the rules (a poster or a bank slip look the same), so those chats get nothing.

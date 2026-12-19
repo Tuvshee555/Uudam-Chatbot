@@ -17,7 +17,7 @@
  * Pure: everything here is decided from what it is handed (followUpSeries.ts reads the database and Meta).
  */
 import { isQuietHour, NOT_AN_ANSWER, STAFF_NEEDS } from "./followUp";
-import { SERIES_AFTER_LINK, SERIES_AFTER_NO_ANSWER, SERIES_ASK_AGAIN, SERIES_FINAL, SERIES_FINAL_NO_NUMBER, SERIES_GENERIC, SERIES_PHONE,
+import { SERIES_AFTER_LINK, SERIES_AFTER_LIST, SERIES_AFTER_NO_ANSWER, SERIES_AFTER_STAFF_QUESTION, SERIES_ASK_AGAIN, SERIES_FINAL, SERIES_FINAL_NO_NUMBER, SERIES_GENERIC, SERIES_PHONE,
   SERIES_PHONE_NO_NUMBER, SERIES_QUESTION_LEADS, seriesGreeting } from "./followUpSeriesText";
 import { classifyMessageNeed, isSocialMessage } from "./messageNeed";
 import { isNextQuestionText, withoutNextQuestion } from "./nextQuestionText";
@@ -85,7 +85,7 @@ export type SeriesInput = {
   ignoreLegacyFollowUp?: boolean;
 };
 
-export type SeriesKind = "question" | "generic" | "ask_again" | "after_link" | "after_call_us" | "phone" | "final";
+export type SeriesKind = "question" | "generic" | "ask_again" | "after_list" | "after_link" | "after_call_us" | "staff_question" | "phone" | "final";
 
 export type SeriesPlan =
   | { action: "send"; step: 1 | 2 | 3; kind: SeriesKind; text: string; final: boolean; staffChat: boolean; nextAt: number | null }
@@ -112,6 +112,13 @@ const BUSINESS = new RegExp(`${WORD_START}(?:`
 /** A consultant already asked the last message's question in this silence. */
 const FINAL_ASKED = /аяллаа\s+сонго|сонгож\s+амж|явахаа\s+шийд|ayllaa\s+songo/iu;
 const CALL_US = /ачаалал\s+ихтэй|шууд\s+залга|дугаар(?:т|луу|руу)?\s+(?:шууд\s+)?(?:холбогд|залга)|холбоо\s+барих\s+дугаар|сонирхож\s+бай(?:на|гаа)\s*(?:вэ|уу|бэ|\?)|аяллаа\s+сонгосон/iu;
+
+/** «We are busy, call us»: the consultant did not take the chat up. */
+const BRUSH_OFF = /ачаалал\s+ихтэй|шууд\s+залга/iu;
+/** The text asks the customer something. */
+const ASKS = /\?|(?<![\p{L}])(?:вэ|бэ|уу|үү)(?![\p{L}])/iu;
+/** A numbered list of trips («1. <trip> · 1,000,000₮ … Аль аяллыг нь сонирхож байна вэ?»). */
+const isTripList = (text: string) => (text.match(/^\s*\d+[.)]\s+\S/gmu)?.length ?? 0) >= 2 && /₮|аяллууд|аль\s+(?:аяллыг\s+)?нь/iu.test(text);
 
 /** Words of trip information and plain courtesy. Up to three letters: the whole word; longer: the word's start. */
 const INFO_WORDS = new Set([
@@ -317,9 +324,22 @@ export function planSeries(input: SeriesInput): SeriesPlan {
   const armed = legacyQuestion
     ?? (input.armed && context?.from === "bot" && input.armed.at >= lastCustomer.at - 5 * MIN && input.armed.text.trim() ? input.armed.text.trim() : null);
   if (armed) return send(step, "question", `${wording(SERIES_QUESTION_LEADS, input, "lead")}\n${armed}`, nextAt);
+  // The bot had answered, and the consultant then asked the customer something of their own («when? how many of you?»):
+  // that question is the open one. An apology for not answering would be untrue here (real chat, 2026-12-19).
+  const botAnsweredFirst = context?.from === "staff" && after.some((message) => message.from === "bot" && message.at < context.at && message.text.trim());
+  if (contextStaffKind === "call_us" && botAnsweredFirst && context && ASKS.test(context.text) && !BRUSH_OFF.test(context.text)
+    && !FINAL_ASKED.test(context.text) && !input.isPasted(context.text)) {
+    return send(step, "staff_question", wording(SERIES_AFTER_STAFF_QUESTION, input, "staff_question"), nextAt);
+  }
   // «Call us» stood in for an answer: the customer's question is still open.
   if (contextStaffKind === "call_us") return send(step, "after_call_us", wording(SERIES_AFTER_NO_ANSWER, input, "call_us"), nextAt);
   if (contextStaffKind === "link") return send(step, "after_link", wording(SERIES_AFTER_LINK, input, "link"), nextAt);
+  // The bot sent a list of trips and nobody picked one. On Messenger the list is an album of pictures under one short
+  // line, so the thread alone reads like a bare «which trip?»: the stored answer and the pictures say otherwise. Six of
+  // the eight «which direction?» messages of the first morning went to customers who had named a place (2026-12-19).
+  const botAfter = [...after, ...input.stored.filter((message) => message.at >= input.spellKey)].filter((message) => message.from === "bot");
+  const listShown = botAfter.some((message) => isTripList(message.text)) || after.filter((message) => message.from === "bot" && message.attachment).length >= 2;
+  if (context?.from === "bot" && listShown) return send(step, "after_list", wording(SERIES_AFTER_LIST, input, "after_list"), nextAt);
   // The bot's own short question («which trip?») went unanswered: nothing was sent to look at yet.
   const lastBotAfter = after.findLast((message) => message.from === "bot" && message.text.trim())?.text ?? "";
   if (context?.from === "bot" && lastBotAfter.length < 160 && !/₮|https?:\/\//u.test(lastBotAfter)) return send(step, "ask_again", wording(SERIES_ASK_AGAIN, input, "ask_again"), nextAt);

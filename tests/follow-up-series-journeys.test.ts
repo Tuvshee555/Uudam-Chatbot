@@ -220,6 +220,31 @@ test("follow-up series journeys: three messages to a silent customer, a consulta
       assert.equal(harness.seriesState("s-quiet")?.done, true);
       assert.equal(harness.models.length, modelCallsBefore, "no model call is ever made for a follow-up");
     });
+
+    // Real chats, 2026-12-19, the first morning the series was on: a customer named a place, got its list of trips and an
+    // hour later was asked «which direction, and when?»; another got the trip's prices, was asked «which date, how many
+    // of you?» by a consultant, and was then told «sorry we could not answer earlier».
+    await context.test("a list nobody picked from is asked about; a consultant's own question after the bot's answer gets no apology", async () => {
+      harness.catalog([norvel, { ...norvel, id: "norvel-lake", route_name: "НОРВЕЛ НУУРЫН АЯЛАЛ", adult_price: 2_191_000,
+        extra: { ...(norvel as unknown as { extra: Record<string, unknown> }).extra, website_slug: "norvel-nuuryn-aylal" } } as unknown as FixtureTrip]);
+      clock(1, "19:20");
+      const listed = await ask("s-list", "Норвел аялал байна уу", { certainty: "several", trips: ["norvel", "norvel-lake"], intent: "catalog" });
+      assert.match(listed.sends.at(-1)?.text ?? "", /1\. [\s\S]*\n2\. /u, `a numbered list of both trips: ${listed.sends.at(-1)?.text}`);
+      await ask("s-asked", ASK_PRICE);
+      clock(1, "19:23");
+      consultant("s-asked", "Ө.мэнд. Та хэдний аялал сонирхож байна вэ? Хэдэн хүн бэ? Холбоо барих дугаараа үлдээвэл бид дэлгэрэнгүй мэдээлэл өгье");
+
+      clock(1, "20:40");
+      const run = await cron();
+      const [aboutList] = to(run, "s-list");
+      assert.match(aboutList ?? "", /аяллуудаас/u, `about the trips that were sent: ${aboutList}`);
+      assert.doesNotMatch(aboutList, /чиглэл|ямар аялал|₮|Норвел|НОРВЕЛ/u, "the place is known; no price or trip name of its own");
+      assert.deepEqual(harness.seriesLog("s-list").map((row) => [row.outcome, row.kind]), [["sent", "after_list"]]);
+      const [afterQuestion] = to(run, "s-asked");
+      assert.match(afterQuestion ?? "", /асуулт/u, `about the consultant's question: ${afterQuestion}`);
+      assert.doesNotMatch(afterQuestion, /уучлаарай|амжаагүй|чадаагүй/u, "the bot had answered: nothing to apologise for");
+      assert.deepEqual(harness.seriesLog("s-asked").map((row) => [row.outcome, row.kind, row.staffChat]), [["sent", "staff_question", true]]);
+    });
   } finally {
     await harness.close();
   }

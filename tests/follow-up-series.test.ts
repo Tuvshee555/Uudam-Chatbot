@@ -222,6 +222,39 @@ test("follow-up series rules", async (context) => {
     assert.doesNotMatch(clarify.text, /үзэж амжсан|үзсэн үү/u, "nothing was sent to look at");
   });
 
+  await context.test("a list of trips nobody picked from is asked about, not «which direction?» again", () => {
+    // On Messenger the list is pictures under one short line; the stored answer holds the list itself.
+    const LIST = "Аяллууд:\n\n1. Норвел хотын аялал · 1,791,000₮\n2. Норвел нуурын аялал · 2,191,000₮\n\nАль аяллыг нь сонирхож байна вэ? Дугаарыг нь бичээрэй 😊";
+    const SHORT = "Аль нь таалагдаж байна вэ? Дугаарыг нь бичээрэй 😊";
+    const stored = sent({ armed: null, now: T0 + 75 * MIN, thread: [customer(T0, "Норвел аялал байна уу"), bot(T0 + 1000, SHORT)],
+      stored: [customer(T0, "Норвел аялал байна уу"), bot(T0 + 1000, LIST)] });
+    assert.equal(stored.kind, "after_list");
+    assert.match(stored.text, /аяллуудаас/u);
+    assert.doesNotMatch(stored.text, /чиглэл|ямар аялал|₮|Норвел/u, "the customer already named the place; no fact of its own");
+    const pictures = sent({ armed: null, now: T0 + 75 * MIN,
+      thread: [customer(T0, "Норвел аялал байна уу"), bot(T0 + 1000, SHORT), { at: T0 + 2000, from: "bot", text: "", attachment: true }, { at: T0 + 3000, from: "bot", text: "", attachment: true }] });
+    assert.equal(pictures.kind, "after_list");
+    // A list from an earlier silence is not this one's.
+    const old = sent({ armed: null, now: T0 + 75 * MIN, thread: [customer(T0, "Хөтөлбөр"), bot(T0 + 1000, "Аль аялал вэ?")],
+      stored: [bot(T0 - HOUR, LIST), customer(T0, "Хөтөлбөр"), bot(T0 + 1000, "Аль аялал вэ?")] });
+    assert.equal(old.kind, "ask_again");
+  });
+
+  await context.test("the bot answered and a consultant then asked a question of their own: no apology for not answering", () => {
+    const ASKED = "Ө.мэнд. Та хэдний аялал сонирхож байна вэ? Хэдэн хүн бэ? Холбоо барих дугаараа үлдээвэл бид дэлгэрэнгүй мэдээлэл өгье";
+    const chat = (text: string, pasted = false) => ({ armed: null, pause: "operator_reply", now: T0 + 80 * MIN, isPasted: () => pasted,
+      thread: [customer(T0, "Норвел хотын аялал үнэ"), bot(T0 + 1000, CARD), staff(T0 + 2 * MIN, text)] });
+    const asked = sent(chat(ASKED));
+    assert.equal(asked.kind, "staff_question");
+    assert.match(asked.text, /асуулт/u);
+    assert.doesNotMatch(asked.text, /уучлаарай|амжаагүй|чадаагүй/u, "the customer was answered");
+    // «We are busy, call us» and a pasted check-in are not a question the consultant is waiting on.
+    assert.equal(sent(chat(BUSY)).kind, "after_call_us");
+    assert.equal(sent(chat(ASKED, true)).kind, "after_call_us");
+    // Nobody had answered the customer before the consultant asked: as before.
+    assert.equal(sent({ armed: null, pause: "operator_reply", now: T0 + 80 * MIN, thread: [customer(T0, "Норвел хотын аялал үнэ"), staff(T0 + 2 * MIN, ASKED)] }).kind, "after_call_us");
+  });
+
   await context.test("a silence first looked at late gets the last message alone, not message 1 an hour before it", () => {
     const late = waiting({ now: T0 + 22 * HOUR });
     assert.equal(late.reason, "waits_for_final");

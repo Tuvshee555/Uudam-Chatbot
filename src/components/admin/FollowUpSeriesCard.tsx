@@ -17,7 +17,7 @@ const MODES: Array<{ mode: SeriesMode; label: string; hint: string }> = [
 ];
 
 const KINDS: Record<string, string> = {
-  question: "1. Чатын асуулт", generic: "1. Мэдээлэл үзсэн үү", after_link: "1. Ажилтны линкийн дараа", after_call_us: "1. Хариулаагүй үлдсэн асуултын дараа", ask_again: "1. Аль аялал гэж дахин асуух",
+  question: "1. Чатын асуулт", generic: "1. Мэдээлэл үзсэн үү", after_link: "1. Ажилтны линкийн дараа", after_call_us: "1. Хариулаагүй үлдсэн асуултын дараа", ask_again: "1. Аль аялал гэж дахин асуух", after_list: "1. Илгээсэн жагсаалтаас сонгуулах", staff_question: "1. Ажилтны асуултын дараа",
   phone: "2. Утас", final: "3. Сүүлийн",
 };
 
