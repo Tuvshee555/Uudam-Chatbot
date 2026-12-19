@@ -108,6 +108,7 @@ export function ContractReview({ review, onFlags, onTravellers, onClose }: {
         <h3 className="text-sm font-bold text-ink">{left ? `Шалгах ${left} зүйл үлдлээ` : "Бүгдийг шалгалаа"}</h3>
         <button type="button" aria-label="Шалгах жагсаалтыг хаах" onClick={onClose} className="flex h-8 w-8 items-center justify-center rounded-md text-ink hover:bg-surface"><Icons.close size={14} /></button>
       </div>
+      <p className="text-[13px] text-ink">Утсаар тохирсон хямдрал, нэмэлт зардал чатад байхгүй. Үнэ, нийт дүнгээ өөрөө нэг шалгаарай.</p>
       <ul className="space-y-1.5">
         {review.flags.map((flag, index) => (
           <li key={index}>

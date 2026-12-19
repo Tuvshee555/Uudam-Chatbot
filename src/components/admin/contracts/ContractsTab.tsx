@@ -62,6 +62,7 @@ export function ContractsTab({ apiFetch, startFrom, onStarted }: {
   const [removed, setRemoved] = useState<ContractRecord | null>(null);
   const [loadError, setLoadError] = useState("");
   const fareRequest = useRef(0);
+  const panelBox = useRef<HTMLDivElement>(null);
   const listRequest = useRef(0);
 
   const call = useCallback(async <T,>(url: string, init?: RequestInit): Promise<{ ok: boolean; status: number; json: T & { error?: string } }> => {
@@ -141,6 +142,8 @@ export function ContractsTab({ apiFetch, startFrom, onStarted }: {
     setFares(null);
     setOpen(next);
     setPanel("form");
+    // From the top: a list scrolled far down must not open a contract with its checks out of sight.
+    window.requestAnimationFrame(() => panelBox.current?.scrollTo(0, 0));
   }
 
   function startNew() {
@@ -302,7 +305,7 @@ export function ContractsTab({ apiFetch, startFrom, onStarted }: {
           </div>
         </div>
 
-        <div className="scroll-area min-h-0 flex-1 overflow-y-auto">
+        <div ref={panelBox} className="scroll-area min-h-0 flex-1 overflow-y-auto">
           {panel === "form" && open ? (
             <>
               {open.review && <ContractReview review={open.review} onFlags={(flags) => setOpen((current) => current && { ...current, review: current.review && { ...current.review, flags } })} onTravellers={changeTravellers} onClose={() => setOpen((current) => current && { ...current, review: null })} />}

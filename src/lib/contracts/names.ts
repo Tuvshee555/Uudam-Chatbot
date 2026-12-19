@@ -38,9 +38,9 @@ const SINGLE: Record<string, string> = { a: "а", b: "б", c: "ц", d: "д", e: 
 /** One word in either alphabet as a passport would print it, for telling whether two spellings are the same name (Мөнх, Мүнх, Munkh). */
 export const latinKey = (word: string): string => latinLetters([...word.toLowerCase()].map((char) => LATIN[char]?.[0] ?? char).join(""));
 
-/** Letter-by-letter Cyrillic («Дулмандакх», «Тсэцэг», «Ньямаа») as the name is really written. «Батсүх» keeps its тс. */
+/** Letter-by-letter Cyrillic («Дулмандакх», «Тсэцэг», «Нарантсетсэг», «Ньямаа») as the name is really written. «Батсүх» keeps its тс. */
 export const tidySpelling = (name: string): string =>
-  toTitleCase(name.trim().replace(/кх/giu, "х").replace(/(^|[\s-])тс/giu, "$1ц").replace(/нья/giu, "ня"));
+  toTitleCase(name.trim().replace(/кх/giu, "х").replace(/(^|[\s-])тс/giu, "$1ц").replace(/(?:тс|ц)[еэ](?:тс|ц)[еэ]г(?!\p{L})/giu, "цэцэг").replace(/нья/giu, "ня"));
 
 /** A first try at one Latin name when nobody has spelled it in Cyrillic: always shown for checking. */
 export function toCyrillicName(latin: string): string {

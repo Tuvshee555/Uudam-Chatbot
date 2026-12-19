@@ -51,7 +51,8 @@ const toRecord = (row: Row): ContractRecord => ({
   data: contractDataFrom(row.data), createdAt: iso(row.created_at), updatedAt: iso(row.updated_at),
 });
 
-const LIST_LIMIT = 80;
+// All of them: staff scroll the list, and a cut list looks like lost contracts. A contract is under 1 KB.
+const LIST_LIMIT = 1000;
 const COLUMNS = "id, title, contract_number, tourist_name, sender_id, data, created_at, updated_at";
 
 export async function listContracts(search = ""): Promise<ContractRecord[]> {

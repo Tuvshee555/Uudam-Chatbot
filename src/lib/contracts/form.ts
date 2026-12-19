@@ -12,8 +12,10 @@ export const NO_AUTO: AutoFlags = { total: false, end: false, duration: false, s
 
 export type ContractForm = { data: ContractData; auto: AutoFlags };
 
+/** Reads an amount however staff group it: 1,350,000 · 1.350.000 · 1 350 000 · 1350000. */
 export function toNumber(value: string): number {
-  const parsed = Number.parseFloat(value.replace(/[,\s₮']/g, ""));
+  const plain = value.replace(/[,\s₮'’]/g, "");
+  const parsed = Number.parseFloat(/^\d{1,3}(?:\.\d{3})+(?!\d)/.test(plain) ? plain.replace(/\.(?=\d{3}(?!\d))/g, "") : plain);
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
@@ -93,10 +95,17 @@ export function withAutoTerm(data: ContractData, auto: Pick<AutoFlags, "end" | "
 
 const REGISTER = /([А-ЯЁӨҮа-яёөү]{2})\s?(\d{8})(?!\d)/u;
 
-/** The first person in the opening paragraph: «Овог Нэр Уб12345678, …» → name and register number. */
+/** A part that is only a register number: «Овог Нэр, РД: Уб12345678». */
+const REGISTER_ALONE = /^[\s:.(]*(?:(?:рд|р\/д|регистр\p{L}*)(?:\s+дугаар)?[\s:.№-]*)?[А-ЯЁӨҮа-яёөү]{2}\s?\d{8}(?!\d)/iu;
+
+/**
+ * The first person in the opening paragraph: «Овог Нэр Уб12345678, …» → name and register number. A first person
+ * without a number gets none: the next person's number beside their name would sign for somebody else.
+ */
 export function firstTourist(touristName: string): { name: string; register: string } {
-  const match = touristName.match(REGISTER);
-  const head = match ? touristName.slice(0, match.index) : touristName.split(/[,;]|\s\d+\./)[0];
+  const [first = "", second = ""] = touristName.split(/[,;\n]|\s\d+\s*[.)]\s/);
+  const match = first.match(REGISTER) ?? (REGISTER_ALONE.test(second) ? second.match(REGISTER) : null);
+  const head = first.match(REGISTER) ? first.slice(0, first.match(REGISTER)!.index) : first;
   return { name: head.replace(/^\s*\d+\s*[.)]\s*/, "").replace(/[\s,;:()]+$/g, "").trim(), register: match ? `${match[1]}${match[2]}` : "" };
 }
 

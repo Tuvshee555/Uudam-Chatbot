@@ -43,6 +43,18 @@ test("save, find, change, hide and bring back", async () => {
   assert.equal((await listContracts())[0].title, "Шинэ нэр");
 });
 
+test("the list shows every contract, not the first page of them", async () => {
+  const { saveContract, listContracts, setContractDeleted, contract } = await lib();
+  const ids: string[] = [];
+  for (let n = 1; n <= 95; n += 1) {
+    const saved = await saveContract({ title: `Олон ${n}`, data: contract(`9${n}`) });
+    assert.ok(saved.outcome === "saved");
+    ids.push(saved.contract.id);
+  }
+  assert.equal((await listContracts()).length, 96);
+  for (const id of ids) await setContractDeleted(id, true);
+});
+
 test("a number in use is refused with the next free one, unless staff keep it", async () => {
   const { saveContract, nextContractNumber, contract } = await lib();
   assert.deepEqual(await nextContractNumber(PREFIX), { prefix: PREFIX, suffix: "11" });

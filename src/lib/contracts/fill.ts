@@ -14,6 +14,7 @@
  * Spend: only on the button, one call per press and a second only when the first answer breaks a rule; a daily limit
  * in the database (store.ts claimFillCall).
  */
+import { storedWebsiteTripSlug, websiteTripSlugFromUrl } from "../bookingWebsite";
 import type { PassportFields } from "../passportFields";
 import type { ConversationRow } from "../travelSessionDb";
 import type { TravelTrip } from "../travelTypes";
@@ -46,8 +47,24 @@ const ubTime = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ulaanbaatar", 
 
 type NumberedMessage = { role: ConversationRow["role"]; text: string };
 
-/** The newest messages that fit, numbered so an answer can point at the one it came from. */
-export function numberedMessages(rows: ConversationRow[]): { messages: NumberedMessage[]; transcript: string } {
+type TripLink = { trip: TravelTrip; day: string | null };
+
+/** The trip a pasted website link opens, with the day when the link names one. */
+function tripLinkOf(url: string, trips: TravelTrip[]): TripLink | null {
+  const slug = websiteTripSlugFromUrl(url.replace(/[).,!?;:}\]]+$/, ""))?.toLowerCase();
+  const trip = slug ? trips.find((entry) => storedWebsiteTripSlug(entry)?.toLowerCase() === slug) : undefined;
+  return trip ? { trip, day: url.match(/[?&]departure=(\d{4}-\d{2}-\d{2})/)?.[1] ?? null } : null;
+}
+const WEB_LINK = /https?:\/\/[^\s<>"'`]+/giu;
+
+/** The last trip page a consultant sent: the surest sign of which trip and day they were talking about. */
+function lastConsultantLink(messages: NumberedMessage[], trips: TravelTrip[]): TripLink | null {
+  return messages.filter((message) => message.role === "staff").flatMap((message) => message.text.match(WEB_LINK) ?? [])
+    .map((url) => tripLinkOf(url, trips)).filter((link) => link !== null).pop() ?? null;
+}
+
+/** The newest messages that fit, numbered so an answer can point at the one it came from. `shown` is how a text is put to the model. */
+export function numberedMessages(rows: ConversationRow[], shown: (text: string) => string = (text) => text): { messages: NumberedMessage[]; transcript: string } {
   const kept: Array<NumberedMessage & { at: string }> = [];
   let size = 0;
   for (const row of rows.slice(-MAX_MESSAGES).reverse()) {
@@ -59,7 +76,7 @@ export function numberedMessages(rows: ConversationRow[]): { messages: NumberedM
     kept.push({ role: row.role, text, at: ubTime.format(new Date(row.created_at)).replace(",", "") });
   }
   kept.reverse();
-  return { messages: kept, transcript: kept.map((message, index) => `#${index + 1} ${message.at} ${speaker(message.role)}: ${message.text}`).join("\n") };
+  return { messages: kept, transcript: kept.map((message, index) => `#${index + 1} ${message.at} ${speaker(message.role)}: ${shown(message.text)}`).join("\n") };
 }
 
 export const FILL_SYSTEM = [
@@ -70,10 +87,11 @@ export const FILL_SYSTEM = [
   "Return this JSON object:",
   `{
   "trip": "T3" | null,                    // the trip the customer is going on, from TRIPS; the last one agreed when several were discussed
+  "could_be": ["T3", "T7"],               // only when "trip" is null: the trips it could be, at most 4; otherwise []
   "country": "БНХАУ" | null,              // the trip's country in Mongolian, as a contract writes it («БНХАУ» for China); null when unsure
-  "date": "YYYY-MM-DD" | null,            // the departure day agreed
+  "date": "YYYY-MM-DD" | null,            // the departure day agreed, also when "trip" is null
   "hotel": string | null,                 // only a hotel or package the chat chose
-  "adults": number | null,                // a stated total minus the children; null when only children are mentioned
+  "adults": number | null,                // a stated total minus the children; 1 when the customer says they go alone; null when only children are mentioned
   "children": [{"age": number | null, "unit": "year" | "month"}],  // every child and infant, one entry each, also when the adults are not known
   "prices": {                             // price for ONE person, only as the BOT or a CONSULTANT stated it for this trip
     "adult": {"amount": number, "message": number} | null,
@@ -81,7 +99,7 @@ export const FILL_SYSTEM = [
     "small_child": {"amount": number, "message": number} | null, // the younger children's price, when a separate one was given
     "infant": {"amount": number, "message": number} | null
   },
-  "extra": {"amount": number, "note": string, "message": number} | null,  // an added cost our side stated (single room, sleeper berth, test), total in tugrik
+  "extra": {"amount": number, "per_person": boolean, "note": string, "message": number} | null,  // an added cost our side stated and the customer accepted (single room, sleeper berth, test): the amount as stated, per_person when each traveller pays it
   "phone": string | null,                 // the customer's own number
   "address": string | null,               // the customer's home address, only if they wrote it
   "names": [{"passport": 1, "surname": string, "given": string}],  // each passport in PASSPORTS spelled in Mongolian Cyrillic
@@ -90,16 +108,23 @@ export const FILL_SYSTEM = [
 }`,
   "`amount` is in full tugrik: «3.5 сая» is 3500000. `message` is the # number of the message that states it.",
   "The newest agreement wins over an older one. A discount our side agreed for this customer is the price.",
+  "Headcount: a number the chat states is always reported, even when an age, or which price a teenager pays, is unclear. «4 people, 2 of them children aged 16 and 12» is adults 2 and two children; the prices by age are worked out elsewhere.",
   "Trip: when the customer named a place and a day and one trip in TRIPS goes to that place on that day, that is the trip. When two or more fit equally, use null.",
+  "A trip page our side sent is written [page of T3, departure YYYY-MM-DD]. It names the exact trip and day being discussed: it settles which of several similar trips is meant, unless the chat later moves to another.",
   "Names: `surname` is the father's name, `given` the person's own name; a passport line may have them in either order, so use the other passports, the chat and common names to tell. Use the spelling the customer or a consultant typed in Cyrillic when it is the same person; otherwise the usual Mongolian spelling, not letter by letter: KH is Х, a first TS is Ц, NYA is Ня, AI/EI/OI/UI are ай/эй/ой/уй. A passport prints У, Ү and Ө all as U.",
   "Doubts: only what would change the contract and only a person can settle, such as a discount whose size or owner is unclear, or a trip changed midway. Leave out what is checked elsewhere: a missing price, phone, address, hotel, name or headcount, spelling, and passports against the headcount. Write for a person who sees only the chat: never mention T numbers, # numbers, TRIPS, PASSPORTS, BOT or null.",
+  "Answer with the JSON object alone, once, with nothing before or after it.",
 ].join("\n");
 
 export type FillPrompt = { text: string; tripIds: string[]; messages: NumberedMessage[] };
 
 export function fillPrompt(input: FillInput): FillPrompt {
   const options = contractTripOptions(input.trips, input.now);
-  const { messages, transcript } = numberedMessages(input.messages);
+  const idOf = new Map(options.map((trip, index) => [trip.id, `T${index + 1}`]));
+  const { messages, transcript } = numberedMessages(input.messages, (text) => text.replace(WEB_LINK, (url) => {
+    const link = tripLinkOf(url, input.trips);
+    return link ? `[page of ${idOf.get(link.trip.id) ?? `«${link.trip.route_name.trim()}», not in TRIPS`}${link.day ? `, departure ${link.day}` : ""}]` : url;
+  }));
   const trips = options.map((trip, index) => {
     const days = trip.dates.slice(0, MAX_DATES).map((day) => day.date).join(", ");
     return `T${index + 1} | ${trip.name}${trip.duration ? ` | ${trip.duration}` : ""} | ${days}${trip.dates.length > MAX_DATES ? ", …" : ""}`;
@@ -123,13 +148,14 @@ export function fillPrompt(input: FillInput): FillPrompt {
 type Quoted = { amount: number; message: number };
 export type FillAnswer = {
   trip: string | null;
+  couldBe: string[];
   country: string;
   date: string | null;
   hotel: string;
   adults: number | null;
   children: Array<{ age: number | null; unit: "year" | "month" }>;
   prices: Record<TierKey, Quoted | null>;
-  extra: (Quoted & { note: string }) | null;
+  extra: (Quoted & { note: string; perPerson: boolean }) | null;
   phone: string;
   address: string;
   names: Array<{ passport: number; surname: string; given: string }>;
@@ -147,22 +173,34 @@ const quoted = (value: unknown): Quoted | null => {
 };
 const person = (value: Record<string, unknown>) => `${line(value.surname, 60)} ${line(value.given, 60)}`.trim();
 
+/** The JSON object in a reply. A model that corrects itself writes a second one under the first: the last one counts. */
+function lastObject(raw: string): Record<string, unknown> {
+  const read = (text: string): Record<string, unknown> => { try { return record(JSON.parse(text)); } catch { return {}; } };
+  const found = read(raw);
+  if (Object.keys(found).length) return found;
+  const end = raw.lastIndexOf("}") + 1;
+  for (const start of [...raw.matchAll(/^\s*\{/gm)].map((match) => match.index).reverse()) {
+    const part = read(raw.slice(start, end));
+    if ("trip" in part) return part;
+  }
+  return {};
+}
+
 export function parseFillAnswer(raw: string): FillAnswer | null {
-  let parsed: unknown;
-  try { parsed = JSON.parse(raw); } catch { return null; }
-  const data = record(parsed);
+  const data = lastObject(raw);
   if (!Object.keys(data).length) return null;
   const prices = record(data.prices);
   const extra = quoted(data.extra);
   return {
     trip: line(data.trip, 12) || null,
+    couldBe: list(data.could_be).map((id) => line(id, 12)).filter(Boolean).slice(0, 4),
     country: line(data.country, 60),
     date: /^\d{4}-\d{2}-\d{2}$/.test(line(data.date)) ? line(data.date) : null,
     hotel: line(data.hotel),
     adults: whole(data.adults, 500),
     children: list(data.children).slice(0, 60).map(record).map((child) => ({ age: whole(child.age, 216), unit: child.unit === "month" ? "month" : "year" })),
     prices: { adult: quoted(prices.adult), child: quoted(prices.child), smallChild: quoted(prices.small_child), infant: quoted(prices.infant) },
-    extra: extra ? { ...extra, note: line(record(data.extra).note) } : null,
+    extra: extra ? { ...extra, note: line(record(data.extra).note), perPerson: record(data.extra).per_person === true } : null,
     phone: line(data.phone, 20).replace(/\D/g, ""),
     address: line(data.address),
     names: list(data.names).map(record).flatMap((name) => {
@@ -206,11 +244,12 @@ function sourceOf(quote: Quoted, messages: NumberedMessage[]): NumberedMessage |
   return message && message.role !== "user" && amountsIn(message.text).has(quote.amount) ? message : null;
 }
 
-function tripOf(answer: FillAnswer, prompt: FillPrompt, input: FillInput): TravelTrip | null {
-  const index = Number(answer.trip?.match(/^T(\d+)$/)?.[1] ?? 0);
+function tripById(shortId: string | null, prompt: FillPrompt, input: FillInput): TravelTrip | null {
+  const index = Number(shortId?.match(/^T(\d+)$/)?.[1] ?? 0);
   const id = index ? prompt.tripIds[index - 1] : undefined;
   return input.trips.find((trip) => trip.id === id) ?? null;
 }
+const tripOf = (answer: FillAnswer, prompt: FillPrompt, input: FillInput) => tripById(answer.trip, prompt, input);
 const leavesOn = (trip: TravelTrip, date: string, now: Date) => Boolean(contractTripOptions([trip], now)[0]?.dates.some((day) => day.date === date));
 
 /** What in the answer breaks a rule, told to the model once so it can look again. */
@@ -314,15 +353,17 @@ function passportTraveller({ documentId, photoUrl, fields, index }: FillPassport
   return { documentId, photoUrl, latin: fields.fullName, name, register: options[0] ?? "", registerOptions: options, birthDate, tier: place.tier, warnings };
 }
 
-/** The customer is the traveller whose given name they use on Facebook, in either alphabet. */
-function isCustomer(traveller: FillTraveller, customerName: string): boolean {
-  const given = latinKey(traveller.name.split(" ").pop() ?? "");
-  return Boolean(given) && customerName.split(/[\s.]+/).some((word) => latinKey(word) === given);
+/** The customer is the traveller whose given name they use on Facebook, in either alphabet: 0 the same name, 1 its short form («Болдоо» no, «Bold» for Болдбаатар yes), 2 neither. */
+function customerRank(traveller: FillTraveller, customerName: string): number {
+  const key = (word: string) => latinKey(word).replace(/kh/g, "h"); // on Facebook Х is «h», in a passport «KH»
+  const given = key(traveller.name.split(" ").pop() ?? "");
+  const used = customerName.split(/[\s.]+/).map(key).filter(Boolean);
+  return !given ? 2 : used.includes(given) ? 0 : used.some((word) => word.length >= 4 && given.startsWith(word)) ? 1 : 2;
 }
 
-/** The first person named signs the contract: adults before children, the customer before the others, then as the photos came. */
+/** The first person named signs the contract: adults before children, the customer before the others, someone whose register number was read, then as the photos came. */
 function inSigningOrder(travellers: FillTraveller[], customerName: string): FillTraveller[] {
-  const rank = (person: FillTraveller) => [person.tier === "adult" ? 0 : 1, isCustomer(person, customerName) ? 0 : 1, person.documentId ?? Infinity];
+  const rank = (person: FillTraveller) => [person.tier === "adult" ? 0 : 1, customerRank(person, customerName), person.register ? 0 : 1, person.documentId ?? Infinity];
   return travellers.map((person) => ({ person, rank: rank(person) })).sort((a, b) => {
     const at = a.rank.findIndex((value, index) => value !== b.rank[index]);
     return at < 0 ? 0 : a.rank[at] - b.rank[at];
@@ -333,13 +374,20 @@ const nameKey = (name: string): string => name.split(/\s+/).map(latinKey).sort()
 
 function travellersOf(answer: FillAnswer, prompt: FillPrompt, input: FillInput, tripDay: string, fares: ContractFares | null): FillTraveller[] {
   const travellers = uniquePassports(input.passports).map((passport) => passportTraveller(passport, answer, tripDay, fares));
+  const chat = prompt.messages.map((message) => message.text.toLowerCase().replace(/\s/g, "")).join("\n");
   for (const typed of answer.typed) {
     // A register number is copied only when those digits really stand in the chat.
     const digits = typed.register.match(/\d{8}$/)?.[0];
-    const written = Boolean(digits && prompt.messages.some((message) => message.text.replace(/\s/g, "").includes(digits)));
+    const written = Boolean(digits && chat.includes(digits));
     const options = written ? registerOptions(typed.register) : [];
     // The same person as one of the passports: by number, or by name in either order.
-    if (travellers.some((other) => (written && other.register.endsWith(digits!)) || nameKey(other.name) === nameKey(typed.name))) continue;
+    const same = travellers.find((other) => (written && other.register.endsWith(digits!)) || nameKey(other.name) === nameKey(typed.name));
+    if (same) {
+      // The customer wrote the number in Cyrillic: that settles which letters the passport's Latin ones are.
+      const own = options.length === 1 && same.registerOptions.includes(options[0]) && chat.includes(options[0].toLowerCase()) ? options[0] : "";
+      if (own) Object.assign(same, { register: own, registerOptions: [own], warnings: same.warnings.filter((warning) => !warning.startsWith("Регистрийн үсэг")) });
+      continue;
+    }
     travellers.push({
       documentId: null, photoUrl: "", latin: "", name: toTitleCase(typed.name), register: options[0] ?? "", registerOptions: options, birthDate: "", tier: "adult",
       warnings: ["Паспорт ирээгүй, чатад бичсэнээр авлаа", ...(options.length ? [] : ["Регистр алга"])],
@@ -382,8 +430,18 @@ function countsOf(answer: FillAnswer, travellers: FillTraveller[], fares: Contra
   return counts;
 }
 
+/** Prices the model read out of the customer's own messages: never used, but staff may have agreed to one by phone. */
+export type ClaimedPrice = { tier: TierKey; amount: number; text: string };
+function claimedPrices(answer: FillAnswer | null, prompt: FillPrompt): ClaimedPrice[] {
+  return TIER_KEYS.flatMap((tier) => {
+    const quote = answer?.prices[tier];
+    const message = quote ? prompt.messages[quote.message - 1] : undefined;
+    return quote && message?.role === "user" && amountsIn(message.text).has(quote.amount) ? [{ tier, amount: quote.amount, text: message.text }] : [];
+  });
+}
+
 /** What we told this customer wins; the trip's own fare otherwise; a difference is always shown. */
-function priceOf(tier: TierKey, answer: FillAnswer, prompt: FillPrompt, fares: ContractFares | null, flag: Flag): string {
+function priceOf(tier: TierKey, answer: FillAnswer, prompt: FillPrompt, trip: TravelTrip | null, fares: ContractFares | null, flag: Flag): string {
   const quote = answer.prices[tier];
   const source = quote ? sourceOf(quote, prompt.messages) : null;
   const listed = fares?.tiers[tier]?.amount;
@@ -397,25 +455,29 @@ function priceOf(tier: TierKey, answer: FillAnswer, prompt: FillPrompt, fares: C
     flag("check", field, `${TIER_WORD[tier]}: үнэ чатаас олдсонгүй тул системийн ${formatMoney(listed)}₮-ийг авлаа.`);
     return formatMoney(listed);
   }
-  // Waiting for the hotel to be chosen is already said once, for all lines.
-  if (fares?.status !== "needs_choice") flag("problem", field, `${TIER_WORD[tier]}: үнэ чатад ч, системд ч алга. Гараар бичнэ үү.`);
+  // Waiting for the trip or the hotel to be chosen is already said once, for all lines: choosing it fills the fares.
+  if (trip && fares?.status !== "needs_choice") flag("problem", field, `${TIER_WORD[tier]}: үнэ чатад ч, системд ч алга. Гараар бичнэ үү.`);
   return "";
 }
 
 /** Doubts that only repeat a rule above: passports against the headcount, and a price the chat never states. */
 const CHECKED_BY_RULES = /паспорт|үнэ(?![а-яөүё]).{0,60}(?:заагаа|хэлэгдээ|хэлээ|тодорхой|тохиролцогдоо)гүй/iu;
 
-export function assembleDraft(answer: FillAnswer, prompt: FillPrompt, input: FillInput, calls = 1): FillDraft {
+export function assembleDraft(answer: FillAnswer, prompt: FillPrompt, input: FillInput, calls = 1, claimed: ClaimedPrice[] = []): FillDraft {
   const flags: FillFlag[] = [];
   const flag: Flag = (level, field, text, quote) => { flags.push({ level, field, text, ...(quote ? { quote: quote.slice(0, 220) } : {}) }); };
   const patch: Partial<ContractData> = {};
 
   const trip = tripOf(answer, prompt, input);
-  const date = trip && answer.date && leavesOn(trip, answer.date, input.now) ? answer.date : null;
+  const maybe = trip ? [] : answer.couldBe.map((id) => tripById(id, prompt, input)).filter((entry) => entry !== null);
+  const date = answer.date && (trip ? [trip] : maybe).some((entry) => leavesOn(entry, answer.date!, input.now)) ? answer.date : null;
+  const link = lastConsultantLink(prompt.messages, input.trips);
   const { fares, hotel, pack } = trip && date ? faresFor(trip, date, answer.hotel, input.now) : { fares: null, hotel: null, pack: null };
   if (answer.country) patch.tripCountry = answer.country;
   if (trip) patch.tripDestination = trip.route_name.trim();
-  else flag("problem", "tripDestination", "Аль аялал болох нь чатаас тодорхойгүй. Аяллыг сонгоно уу.");
+  else flag("problem", "tripDestination", `Аль аялал болох нь чатаас тодорхойгүй. Аяллыг сонгоно уу${maybe.length ? `: ${maybe.map((entry) => `«${entry.route_name.trim()}»`).join(", ")}` : ""}.`);
+  if (link && link.trip.id !== trip?.id) flag("check", "tripDestination", `Зөвлөх сүүлд «${link.trip.route_name.trim()}»${link.day ? ` (${link.day})` : ""} аяллын холбоос явуулсан. Аль нь болохыг шалгаарай.`);
+  else if (link?.day && date && link.day !== date) flag("check", "tripDay", `Зөвлөхийн сүүлд явуулсан холбоос ${link.day}-ны өдөр байна, гэрээнд ${date} гэж авлаа.`);
   if (date) {
     const [year, month, day] = date.split("-");
     Object.assign(patch, { tripYear: year, tripMonth: String(Number(month)), tripDay: String(Number(day)) });
@@ -435,16 +497,20 @@ export function assembleDraft(answer: FillAnswer, prompt: FillPrompt, input: Fil
     patch[COUNT_FIELD[tier]] = counts[tier] ? String(counts[tier]) : "";
     const listed = fares?.tiers[tier]?.amount;
     // A line nobody is on keeps the trip's fare ready, in case staff add a person; it is not on the paper until then.
-    patch[PRICE_FIELD[tier]] = counts[tier] ? priceOf(tier, answer, prompt, fares, flag) : listed === undefined ? "" : formatMoney(listed);
+    const price = counts[tier] ? priceOf(tier, answer, prompt, trip, fares, flag) : listed === undefined ? "" : formatMoney(listed);
+    patch[PRICE_FIELD[tier]] = price;
+    const claim = claimed.find((entry) => entry.tier === tier && formatMoney(entry.amount) !== price);
+    if (claim && counts[tier]) flag("check", PRICE_FIELD[tier], `${TIER_WORD[tier]}: хэрэглэгч ${formatMoney(claim.amount)}₮ гэж бичсэн, манай тал чатаар батлаагүй${price ? `. Гэрээнд ${price}₮ байна` : ""}. Утсаар тохирсон эсэхийг шалгаарай.`, claim.text);
   }
   if (counts.child && fares?.others.length) {
     flag("check", "childPrice", `Хүүхдийн өөр үнэ бас байна: ${fares.others.map((fare) => `${fare.label || "хүүхэд"} ${formatMoney(fare.amount)}₮`).join(", ")}.`);
   }
 
   const extraSource = answer.extra ? sourceOf(answer.extra, prompt.messages) : null;
-  patch.extraCost = extraSource ? formatMoney(answer.extra!.amount) : "";
+  const payers = answer.extra?.perPerson ? counts.adult + counts.child + counts.smallChild : 0;
+  patch.extraCost = extraSource ? formatMoney(answer.extra!.amount * Math.max(payers, 1)) : "";
   patch.extraCostNote = extraSource ? answer.extra!.note : "";
-  if (extraSource) flag("check", "extraCost", `Нэмэлт зардал ${patch.extraCost}₮${patch.extraCostNote ? ` (${patch.extraCostNote})` : ""}. Нийт дүнд нэг удаа нэмэгдэнэ.`, extraSource.text);
+  if (extraSource) flag("check", "extraCost", `Нэмэлт зардал ${payers > 1 ? `${formatMoney(answer.extra!.amount)}₮ × ${payers} хүн = ` : ""}${patch.extraCost}₮${patch.extraCostNote ? ` (${patch.extraCostNote})` : ""}. Нийт дүнд нэмэгдсэн.`, extraSource.text);
 
   const typedPhone = answer.phone.length === 8 && prompt.messages.some((message) => message.role === "user" && message.text.replace(/\D/g, "").includes(answer.phone));
   patch.travelerPhone = typedPhone ? answer.phone : input.phones[0] ?? "";
@@ -470,6 +536,7 @@ export async function fillFromChat(input: FillInput, deps: { ask: AskModel; clai
   if (!input.messages.length && !input.passports.length) return { ok: false, status: 409, error: "Энэ хэрэглэгчийн чат, паспорт алга (3 сараас хуучин чат устсан байдаг)." };
   const prompt = fillPrompt(input);
   let best: { answer: FillAnswer; problems: string[] } | null = null;
+  let claimed: ClaimedPrice[] = [];
   let note = "";
   let calls = 0;
   for (let attempt = 0; attempt < 2; attempt += 1) {
@@ -485,10 +552,11 @@ export async function fillFromChat(input: FillInput, deps: { ask: AskModel; clai
     }
     const answer = parseFillAnswer(reply.text);
     const problems = answerProblems(answer, prompt, input);
+    claimed = [...claimed, ...claimedPrices(answer, prompt)];
     if (answer && (!best || problems.length < best.problems.length)) best = { answer, problems };
     if (!problems.length) break;
     note = `\n\nYOUR PREVIOUS ANSWER BROKE THESE RULES. Read the chat again and answer in full; use null where the chat does not support a value:\n- ${problems.join("\n- ")}`;
   }
   if (!best) return { ok: false, status: 503, error: "AI чатыг уншиж чадсангүй. Дахин оролдоно уу." };
-  return { ok: true, draft: assembleDraft(best.answer, prompt, input, calls) };
+  return { ok: true, draft: assembleDraft(best.answer, prompt, input, calls, claimed) };
 }

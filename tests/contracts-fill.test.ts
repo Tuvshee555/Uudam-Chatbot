@@ -149,6 +149,27 @@ test("the child's photo came last and is listed first: an adult still signs, the
   assert.deepEqual((await order("Someone Else")).travellers.map((person) => person.documentId), [7, 8, 9]);
 });
 
+test("a register number the customer typed in Cyrillic settles the letters the passport leaves open", async () => {
+  const typed = { typed_people: [{ surname: "Туршилт", given: "Болд", register: "ҮБ88010112", message: 5 }] };
+  const { draft } = await draftOf([answer(typed)], { messages: [...CHAT, says("user", "Үб 88010112")] });
+  assert.deepEqual([draft.travellers[0].register, draft.travellers[0].warnings], ["Үб88010112", []]);
+  const unwritten = await draftOf([answer(typed)], { messages: [...CHAT, says("user", "88010112")] });
+  assert.equal(unwritten.draft.travellers[0].register, "Уб88010112", "letters the model made up change nothing");
+});
+
+test("a short Facebook name still finds the customer, and a person without a register number does not sign first", async () => {
+  const people = [passport(1, "TURSHILT", "SARAA", "", "1990-05-05"), passport(2, "TURSHILT", "MUNKH", "CHL90050513", "1990-05-05"), passport(3, "TURSHILT", "BOLDBAATAR", "UB88010112", "1988-01-01")];
+  const order = async (customerName: string) => (await draftOf([answer({ names: [], children: [] })], { passports: people, customerName })).draft.travellers.map((person) => person.documentId);
+  assert.deepEqual(await order("Bold T"), [3, 2, 1]);
+  assert.deepEqual(await order("Turshilt Munh"), [2, 3, 1], "Мөнх is Munh on Facebook and MUNKH in the passport");
+  assert.deepEqual(await order("Someone Else"), [2, 3, 1]);
+});
+
+test("a name spelled letter by letter becomes the usual spelling", async () => {
+  const { tidySpelling } = await import("../src/lib/contracts/names");
+  assert.deepEqual(["Туршилтсетсэг", "туршилтцецег", "Батсүх"].map(tidySpelling), ["Туршилцэцэг", "Туршилтцэцэг", "Батсүх"]);
+});
+
 test("an old reading does not say which word is the surname: the model's order is used and marked", async () => {
   const old = (id: number, fullName: string) => { const person = passport(id, "", "", "UB88010112", "1988-01-01"); return { ...person, fields: { ...person.fields, fullName, passportNumber: `E${id}`, registerNumber: `UB8801011${id}` } }; };
   const names = async (fullName: string, surname: string, given: string) => (await draftOf([answer({ names: [{ passport: 1, surname, given }] })], { passports: [old(1, fullName)] })).draft.travellers[0];
@@ -200,6 +221,53 @@ test("an extra cost needs our own message too", async () => {
   assert.deepEqual([draft.patch.extraCost, draft.patch.extraCostNote], ["250,000", "ганц өрөө"]);
   const refused = await draftOf([answer({ extra: { amount: 250_000, note: "x", message: 1 } })], { messages });
   assert.equal(refused.draft.patch.extraCost, "");
+});
+
+test("an extra cost each person pays is multiplied, and the sum is shown", async () => {
+  const messages = [...CHAT, says("staff", "Тасалбар нэг хүн 250,000₮ нэмэгдэнэ")];
+  const { draft, text } = await draftOf([answer({ extra: { amount: 250_000, per_person: true, note: "тасалбар", message: 5 } })], { messages });
+  assert.equal(draft.patch.extraCost, "750,000");
+  assert.match(text, /250,000₮ × 3 хүн = 750,000₮/);
+});
+
+test("a lower price only the customer wrote is shown to staff and never used", async () => {
+  const messages = [...CHAT, says("user", "3,400,000 гэж ярьсан даа")];
+  const { draft } = await draftOf([answer({ prices: { adult: { amount: 3_400_000, message: 5 } } }), answer({ prices: { adult: { amount: 3_590_000, message: 2 } } })], { messages });
+  assert.equal(draft.patch.adultPrice, "3,590,000");
+  const shown = draft.flags.find((flag) => /хэрэглэгч 3,400,000₮ гэж бичсэн/.test(flag.text));
+  assert.deepEqual([shown?.field, shown?.quote], ["adultPrice", "3,400,000 гэж ярьсан даа"]);
+});
+
+test("a model that corrects itself sends two answers: the last one counts", async () => {
+  const { draft, asked } = await draftOf([`${answer({ date: "2098-12-26" })}\n\nWait, the day changed. Corrected output:\n\n${answer()}`]);
+  assert.equal(asked.length, 1);
+  assert.equal(draft.patch.tripDay, "30");
+});
+
+test("a website page a consultant sent names the trip and the day", async () => {
+  const { fillPrompt } = await lib();
+  const { BOOKING_WEBSITE_URL } = await import("../src/lib/bookingWebsite");
+  const linked = { ...ZEN, extra: { ...ZEN.extra, website_slug: "zenora-page" } } as TravelTrip;
+  const page = `${BOOKING_WEBSITE_URL}/mn/trips/zenora-page?departure=2098-12-26`;
+  const patch = { trips: [linked, HOT], messages: [says("user", "Сайн уу"), says("staff", page), says("user", "https://example.com/x?departure=1")] };
+  const { text, messages } = fillPrompt(input(patch));
+  assert.match(text, /CONSULTANT: \[page of T1, departure 2098-12-26\]/);
+  assert.match(text, /https:\/\/example\.com/, "another site's link stays as written");
+  assert.equal(messages[1].text, page, "staff are quoted the real message");
+  const same = await draftOf([answer({ date: "2098-12-26", prices: {} })], patch);
+  assert.doesNotMatch(same.text, /холбоос/);
+  const day = await draftOf([answer({ prices: {} })], patch);
+  assert.match(day.text, /холбоос 2098-12-26-ны өдөр байна, гэрээнд 2098-12-30/);
+  const other = await draftOf([answer({ trip: "T2", hotel: "Beta", prices: {} })], patch);
+  assert.match(other.text, /Зөвлөх сүүлд «ЗЕНОРА ХОТЫН АЯЛАЛ» \(2098-12-26\) аяллын холбоос явуулсан/);
+});
+
+test("two trips fit: neither is chosen, staff see both names and the day is kept", async () => {
+  const { draft, text } = await draftOf([answer({ trip: null, could_be: ["T1", "T2", "T9"], prices: {} })]);
+  assert.equal(draft.trip, null);
+  assert.deepEqual([draft.patch.tripDestination, draft.patch.tripDay], [undefined, "30"]);
+  assert.match(text, /Аяллыг сонгоно уу: «ЗЕНОРА ХОТЫН АЯЛАЛ», «ОРВЕЛИЯ ЭРГИЙН АМРАЛТ»\./);
+  assert.doesNotMatch(text, /системд ч алга/, "choosing the trip fills the fares, so a missing price is not a second problem");
 });
 
 test("the daily limit, an unreadable answer and an empty chat all end without a draft", async () => {

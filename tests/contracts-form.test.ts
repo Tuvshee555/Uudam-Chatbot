@@ -137,3 +137,20 @@ test("the Word file holds the same wording with the values filled in", async () 
   for (const part of ["№ Т-98-1-12", "Туршилт Болд Уб88010112", "2 том хүн* 3,590,000₮ НИЙТ ТӨЛӨХ - 7,180,000₮", "Туршилт банк 000", "Овог нэр: Туршилт овогтой Бат", "БНХАУ, Зенора аялал"]) assert.ok(text.includes(part), part);
   assert.doesNotMatch(text, /\{|undefined|жижиг хүүхэд/);
 });
+
+test("an amount is read however staff group it", async () => {
+  const { toNumber, changeField, newContractForm } = await import("../src/lib/contracts/form");
+  for (const text of ["1350000", "1,350,000", "1.350.000", "1 350 000", "1'350'000", "1.350.000₮", "1,350,000.00"]) assert.equal(toNumber(text), 1_350_000, text);
+  assert.deepEqual(["2", "0", "", "том"].map(toNumber), [2, 0, 0, 0]);
+  let form = changeField(newContractForm({ prefix: "Т-", suffix: "1" }), "adultCount", "6");
+  form = changeField(form, "adultPrice", "1.350.000");
+  assert.equal(form.data.totalPrice, "8,100,000");
+});
+
+test("the signature block never takes the next person's register number", async () => {
+  const { firstTourist } = await import("../src/lib/contracts/form");
+  const read = (text: string) => { const { name, register } = firstTourist(text); return [name, register]; };
+  assert.deepEqual(read("Туршилт Болд, Туршилт Сараа Уб92050511"), ["Туршилт Болд", ""]);
+  assert.deepEqual(read("1. Туршилт Болд 2. Туршилт Сараа Уб92050511"), ["Туршилт Болд", ""]);
+  for (const own of ["Туршилт Болд Уб88010112, Туршилт Сараа Чл92050511", "Туршилт Болд, РД: Уб88010112", "Туршилт Болд, Уб88010112, Туршилт Сараа", "1. Туршилт Болд (Уб 88010112)", "Туршилт Болд, регистрийн дугаар Уб88010112"]) assert.deepEqual(read(own), ["Туршилт Болд", "Уб88010112"], own);
+});
