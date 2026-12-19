@@ -465,6 +465,7 @@ export type TabKey =
   | "photos"
   | "poster"
   | "documents"
+  | "contracts"
   | "errors"
   | "catalogue"
   | "json";

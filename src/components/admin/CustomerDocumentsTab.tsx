@@ -226,9 +226,12 @@ const DATE_PRESETS: Array<{ label: string; days: number | null }> = [
 export function CustomerDocumentsTab({
   apiFetch,
   onChanged,
+  onCreateContract,
 }: {
   apiFetch: (url: string, init?: RequestInit) => Promise<Response>;
   onChanged?: () => void;
+  /** Opens the contract tab with this customer chosen. */
+  onCreateContract?: (customer: { senderId: string; name: string }) => void;
 }) {
   const toast = useToast();
   const [view, setView] = useState<"people" | "all">("people");
@@ -825,6 +828,11 @@ export function CustomerDocumentsTab({
               ) : !loading ? (
                 <span className="text-xs text-ink-muted">Утасны дугаар үлдээгээгүй</span>
               ) : null}
+              {onCreateContract && selectedSender && !showDeleted && (
+                <Button size="sm" onClick={() => onCreateContract({ senderId: selectedSender, name: selectedSenderSummary?.display_name || "" })}>
+                  <Icons.edit size={14} /> Гэрээ үүсгэх
+                </Button>
+              )}
             </div>
           </div>
           {loading && documents.length === 0 ? (

@@ -12,6 +12,7 @@ import { AnalyticsTab } from "@/components/admin/AnalyticsTab";
 import { BotTab } from "@/components/admin/BotTab";
 import { CallAssistTab } from "@/components/admin/CallAssistTab";
 import { CustomerDocumentsTab } from "@/components/admin/CustomerDocumentsTab";
+import { ContractsTab } from "@/components/admin/contracts/ContractsTab";
 import { FlowBuilderTab } from "@/components/admin/FlowBuilderTab";
 import { GreetingTab } from "@/components/admin/GreetingTab";
 import { LeadsTab } from "@/components/admin/LeadsTab";
@@ -71,6 +72,9 @@ export default function AdminPage() {
   // Set by the trips tab's "Постерт зураг нэмэх" button — opens that exact
   // poster once the poster tab mounts, instead of leaving them to hunt for it.
   const [posterToOpen, setPosterToOpen] = useState<string | null>(null);
+  // Set by «Гэрээ үүсгэх» on a customer's passports: the contract tab opens with that customer chosen.
+  const [contractCustomer, setContractCustomer] = useState<{ senderId: string; name: string } | null>(null);
+  const clearContractCustomer = useCallback(() => setContractCustomer(null), []);
   const [loading, setLoading] = useState(false);
   const [busyKey, setBusyKey] = useState("");
   const [trips, setTrips] = useState<TravelTrip[]>([]);
@@ -862,7 +866,7 @@ export default function AdminPage() {
       window.location.hash = nextTab;
     }
   }
-  const fullBleed = tab === "assistant" || tab === "call";
+  const fullBleed = tab === "assistant" || tab === "call" || tab === "contracts";
   if (authState !== "signed_in") {
     return (
       <AdminLoginGate
@@ -1125,8 +1129,10 @@ export default function AdminPage() {
             <CustomerDocumentsTab
               apiFetch={fetchWithAdmin}
               onChanged={() => void loadDocumentStats()}
+              onCreateContract={(customer) => { setContractCustomer(customer); selectAdminTab("contracts"); }}
             />
           )}
+          {tab === "contracts" && <ContractsTab apiFetch={fetchWithAdmin} startFrom={contractCustomer} onStarted={clearContractCustomer} />}
           {tab === "settings" && settingsForm && (
             <SettingsTab
               form={settingsForm}

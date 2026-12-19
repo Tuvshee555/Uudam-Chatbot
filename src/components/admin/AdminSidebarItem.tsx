@@ -22,6 +22,7 @@ export const NAV_GROUPS: Array<{
     label: "Өдөр тутам",
     items: [
       { key: "documents", label: "Ирсэн зургууд", icon: <Icons.file size={16} /> },
+      { key: "contracts", label: "Гэрээ", icon: <Icons.edit size={16} /> },
       { key: "leads", label: "Хүсэлтүүд", icon: <Icons.user size={16} /> },
       { key: "bot", label: "Ботын хяналт", icon: <Icons.control size={16} /> },
       { key: "trips", label: "Аяллууд", icon: <Icons.trips size={16} /> },

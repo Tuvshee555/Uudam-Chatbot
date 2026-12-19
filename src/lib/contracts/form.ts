@@ -1,0 +1,181 @@
+/**
+ * What the contract works out by itself while staff type: the total, the term in clause 2.1, the signature block and
+ * the contract's name. A value typed by hand is never overwritten; the form keeps which ones are still automatic.
+ * Pure, and used by the tab, the chat filler and the tests.
+ */
+import { EMPTY_CONTRACT, type ContractData, type ContractField } from "./types";
+
+export type AutoFlags = { total: boolean; end: boolean; duration: boolean; signer: boolean };
+export const ALL_AUTO: AutoFlags = { total: true, end: true, duration: true, signer: true };
+/** A saved contract opens exactly as it was saved. */
+export const NO_AUTO: AutoFlags = { total: false, end: false, duration: false, signer: false };
+
+export type ContractForm = { data: ContractData; auto: AutoFlags };
+
+export function toNumber(value: string): number {
+  const parsed = Number.parseFloat(value.replace(/[,\s₮']/g, ""));
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+export const formatMoney = (value: number): string => Math.round(value).toLocaleString("en-US");
+
+/** "5 том, 2 хүүхэд" → 5; the count is the first number staff wrote. */
+export const toCount = (value: string): number => Math.max(0, Math.trunc(toNumber(value)));
+
+/** First letter of every word a capital, the rest small: «б.ганбат уп12345678» → «Б.Ганбат Уп12345678». */
+export function toTitleCase(value: string): string {
+  return value.replace(/[^\s.\-]+/gu, (word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase());
+}
+
+export const TIERS = [
+  { count: "adultCount", price: "adultPrice", label: "том хүн" },
+  { count: "childCount", price: "childPrice", label: "том хүүхэд" },
+  { count: "smallChildCount", price: "smallChildPrice", label: "жижиг хүүхэд" },
+  { count: "infantCount", price: "infantPrice", label: "нярай" },
+] as const satisfies ReadonlyArray<{ count: ContractField; price: ContractField; label: string }>;
+
+/** A children's line nobody is in is left off the paper; the adults' line always stays. */
+export const tierShown = (data: ContractData, tier: (typeof TIERS)[number]): boolean =>
+  tier.count === "adultCount" || Boolean(data[tier.count].trim() && data[tier.count].trim() !== "0");
+
+export function contractTotal(data: ContractData): number {
+  return TIERS.reduce((sum, tier) => sum + toNumber(data[tier.count]) * toNumber(data[tier.price]), 0) + toNumber(data.extraCost);
+}
+
+const totalText = (data: ContractData): string => {
+  const total = contractTotal(data);
+  return total > 0 ? formatMoney(total) : "";
+};
+
+// The trip's length is not a field of the contract, so the term must cover the departure and a typical week after it.
+const TRIP_DAYS = 7;
+
+function toDate(year: string, month: string, day: string): Date | null {
+  const [y, m, d] = [year, month, day].map((part) => Number(part.trim()));
+  return !y || y < 2000 || !m || m > 12 || !d || d > 31 ? null : new Date(y, m - 1, d);
+}
+
+/** One month after 31 January is the last day of February. */
+function addMonths(date: Date, months: number): Date {
+  const lastDay = new Date(date.getFullYear(), date.getMonth() + months + 1, 0).getDate();
+  return new Date(date.getFullYear(), date.getMonth() + months, Math.min(date.getDate(), lastDay));
+}
+
+export function parseMonths(duration: string): number {
+  const match = duration.match(/^\s*(\d{1,2})\s*сар\s*$/i);
+  return match ? Number(match[1]) : 0;
+}
+
+function monthsToCoverTrip(start: Date, data: ContractData): number {
+  const back = toDate(data.tripYear, data.tripMonth, data.tripDay);
+  if (!back) return 1;
+  back.setDate(back.getDate() + TRIP_DAYS);
+  let months = 1;
+  while (months < 12 && addMonths(start, months) < back) months += 1;
+  return months;
+}
+
+/** Clause 2.1: from the start day, one month, or as many as it takes to cover the trip. */
+export function withAutoTerm(data: ContractData, auto: Pick<AutoFlags, "end" | "duration">): ContractData {
+  const start = toDate(data.startYear, data.startMonth, data.startDay);
+  if (!start) return data;
+  const next = { ...data };
+  if (auto.duration) next.duration = `${monthsToCoverTrip(start, data)} сар`;
+  const months = parseMonths(next.duration);
+  if (auto.end && months) {
+    const end = addMonths(start, months);
+    next.endYear = String(end.getFullYear());
+    next.endMonth = String(end.getMonth() + 1);
+    next.endDay = String(end.getDate());
+  }
+  return next;
+}
+
+const REGISTER = /([А-ЯЁӨҮа-яёөү]{2})\s?(\d{8})(?!\d)/u;
+
+/** The first person in the opening paragraph: «Овог Нэр Уб12345678, …» → name and register number. */
+export function firstTourist(touristName: string): { name: string; register: string } {
+  const match = touristName.match(REGISTER);
+  const head = match ? touristName.slice(0, match.index) : touristName.split(/[,;]|\s\d+\./)[0];
+  return { name: head.replace(/^\s*\d+\s*[.)]\s*/, "").replace(/[\s,;:()]+$/g, "").trim(), register: match ? `${match[1]}${match[2]}` : "" };
+}
+
+/** Every value still on automatic, worked out again. */
+export function settle({ data, auto }: ContractForm): ContractForm {
+  let next = withAutoTerm(data, auto);
+  if (auto.total) next = { ...next, totalPrice: totalText(next) };
+  if (auto.signer) {
+    const first = firstTourist(next.touristName);
+    next = { ...next, travelerFullName: first.name, travelerRegister: first.register };
+  }
+  return { data: next, auto };
+}
+
+/** One field typed by staff: a typed automatic value stays as typed from then on. */
+export function changeField(form: ContractForm, name: ContractField, value: string): ContractForm {
+  const auto = { ...form.auto };
+  if (name === "totalPrice") auto.total = false;
+  if (name === "endYear" || name === "endMonth" || name === "endDay") auto.end = false;
+  if (name === "duration") {
+    auto.duration = false;
+    if (parseMonths(value)) auto.end = true;
+  }
+  if (name === "travelerFullName" || name === "travelerRegister") auto.signer = false;
+  return settle({ data: { ...form.data, [name]: value }, auto });
+}
+
+/** Several fields at once (a trip picked, a chat read): the automatic ones follow. */
+export const patchForm = (form: ContractForm, patch: Partial<ContractData>, auto: Partial<AutoFlags> = {}): ContractForm =>
+  settle({ data: { ...form.data, ...patch }, auto: { ...form.auto, ...auto } });
+
+/** Today in Ulaanbaatar, as the three separate parts the paper has. */
+export function todayParts(now = new Date()): { year: string; month: string; day: string } {
+  const [year, month, day] = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ulaanbaatar", year: "numeric", month: "2-digit", day: "2-digit" }).format(now).split("-");
+  return { year, month: String(Number(month)), day: String(Number(day)) };
+}
+
+export function newContractForm(number: { prefix: string; suffix: string }, now = new Date()): ContractForm {
+  const { year, month, day } = todayParts(now);
+  return settle({
+    auto: ALL_AUTO,
+    data: {
+      ...EMPTY_CONTRACT, contractYear: year, contractMonth: month, contractDay: day, startYear: year, startMonth: month, startDay: day, tripYear: year,
+      contractNumberPrefix: number.prefix, contractNumberSuffix: number.suffix,
+    },
+  });
+}
+
+/** "4 том 1 хүүхэд": as staff end a contract's name. */
+export function partyLabel(data: ContractData): string {
+  const adults = toCount(data.adultCount);
+  const children = toCount(data.childCount) + toCount(data.smallChildCount);
+  const infants = toCount(data.infantCount);
+  return [adults ? `${adults} том` : "", children ? `${children} хүүхэд` : "", infants ? `${infants} нярай` : ""].filter(Boolean).join(" ");
+}
+
+/** The contract's name in the list and on the PDF, the way staff write it: who - trip - day - how many. */
+export function autoTitle(data: ContractData, customerName = ""): string {
+  const who = customerName.trim() || firstTourist(data.touristName).name || data.travelerFullName.trim() || "Нэргүй гэрээ";
+  const day = [data.tripYear, data.tripMonth, data.tripDay].map((part) => part.trim());
+  return [who, data.tripDestination.trim(), day.every(Boolean) ? day.join(".") : "", partyLabel(data)].filter(Boolean).join(" - ").replace(/\s+/g, " ").slice(0, 200);
+}
+
+/** Whose name a saved title starts with when the rest is still the automatic one ("" = the first tourist's). Null: staff typed the title themselves. */
+export function autoTitleOwner(title: string, data: ContractData): string | null {
+  if (title === autoTitle(data)) return "";
+  const owner = title.split(" - ")[0];
+  return owner && title === autoTitle(data, owner) ? owner : null;
+}
+
+/** A file name Windows accepts. */
+export const fileNameOf = (title: string): string => title.replace(/[\\/:*?"<>|\r\n]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 150) || "Гэрээ";
+
+/** The contract numbers so far, newest contract first → the next one nobody has. A number like "000000" is a test, not a place to continue from. */
+export function nextNumber(suffixesNewestFirst: string[]): string {
+  const numbers = suffixesNewestFirst.map((suffix) => (/^\d{1,5}$/.test(suffix.trim()) ? Number(suffix) : 0)).filter((value) => value > 0);
+  if (!numbers.length) return "1";
+  const used = new Set(numbers);
+  let next = numbers[0] + 1;
+  while (used.has(next)) next += 1;
+  return String(next);
+}

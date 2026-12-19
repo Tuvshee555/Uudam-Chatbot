@@ -31,7 +31,7 @@ export const CLAUDE_SMART_DEFAULT = "claude-sonnet-5-5";
 export const CLAUDE_FAST_DEFAULT = "claude-haiku-5-5";
 const FAST_OPENAI_MODELS = /^(gpt-4o-mini|gpt-4\.1-nano)/i;
 /** Admin and offline file work: worth thinking before answering (no customer is waiting). */
-const CAREFUL_SOURCES = /^(travel\.ops|trip_price_table|assistant\.|customer_documents\.pdf)/;
+const CAREFUL_SOURCES = /^(travel\.ops|trip_price_table|assistant\.|customer_documents\.pdf|contracts\.)/;
 const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
 type Effort = (typeof EFFORTS)[number];
 
