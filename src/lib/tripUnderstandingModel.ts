@@ -1,11 +1,12 @@
 import { askOpenAIChatParts } from "./openaiFallback";
 import { understandingModelName } from "./modelConfig";
 import type { AskJson } from "./tripUnderstanding";
+import { scheduleUnderstandingShadow } from "./understandingShadow";
 
 const UNDERSTANDING_TIMEOUT_MS = 8_000;
 
 /** The model call behind tripUnderstanding.ts — JSON only, deterministic. */
-export function understandingModel(trace?: { requestId?: string; correlationId?: string }): AskJson {
+export function understandingModel(trace?: { requestId?: string; correlationId?: string }, options: { compare?: boolean } = {}): AskJson {
   return async (systemText, userText) => {
     const result = await askOpenAIChatParts([{ text: userText }], {
       systemText,
@@ -23,6 +24,8 @@ export function understandingModel(trace?: { requestId?: string; correlationId?:
       requestId: trace?.requestId,
       correlationId: trace?.correlationId,
     });
+    // A cheaper model reads the same prompt silently, after this answer is in hand (understandingShadow.ts).
+    if (options.compare && result?.text) scheduleUnderstandingShadow({ system: systemText, user: userText, primary: result.text });
     return result?.text ?? null;
   };
 }

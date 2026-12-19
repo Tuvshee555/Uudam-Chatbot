@@ -662,6 +662,27 @@ export async function ensureTravelSchema() {
       await client.query(`
         CREATE INDEX IF NOT EXISTS idx_follow_up_series_log_created ON travel_follow_up_series_log (created_at DESC);
       `);
+      // A cheaper model's reading of a customer message beside the answering model's (understandingShadow.ts).
+      await client.query(`
+        CREATE TABLE IF NOT EXISTS travel_understanding_shadow (
+          id                BIGSERIAL PRIMARY KEY,
+          brand             TEXT NOT NULL DEFAULT '',
+          candidate         TEXT NOT NULL,
+          message           TEXT NOT NULL DEFAULT '',
+          primary_json      TEXT NOT NULL DEFAULT '',
+          candidate_json    TEXT NOT NULL DEFAULT '',
+          status            TEXT NOT NULL DEFAULT 'claimed',
+          agree             BOOLEAN NULL,
+          differs           TEXT NOT NULL DEFAULT '',
+          ms                INTEGER NOT NULL DEFAULT 0,
+          prompt_tokens     INTEGER NOT NULL DEFAULT 0,
+          completion_tokens INTEGER NOT NULL DEFAULT 0,
+          created_at        TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+      `);
+      await client.query(`
+        CREATE INDEX IF NOT EXISTS idx_understanding_shadow_created ON travel_understanding_shadow (candidate, created_at DESC);
+      `);
       // The series looks for customers by their last message of the past day.
       await client.query(`
         CREATE INDEX IF NOT EXISTS idx_travel_conversations_created ON travel_conversations (created_at);

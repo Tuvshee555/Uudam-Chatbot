@@ -1350,7 +1350,7 @@ async function handleMessageTurn(
       trips: await getTrips(),
       understand: tripUnderstandingEnabled()
         ? async (pendingTripIds, selection, recentTripIds) =>
-            understandTripMessage({ text, history, trips: await getTrips(), pendingTripIds, selection, recentTripIds, ask: understandingModel(trace) })
+            understandTripMessage({ text, history, trips: await getTrips(), pendingTripIds, selection, recentTripIds, ask: understandingModel(trace, { compare: true }) })
         : undefined,
       getEndedTrips: getArchivedTrips,
     });

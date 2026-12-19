@@ -154,7 +154,7 @@ export function toClaudeContent(parts: OpenAIPart[], cacheBefore?: string, cache
   return blocks;
 }
 
-const JSON_RULE = "Return exactly one JSON object and nothing else: no explanation, no code fence.";
+export const JSON_RULE = "Return exactly one JSON object and nothing else: no explanation, no code fence.";
 
 /** The one JSON object in a reply (a code fence or a stray sentence around it is dropped). */
 export function jsonObjectText(text: string): string {

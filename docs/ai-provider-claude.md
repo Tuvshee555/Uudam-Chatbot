@@ -96,3 +96,29 @@ running the cheap model silently beside the current one on real messages and com
 
 Not done, because each trades accuracy for cost and needs a paid evaluation first: a cheaper model for which-trip
 understanding, for replies, or for reading customer photos; a smaller catalogue in the reply prompt.
+
+## A cheaper which-trip model, compared silently first (2026-12-19)
+
+Owner: try cheap models on the easy steps, but compare for three days first, with nothing real changing.
+
+`src/lib/understandingShadow.ts`: after the which-trip model has answered a real Messenger customer, the same prompt
+goes to a candidate model and both readings are stored in `travel_understanding_shadow` (the customer's message, both
+JSON readings, which fields differ, time and tokens; kept 30 days). The reply is already decided when the candidate is
+asked. Not for the demo page.
+
+- **On only until `extra.understanding_shadow_until`** (a date in the bot settings), at most 150 calls a day per
+  candidate (`UNDERSTANDING_SHADOW_DAILY_CAP`), off with `UNDERSTANDING_SHADOW=off`.
+- **Candidate 1: Claude Haiku 5.5**, on the account the bot already uses. $0.10 / $0.50 per million tokens against
+  Sonnet's $2 / $10: about $0.001 a message, so three days at about 55 messages a day cost about $0.17.
+- **Candidate 2 (off)**: any model behind an OpenAI-style API, when `UNDERSTANDING_SHADOW_ALT_URL`, `_ALT_MODEL` and
+  `_ALT_KEY` are all set in Vercel. It sends customers' messages to that company; setting the key is the owner's call.
+  Prices seen on 2026-12-19 (third-party pages that disagree, not the vendors' own): DeepSeek's small model about
+  $0.14 to $0.30 in and $0.28 to $1.20 out per million, Kimi's current models $2 to $3 in and $10 to $15 out. So
+  neither is cheaper than Haiku by an amount that matters here, and Kimi costs as much as Sonnet.
+
+**Reading the result** (read-only): per candidate, the share of `status = 'done'` rows with `agree`, and the share
+whose `differs` holds none of `trips`, `certainty`, `intent`, `need` (those four send the customer down another
+path; the rest change a detail of the answer). Then read every row that differs on one of the four, with its
+`message`: sometimes the cheaper model is the one that is right. Switch (`understandingModelName`) only if those rows
+are few and no worse than the answering model's own mistakes; a switch is a routing change, so `npm run gate` and one
+`qa:live` run come before it.

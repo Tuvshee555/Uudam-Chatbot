@@ -57,6 +57,9 @@ evidence that the chatbot works.
 - The follow-up series (`src/lib/followUpSeries.ts`: up to three messages to a customer who went quiet) never calls a
   model (owner, 2026-12-18: "I want cost to be nearly a zero"). Its decisions are rules and its wording is fixed text;
   do not add a model call to it. When the rules are not sure, it sends nothing.
+- A cheaper model may be compared with the answering one only silently (`src/lib/understandingShadow.ts`): after the
+  real answer is decided, until a set end date, under a daily cap in code. A model is switched only on that evidence
+  (owner, 2026-12-19: "nothing real will happen, we always compare for 3 days"; and accuracy comes before cost).
 - Every script that spends model credit (`qa:live`, golden questions, catalogue demo, real-conversation
   replay, mimic scoring) goes through `scripts/lib/evalGuard.mjs`. It uses the normal `OPENAI_API_KEY`
   (or an optional `EVAL_OPENAI_API_KEY`) and refuses unless `EVAL_RUN_APPROVED=1` is set for the run, the
