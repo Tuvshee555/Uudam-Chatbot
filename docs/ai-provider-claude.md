@@ -122,3 +122,25 @@ path; the rest change a detail of the answer). Then read every row that differs 
 `message`: sometimes the cheaper model is the one that is right. Switch (`understandingModelName`) only if those rows
 are few and no worse than the answering model's own mistakes; a switch is a routing change, so `npm run gate` and one
 `qa:live` run come before it.
+
+### Result of the first test: Haiku is not a fit for which-trip reading (2026-12-19)
+
+One offline run (`tmp/haiku-replay.ts`, not committed: it reads real chats): 75 real customer messages of the last ten
+days, each read by Sonnet and by Haiku through the bot's own call path with the settings a switch would use. 150 calls,
+about $0.30. The bot's memory of the list on screen and the chosen trip is not in the database, so both models read
+with the stored conversation only.
+
+- Same reading in every field: 12 of 75. Same path (trips, certainty, intent, need): 26 of 75.
+- Read one by one against the customer's words, about 15 of the 75 held a clear Haiku mistake that changes what the
+  customer gets; Sonnet had one or two in the same set. Haiku's kinds of mistake:
+  - a trip to another country added to one destination's list, the same trip five times;
+  - a destination typed in Latin letters not recognised at all, though a trip goes there;
+  - children's ages merged («6 and 7» read as two six-year-olds) and «2 years 9 months» read as two infants of nine months;
+  - a departure date and a transport written in that the customer never stated (the prompt forbids it);
+  - a numbered pick from the bot's own list marked as a destination no trip visits;
+  - short follow-ups («how much?») read as about no trip, or answered with a dozen trips.
+- Not measured: how often Sonnet disagrees with itself (its trip lists for one city differed between two messages).
+
+So which-trip reading stays on Sonnet. The live comparison runs to its end date as a second look with the bot's full
+memory; do not switch on it unless it contradicts this clearly. Haiku already answers the simple steps (about a
+thousand small calls in two weeks for about $0.30).
