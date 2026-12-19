@@ -248,6 +248,12 @@ export function passportNeedsReread(extracted: Record<string, unknown> | null | 
     || (passportExpiry(fields) !== null && !fields.expiryVerified);
 }
 
+/** «OVOG NER REGISTER PASSPORT» with single spaces: the four values staff paste together. A missing one is left out. */
+export function passportCopyLine(fields: PassportFields): string {
+  return [fields.fullName, fields.registerNumber, fields.passportNumber]
+    .map((value) => value.replace(/\s+/g, " ").trim()).filter(Boolean).join(" ");
+}
+
 /** One spreadsheet line: surname, given name, register, passport number, birth date, expiry date. */
 export function passportSheetLine(fields: PassportFields): string {
   const name = fields.surname && fields.givenName ? [fields.surname, fields.givenName] : ["", fields.fullName];

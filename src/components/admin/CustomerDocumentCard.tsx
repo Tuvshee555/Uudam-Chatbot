@@ -11,7 +11,7 @@ import { useState, type ReactNode } from "react";
 import { Badge, Button, Card, Icons, Spinner, cx } from "@/components/ui";
 import type { CustomerDocument, CustomerDocumentCategory } from "@/lib/adminTypes";
 import { formatTime } from "@/lib/adminUtils";
-import { passportExpiry, passportFields, passportNeedsReread, type PassportFields } from "@/lib/passportFields";
+import { passportCopyLine, passportExpiry, passportFields, passportNeedsReread, type PassportFields } from "@/lib/passportFields";
 import { DocumentPreview, documentKind } from "./CustomerDocumentPreview";
 
 export const DOCUMENT_CATEGORY_LABELS: Record<CustomerDocumentCategory, string> = {
@@ -232,6 +232,30 @@ export function CopyRow({ label, value, mono = false, stacked = false, clamp = f
   );
 }
 
+/** Surname, name, register and passport number copied together as one line; says which of them is missing. */
+function CopyPassportLine({ fields }: { fields: PassportFields }) {
+  const [copied, setCopied] = useState(false);
+  const line = passportCopyLine(fields);
+  if (!line) return null;
+  const missing = [!fields.fullName && "нэр", !fields.registerNumber && "регистр", !fields.passportNumber && "паспорт №"].filter(Boolean);
+  const copy = async () => {
+    if (!(await copyText(line))) return;
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 1400);
+  };
+  return (
+    <button
+      type="button"
+      onClick={() => void copy()}
+      title={line}
+      className="mx-1.5 my-1 inline-flex items-center gap-1.5 self-start rounded-md bg-brand-soft px-2.5 py-1.5 text-left text-xs font-semibold text-brand transition-colors hover:text-brand-hover active:scale-95"
+    >
+      {copied ? <Icons.check size={14} /> : <Icons.copy size={14} />}
+      {copied ? "Хуулагдлаа" : `Нэг мөрөөр хуулах${missing.length ? ` (${missing.join(", ")} дутуу)` : ""}`}
+    </button>
+  );
+}
+
 function CardAction({ label, onClick, danger = false, children }: { label: string; onClick: () => void; danger?: boolean; children: ReactNode }) {
   return (
     <button
@@ -403,6 +427,7 @@ export function DocumentCard({
             )}
             <CopyRow label="Регистр" value={passport.registerNumber} mono />
             <CopyRow label="Паспорт №" value={passport.passportNumber} mono />
+            <CopyPassportLine fields={passport} />
             {passport.birthDate && <CopyRow label="Төрсөн" value={passport.birthDate} />}
             {passport.expiryDate && <CopyRow label="Дуусах" value={passport.expiryDate} />}
             {canReread && (

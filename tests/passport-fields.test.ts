@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test, { before } from "node:test";
 import { applyTestEnv } from "./helpers/env";
-import { passportDate, passportExpiry, passportFields, passportNeedsReread, passportReadingProven, passportSheetLine, readMrz } from "../src/lib/passportFields";
+import { passportCopyLine, passportDate, passportExpiry, passportFields, passportNeedsReread, passportReadingProven, passportSheetLine, readMrz } from "../src/lib/passportFields";
 import type { CustomerDocument } from "../src/lib/customerDocuments";
 import type { RereadDeps } from "../src/lib/passportReread";
 
@@ -99,6 +99,14 @@ test("the spreadsheet line has six cells; an unsplit name goes in the name cell"
   const whole = passportFields({ passport: { full_name: "NERTEST OVOGTEST", passport_number: "E0000005" } });
   assert.equal(passportSheetLine(whole).split("\t").length, 6);
   assert.equal(passportSheetLine(whole).split("\t")[1], "NERTEST OVOGTEST");
+});
+
+test("the four values staff paste together are one line with single spaces, without the dates", () => {
+  const whole = { surname: "OVOGTEST", given_name: "NERTEST", register_number: "UB 90010112", passport_number: "E0000004", date_of_birth: "1990-01-01", expiry_date: "2031-02-03" };
+  assert.equal(passportCopyLine(passportFields({ passport: whole })), "OVOGTEST NERTEST UB90010112 E0000004");
+  assert.equal(passportCopyLine(passportFields({ passport: { ...whole, register_number: "" } })), "OVOGTEST NERTEST E0000004");
+  assert.equal(passportCopyLine(passportFields({ passport: { full_name: "NERTEST  OVOGTEST" } })), "NERTEST OVOGTEST");
+  assert.equal(passportCopyLine(passportFields({})), "");
 });
 
 test("the photo reader is asked for surname, given name and register number as their own fields", () => {
