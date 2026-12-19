@@ -214,6 +214,29 @@ export function passportExpiry(fields: PassportFields, now = new Date()): "expir
   return expires < soon ? "soon" : null;
 }
 
+const letters = (value: string) => value.toUpperCase().replace(/[^A-Z]/g, "");
+
+/**
+ * One reading of the photo that proves itself, so a cheaper model's answer may be kept: the check digits of the
+ * bottom line agree for the number and both dates, and everything printed above (names, register number, number,
+ * dates) says the same as that line. Names have no check digit, so a Latin name from the first reading must also
+ * have the same words. Anything less is not proven, and the stronger model reads the photo.
+ */
+export function passportReadingProven(read: Record<string, unknown>, stored: Record<string, unknown> = {}): boolean {
+  const code = text(read.mrz);
+  const line = readMrz(code);
+  if (!line || !line.passportNumber || !line.birth || !line.expiry || !line.register) return false;
+  const name = code.toUpperCase().replace(/\s+/g, "").match(/P[A-Z<]MNG([A-Z<]+)/)?.[1].split("<<") || [];
+  const [surname, given] = [text(read.surname), text(read.given_name)];
+  if (!letters(surname) || !letters(given) || letters(surname) !== letters(name[0] || "") || letters(given) !== letters(name[1] || "")) return false;
+  const before = text(stored.full_name);
+  if (/^[A-Za-z\s'.-]+$/.test(before) && words(before) !== words(`${surname} ${given}`)) return false;
+  const short = (value: unknown) => passportDate(value).replace(/^\d{2}(\d{2})-(\d{2})-(\d{2})$/, "$1$2$3");
+  const same = (value: unknown, proven: string) => text(value).replace(/\s+/g, "").toUpperCase() === proven;
+  return same(read.passport_number, line.passportNumber) && same(read.register_number, line.register)
+    && short(read.date_of_birth) === line.birth && short(read.expiry_date) === line.expiry;
+}
+
 export const REREAD_MAX_TRIES = 3;
 
 /** A copy field is empty, or an alarming expiry date was only read by eye: worth reading the photo again. */

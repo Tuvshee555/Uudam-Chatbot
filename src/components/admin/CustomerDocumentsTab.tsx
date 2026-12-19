@@ -214,7 +214,7 @@ function localIsoDate(date: Date): string {
 }
 
 /** One passport photo read: about 1.5 cents in the usage records of December 2026, rounded up. */
-const REREAD_COST_USD = 0.02;
+const REREAD_COST_USD = 0.017;
 
 const DATE_PRESETS: Array<{ label: string; days: number | null }> = [
   { label: "Өнөөдөр", days: 1 },
@@ -479,7 +479,7 @@ export function CustomerDocumentsTab({
   async function rereadMissing(docs: CustomerDocument[]) {
     if (rereadRun.current) { rereadRun.current = false; return; }
     const cost = (docs.length * REREAD_COST_USD).toFixed(2);
-    if (!window.confirm(`${docs.length} паспортын зургийг AI-аар дахин уншуулж дутуу мэдээллийг нөхнө.\nЗардал: ойролцоогоор $${cost}.\nДуустал энэ хуудсыг хаахгүй байна уу. Эхлэх үү?`)) return;
+    if (!window.confirm(`${docs.length} паспортын зургийг AI-аар дахин уншуулж дутуу мэдээллийг нөхнө.\nЗардал: ихдээ $${cost}.\nДуустал энэ хуудсыг хаахгүй байна уу. Эхлэх үү?`)) return;
     rereadRun.current = true;
     let filled = 0;
     let failedInRow = 0;

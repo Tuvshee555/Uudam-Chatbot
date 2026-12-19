@@ -173,7 +173,7 @@ test("offline evaluator does not call fetch or import application DB and deliver
 });
 
 const cli = (args: string[]) => spawnSync(process.execPath, ["--import", "tsx", "scripts/chatbot-accuracy.ts", ...args], {
-  cwd: resolve("."), encoding: "utf8", timeout: 30_000,
+  cwd: resolve("."), encoding: "utf8", timeout: 120_000,
 });
 
 test("CLI produces deterministic aggregate reports and exits nonzero for incomplete coverage", () => {

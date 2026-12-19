@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test, { before } from "node:test";
 import { applyTestEnv } from "./helpers/env";
-import { passportDate, passportExpiry, passportFields, passportNeedsReread, passportSheetLine, readMrz } from "../src/lib/passportFields";
+import { passportDate, passportExpiry, passportFields, passportNeedsReread, passportReadingProven, passportSheetLine, readMrz } from "../src/lib/passportFields";
 import type { CustomerDocument } from "../src/lib/customerDocuments";
 import type { RereadDeps } from "../src/lib/passportReread";
 
@@ -164,6 +164,7 @@ function rereadDeps(passport: Record<string, unknown>, over: Partial<RereadDeps>
     load: async () => state.doc,
     claim: async () => "claimed",
     readImage: async () => ({ buffer: Buffer.from("x"), mimeType: "image/jpeg" }),
+    readFast: async () => null,
     readFields: async () => { state.calls += 1; return { passport: { surname: "OVOGTEST", given_name: "NERTEST", register_number: "UB90010112", sex: "" } }; },
     save: async (_id, extracted_json) => { state.doc = { ...state.doc, extracted_json }; return state.doc; },
     ...over,
@@ -200,6 +201,37 @@ test("a model that does not answer leaves the passport open for another try", as
   const { state, deps } = rereadDeps({ full_name: "X" }, { readFields: async () => { throw new Error("no credit"); } });
   assert.equal((await rereadPassport(1, deps)).outcome, "read_failed");
   assert.equal((state.doc.extracted_json.passport as Record<string, unknown>).reread_at, undefined);
+});
+
+const provenRead = { surname: "OVOGTEST", given_name: "NERTEST", register_number: "UB 90010112", passport_number: "E0000006",
+  date_of_birth: "1990-01-01", expiry_date: "2031-02-03", mrz: mrzLine("E0000006", "900101", "310203") };
+
+test("a cheap reading is kept only when the passport proves every field of it", () => {
+  assert.equal(passportReadingProven(provenRead), true);
+  assert.equal(passportReadingProven(provenRead, { full_name: "Nertest Ovogtest" }), true);
+  assert.equal(passportReadingProven(provenRead, { full_name: "Нэртест Овогтест" }), true, "a Cyrillic name cannot be compared");
+  assert.equal(passportReadingProven(provenRead, { full_name: "NERTEST OVOGTEZT" }), false, "the first reading saw another name");
+  const wrong: Array<Record<string, unknown>> = [
+    { surname: "OVOGTEZT" }, { given_name: "" }, { register_number: "UE90010112" }, { passport_number: "E0000008" }, { date_of_birth: "1990-01-07" },
+    { expiry_date: "2021-02-03", mrz: mrzLine("E0000006", "900101", "310203").replace("310203", "210203") }, { expiry_date: "" }, { mrz: "" },
+  ];
+  for (const change of wrong) assert.equal(passportReadingProven({ ...provenRead, ...change }), false, JSON.stringify(change));
+});
+
+test("the stronger model is asked only when the cheap reading is missing, failing or not proven", async () => {
+  const cases: Array<[RereadDeps["readFast"], number]> = [
+    [async () => ({ passport: provenRead }), 0],
+    [async () => ({ passport: { ...provenRead, register_number: "UE90010112" } }), 1],
+    [async () => ({}), 1],
+    [async () => null, 1],
+    [async () => { throw new Error("timeout"); }, 1],
+  ];
+  for (const [readFast, strongCalls] of cases) {
+    const { state, deps } = rereadDeps({ full_name: "Нэртест Овогтест" }, { readFast });
+    assert.equal((await rereadPassport(1, deps)).outcome, "updated");
+    assert.equal(state.calls, strongCalls);
+    assert.equal(passportFields(state.doc.extracted_json).registerNumber, "UB90010112");
+  }
 });
 
 test("a customer's phone: mobile numbers they typed, never a number of ours or of a shared post", () => {

@@ -610,10 +610,11 @@ export async function extractImageData(
   image: DownloadedImage,
   trace?: { requestId?: string; correlationId?: string },
   source = "customer_documents.extract",
+  model = customerImageModel(),
 ) {
   const result = await askOpenAIParts(buildExtractionParts(image), {
     source,
-    openaiModel: customerImageModel(),
+    openaiModel: model,
     requestId: trace?.requestId,
     correlationId: trace?.correlationId,
     jsonMode: true,

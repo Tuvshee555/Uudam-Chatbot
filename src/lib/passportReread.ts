@@ -8,13 +8,18 @@
  * so they hold for both bots and every server: one finished re-read per passport, REREAD_MAX_TRIES tries if the
  * model fails, DAILY_TRIES tries in 24 hours.
  *
+ * Cost (owner, 2026-12-19: "im all about the reducing the cost"): the cheap model reads first, at about a twentieth
+ * of the price. Its answer is kept only when the passport proves it (passportReadingProven); otherwise the stronger
+ * model reads the same photo once. So one try is at most two calls, at most one of them on the stronger model.
+ *
  * The new reading replaces the old one where it found something; a field it could not read keeps its old value.
  * A passport staff typed into in «Засах» is never re-read. The audit table keeps the values from before.
  */
+import { claudeEnabled, claudeFastModel } from "./anthropicChat";
 import { extractImageData, updateCustomerDocument, type CustomerDocument } from "./customerDocuments";
 import { readCustomerImage } from "./customerImageStorage";
 import { queryNeon } from "./neonDb";
-import { REREAD_MAX_TRIES } from "./passportFields";
+import { passportReadingProven, REREAD_MAX_TRIES } from "./passportFields";
 
 export type RereadOutcome =
   | { outcome: "updated" | "nothing_new"; document: CustomerDocument }
@@ -51,6 +56,8 @@ export type RereadDeps = {
   /** Counts this try against the limits; "claimed" only when the model may be called. */
   claim: (id: number) => Promise<"claimed" | "too_soon" | "daily_limit">;
   readImage: (url: string) => Promise<Image | null>;
+  /** The cheap first reading; null when there is no cheap model to ask. */
+  readFast: (image: Image & { hash: string }) => Promise<Record<string, unknown> | null>;
   readFields: (image: Image & { hash: string }) => Promise<Record<string, unknown>>;
   save: (id: number, extracted: Record<string, unknown>) => Promise<CustomerDocument | null>;
 };
@@ -96,6 +103,8 @@ const liveDeps: RereadDeps = {
   load: loadDocument,
   claim: claimTry,
   readImage: storedImage,
+  readFast: async (image) => (claudeEnabled()
+    ? (await extractImageData(image, undefined, "customer_documents.reread", claudeFastModel())).extracted : null),
   readFields: async (image) => (await extractImageData(image, undefined, "customer_documents.reread")).extracted,
   save: (id, extractedJson) => updateCustomerDocument({ id, extractedJson, actor: "admin_reread" }),
 };
@@ -113,8 +122,9 @@ export async function rereadPassport(id: number, deps: RereadDeps = liveDeps): P
   const claim = await deps.claim(id);
   if (claim !== "claimed") return { outcome: claim };
   // No answer, or one without passport data (no credit, timeout, refusal): not marked as done, so it can be tried again.
-  const answer = await deps.readFields({ ...image, mimeType: image.mimeType || doc.mime_type, hash: doc.image_sha256 }).catch(() => null);
-  const read = record(answer?.passport);
+  const photo = { ...image, mimeType: image.mimeType || doc.mime_type, hash: doc.image_sha256 };
+  const quick = record((await deps.readFast(photo).catch(() => null))?.passport);
+  const read = passportReadingProven(quick, before) ? quick : record((await deps.readFields(photo).catch(() => null))?.passport);
   if (!Object.keys(read).length) return { outcome: "read_failed" };
 
   // Loaded again: the claim wrote to it, and staff may have saved «Засах» while the model was reading.
