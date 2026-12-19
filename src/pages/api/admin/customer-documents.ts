@@ -14,6 +14,7 @@ import {
 } from "../../../lib/customerDocuments";
 import { beginRequestTrace, finishRequestTrace } from "../../../lib/observability";
 import { adminCustomerDocument } from "../../../lib/customerImageAccess";
+import { phonesForSenders } from "../../../lib/documentSenderPhones";
 import { requeueCustomerImage, retryDueCustomerImages, scheduleReservedCustomerImages } from "../../../lib/customerImageIngest";
 
 const VALID_STATUSES: CustomerDocumentStatus[] = [
@@ -100,8 +101,12 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         offset,
         search: typeof req.query.q === "string" ? req.query.q : undefined,
       });
+      // One customer's page also shows the numbers they left, beside their name.
+      const phones = senderId && !offset
+        ? (await phonesForSenders([senderId]).catch(() => new Map<string, string[]>())).get(senderId) || []
+        : undefined;
       return res.status(200).json({ ok: true,
-        documents: documents.slice(0, limit).map(adminCustomerDocument), hasMore: documents.length > limit });
+        documents: documents.slice(0, limit).map(adminCustomerDocument), hasMore: documents.length > limit, phones });
     }
 
     if (req.method === "PATCH") {

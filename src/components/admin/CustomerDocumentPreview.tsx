@@ -54,15 +54,23 @@ const FILE_LABEL: Array<[RegExp, string]> = [
   [/zip|rar|7z/i, "Архив"],
 ];
 
-export function DocumentPreview({ doc, onZoom }: { doc: CustomerDocument; onZoom: (url: string) => void }) {
+/**
+ * `side`: the photo is the left column of a passport card and takes the card's height. A tall phone
+ * screenshot fills it (the passport sits in the middle of one); a photo taken sideways is shown whole.
+ */
+export function DocumentPreview({ doc, onZoom, side = false }: { doc: CustomerDocument; onZoom: (url: string) => void; side?: boolean }) {
   const kind = documentKind(doc);
   const info = fileInfo(doc);
   const [failedUrl, setFailedUrl] = useState("");
+  const [tallUrl, setTallUrl] = useState("");
   const broken = failedUrl === info.url;
-  const box = "relative flex aspect-[4/3] w-full items-center justify-center overflow-hidden bg-surface-sunken";
+  const box = cx(
+    "relative flex w-full items-center justify-center overflow-hidden bg-surface-sunken",
+    side && kind === "image" ? "h-full min-h-44" : "aspect-[4/3]",
+  );
 
   if (kind === "image" && !doc.stored_url) {
-    return <div className={cx(box, "flex-col gap-2 text-ink-muted")}>
+    return <div className={cx(box, "flex-col gap-2 px-2 text-center text-ink-muted")}>
       <Icons.image size={28} />
       <span className="text-xs">{doc.ingest_status === "failed" ? "Зургийг татаж чадсангүй" : doc.ingest_status === "retry" ? "Зургийг дахин татаж байна" : "Зураг боловсруулж байна"}</span>
     </div>;
@@ -72,7 +80,14 @@ export function DocumentPreview({ doc, onZoom }: { doc: CustomerDocument; onZoom
     return (
       <button type="button" onClick={() => onZoom(info.url)} className={cx(box, "group cursor-zoom-in")} title="Бүтнээр харах">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={info.url} alt="" loading="lazy" onError={() => setFailedUrl(info.url)} className="h-full w-full object-contain" />
+        <img
+          src={info.url}
+          alt=""
+          loading="lazy"
+          onError={() => setFailedUrl(info.url)}
+          onLoad={(event) => { if (event.currentTarget.naturalHeight > event.currentTarget.naturalWidth * 1.2) setTallUrl(info.url); }}
+          className={cx(side ? "absolute inset-0 h-full w-full" : "h-full w-full", side && tallUrl === info.url ? "object-cover" : "object-contain")}
+        />
         <span className="absolute bottom-2 right-2 flex items-center gap-1 rounded-full bg-black/60 px-2 py-1 text-[11px] font-medium text-white opacity-0 transition-opacity group-hover:opacity-100">
           <Icons.search size={12} /> Томруулах
         </span>

@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  Badge,
   Button,
   Card,
   EmptyState,
@@ -21,164 +20,20 @@ import type {
   DocumentSenderSummary,
 } from "@/lib/adminTypes";
 import { formatTime } from "@/lib/adminUtils";
-import { DocumentPreview, PhotoLightbox } from "./CustomerDocumentPreview";
-
-const DOCUMENT_CATEGORY_LABELS: Record<CustomerDocumentCategory, string> = {
-  payment_screenshot: "Төлбөрийн баримт",
-  passport: "Паспорт",
-  booking_code: "Захиалгын код",
-  trip_screenshot: "Аяллын screenshot",
-  travel_document: "Бичиг баримт",
-  other: "Бусад",
-};
-
-const DOCUMENT_CATEGORY_SHORT_LABELS: Record<CustomerDocumentCategory, string> = {
-  payment_screenshot: "Төлбөр",
-  passport: "Паспорт",
-  booking_code: "Код",
-  trip_screenshot: "Аялал",
-  travel_document: "Баримт",
-  other: "Бусад",
-};
-
-const DOCUMENT_CATEGORY_ICONS: Record<CustomerDocumentCategory, string> = {
-  payment_screenshot: "💰",
-  passport: "🛂",
-  booking_code: "🔑",
-  trip_screenshot: "🧭",
-  travel_document: "📄",
-  other: "📎",
-};
-
-const DOCUMENT_CATEGORY_ORDER: CustomerDocumentCategory[] = [
-  "payment_screenshot",
-  "passport",
-  "booking_code",
-  "trip_screenshot",
-  "travel_document",
-  "other",
-];
-
-function documentCategory(category: CustomerDocumentCategory): CustomerDocumentCategory {
-  return DOCUMENT_CATEGORY_ORDER.includes(category) ? category : "other";
-}
-
-function compactValue(value: unknown): string {
-  if (value == null) return "";
-  if (Array.isArray(value)) {
-    return value.map(compactValue).filter(Boolean).join(", ");
-  }
-  if (typeof value === "object") return "";
-  return String(value).trim();
-}
-
-/** "11860000.00 MNT" → "11,1,111,111₮"; non-MNT currencies keep their code. */
-function formatAmount(amount: unknown, currency?: unknown): string {
-  const raw = compactValue(amount);
-  if (!raw) return "";
-  const cur = compactValue(currency).toUpperCase();
-  const n = parseFloat(raw.replace(/[\s,]/g, ""));
-  if (!Number.isFinite(n)) return [raw, cur].filter(Boolean).join(" ");
-  const formatted = n.toLocaleString("en-US", { maximumFractionDigits: 2 });
-  if (!cur || cur === "MNT" || cur === "₮") return `${formatted}₮`;
-  return `${formatted} ${cur}`;
-}
-
-function tripMatchName(doc: CustomerDocument): string {
-  const match = doc.extracted_json?.trip_match;
-  if (!match || typeof match !== "object") return "";
-  return compactValue((match as Record<string, unknown>).route_name);
-}
-
-function record(value: unknown): Record<string, unknown> {
-  return value && typeof value === "object" ? (value as Record<string, unknown>) : {};
-}
-
-/** The one fact the agency cares about first, per document kind. */
-function documentTitle(doc: CustomerDocument): string {
-  const data = doc.extracted_json || {};
-  const category = documentCategory(doc.category);
-  if (category === "payment_screenshot") {
-    const payment = record(data.payment);
-    return (
-      formatAmount(payment.amount, payment.currency) ||
-      compactValue(data.summary) ||
-      "Төлбөрийн баримт"
-    );
-  }
-  if (category === "passport") {
-    const passport = record(data.passport);
-    return compactValue(passport.full_name) || "Паспортын зураг";
-  }
-  if (category === "booking_code") {
-    const booking = record(data.booking);
-    return compactValue(booking.code) || compactValue(booking.trip_name) || "Захиалгын код";
-  }
-  if (category === "trip_screenshot") {
-    const trip = record(data.trip);
-    return tripMatchName(doc) || compactValue(trip.title) || compactValue(trip.destination) || "Аяллын screenshot";
-  }
-  if (category === "travel_document") {
-    return compactValue(data.summary) || compactValue(data.visible_text) || "Бичиг баримт";
-  }
-  return (
-    compactValue(data.summary) ||
-    compactValue(record(data.booking).trip_name) ||
-    "Зураг"
-  );
-}
-
-function extractedRows(doc: CustomerDocument) {
-  const data = doc.extracted_json || {};
-  const category = documentCategory(doc.category);
-  const rows: Array<{ label: string; value: string }> = [];
-  const add = (label: string, value: unknown) => {
-    const text = compactValue(value);
-    if (text) rows.push({ label, value: text });
-  };
-  // Skip the field already promoted to the card title (amount / name).
-  if (category !== "payment_screenshot") add("Товч", data.summary);
-  const passport = record(data.passport);
-  if (category !== "passport") add("Нэр", passport.full_name);
-  add("Паспорт", passport.passport_number);
-  add("Төрсөн огноо", passport.date_of_birth);
-  add("Дуусах огноо", passport.expiry_date);
-  const trip = record(data.trip);
-  add("Аялал", trip.title);
-  add("Чиглэл", trip.destination);
-  add("Огноо", trip.departure_dates);
-  add("Үнэ", trip.price_text);
-  const payment = record(data.payment);
-  if (category === "payment_screenshot") add("Товч", data.summary);
-  else add("Дүн", formatAmount(payment.amount, payment.currency));
-  add("Илгээгч", payment.sender_name);
-  add("Утас (гүйлгээ)", payment.phone);
-  add("Гүйлгээний утга", payment.description);
-  add("Журнал №", payment.reference);
-  add("Төлсөн огноо", payment.date);
-  const booking = record(data.booking);
-  add("Код", booking.code);
-  add("Аяллын нэр", booking.trip_name);
-  add("Зорчигч", booking.traveler_name);
-  add("Утас", booking.phone);
-  add("Тэмдэглэл", booking.notes);
-  add("Уншигдсан текст", data.visible_text);
-  return rows.slice(0, 10);
-}
-
-const PAYMENT_STATUS_LABELS = {
-  pending: "Хүлээгдэж байна",
-  paid: "Төлсөн",
-  expired: "Хугацаа дууссан",
-  cancelled: "Цуцлагдсан",
-} as const;
-
-const PAYMENT_STATUS_TONE = {
-  pending: "warning",
-  paid: "success",
-  expired: "neutral",
-  cancelled: "danger",
-} as const;
+import { passportFields, passportSheetLine } from "@/lib/passportFields";
+import { PhotoLightbox } from "./CustomerDocumentPreview";
+import {
+  DOCUMENT_CATEGORY_ICONS,
+  DOCUMENT_CATEGORY_LABELS,
+  DOCUMENT_CATEGORY_ORDER,
+  DOCUMENT_CATEGORY_SHORT_LABELS,
+  DocumentCard,
+  compactValue,
+  copyText,
+  documentCategory,
+  isPaperKind,
+  record,
+} from "./CustomerDocumentCard";
 
 /** "Нэргүй хэрэглэгч" while Facebook has not given a name (the page asks for it on load). */
 function senderTitle(input: { display_name: string; sender_id: string }) {
@@ -197,6 +52,29 @@ function Avatar({ name, size = "md" }: { name: string; size?: "sm" | "md" }) {
   );
 }
 
+/** A number the customer left: one click copies it. */
+function PhoneChip({ phone }: { phone: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <button
+      type="button"
+      title="Утасны дугаар хуулах"
+      onClick={(event) => {
+        event.stopPropagation();
+        void copyText(phone).then((done) => {
+          if (!done) return;
+          setCopied(true);
+          window.setTimeout(() => setCopied(false), 1400);
+        });
+      }}
+      className="inline-flex items-center gap-1.5 rounded-full bg-brand-soft px-2.5 py-1 font-mono text-[13px] font-semibold tracking-tight text-ink transition-colors hover:bg-brand hover:text-white"
+    >
+      {copied ? <Icons.check size={13} /> : <Icons.phone size={13} />}
+      {phone.slice(0, 4)} {phone.slice(4)}
+    </button>
+  );
+}
+
 type EditFields = {
   summary: string;
   visibleText: string;
@@ -207,7 +85,10 @@ type EditFields = {
   paymentDescription: string;
   paymentReference: string;
   paymentDate: string;
+  passportSurname: string;
+  passportGivenName: string;
   passportName: string;
+  passportRegister: string;
   passportNumber: string;
   passportBirthDate: string;
   passportExpiryDate: string;
@@ -232,6 +113,7 @@ function editFieldsFromDocument(doc: CustomerDocument): EditFields {
   const passport = record(data.passport);
   const booking = record(data.booking);
   const trip = record(data.trip);
+  const read = passportFields(data);
   return {
     summary: compactValue(data.summary),
     visibleText: compactValue(data.visible_text),
@@ -242,7 +124,10 @@ function editFieldsFromDocument(doc: CustomerDocument): EditFields {
     paymentDescription: compactValue(payment.description),
     paymentReference: compactValue(payment.reference),
     paymentDate: compactValue(payment.date),
+    passportSurname: read.surname,
+    passportGivenName: read.givenName,
     passportName: compactValue(passport.full_name),
+    passportRegister: read.registerNumber,
     passportNumber: compactValue(passport.passport_number),
     passportBirthDate: compactValue(passport.date_of_birth),
     passportExpiryDate: compactValue(passport.expiry_date),
@@ -281,7 +166,10 @@ function buildEditedJson(doc: CustomerDocument, fields: EditFields): Record<stri
   if (category === "passport") {
     next.passport = {
       ...record(next.passport),
+      surname: fields.passportSurname.trim(),
+      given_name: fields.passportGivenName.trim(),
       full_name: fields.passportName,
+      register_number: fields.passportRegister.replace(/\s+/g, "").toUpperCase(),
       passport_number: fields.passportNumber,
       date_of_birth: fields.passportBirthDate,
       expiry_date: fields.passportExpiryDate,
@@ -319,182 +207,6 @@ function buildEditedJson(doc: CustomerDocument, fields: EditFields): Record<stri
   return next;
 }
 
-const VISIBLE_DETAIL_ROWS = 4;
-
-function DocumentCard({
-  doc,
-  busyId,
-  onEdit,
-  onDelete,
-  onRestore,
-  onPurge,
-  onRetry,
-  onOpenPerson,
-  onZoom,
-  senderLabel,
-  showSender,
-  showDeleted,
-}: {
-  doc: CustomerDocument;
-  onZoom: (url: string) => void;
-  busyId: number | null;
-  onEdit: (doc: CustomerDocument) => void;
-  onDelete: (doc: CustomerDocument) => void;
-  onRestore: (doc: CustomerDocument) => void;
-  onPurge: (doc: CustomerDocument) => void;
-  onRetry: (doc: CustomerDocument) => void;
-  onOpenPerson?: (senderId: string) => void;
-  senderLabel?: string;
-  showSender: boolean;
-  showDeleted: boolean;
-}) {
-  const [expanded, setExpanded] = useState(false);
-  const rows = extractedRows(doc);
-  const visibleRows = expanded ? rows : rows.slice(0, VISIBLE_DETAIL_ROWS);
-  const hiddenRowCount = rows.length - visibleRows.length;
-  const matchedTrip = tripMatchName(doc);
-  const category = documentCategory(doc.category);
-  const busy = busyId === doc.id;
-  return (
-    <Card className="flex flex-col overflow-hidden p-0">
-      <DocumentPreview doc={doc} onZoom={onZoom} />
-      <div className="flex min-w-0 flex-1 flex-col">
-        <div className="flex min-w-0 flex-col p-3.5">
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0">
-              <p className="truncate text-[15px] font-bold leading-6 text-ink" title={documentTitle(doc)}>
-                {category === "payment_screenshot" ? (
-                  <span className="font-mono tracking-tight">{documentTitle(doc)}</span>
-                ) : (
-                  documentTitle(doc)
-                )}
-              </p>
-              <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-ink-subtle">
-                <span>
-                  {DOCUMENT_CATEGORY_ICONS[category]} {DOCUMENT_CATEGORY_LABELS[category]}
-                </span>
-                <span aria-hidden="true">·</span>
-                <span>{formatTime(doc.received_at || doc.created_at)}</span>
-                {doc.retention_hidden_at && (
-                  <>
-                    <span aria-hidden="true">·</span>
-                    <span>Архивласан</span>
-                  </>
-                )}
-                {doc.matched_payment_id && (
-                  <>
-                    <span aria-hidden="true">·</span>
-                    <span>Төлбөр #{doc.matched_payment_id}</span>
-                  </>
-                )}
-              </p>
-            </div>
-            <div className="flex shrink-0 items-center gap-0.5">
-              {busy ? (
-                <Spinner className="mx-1.5 h-4 w-4 text-brand" />
-              ) : showDeleted && doc.purged_at ? (
-                <span className="px-1.5 text-xs text-ink-muted">Файл бүр мөсөн устгагдсан</span>
-              ) : showDeleted ? (
-                <>
-                  <Button size="sm" variant="success" onClick={() => onRestore(doc)}>
-                    <Icons.refresh size={14} />
-                    Сэргээх
-                  </Button>
-                  <IconButton
-                    label={doc.storage_delete_status === "failed" ? "Файлыг устгаж чадаагүй — дахин оролдох" : "Бүр мөсөн устгах (сэргээх боломжгүй)"}
-                    onClick={() => onPurge(doc)}
-                    className="hover:bg-danger-soft hover:text-danger"
-                  >
-                    <Icons.trash size={15} />
-                  </IconButton>
-                </>
-              ) : (
-                <>
-                  <IconButton label="Засах" onClick={() => onEdit(doc)}>
-                    <Icons.edit size={15} />
-                  </IconButton>
-                  <IconButton
-                    label="Устгах (сэргээх боломжтой)"
-                    onClick={() => onDelete(doc)}
-                    className="hover:bg-danger-soft hover:text-danger"
-                  >
-                    <Icons.trash size={15} />
-                  </IconButton>
-                </>
-              )}
-            </div>
-          </div>
-
-          {doc.ingest_status === "failed" && !showDeleted && (
-            <Button size="sm" variant="secondary" onClick={() => onRetry(doc)}>
-              <Icons.refresh size={14} /> Дахин татах
-            </Button>
-          )}
-
-          {(doc.matched_payment_status || matchedTrip) && (
-            <div className="mt-2 flex flex-wrap items-center gap-1.5">
-              {doc.matched_payment_status && (
-                <Badge tone={PAYMENT_STATUS_TONE[doc.matched_payment_status]}>
-                  {PAYMENT_STATUS_LABELS[doc.matched_payment_status]}
-                  {typeof doc.matched_payment_amount === "number"
-                    ? ` · ${doc.matched_payment_amount.toLocaleString("en-US")}₮`
-                    : ""}
-                </Badge>
-              )}
-              {matchedTrip && <Badge tone="success">✈️ {matchedTrip}</Badge>}
-            </div>
-          )}
-
-          <div className="mt-2.5 flex-1 space-y-1">
-            {rows.length === 0 ? (
-              <p className="rounded-md bg-surface-sunken px-2.5 py-2 text-xs text-ink-muted">
-                Уншигдсан талбар алга — «Засах» дээр дараад гараар нөхөж болно.
-              </p>
-            ) : (
-              <>
-                {visibleRows.map((row) => (
-                  <div key={row.label} className="grid grid-cols-[96px_1fr] gap-2 text-xs leading-5">
-                    <span className="text-ink-subtle">{row.label}</span>
-                    <span className="min-w-0 wrap-break-word font-medium text-ink">{row.value}</span>
-                  </div>
-                ))}
-                {hiddenRowCount > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setExpanded(true)}
-                    className="rounded text-xs font-medium text-brand hover:text-brand-hover"
-                  >
-                    Дэлгэрэнгүй · {hiddenRowCount}
-                  </button>
-                )}
-                {expanded && rows.length > VISIBLE_DETAIL_ROWS && (
-                  <button
-                    type="button"
-                    onClick={() => setExpanded(false)}
-                    className="rounded text-xs font-medium text-ink-subtle hover:text-ink-muted"
-                  >
-                    Хураах
-                  </button>
-                )}
-              </>
-            )}
-          </div>
-
-          {showSender && (
-            <button
-              type="button"
-              onClick={() => onOpenPerson?.(doc.sender_id)}
-              className="mt-2.5 self-start rounded text-xs font-medium text-brand hover:text-brand-hover"
-            >
-              {senderLabel || "Нэргүй хэрэглэгч"} — бүх зураг →
-            </button>
-          )}
-        </div>
-      </div>
-    </Card>
-  );
-}
-
 /** yyyy-mm-dd in local time, for <input type="date"> values. */
 function localIsoDate(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
@@ -524,6 +236,7 @@ export function CustomerDocumentsTab({
   const [search, setSearch] = useState("");
   const [documents, setDocuments] = useState<CustomerDocument[]>([]);
   const [documentsMore, setDocumentsMore] = useState(false);
+  const [personPhones, setPersonPhones] = useState<{ senderId: string; phones: string[] } | null>(null);
   const documentRequest = useRef(0);
   const [loading, setLoading] = useState(false);
   const [busyId, setBusyId] = useState<number | null>(null);
@@ -582,10 +295,12 @@ export function CustomerDocumentsTab({
       const json = (await res.json().catch(() => ({}))) as {
         documents?: CustomerDocument[];
         hasMore?: boolean;
+        phones?: string[];
         error?: string;
       };
       if (!res.ok) throw new Error(json.error || "load_failed");
       if (request !== documentRequest.current) return;
+      if (selectedSender && Array.isArray(json.phones)) setPersonPhones({ senderId: selectedSender, phones: json.phones });
       const page = Array.isArray(json.documents) ? json.documents : [];
       setDocuments((previous) => offset ? [...previous, ...page] : page);
       setDocumentsMore(Boolean(json.hasMore));
@@ -642,6 +357,18 @@ export function CustomerDocumentsTab({
     () => senders.find((sender) => sender.sender_id === selectedSender) || null,
     [selectedSender, senders],
   );
+
+  // The numbers of the open customer: from their own page load, or from the list while that is on its way.
+  const selectedPhones = personPhones && personPhones.senderId === selectedSender
+    ? personPhones.phones
+    : selectedSenderSummary?.phones || [];
+
+  /** Every passport of the open customer as spreadsheet lines: surname, name, register, passport, birth, expiry. */
+  async function copyPassportSheet(docs: CustomerDocument[]) {
+    const lines = docs.map((doc) => passportSheetLine(passportFields(doc.extracted_json)));
+    if (await copyText(lines.join("\n"))) toast.success(`${docs.length} паспортын мэдээлэл хуулагдлаа. Excel дээр Ctrl+V дарна.`);
+    else toast.error("Хуулж чадсангүй.");
+  }
 
   async function deleteDocument(doc: CustomerDocument) {
     setBusyId(doc.id);
@@ -951,10 +678,16 @@ export function CustomerDocumentsTab({
                         <p className={cx("truncate text-sm font-semibold", sender.display_name ? "text-ink" : "text-ink-muted")}>
                           {senderTitle(sender)}
                         </p>
-                        <p className="text-[11px] text-ink-subtle">
+                        <p className="text-xs text-ink-muted">
                           {sender.total} файл · {formatTime(sender.last_at)}{sender.display_name ? "" : ` · ${idTail(sender.sender_id)}`}
                         </p>
                       </div>
+                      {sender.phones?.[0] && (
+                        <span className="ml-auto flex shrink-0 items-center gap-1 font-mono text-[13px] font-semibold tracking-tight text-ink">
+                          <Icons.phone size={13} className="text-brand" />
+                          {sender.phones[0].slice(0, 4)} {sender.phones[0].slice(4)}
+                        </span>
+                      )}
                     </div>
                     <div className="mt-2.5 flex flex-wrap gap-1.5">
                       {DOCUMENT_CATEGORY_ORDER.map((key) => {
@@ -996,10 +729,17 @@ export function CustomerDocumentsTab({
                   : "Нэргүй хэрэглэгч"}
               </p>
               {selectedSenderSummary && (
-                <p className="text-[11px] text-ink-subtle">
+                <p className="text-xs text-ink-muted">
                   {selectedSenderSummary.total} файл · сүүлд {formatTime(selectedSenderSummary.last_at)}
                 </p>
               )}
+            </div>
+            <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
+              {selectedPhones.length > 0 ? (
+                selectedPhones.map((phone) => <PhoneChip key={phone} phone={phone} />)
+              ) : !loading ? (
+                <span className="text-xs text-ink-muted">Утасны дугаар үлдээгээгүй</span>
+              ) : null}
             </div>
           </div>
           {loading && documents.length === 0 ? (
@@ -1020,11 +760,23 @@ export function CustomerDocumentsTab({
               if (!docs || docs.length === 0) return null;
               return (
                 <div key={key} className="space-y-2">
-                  <p className="text-sm font-semibold text-ink">
-                    {DOCUMENT_CATEGORY_ICONS[key]} {DOCUMENT_CATEGORY_LABELS[key]}{" "}
-                    <span className="font-normal text-ink-subtle">({docs.length})</span>
-                  </p>
-                  <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                  <div className="flex items-center gap-2">
+                    <p className="text-sm font-semibold text-ink">
+                      {DOCUMENT_CATEGORY_ICONS[key]} {DOCUMENT_CATEGORY_LABELS[key]}{" "}
+                      <span className="font-normal text-ink-muted">({docs.length})</span>
+                    </p>
+                    {key === "passport" && !showDeleted && (
+                      <button
+                        type="button"
+                        onClick={() => void copyPassportSheet(docs)}
+                        title="Овог, нэр, регистр, паспорт №, төрсөн огноо, дуусах огноо — мөр мөрөөр"
+                        className="ml-auto inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-semibold text-brand transition-colors hover:bg-brand-soft"
+                      >
+                        <Icons.copy size={14} /> Бүгдийг Excel-д хуулах
+                      </button>
+                    )}
+                  </div>
+                  <div className={cx("grid gap-3", isPaperKind(key) ? "lg:grid-cols-2 2xl:grid-cols-3" : "sm:grid-cols-2 xl:grid-cols-3")}>
                     {docs.map((doc) => (
                       <DocumentCard
                         key={doc.id}
@@ -1059,7 +811,7 @@ export function CustomerDocumentsTab({
               />
             </Card>
           ) : (
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            <div className="grid items-start gap-3 lg:grid-cols-2 2xl:grid-cols-3">
               {visibleDocuments.map((doc) => (
                 <DocumentCard
                   key={doc.id}
@@ -1170,9 +922,24 @@ export function CustomerDocumentsTab({
           {editingCategory === "passport" && (
             <div className="grid gap-3 sm:grid-cols-2">
               <Input
+                label="Овог"
+                value={editFields.passportSurname}
+                onChange={(e) => setEditField("passportSurname", e.target.value)}
+              />
+              <Input
                 label="Нэр"
+                value={editFields.passportGivenName}
+                onChange={(e) => setEditField("passportGivenName", e.target.value)}
+              />
+              <Input
+                label="Бүтэн нэр (зурагнаас уншсан)"
                 value={editFields.passportName}
                 onChange={(e) => setEditField("passportName", e.target.value)}
+              />
+              <Input
+                label="Регистр"
+                value={editFields.passportRegister}
+                onChange={(e) => setEditField("passportRegister", e.target.value)}
               />
               <Input
                 label="Паспорт №"

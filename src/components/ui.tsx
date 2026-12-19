@@ -162,6 +162,15 @@ export const Icons = {
     </>,
   ),
   check: makeIcon(<path d="M5 12.5 10 17.5 19.5 7" />),
+  copy: makeIcon(
+    <>
+      <rect x="8.5" y="8.5" width="12" height="12" rx="2" />
+      <path d="M15.5 8.5v-3a2 2 0 0 0-2-2h-8a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h3" />
+    </>,
+  ),
+  phone: makeIcon(
+    <path d="M5.5 3.5h3.6l1.7 4.6-2.3 1.5a12 12 0 0 0 5.9 5.9l1.5-2.3 4.6 1.7v3.6a2 2 0 0 1-2.1 2A16.6 16.6 0 0 1 3.5 5.6a2 2 0 0 1 2-2.1z" />,
+  ),
   alert: makeIcon(
     <>
       <path d="M12 3 1.5 21h21L12 3z" />

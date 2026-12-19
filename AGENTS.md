@@ -95,8 +95,6 @@ evidence that the chatbot works.
 - Never write a real trip, place, price or date into code, comments, tests or scripts; use invented names.
 - Several agents have edited this repo at the same time and fixed the same bug twice. Pull first, check `git log`, and stage only your own files.
 
-<!-- BEGIN:nextjs-agent-rules -->
-
 ## Operating notes (verified 2026-12-18; Claude memory notes are per machine, these are shared)
 
 - **Production data is read-only for audits.** Use `pg` with every query inside `BEGIN READ ONLY … ROLLBACK`, scripts and exports under `tmp/`
@@ -111,6 +109,8 @@ evidence that the chatbot works.
   Cloudinary links, which `mediaUrl` maps to the new host. Never add a Cloudinary dependency.
 - **After a merge run `npm ci`** (merges bring new dependencies), then `npm run typecheck`, `npm test`, `npm run qa:conversations` (all mocked).
 - `gh` is not installed on the home PC; use plain git, and `npx vercel ls uudam-chatbot --prod` to see deployments.
+
+<!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know
 

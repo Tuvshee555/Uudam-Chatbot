@@ -222,6 +222,14 @@ export function registerPrimaryPhones(text: string): void {
   for (const match of text.matchAll(/(?<!\d)\d{4}[\s-]?\d{4}(?!\d)/g)) primaryPhones.add(match[0].replace(/\D/g, ""));
 }
 
+/** True for a phone number of ours (either brand): a customer's message may repeat it, and it is never their own. */
+export function isCompanyPhone(phone: string): boolean {
+  const digits = phone.replace(/\D/g, "");
+  if (primaryPhones.has(digits)) return true;
+  const own = getBrand().contactPhones || "";
+  return [...own.matchAll(/(?<!\d)\d{4}[\s-]?\d{4}(?!\d)/g)].some((match) => match[0].replace(/\D/g, "") === digits);
+}
+
 /**
  * Every primary number in a text becomes `ownPhones` (an 8-digit number), in the same style
  * ("7713 6633" → "9026 6633", "7713-6633" → "9026-6633"); a list of them collapses to one number and a

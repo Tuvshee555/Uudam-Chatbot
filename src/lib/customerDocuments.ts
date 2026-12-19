@@ -4,6 +4,7 @@ import { waitUntil } from "@vercel/functions";
 import { askOpenAIParts, type OpenAIPart } from "./openaiProvider";
 import { queryNeon } from "./neonDb";
 import { fillSenderName } from "./senderNames";
+import { phonesForSenders } from "./documentSenderPhones";
 import {
   classifyError,
   hashIdentifier,
@@ -438,6 +439,14 @@ export function customerImageModel(): string {
   return process.env.CUSTOMER_IMAGE_MODEL || "gpt-4.1-mini";
 }
 
+/** Staff copy these into their own sheet (admin «Ирсэн зургууд», passportFields.ts), so each is its own field. */
+const PASSPORT_FIELD_RULES = [
+  "Passport field rules:",
+  "- surname and given_name: the 'Surname' and 'Given names' lines as printed. full_name: surname, then given name.",
+  "- register_number: the 'Personal No.' (Регистрийн дугаар) exactly as printed, its letters and 8 digits with no spaces. Never change its letters to another alphabet. Empty if unreadable.",
+  "- date_of_birth and expiry_date: YYYY-MM-DD.",
+];
+
 export function buildExtractionParts(image: { buffer: Buffer; mimeType: string; hash: string }): OpenAIPart[] {
   return [
     {
@@ -464,8 +473,8 @@ export function buildExtractionParts(image: { buffer: Buffer; mimeType: string; 
         '  "confidence": 0.0,',
         '  "summary": "short Mongolian summary for staff",',
         '  "passport": {',
-        '    "full_name": "", "passport_number": "", "date_of_birth": "",',
-        '    "expiry_date": "", "nationality": "", "sex": ""',
+        '    "surname": "", "given_name": "", "full_name": "", "register_number": "",',
+        '    "passport_number": "", "date_of_birth": "", "expiry_date": "", "nationality": "", "sex": ""',
         "  },",
         '  "trip": {',
         '    "title": "", "destination": "", "departure_dates": [],',
@@ -486,6 +495,8 @@ export function buildExtractionParts(image: { buffer: Buffer; mimeType: string; 
         "- phone: any 8-digit Mongolian mobile number visible in the memo or receipt (starts with 6, 8, or 9). Empty if none.",
         "- reference: journal/transaction number ('Журналын №', reference code).",
         "- sender_name: who sent the money ('Илгээгч' / 'Нэр').",
+        "",
+        ...PASSPORT_FIELD_RULES,
         "",
         "For passports and documents, mark needs_human_review=true even if confident.",
       ].join("\n"),
@@ -651,7 +662,7 @@ function buildCustomerFileExtractionPrompt(input: {
     '  "category": "passport|travel_document|booking_code|trip_screenshot|payment_screenshot|other",',
     '  "confidence": 0.0,',
     '  "summary": "short Mongolian summary for staff",',
-    '  "passport": { "full_name": "", "passport_number": "", "date_of_birth": "", "expiry_date": "", "nationality": "", "sex": "" },',
+    '  "passport": { "surname": "", "given_name": "", "full_name": "", "register_number": "", "passport_number": "", "date_of_birth": "", "expiry_date": "", "nationality": "", "sex": "" },',
     '  "trip": { "title": "", "destination": "", "departure_dates": [], "price_text": "", "duration": "", "operator": "" },',
     '  "payment": { "amount": "", "currency": "", "reference": "", "date": "", "sender_name": "", "description": "", "phone": "" },',
     '  "booking": { "code": "", "trip_name": "", "traveler_name": "", "phone": "", "notes": "" },',
@@ -659,6 +670,8 @@ function buildCustomerFileExtractionPrompt(input: {
     '  "needs_human_review": true,',
     '  "warnings": []',
     "}",
+    "",
+    ...PASSPORT_FIELD_RULES,
     "",
     `File name: ${input.fileName}`,
     `MIME type: ${input.mimeType}`,
@@ -1613,6 +1626,8 @@ export type DocumentSenderSummary = {
   needs_review: number;
   last_at: string;
   by_category: Record<CustomerDocumentCategory, number>;
+  /** Numbers the customer left (documentSenderPhones.ts); empty when they left none. */
+  phones: string[];
 };
 
 /**
@@ -1694,10 +1709,12 @@ export async function listDocumentSenders(options?: {
       new Promise((resolve) => setTimeout(resolve, 6000)),
     ]);
   }
+  const phones = await phonesForSenders(rows.map((row) => row.sender_id)).catch(() => new Map<string, string[]>());
   return rows.map((row) => ({
     sender_id: row.sender_id,
     platform: row.platform || "facebook",
     display_name: row.display_name || "",
+    phones: phones.get(row.sender_id) || [],
     total: Number(row.total || 0),
     needs_review: Number(row.needs_review || 0),
     last_at: row.last_at,

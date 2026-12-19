@@ -576,6 +576,7 @@ export type DocumentSenderSummary = {
   needs_review: number;
   last_at: string;
   by_category: Record<CustomerDocumentCategory, number>;
+  phones: string[];
 };
 
 export type DriveSyncRecentFile = {
