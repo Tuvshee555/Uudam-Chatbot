@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button, cx, IconButton, Icons, Input, Modal, Spinner, useToast } from "@/components/ui";
 import { touristLine, type FillDraft, type FillTraveller } from "@/lib/contracts/draft";
 import type { ContractFares, ContractTripOption } from "@/lib/contracts/fares";
-import { autoTitle, autoTitleOwner, changeField, fileNameOf, formatMoney, newContractForm, NO_AUTO, patchForm, type ContractForm } from "@/lib/contracts/form";
+import { autoTitle, autoTitleOwner, changeField, fileNameOf, formatMoney, newContractForm, patchForm, savedAuto, type ContractForm } from "@/lib/contracts/form";
 import { contractNumberOf, EMPTY_SETTINGS, type ConsentChoice, type ContractData, type ContractField, type ContractRecord, type ContractSettings } from "@/lib/contracts/types";
 import { ContractFillDialog, ContractReview, openFlags, type FillCustomer, type Review } from "./ContractFill";
 import { ContractFormPanel, TripPicker, type TripChoice } from "./ContractFormPanel";
@@ -155,7 +155,7 @@ export function ContractsTab({ apiFetch, startFrom, onStarted }: {
     if (contract.id === open?.id && open.dirty) return setPanel("form");
     // A title nobody changed by hand keeps following the contract (it is the PDF's name).
     const owner = autoTitleOwner(contract.title, contract.data);
-    show({ id: contract.id, title: owner === null ? contract.title : "", senderId: contract.senderId, customerName: owner ?? "", form: { data: contract.data, auto: NO_AUTO }, trip: null, review: null, dirty: false });
+    show({ id: contract.id, title: owner === null ? contract.title : "", senderId: contract.senderId, customerName: owner ?? "", form: { data: contract.data, auto: savedAuto(contract.data) }, trip: null, review: null, dirty: false });
   }
 
   async function loadFares(choice: TripChoice): Promise<ContractFares | null> {

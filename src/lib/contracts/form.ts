@@ -10,11 +10,14 @@ export const ALL_AUTO: AutoFlags = { total: true, end: true, duration: true, sig
 /** A saved contract opens exactly as it was saved. */
 export const NO_AUTO: AutoFlags = { total: false, end: false, duration: false, signer: false };
 
+/** ...but a saved total that is exactly the sum keeps following it, so a discount added later cannot leave the old total on the paper. */
+export const savedAuto = (data: ContractData): AutoFlags => ({ ...NO_AUTO, total: toNumber(data.totalPrice) > 0 ? toNumber(data.totalPrice) === contractTotal(data) : !data.totalPrice.trim() });
+
 export type ContractForm = { data: ContractData; auto: AutoFlags };
 
-/** Reads an amount however staff group it: 1,350,000 · 1.350.000 · 1 350 000 · 1350000. */
+/** Reads an amount however staff group it: 1,350,000 · 1.350.000 · 1 350 000 · 1350000. No blank holds a negative: «-50000» as a discount is 50,000 off. */
 export function toNumber(value: string): number {
-  const plain = value.replace(/[,\s₮'’]/g, "");
+  const plain = value.replace(/[,\s₮'’]/g, "").replace(/^[-−–+]+/, "");
   const parsed = Number.parseFloat(/^\d{1,3}(?:\.\d{3})+(?!\d)/.test(plain) ? plain.replace(/\.(?=\d{3}(?!\d))/g, "") : plain);
   return Number.isFinite(parsed) ? parsed : 0;
 }
@@ -53,6 +56,16 @@ export function contractTotal(data: ContractData): number {
 
 /** Blanks that hold an amount of money, written with commas on the paper. */
 export const MONEY_FIELDS: ReadonlySet<ContractField> = new Set<ContractField>(["adultPrice", "childPrice", "smallChildPrice", "infantPrice", "extraCost", "discount", "totalPrice"]);
+
+/** What is wrong with the amounts as typed, in words for staff: a discount over the total, and «10%» or «50 мянга», which read as 10₮ and 50₮. */
+export function moneyWarnings(data: ContractData): string[] {
+  const labels: Array<[ContractField, string]> = [...TIERS.filter((tier) => tierShown(data, tier)).map((tier): [ContractField, string] => [tier.price, tier.label]), ["extraCost", "Нэмэх"], ["discount", "Хасах"]];
+  const small = labels.filter(([field]) => toNumber(data[field]) > 0 && toNumber(data[field]) < 1000).map(([field, label]) => `${label} ${formatMoney(toNumber(data[field]))}₮`);
+  return [
+    ...(small.length ? [`${small.join(", ")} гэж уншлаа. Хувь, «мянга», «сая»-гаар биш, бүтэн төгрөгөөр бичнэ үү: 100,000.`] : []),
+    ...(toNumber(data.discount) > 0 && contractTotal(data) <= 0 ? ["Хасах дүн нийт дүнгээс их байна."] : []),
+  ];
+}
 
 const totalText = (data: ContractData): string => {
   const total = contractTotal(data);

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { cx } from "@/components/ui";
 import { formatMoney, MONEY_FIELDS, toNumber, toTitleCase } from "@/lib/contracts/form";
@@ -20,9 +20,11 @@ const NAMES: ReadonlySet<ContractField> = new Set<ContractField>(["touristName",
 const shown = (field: ContractField, value: string) => (MONEY_FIELDS.has(field) && toNumber(value) ? formatMoney(toNumber(value)) : value.trim());
 
 type Change = (field: ContractField, value: string) => void;
+/** The blank being typed in, with what it held before; null when it is left. */
+type Held = { field: ContractField; value: string } | null;
 
 /** One blank of the contract, typed into right on the page. What is being typed is never rewritten under the cursor. */
-function EditableBlank({ field, value, onChange }: { field: ContractField; value: string; onChange: Change }) {
+function EditableBlank({ field, value, onChange, onHold }: { field: ContractField; value: string; onChange: Change; onHold: (held: Held) => void }) {
   const ref = useRef<HTMLSpanElement>(null);
   const [placeholder, width] = BLANKS[field] ?? ["", 60];
   useLayoutEffect(() => {
@@ -41,6 +43,7 @@ function EditableBlank({ field, value, onChange }: { field: ContractField; value
       data-placeholder={placeholder}
       style={{ "--blank": `${width}px` } as CSSProperties}
       className={cx(styles.field, !value.trim() && styles.empty)}
+      onFocus={() => onHold({ field, value })}
       onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); event.currentTarget.blur(); } }}
       onInput={(event) => onChange(field, (event.currentTarget.textContent ?? "").replace(/[\r\n]+/g, " "))}
       onBlur={(event) => {
@@ -48,13 +51,14 @@ function EditableBlank({ field, value, onChange }: { field: ContractField; value
         const tidy = NAMES.has(field) ? toTitleCase(typed) : typed;
         if (tidy !== typed) onChange(field, tidy);
         event.currentTarget.textContent = shown(field, tidy);
+        onHold(null);
       }}
     />
   );
 }
 
-function Blank({ field, data, onChange }: { field: ContractField; data: ContractData; onChange?: Change }) {
-  if (onChange) return <EditableBlank field={field} value={data[field]} onChange={onChange} />;
+function Blank({ field, data, onChange, onHold }: { field: ContractField; data: ContractData; onChange?: Change; onHold?: (held: Held) => void }) {
+  if (onChange) return <EditableBlank field={field} value={data[field]} onChange={onChange} onHold={onHold ?? (() => undefined)} />;
   const value = shown(field, data[field]);
   return <span className={cx(styles.field, !value && styles.empty)} style={{ "--blank": `${BLANKS[field]?.[1] ?? 60}px` } as CSSProperties}>{value}</span>;
 }
@@ -68,10 +72,13 @@ type PaperProps = {
 };
 
 function Line({ text, data, settings, onChange }: { text: string } & PaperProps) {
-  return piecesOf(text, data).map((piece, index) => {
+  const [held, setHeld] = useState<Held>(null);
+  // A line that shows only when it has a value (a child, a discount) stays while its blank is emptied to be typed again.
+  const emptied = held && !/[^\s0−–-]/.test(data[held.field]);
+  return piecesOf(text, emptied ? { ...data, [held.field]: held.value } : data).map((piece, index) => {
     const inner: ReactNode = piece.kind === "text" ? piece.text
       : piece.kind === "org" ? settings.organizer[piece.key] || "______"
-      : <Blank field={piece.field} data={data} onChange={onChange} />;
+      : <Blank field={piece.field} data={data} onChange={onChange} onHold={setHeld} />;
     return piece.bold ? <strong key={index}>{inner}</strong> : <span key={index}>{inner}</span>;
   });
 }

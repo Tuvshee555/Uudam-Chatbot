@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { cx, Icons, Input, Select } from "@/components/ui";
 import type { ContractFares, ContractTripOption } from "@/lib/contracts/fares";
-import { adjustment, contractTotal, formatMoney, payingPeople, TIERS, toNumber, toTitleCase, type ContractForm } from "@/lib/contracts/form";
+import { adjustment, contractTotal, formatMoney, moneyWarnings, payingPeople, TIERS, toNumber, toTitleCase, type ContractForm } from "@/lib/contracts/form";
 import type { ConsentChoice, ContractField } from "@/lib/contracts/types";
 
 export type TripChoice = { tripId: string; date: string | null; hotel: string | null; package: string | null };
@@ -176,7 +176,8 @@ export function ContractFormPanel({ picker, fares, onAutoTotal, onConsent, ...pr
           </div>
         ))}
         <Field {...props} field="totalPrice" label="Нийт төлөх дүн" money />
-        {!auto.total && toNumber(data.totalPrice) !== total && (
+        {moneyWarnings(data).map((text) => <p key={text} role="alert" className="rounded-lg bg-warning-soft px-3 py-2 text-[13px] text-ink">{text}</p>)}
+        {!auto.total && total > 0 && toNumber(data.totalPrice) !== total && (
           <p className="rounded-lg bg-warning-soft px-3 py-2 text-[13px] text-ink">
             Тооцоогоор {formatMoney(total)}₮ гарч байна. <button type="button" onClick={onAutoTotal} className="font-semibold text-brand underline">Автоматаар бодох</button>
           </p>

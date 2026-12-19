@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import JSZip from "jszip";
 import { contractDocument } from "../src/lib/contracts/docx";
-import { autoTitle, autoTitleOwner, changeField, contractTotal, fileNameOf, firstTourist, newContractForm, nextNumber, NO_AUTO, patchForm, toTitleCase } from "../src/lib/contracts/form";
+import { autoTitle, autoTitleOwner, changeField, contractTotal, fileNameOf, firstTourist, newContractForm, moneyWarnings, nextNumber, NO_AUTO, patchForm, savedAuto, toNumber, toTitleCase } from "../src/lib/contracts/form";
 import { birthFromRegister, registerFitsBirth, registerOptions, spellsLatin, tidySpelling, toCyrillicName } from "../src/lib/contracts/names";
 import { CONTRACT_PAGES, ORGANIZER_LINES, piecesOf, TOURIST_LINES } from "../src/lib/contracts/text";
 import { CONTRACT_FIELDS, contractDataFrom, EMPTY_CONTRACT, type ContractOrganizer } from "../src/lib/contracts/types";
@@ -136,6 +136,45 @@ test("money is added or taken off, once or for each person, and the paper shows 
   const xml = await (await JSZip.loadAsync(await Packer.toBuffer(contractDocument(form.data, ORG)))).file("word/document.xml")!.async("string");
   const text = xml.replace(/<[^>]+>/g, "");
   assert.ok(text.includes("4 том хүн* 1,000,000₮ + 1 том хүүхэд 500,000₮ + 1 нярай 100,000₮ + нэмэлт 20,000₮ × 5 хүн - хөнгөлөлт 50,000₮ × 5 хүн НИЙТ ТӨЛӨХ - 4,450,000₮ (Тайлбар: купе) (Хөнгөлөлт: олуулаа)"), text.match(/3\.1.{0,300}/)?.[0]);
+});
+
+test("careless amounts are read right or warned about, never silently", () => {
+  const start = patchForm(newContractForm(NUMBER, NOW), { adultCount: "2", adultPrice: "1,000,000" });
+  for (const typed of ["50000", "-50000", "−50,000", "50.000", "50 000₮"]) assert.equal(changeField(start, "discount", typed).data.totalPrice, "1,950,000", typed);
+  assert.deepEqual(moneyWarnings(start.data), []);
+  for (const typed of ["10%", "50 мянга", "1.5 сая"]) assert.match(moneyWarnings(changeField(start, "discount", typed).data).join(), /бүтэн төгрөгөөр/, typed);
+  const over = changeField(start, "discount", "2,000,001").data;
+  assert.deepEqual([over.totalPrice, moneyWarnings(over)], ["", ["Хасах дүн нийт дүнгээс их байна."]]);
+});
+
+test("a saved total that is the sum follows a later discount; one typed by hand stays", () => {
+  const add = (totalPrice: string) => { const data = contractDataFrom({ adultCount: "2", adultPrice: "1000000", totalPrice }); return changeField({ data, auto: savedAuto(data) }, "discount", "100000").data.totalPrice; };
+  assert.deepEqual(["2000000", "2,000,000", "1,900,000", ""].map(add), ["1,900,000", "1,900,000", "1,900,000", "1,900,000"]);
+  assert.equal(add("2,300,000"), "2,300,000");
+  assert.deepEqual({ ...savedAuto(contractDataFrom({})), total: false }, NO_AUTO);
+});
+
+test("on any contract the amounts on the paper add up to the total under them", () => {
+  const clause = CONTRACT_PAGES.flat().flatMap((block) => ("text" in block && block.text.startsWith("3.1") ? [block.text] : []))[0];
+  let seed = 7;
+  const pick = <T,>(list: readonly T[]): T => list[(seed = (seed * 48271) % 2147483647) % list.length];
+  const write = (value: number) => pick([String, (n: number) => n.toLocaleString("en-US"), (n: number) => n.toLocaleString("en-US").replace(/,/g, "."), (n: number) => n.toLocaleString("en-US").replace(/,/g, " ")])(value);
+  for (let round = 0; round < 3000; round += 1) {
+    let form = newContractForm(NUMBER, NOW);
+    const edits = ["adultCount", "childCount", "smallChildCount", "infantCount", "adultPrice", "childPrice", "smallChildPrice", "infantPrice", "extraCost", "discount", "extraPer", "discountPer"] as const;
+    for (let step = 0; step < 24; step += 1) {
+      const field = pick(edits);
+      form = changeField(form, field, /Per$/.test(field) ? pick(["", "person"]) : /Count$/.test(field) ? pick(["", "0", "1", "2", "7", "18"]) : pick(["", write(pick([1_290_000, 3_590_000, 850_000])), write(pick([30_000, 120_000, 5_000]))]));
+    }
+    const paper = piecesOf(clause, form.data).map((piece) => (piece.kind === "text" ? piece.text : piece.kind === "field" ? String(toNumber(form.data[piece.field])) : "")).join("").split(" НИЙТ ТӨЛӨХ - ");
+    let sum = 0;
+    for (const part of paper[0].slice(paper[0].indexOf(" - ") + 3).split(/ (?=[+-] )/)) {
+      const [minus, words] = [part.startsWith("- "), part.replace(/^[+-] /, "")];
+      const numbers = (words.match(/\d+/g) ?? []).map(Number);
+      sum += (minus ? -1 : 1) * numbers.reduce((product, value) => product * value, 1);
+    }
+    assert.equal(Math.max(sum, 0), Number(paper[1].match(/^\d+/)![0]), `${paper.join(" = ").slice(0, 300)}`);
+  }
 });
 
 test("a contract saved before the discount existed reads with none", () => {
