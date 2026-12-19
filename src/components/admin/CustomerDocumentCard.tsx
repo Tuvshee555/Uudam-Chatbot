@@ -11,7 +11,7 @@ import { useState, type ReactNode } from "react";
 import { Badge, Button, Card, Icons, Spinner, cx } from "@/components/ui";
 import type { CustomerDocument, CustomerDocumentCategory } from "@/lib/adminTypes";
 import { formatTime } from "@/lib/adminUtils";
-import { passportFields, type PassportFields } from "@/lib/passportFields";
+import { passportExpiry, passportFields, passportNeedsReread, type PassportFields } from "@/lib/passportFields";
 import { DocumentPreview, documentKind } from "./CustomerDocumentPreview";
 
 export const DOCUMENT_CATEGORY_LABELS: Record<CustomerDocumentCategory, string> = {
@@ -112,7 +112,8 @@ function documentTitle(doc: CustomerDocument): string {
   return compactValue(data.summary) || compactValue(record(data.booking).trip_name) || "Зураг";
 }
 
-type Row = { label: string; value: string; mono?: boolean };
+/** `extra`: the reader's own sentence and raw page text, shown only when the card is opened. */
+type Row = { label: string; value: string; mono?: boolean; extra?: boolean };
 
 /** The read fields of every kind except a passport; the field already used as the title is left out. */
 function extractedRows(doc: CustomerDocument, title: string): Row[] {
@@ -146,9 +147,10 @@ function extractedRows(doc: CustomerDocument, title: string): Row[] {
   add("Зорчигч", booking.traveler_name);
   add("Утас", booking.phone, true);
   add("Тэмдэглэл", booking.notes);
+  const facts = rows.length;
   add("Товч", data.summary);
   add("Уншигдсан текст", data.visible_text);
-  return rows.slice(0, 10);
+  return rows.map((row, index) => ({ ...row, extra: facts > 0 && index >= facts }));
 }
 
 const PAYMENT_STATUS_LABELS = {
@@ -187,14 +189,21 @@ export async function copyText(text: string): Promise<boolean> {
   }
 }
 
-/** A read field: the whole line is the copy button, and the mark at its end turns into a tick once copied. */
-export function CopyRow({ label, value, mono = false, wrap = false }: { label: string; value: string; mono?: boolean; wrap?: boolean }) {
+/**
+ * A read field: the whole line is the copy button, and the mark at its end turns into a tick once copied.
+ * The value is shown in full, on a second line when it needs one; `stacked` puts the label above it (long
+ * texts of a receipt in a narrow card), and `clamp` shortens those until the card is opened.
+ */
+export function CopyRow({ label, value, mono = false, stacked = false, clamp = false }: {
+  label: string; value: string; mono?: boolean; stacked?: boolean; clamp?: boolean;
+}) {
   const [copied, setCopied] = useState(false);
+  const labelClass = cx("shrink-0 text-xs text-ink-muted", stacked ? "leading-4" : "w-16 leading-5");
   if (!value) {
     return (
-      <div className="flex items-center gap-2 px-2 py-1.5">
-        <span className="w-[5.5rem] shrink-0 text-xs text-ink-muted">{label}</span>
-        <span className="text-sm text-ink-muted" title="Зурагнаас уншигдаагүй. «Засах» дээр дарж гараар бичиж болно.">—</span>
+      <div className="flex gap-1.5 px-1.5 py-1">
+        <span className={labelClass}>{label}</span>
+        <span className="text-sm leading-5 text-ink-muted" title="Зурагнаас уншигдаагүй. «Засах» дээр дарж гараар бичиж болно.">—</span>
       </div>
     );
   }
@@ -208,21 +217,16 @@ export function CopyRow({ label, value, mono = false, wrap = false }: { label: s
       type="button"
       onClick={() => void copy()}
       title={`${label} хуулах`}
-      className="group flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-surface-sunken"
+      className="group flex w-full items-start gap-1.5 rounded-md px-1.5 py-1 text-left transition-colors hover:bg-surface-sunken"
     >
-      <span className="w-[5.5rem] shrink-0 pt-px text-xs leading-5 text-ink-muted">{label}</span>
-      <span
-        className={cx(
-          "min-w-0 flex-1 text-sm font-semibold leading-5 text-ink",
-          mono && "font-mono tracking-tight",
-          wrap ? "wrap-break-word line-clamp-3" : "truncate",
-        )}
-        title={value}
-      >
-        {value}
+      <span className={cx("flex min-w-0 flex-1", stacked ? "flex-col" : "gap-1.5")}>
+        <span className={labelClass}>{label}</span>
+        <span className={cx("min-w-0 flex-1 wrap-break-word text-sm font-semibold leading-5 text-ink", mono && "font-mono tracking-tight", clamp && "line-clamp-3")}>
+          {value}
+        </span>
       </span>
       <span className={cx("mt-0.5 shrink-0", copied ? "text-success" : "text-ink-subtle group-hover:text-brand")}>
-        {copied ? <Icons.check size={15} /> : <Icons.copy size={15} />}
+        {copied ? <Icons.check size={14} /> : <Icons.copy size={14} />}
       </span>
     </button>
   );
@@ -245,15 +249,15 @@ function CardAction({ label, onClick, danger = false, children }: { label: strin
   );
 }
 
-/** A passport must outlast the trip by six months at most borders: say so when it will not. */
+/**
+ * A passport must outlast the trip by six months at most borders: say so when it will not. A date that was
+ * only read by eye is not called expired (old reads took a wrong year): staff are asked to check the photo.
+ */
 function expiryNote(fields: PassportFields): { tone: "danger" | "warning"; text: string } | null {
-  const expires = /^\d{4}-\d{2}-\d{2}$/.test(fields.expiryDate) ? new Date(`${fields.expiryDate}T00:00:00`) : null;
-  if (!expires || Number.isNaN(expires.getTime())) return null;
-  const now = new Date();
-  if (expires < now) return { tone: "danger", text: "Хугацаа дууссан" };
-  const soon = new Date(now);
-  soon.setMonth(now.getMonth() + 6);
-  return expires < soon ? { tone: "warning", text: "6 сараас бага хүчинтэй" } : null;
+  const state = passportExpiry(fields);
+  if (!state) return null;
+  if (!fields.expiryVerified) return { tone: "warning", text: "Дуусах огноог шалгах" };
+  return state === "expired" ? { tone: "danger", text: "Хугацаа дууссан" } : { tone: "warning", text: "6 сараас бага хүчинтэй" };
 }
 
 const VISIBLE_DETAIL_ROWS = 5;
@@ -293,7 +297,7 @@ export function DocumentCard({
   const title = documentTitle(doc);
   const passport = category === "passport" ? passportFields(doc.extracted_json) : null;
   const rows = passport ? [] : extractedRows(doc, title);
-  const visibleRows = expanded ? rows : rows.slice(0, VISIBLE_DETAIL_ROWS);
+  const visibleRows = expanded ? rows : rows.filter((row) => !row.extra).slice(0, VISIBLE_DETAIL_ROWS);
   const hiddenRowCount = rows.length - visibleRows.length;
   const matchedTrip = tripMatchName(doc);
   const busy = busyId === doc.id;
@@ -301,8 +305,7 @@ export function DocumentCard({
   const expiry = passport ? expiryNote(passport) : null;
   // Offered while a copy field is empty and the photo has not been re-read yet.
   const canReread = Boolean(passport && onReread && !showDeleted && !busy && documentKind(doc) === "image" && doc.stored_url
-    && (!passport.registerNumber || !passport.surname || !passport.givenName)
-    && !compactValue(record(doc.extracted_json?.passport).reread_at));
+    && passportNeedsReread(doc.extracted_json));
 
   const actions = busy ? (
     <Spinner className="mx-2 h-4 w-4 text-brand" />
@@ -334,12 +337,15 @@ export function DocumentCard({
   );
 
   const body = (
-    <div className="flex min-w-0 flex-1 flex-col p-3">
+    <div className="flex min-w-0 flex-1 flex-col p-2.5">
       <div className="flex items-start justify-between gap-1.5">
-        <div className="min-w-0 pl-2">
-          <p className="truncate text-[15px] font-bold leading-6 text-ink" title={title}>
-            {category === "payment_screenshot" ? <span className="font-mono tracking-tight">{title}</span> : title}
-          </p>
+        <div className="min-w-0 pl-1.5 pt-1">
+          {/* A passport's name is its first copy lines below; every other kind has its one fact as the title. */}
+          {!passport && (
+            <p className={cx("wrap-break-word line-clamp-2 text-[15px] font-bold leading-5 text-ink", category === "payment_screenshot" && "font-mono tracking-tight")} title={title}>
+              {title}
+            </p>
+          )}
           <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-ink-muted">
             <span>
               {DOCUMENT_CATEGORY_ICONS[category]} {DOCUMENT_CATEGORY_LABELS[category]}
@@ -364,7 +370,7 @@ export function DocumentCard({
       </div>
 
       {doc.ingest_status === "failed" && !showDeleted && (
-        <div className="mt-2 pl-2">
+        <div className="mt-2 pl-1.5">
           <Button size="sm" variant="secondary" onClick={() => onRetry(doc)}>
             <Icons.refresh size={14} /> Дахин татах
           </Button>
@@ -372,11 +378,11 @@ export function DocumentCard({
       )}
 
       {(doc.matched_payment_status || matchedTrip || expiry) && (
-        <div className="mt-2 flex flex-wrap items-center gap-1.5 pl-2">
+        <div className="mt-2 flex flex-wrap items-center gap-1.5 pl-1.5">
           {doc.matched_payment_status && (
             <Badge tone={PAYMENT_STATUS_TONE[doc.matched_payment_status]}>
               {PAYMENT_STATUS_LABELS[doc.matched_payment_status]}
-              {typeof doc.matched_payment_amount === "number" ? ` · ${doc.matched_payment_amount.toLocaleString("en-US")}₮` : ""}
+              {typeof doc.matched_payment_amount === "number" && `${doc.matched_payment_amount.toLocaleString("en-US")}₮` !== title ? ` · ${doc.matched_payment_amount.toLocaleString("en-US")}₮` : ""}
             </Badge>
           )}
           {matchedTrip && <Badge tone="success">✈️ {matchedTrip}</Badge>}
@@ -397,19 +403,14 @@ export function DocumentCard({
             )}
             <CopyRow label="Регистр" value={passport.registerNumber} mono />
             <CopyRow label="Паспорт №" value={passport.passportNumber} mono />
-            {(passport.birthDate || passport.expiryDate) && (
-              <p className="px-2 pt-1 text-xs text-ink-muted">
-                {[passport.birthDate && `Төрсөн ${passport.birthDate}`, passport.expiryDate && `Дуусах ${passport.expiryDate}`]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </p>
-            )}
+            {passport.birthDate && <CopyRow label="Төрсөн" value={passport.birthDate} />}
+            {passport.expiryDate && <CopyRow label="Дуусах" value={passport.expiryDate} />}
             {canReread && (
               <button
                 type="button"
                 onClick={() => onReread?.(doc)}
                 title="Зургийг AI-аар дахин уншуулж овог, нэр, регистрийг нөхнө. Нэг паспортыг нэг л удаа."
-                className="ml-2 mt-1.5 inline-flex items-center gap-1.5 rounded text-xs font-semibold text-brand hover:text-brand-hover"
+                className="ml-1.5 mt-1 inline-flex items-center gap-1.5 rounded text-xs font-semibold text-brand hover:text-brand-hover"
               >
                 <Icons.refresh size={13} /> Зургаас дахин унших
               </button>
@@ -422,15 +423,15 @@ export function DocumentCard({
         ) : (
           <>
             {visibleRows.map((row) => (
-              <CopyRow key={row.label} label={row.label} value={row.value} mono={row.mono} wrap />
+              <CopyRow key={row.label} label={row.label} value={row.value} mono={row.mono} stacked clamp={!expanded} />
             ))}
             {hiddenRowCount > 0 && (
-              <button type="button" onClick={() => setExpanded(true)} className="ml-2 rounded text-xs font-medium text-brand hover:text-brand-hover">
+              <button type="button" onClick={() => setExpanded(true)} className="ml-1.5 rounded text-xs font-medium text-brand hover:text-brand-hover">
                 Дэлгэрэнгүй · {hiddenRowCount}
               </button>
             )}
-            {expanded && rows.length > VISIBLE_DETAIL_ROWS && (
-              <button type="button" onClick={() => setExpanded(false)} className="ml-2 rounded text-xs font-medium text-ink-muted hover:text-ink">
+            {expanded && (
+              <button type="button" onClick={() => setExpanded(false)} className="ml-1.5 rounded text-xs font-medium text-ink-muted hover:text-ink">
                 Хураах
               </button>
             )}
@@ -442,7 +443,7 @@ export function DocumentCard({
         <button
           type="button"
           onClick={() => onOpenPerson?.(doc.sender_id)}
-          className="mt-2 self-start rounded pl-2 text-xs font-medium text-brand hover:text-brand-hover"
+          className="mt-2 self-start rounded pl-1.5 text-xs font-medium text-brand hover:text-brand-hover"
         >
           {senderLabel || "Нэргүй хэрэглэгч"} — бүх зураг →
         </button>
@@ -453,7 +454,7 @@ export function DocumentCard({
   if (side) {
     return (
       <Card className="flex flex-col overflow-hidden p-0 sm:flex-row">
-        <div className="h-44 w-full shrink-0 sm:h-auto sm:w-40">
+        <div className="h-44 w-full shrink-0 sm:h-auto sm:w-32">
           <DocumentPreview doc={doc} onZoom={onZoom} side />
         </div>
         {body}

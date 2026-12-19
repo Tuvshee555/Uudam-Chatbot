@@ -444,7 +444,8 @@ const PASSPORT_FIELD_RULES = [
   "Passport field rules:",
   "- surname and given_name: the 'Surname' and 'Given names' lines as printed. full_name: surname, then given name.",
   "- register_number: the 'Personal No.' (Регистрийн дугаар) exactly as printed, its letters and 8 digits with no spaces. Never change its letters to another alphabet. Empty if unreadable.",
-  "- date_of_birth and expiry_date: YYYY-MM-DD.",
+  "- date_of_birth and expiry_date: YYYY-MM-DD. expiry_date is the 'Date of expiry' line, never the 'Date of issue'.",
+  "- mrz: the two lines of capital letters, digits and < at the bottom of the page, character by character, joined with a space. Empty if not visible.",
 ];
 
 export function buildExtractionParts(image: { buffer: Buffer; mimeType: string; hash: string }): OpenAIPart[] {
@@ -474,7 +475,7 @@ export function buildExtractionParts(image: { buffer: Buffer; mimeType: string; 
         '  "summary": "short Mongolian summary for staff",',
         '  "passport": {',
         '    "surname": "", "given_name": "", "full_name": "", "register_number": "",',
-        '    "passport_number": "", "date_of_birth": "", "expiry_date": "", "nationality": "", "sex": ""',
+        '    "passport_number": "", "date_of_birth": "", "expiry_date": "", "nationality": "", "sex": "", "mrz": ""',
         "  },",
         '  "trip": {',
         '    "title": "", "destination": "", "departure_dates": [],',
@@ -608,9 +609,10 @@ function tripFares(trip: Record<string, unknown>): number[] {
 export async function extractImageData(
   image: DownloadedImage,
   trace?: { requestId?: string; correlationId?: string },
+  source = "customer_documents.extract",
 ) {
   const result = await askOpenAIParts(buildExtractionParts(image), {
-    source: "customer_documents.extract",
+    source,
     openaiModel: customerImageModel(),
     requestId: trace?.requestId,
     correlationId: trace?.correlationId,
@@ -662,7 +664,7 @@ function buildCustomerFileExtractionPrompt(input: {
     '  "category": "passport|travel_document|booking_code|trip_screenshot|payment_screenshot|other",',
     '  "confidence": 0.0,',
     '  "summary": "short Mongolian summary for staff",',
-    '  "passport": { "surname": "", "given_name": "", "full_name": "", "register_number": "", "passport_number": "", "date_of_birth": "", "expiry_date": "", "nationality": "", "sex": "" },',
+    '  "passport": { "surname": "", "given_name": "", "full_name": "", "register_number": "", "passport_number": "", "date_of_birth": "", "expiry_date": "", "nationality": "", "sex": "", "mrz": "" },',
     '  "trip": { "title": "", "destination": "", "departure_dates": [], "price_text": "", "duration": "", "operator": "" },',
     '  "payment": { "amount": "", "currency": "", "reference": "", "date": "", "sender_name": "", "description": "", "phone": "" },',
     '  "booking": { "code": "", "trip_name": "", "traveler_name": "", "phone": "", "notes": "" },',

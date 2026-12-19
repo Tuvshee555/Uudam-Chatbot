@@ -20,7 +20,7 @@ import type {
   DocumentSenderSummary,
 } from "@/lib/adminTypes";
 import { formatTime } from "@/lib/adminUtils";
-import { passportFields, passportSheetLine } from "@/lib/passportFields";
+import { passportFields, passportNeedsReread, passportSheetLine } from "@/lib/passportFields";
 import { PhotoLightbox } from "./CustomerDocumentPreview";
 import {
   DOCUMENT_CATEGORY_ICONS,
@@ -128,9 +128,9 @@ function editFieldsFromDocument(doc: CustomerDocument): EditFields {
     passportGivenName: read.givenName,
     passportName: compactValue(passport.full_name),
     passportRegister: read.registerNumber,
-    passportNumber: compactValue(passport.passport_number),
-    passportBirthDate: compactValue(passport.date_of_birth),
-    passportExpiryDate: compactValue(passport.expiry_date),
+    passportNumber: read.passportNumber,
+    passportBirthDate: read.birthDate,
+    passportExpiryDate: read.expiryDate,
     passportNationality: compactValue(passport.nationality),
     passportSex: compactValue(passport.sex),
     bookingCode: compactValue(booking.code),
@@ -171,6 +171,7 @@ function buildEditedJson(doc: CustomerDocument, fields: EditFields): Record<stri
       full_name: fields.passportName,
       register_number: fields.passportRegister.replace(/\s+/g, "").toUpperCase(),
       passport_number: fields.passportNumber,
+      staff_edited: true,
       date_of_birth: fields.passportBirthDate,
       expiry_date: fields.passportExpiryDate,
       nationality: fields.passportNationality,
@@ -212,6 +213,9 @@ function localIsoDate(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
 
+/** One passport photo read: about 1.5 cents in the usage records of December 2026, rounded up. */
+const REREAD_COST_USD = 0.02;
+
 const DATE_PRESETS: Array<{ label: string; days: number | null }> = [
   { label: "Өнөөдөр", days: 1 },
   { label: "7 хоног", days: 7 },
@@ -238,6 +242,9 @@ export function CustomerDocumentsTab({
   const [documentsMore, setDocumentsMore] = useState(false);
   const [personPhones, setPersonPhones] = useState<{ senderId: string; phones: string[] } | null>(null);
   const documentRequest = useRef(0);
+  const rereadRun = useRef(false);
+  const [rereadProgress, setRereadProgress] = useState<{ done: number; total: number } | null>(null);
+  useEffect(() => () => { rereadRun.current = false; }, []);
   const [loading, setLoading] = useState(false);
   const [busyId, setBusyId] = useState<number | null>(null);
   const [category, setCategory] = useState<CustomerDocumentCategory | "all">("all");
@@ -443,6 +450,8 @@ export function CustomerDocumentsTab({
     already_reread: "Энэ паспортыг өмнө нь дахин уншсан. «Засах» дээр гараар бичнэ үү.",
     image_unavailable: "Зургийг нээж чадсангүй.",
     read_failed: "AI уншиж чадсангүй. Дараа дахин оролдоно уу.",
+    daily_limit: "Өнөөдрийн дахин унших хязгаар дууссан. Маргааш үргэлжлүүлнэ үү.",
+    too_soon: "Энэ зургийг дөнгөж сая уншсан. Нэг минутын дараа дахин оролдоно уу.",
   };
 
   /** One passport photo read again for its missing copy fields (one AI call; the server allows it once per passport). */
@@ -460,6 +469,58 @@ export function CustomerDocumentsTab({
       else toast.info("Зургаас шинэ мэдээлэл уншигдсангүй. «Засах» дээр гараар бичнэ үү.");
     } catch { toast.error("Дахин уншиж чадсангүй."); }
     finally { setBusyId(null); }
+  }
+
+  /**
+   * Every passport on screen with something missing, one after another. Started by a person who was told the
+   * count and the cost; it stops when they press it again, when they leave, at the server's daily limit, or
+   * after two failures in a row (no AI credit).
+   */
+  async function rereadMissing(docs: CustomerDocument[]) {
+    if (rereadRun.current) { rereadRun.current = false; return; }
+    const cost = (docs.length * REREAD_COST_USD).toFixed(2);
+    if (!window.confirm(`${docs.length} паспортын зургийг AI-аар дахин уншуулж дутуу мэдээллийг нөхнө.\nЗардал: ойролцоогоор $${cost}.\nДуустал энэ хуудсыг хаахгүй байна уу. Эхлэх үү?`)) return;
+    rereadRun.current = true;
+    let filled = 0;
+    let failedInRow = 0;
+    let stopped = "";
+    for (const [index, doc] of docs.entries()) {
+      if (!rereadRun.current) break;
+      setRereadProgress({ done: index, total: docs.length });
+      try {
+        const response = await apiFetch("/api/admin/customer-documents", {
+          method: "PATCH", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id: doc.id, reread: true }),
+        });
+        const json = (await response.json().catch(() => ({}))) as { document?: CustomerDocument; outcome?: string };
+        if (json.document) setDocuments((previous) => previous.map((item) => item.id === doc.id ? json.document! : item));
+        if (json.outcome === "updated") filled += 1;
+        if (json.outcome === "daily_limit") { stopped = REREAD_ERRORS.daily_limit; break; }
+        const harmless = response.ok || ["image_unavailable", "already_reread", "too_soon"].includes(json.outcome || "");
+        failedInRow = harmless ? 0 : failedInRow + 1;
+      } catch { failedInRow += 1; }
+      if (failedInRow >= 2) { stopped = REREAD_ERRORS.read_failed; break; }
+    }
+    rereadRun.current = false;
+    setRereadProgress(null);
+    if (stopped) toast.error(`${filled} паспорт нөхөгдлөө. ${stopped}`);
+    else toast.success(`${filled} паспортын мэдээлэл нөхөгдлөө.`);
+  }
+
+  function rereadMissingButton(docs: CustomerDocument[]) {
+    const missing = docs.filter((doc) => documentCategory(doc.category) === "passport" && doc.stored_url
+      && (doc.mime_type || "").startsWith("image/") && passportNeedsReread(doc.extracted_json));
+    if (showDeleted || (!missing.length && !rereadProgress)) return null;
+    return (
+      <button
+        type="button"
+        onClick={() => void rereadMissing(missing)}
+        className="inline-flex items-center gap-1.5 rounded-md bg-brand-soft px-2.5 py-1.5 text-xs font-semibold text-brand transition-colors hover:bg-brand hover:text-white"
+      >
+        {rereadProgress ? <Spinner className="h-3.5 w-3.5" /> : <Icons.refresh size={14} />}
+        {rereadProgress ? `Уншиж байна ${rereadProgress.done + 1}/${rereadProgress.total} · зогсоох` : `Дутуу ${missing.length} паспортыг нөхөх`}
+      </button>
+    );
   }
 
   function openEdit(doc: CustomerDocument) {
@@ -591,6 +652,7 @@ export function CustomerDocumentsTab({
             </Select>
           )}
           <div className="ml-auto flex items-center gap-2">
+            {view === "all" && category === "passport" && rereadMissingButton(visibleDocuments)}
             <button
               type="button"
               onClick={() => setShowDeleted((value) => !value)}
@@ -788,12 +850,13 @@ export function CustomerDocumentsTab({
                       {DOCUMENT_CATEGORY_ICONS[key]} {DOCUMENT_CATEGORY_LABELS[key]}{" "}
                       <span className="font-normal text-ink-muted">({docs.length})</span>
                     </p>
+                    {key === "passport" && <span className="ml-auto">{rereadMissingButton(docs)}</span>}
                     {key === "passport" && !showDeleted && (
                       <button
                         type="button"
                         onClick={() => void copyPassportSheet(docs)}
                         title="Овог, нэр, регистр, паспорт №, төрсөн огноо, дуусах огноо — мөр мөрөөр"
-                        className="ml-auto inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-semibold text-brand transition-colors hover:bg-brand-soft"
+                        className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-semibold text-brand transition-colors hover:bg-brand-soft"
                       >
                         <Icons.copy size={14} /> Бүгдийг Excel-д хуулах
                       </button>

@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
 import test, { before } from "node:test";
 import { applyTestEnv } from "./helpers/env";
-import { passportDate, passportFields, passportSheetLine } from "../src/lib/passportFields";
+import { passportDate, passportExpiry, passportFields, passportNeedsReread, passportSheetLine, readMrz } from "../src/lib/passportFields";
+import type { CustomerDocument } from "../src/lib/customerDocuments";
+import type { RereadDeps } from "../src/lib/passportReread";
 
 // Every name and number here is invented.
 
+let rereadPassport: typeof import("../src/lib/passportReread").rereadPassport;
 let customerPhonesIn: typeof import("../src/lib/documentSenderPhones").customerPhonesIn;
 let pickSenderPhones: typeof import("../src/lib/documentSenderPhones").pickSenderPhones;
 let buildExtractionParts: typeof import("../src/lib/customerDocuments").buildExtractionParts;
@@ -12,6 +15,7 @@ let registerPrimaryPhones: typeof import("../src/lib/brand").registerPrimaryPhon
 
 before(async () => {
   applyTestEnv();
+  ({ rereadPassport } = await import("../src/lib/passportReread"));
   ({ customerPhonesIn, pickSenderPhones } = await import("../src/lib/documentSenderPhones"));
   ({ buildExtractionParts } = await import("../src/lib/customerDocuments"));
   ({ registerPrimaryPhones } = await import("../src/lib/brand"));
@@ -103,19 +107,99 @@ test("the photo reader is asked for surname, given name and register number as t
   assert.match(prompt, /Never change its letters to another alphabet/);
 });
 
-test("a re-read fills only the fields that were empty and marks the passport as re-read", async () => {
-  const { mergeRereadPassport } = await import("../src/lib/passportReread");
-  const merged = mergeRereadPassport(
-    { full_name: "NERTEST OVOGTEST", passport_number: "E0000006", register_number: "", surname: "Typed-By-Staff" },
-    { surname: "OVOGTEST", given_name: "NERTEST", register_number: "UB90010112", passport_number: "E9999999", full_name: "OVOGTEST NERTEST" },
-    "2026-12-19T00:00:00.000Z",
-  );
-  assert.deepEqual(merged.filled, ["given_name", "register_number"]);
-  assert.equal(merged.passport.surname, "Typed-By-Staff", "what staff typed stays");
-  assert.equal(merged.passport.passport_number, "E0000006", "a stored value is never replaced");
-  assert.equal(merged.passport.full_name, "NERTEST OVOGTEST");
-  assert.equal(merged.passport.reread_at, "2026-12-19T00:00:00.000Z");
-  assert.deepEqual(mergeRereadPassport({ surname: "A" }, {}, "t").filled, []);
+// The check digit, written out again here so the tests do not trust the code they check.
+const digit = (field: string) => [...field].reduce((sum, char, i) =>
+  sum + (char === "<" ? 0 : /\d/.test(char) ? Number(char) : char.charCodeAt(0) - 55) * [7, 3, 1][i % 3], 0) % 10;
+const mrzLine = (number: string, birth: string, expiry: string, register = "UB<<90010112<<") =>
+  `P<MNGOVOGTEST<<NERTEST<<<<< ${number.padEnd(9, "<")}${digit(number.padEnd(9, "<"))}MNG${birth}${digit(birth)}F${expiry}${digit(expiry)}${register}<9`;
+
+test("the check digit follows the published ICAO example", () => {
+  assert.deepEqual([digit("L898902C3"), digit("740812"), digit("120415")], [6, 2, 9]);
+  assert.equal(readMrz("L898902C36MNG7408122F1204159ZE184226B<<<<<10")?.expiry, "120415");
+});
+
+test("the bottom line's proven number and dates beat the ones read by eye", () => {
+  const fields = passportFields({ passport: {
+    surname: "OVOGTEST", given_name: "NERTEST", passport_number: "E0000066", date_of_birth: "1990-01-07", expiry_date: "2021-02-03",
+    mrz: mrzLine("E0000006", "900101", "310203"),
+  } });
+  assert.deepEqual([fields.passportNumber, fields.birthDate, fields.expiryDate, fields.registerNumber, fields.expiryVerified],
+    ["E0000006", "1990-01-01", "2031-02-03", "UB90010112", true]);
+  assert.equal(passportExpiry(fields, new Date("2026-12-19")), null);
+});
+
+test("a bottom line with a misread character proves nothing for that field", () => {
+  const broken = mrzLine("E0000006", "900101", "310203").replace("310203", "210203");
+  const fields = passportFields({ passport: { expiry_date: "2031-02-03", mrz: broken } });
+  assert.equal(fields.expiryDate, "2031-02-03");
+  assert.equal(fields.expiryVerified, false);
+  assert.equal(fields.passportNumber, "E0000006", "the other fields keep their own proof");
+});
+
+test("what staff typed is final, even against the bottom line", () => {
+  const fields = passportFields({ passport: { staff_edited: true, passport_number: "E0000007", expiry_date: "2030-01-01", mrz: mrzLine("E0000006", "900101", "310203") } });
+  assert.deepEqual([fields.passportNumber, fields.expiryDate, fields.expiryVerified], ["E0000007", "2030-01-01", true]);
+});
+
+test("which passports are offered for another reading", () => {
+  const whole = { surname: "OVOGTEST", given_name: "NERTEST", register_number: "UB90010112", passport_number: "E0000006", expiry_date: "2099-01-01" };
+  assert.equal(passportNeedsReread({ passport: whole }), false);
+  assert.equal(passportNeedsReread({ passport: { ...whole, register_number: "" } }), true);
+  assert.equal(passportNeedsReread({ passport: { ...whole, expiry_date: "2020-01-01" } }), true, "expired, but only read by eye");
+  assert.equal(passportNeedsReread({ passport: { ...whole, register_number: "", reread_at: "2026-12-19" } }), false);
+  assert.equal(passportNeedsReread({ passport: { ...whole, register_number: "", staff_edited: true } }), false);
+  assert.equal(passportNeedsReread({ passport: { ...whole, register_number: "", reread_tries: 3 } }), false);
+});
+
+test("dates the old reader wrote: Cyrillic months are read, an all-zero date is no date", () => {
+  assert.equal(passportDate("19 Март 1975"), "1975-03-19");
+  assert.equal(passportDate("30 Август 2034"), "2034-08-30");
+  assert.equal(passportDate("0000-00-00"), "");
+});
+
+function rereadDeps(passport: Record<string, unknown>, over: Partial<RereadDeps> = {}) {
+  const state = { calls: 0, doc: { id: 1, category: "passport", stored_url: "https://x/1", mime_type: "image/jpeg", image_sha256: "h",
+    extracted_json: { summary: "keep", passport } } as unknown as CustomerDocument };
+  const deps: RereadDeps = {
+    load: async () => state.doc,
+    claim: async () => "claimed",
+    readImage: async () => ({ buffer: Buffer.from("x"), mimeType: "image/jpeg" }),
+    readFields: async () => { state.calls += 1; return { passport: { surname: "OVOGTEST", given_name: "NERTEST", register_number: "UB90010112", sex: "" } }; },
+    save: async (_id, extracted_json) => { state.doc = { ...state.doc, extracted_json }; return state.doc; },
+    ...over,
+  };
+  return { state, deps };
+}
+
+test("a re-read takes what it found, keeps what it could not read, and happens once", async () => {
+  const { state, deps } = rereadDeps({ full_name: "Нэртест Овогтест", passport_number: "E0000006", sex: "F" });
+  assert.equal((await rereadPassport(1, deps)).outcome, "updated");
+  const saved = state.doc.extracted_json as { summary: string; passport: Record<string, unknown> };
+  assert.equal(saved.summary, "keep");
+  assert.deepEqual([saved.passport.surname, saved.passport.register_number, saved.passport.passport_number, saved.passport.sex], ["OVOGTEST", "UB90010112", "E0000006", "F"]);
+  assert.equal((await rereadPassport(1, deps)).outcome, "already_reread");
+  assert.equal(state.calls, 1);
+});
+
+test("a re-read never calls the model past a limit, for a missing photo or for a passport staff typed", async () => {
+  const cases: Array<[Record<string, unknown>, Partial<RereadDeps>, string]> = [
+    [{}, { claim: async () => "daily_limit" }, "daily_limit"],
+    [{}, { claim: async () => "too_soon" }, "too_soon"],
+    [{}, { readImage: async () => null }, "image_unavailable"],
+    [{ staff_edited: true }, {}, "already_reread"],
+    [{ reread_tries: 3 }, {}, "already_reread"],
+  ];
+  for (const [passport, over, outcome] of cases) {
+    const { state, deps } = rereadDeps(passport, over);
+    assert.equal((await rereadPassport(1, deps)).outcome, outcome);
+    assert.equal(state.calls, 0);
+  }
+});
+
+test("a model that does not answer leaves the passport open for another try", async () => {
+  const { state, deps } = rereadDeps({ full_name: "X" }, { readFields: async () => { throw new Error("no credit"); } });
+  assert.equal((await rereadPassport(1, deps)).outcome, "read_failed");
+  assert.equal((state.doc.extracted_json.passport as Record<string, unknown>).reread_at, undefined);
 });
 
 test("a customer's phone: mobile numbers they typed, never a number of ours or of a shared post", () => {

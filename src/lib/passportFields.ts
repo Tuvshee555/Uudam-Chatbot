@@ -23,6 +23,8 @@ export type PassportFields = {
   birthDate: string;
   expiryDate: string;
   sex: string;
+  /** The expiry date is proven by the check digit of the passport's bottom lines, not only read by eye. */
+  expiryVerified: boolean;
 };
 
 const text = (value: unknown): string =>
@@ -31,17 +33,66 @@ const record = (value: unknown): Record<string, unknown> =>
   value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
 
 const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+/** Month words the old reader wrote in Cyrillic («19 Март 1975»). */
+const MONTHS_CYRILLIC = ["ЯНВ", "ФЕВ", "МАР", "АПР", "МАЙ", "ИЮН", "ИЮЛ", "АВГ", "СЕН", "ОКТ", "НОЯ", "ДЕК"];
 const two = (value: number | string) => String(value).padStart(2, "0");
 
 /** "14 AUG 2009", "2009.08.14", "2009/8/14" → "2009-08-14"; anything else is returned as written. */
 export function passportDate(value: unknown): string {
   const raw = text(value);
+  if (/^[0\s./-]+$/.test(raw)) return ""; // "0000-00-00": the reader saw no date
   const iso = raw.match(/^(\d{4})[-./](\d{1,2})[-./](\d{1,2})$/);
   if (iso) return `${iso[1]}-${two(iso[2])}-${two(iso[3])}`;
   const printed = raw.match(/^(\d{1,2})[\s.-]+([A-Za-z]{3})[A-Za-z]*[\s.-]+(\d{4})$/);
   const month = printed ? MONTHS.indexOf(printed[2].toUpperCase()) : -1;
   if (printed && month >= 0) return `${printed[3]}-${two(month + 1)}-${two(printed[1])}`;
+  const cyrillic = raw.match(/^(\d{1,2})\s+([А-Яа-я]{3})[А-Яа-я]*\s+(\d{4})$/);
+  const named = cyrillic ? MONTHS_CYRILLIC.indexOf(cyrillic[2].toUpperCase()) : -1;
+  if (cyrillic && named >= 0) return `${cyrillic[3]}-${two(named + 1)}-${two(cyrillic[1])}`;
   return raw;
+}
+
+/** The ICAO 9303 check digit: each character times 7, 3, 1 in turn, modulo 10. */
+function checkDigitOk(field: string, digit: string): boolean {
+  let sum = 0;
+  for (let i = 0; i < field.length; i += 1) {
+    const char = field[i];
+    const value = char === "<" ? 0 : /\d/.test(char) ? Number(char) : char.charCodeAt(0) - 55;
+    sum += value * [7, 3, 1][i % 3];
+  }
+  return sum % 10 === Number(digit);
+}
+
+/**
+ * The second line at the bottom of the page (passport number, birth date, expiry date, register number).
+ * A value is returned only when its own check digit agrees, so a misread character rarely gets through.
+ */
+export function readMrz(value: string): { passportNumber: string; birth: string; expiry: string; register: string } | null {
+  const line = value.toUpperCase().replace(/\s+/g, "")
+    .match(/([A-Z0-9<]{9})(\d)MNG(\d{6})(\d)[MF<X](\d{6})(\d)([A-Z0-9<]*)/);
+  if (!line) return null;
+  const birth = checkDigitOk(line[3], line[4]) ? line[3] : "";
+  const register = line[7].replace(/</g, "").match(/^([A-Z]{2,4})(\d{8})/);
+  const month = register ? Number(register[2].slice(2, 4)) : 0;
+  const registerAgrees = Boolean(register && birth && register[2].slice(0, 2) === birth.slice(0, 2)
+    && [Number(birth.slice(2, 4)), Number(birth.slice(2, 4)) + 20].includes(month) && register[2].slice(4, 6) === birth.slice(4));
+  return {
+    passportNumber: checkDigitOk(line[1], line[2]) ? line[1].replace(/</g, "") : "",
+    birth,
+    expiry: checkDigitOk(line[5], line[6]) ? line[5] : "",
+    register: register && registerAgrees ? `${register[1]}${register[2]}` : "",
+  };
+}
+
+const mrzDate = (century: string, yymmdd: string) => `${century}${yymmdd.slice(0, 2)}-${yymmdd.slice(2, 4)}-${yymmdd.slice(4)}`;
+
+/** The birth date of the bottom line with its century, or "" when nothing settles the century. */
+function mrzBirth(yymmdd: string, register: string, readDate: string): string {
+  const digits = register.slice(-8);
+  if (/^\d{8}$/.test(digits) && digits.slice(0, 2) === yymmdd.slice(0, 2)) return mrzDate(Number(digits.slice(2, 4)) > 20 ? "20" : "19", yymmdd);
+  if (Number(yymmdd.slice(0, 2)) > new Date().getFullYear() % 100) return mrzDate("19", yymmdd);
+  const read = readDate.match(/^(\d{2})(\d{2})-/);
+  return read && read[2] === yymmdd.slice(0, 2) ? mrzDate(read[1], yymmdd) : "";
 }
 
 /** Year (last two digits), month and day of a date this file can read; null otherwise. */
@@ -134,18 +185,44 @@ export function passportFields(extracted: Record<string, unknown> | null | undef
   const names = stored.surname || stored.givenName ? stored : namesFromText(pageText, text(data.summary), readName);
   const surname = names?.surname || "";
   const givenName = names?.givenName || "";
-  const registerNumber = text(passport.register_number).replace(/\s+/g, "").toUpperCase() || registerFromText(pageText, birthDate);
+  // What staff typed in «Засах» is final; otherwise a value the check digits prove beats the one read by eye.
+  const mrz = passport.staff_edited === true ? null : readMrz(text(passport.mrz) || pageText);
+  const registerNumber = text(passport.register_number).replace(/\s+/g, "").toUpperCase()
+    || registerFromText(pageText, birthDate) || mrz?.register || "";
+  const readBirth = fullYearDate(passportDate(birthDate), "birth", registerNumber);
 
   return {
     surname,
     givenName,
     fullName: surname && givenName ? `${surname} ${givenName}` : readName || surname || givenName,
     registerNumber,
-    passportNumber: text(passport.passport_number).replace(/\s+/g, ""),
-    birthDate: fullYearDate(passportDate(birthDate), "birth", registerNumber),
-    expiryDate: fullYearDate(passportDate(passport.expiry_date), "expiry", registerNumber),
+    passportNumber: mrz?.passportNumber || text(passport.passport_number).replace(/\s+/g, ""),
+    birthDate: (mrz?.birth && mrzBirth(mrz.birth, registerNumber, readBirth)) || readBirth,
+    expiryDate: mrz?.expiry ? mrzDate("20", mrz.expiry) : fullYearDate(passportDate(passport.expiry_date), "expiry", registerNumber),
     sex: text(passport.sex),
+    expiryVerified: Boolean(mrz?.expiry) || passport.staff_edited === true,
   };
+}
+
+/** Already over, less than six months left, or null when it is valid for longer or the date is unknown. */
+export function passportExpiry(fields: PassportFields, now = new Date()): "expired" | "soon" | null {
+  const expires = /^\d{4}-\d{2}-\d{2}$/.test(fields.expiryDate) ? new Date(`${fields.expiryDate}T00:00:00`) : null;
+  if (!expires || Number.isNaN(expires.getTime())) return null;
+  if (expires < now) return "expired";
+  const soon = new Date(now);
+  soon.setMonth(now.getMonth() + 6);
+  return expires < soon ? "soon" : null;
+}
+
+export const REREAD_MAX_TRIES = 3;
+
+/** A copy field is empty, or an alarming expiry date was only read by eye: worth reading the photo again. */
+export function passportNeedsReread(extracted: Record<string, unknown> | null | undefined): boolean {
+  const passport = record(record(extracted).passport);
+  if (text(passport.reread_at) || passport.staff_edited === true || Number(passport.reread_tries || 0) >= REREAD_MAX_TRIES) return false;
+  const fields = passportFields(extracted);
+  return !fields.surname || !fields.givenName || !fields.registerNumber || !fields.passportNumber
+    || (passportExpiry(fields) !== null && !fields.expiryVerified);
 }
 
 /** One spreadsheet line: surname, given name, register, passport number, birth date, expiry date. */

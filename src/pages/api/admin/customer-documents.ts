@@ -120,7 +120,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         const { rereadPassport } = await import("../../../lib/passportReread");
         const result = await rereadPassport(id);
         if ("document" in result) return res.status(200).json({ ok: true, outcome: result.outcome, document: adminCustomerDocument(result.document) });
-        const status = result.outcome === "not_found" ? 404 : result.outcome === "read_failed" || result.outcome === "image_unavailable" ? 502 : 409;
+        const status = result.outcome === "not_found" ? 404 : result.outcome === "daily_limit" || result.outcome === "too_soon" ? 429 : result.outcome === "read_failed" || result.outcome === "image_unavailable" ? 502 : 409;
         return res.status(status).json({ error: result.outcome, outcome: result.outcome });
       }
       if (req.body?.retry === true) {
