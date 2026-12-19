@@ -145,6 +145,9 @@ export function ContractReview({ review, onFlags, onTravellers, onClose }: {
                 <input aria-label="Нэр (кирилл)" value={person.name} onChange={(event) => change(index, { name: event.target.value })} className="h-9 rounded-md border border-line-strong px-2" />
                 <input aria-label="Регистр" value={person.register} onChange={(event) => change(index, { register: event.target.value })} className="h-9 rounded-md border border-line-strong px-2" />
               </div>
+              {person.name.trim().split(/\s+/).length === 2 && (
+                <button type="button" onClick={() => change(index, { name: person.name.trim().split(/\s+/).reverse().join(" ") })} className="font-semibold text-brand underline">Овог, нэрийг солих</button>
+              )}
               {person.registerOptions.length > 1 && (
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span>Регистрийн үсэг:</span>

@@ -4,7 +4,7 @@ import test from "node:test";
 import JSZip from "jszip";
 import { contractDocument } from "../src/lib/contracts/docx";
 import { autoTitle, autoTitleOwner, changeField, contractTotal, fileNameOf, firstTourist, newContractForm, nextNumber, NO_AUTO, patchForm, toTitleCase } from "../src/lib/contracts/form";
-import { birthFromRegister, registerFitsBirth, registerOptions, spellsLatin, toCyrillicName } from "../src/lib/contracts/names";
+import { birthFromRegister, registerFitsBirth, registerOptions, spellsLatin, tidySpelling, toCyrillicName } from "../src/lib/contracts/names";
 import { CONTRACT_PAGES, ORGANIZER_LINES, piecesOf, TOURIST_LINES } from "../src/lib/contracts/text";
 import { CONTRACT_FIELDS, contractDataFrom, EMPTY_CONTRACT, type ContractOrganizer } from "../src/lib/contracts/types";
 import { Packer } from "docx";
@@ -103,6 +103,8 @@ test("a Cyrillic name is accepted only when it spells the passport's Latin one",
   assert.equal(spellsLatin("", "BOLD"), false);
   assert.equal(toCyrillicName("UNDRAL DORJ"), "Ундрал Дорж");
   assert.equal(toCyrillicName("TUVSHIN"), "Түвшин");
+  assert.equal(toCyrillicName("NYAMAA TUIR"), "Нямаа Түйр");
+  assert.deepEqual(["Дулмандакх", "тсэцэг ньямаа", "Батсүх"].map(tidySpelling), ["Дулмандах", "Цэцэг Нямаа", "Батсүх"]);
 });
 
 test("every blank the wording uses exists, and every blank of the contract is somewhere in the wording", () => {

@@ -35,9 +35,16 @@ export function spellsLatin(cyrillic: string, latin: string): boolean {
 const DIGRAPHS: Array<[string, string]> = [["shch", "щ"], ["kh", "х"], ["ts", "ц"], ["ch", "ч"], ["sh", "ш"], ["zh", "ж"], ["yu", "ю"], ["ya", "я"], ["yo", "ё"], ["ye", "е"], ["ii", "ий"]];
 const SINGLE: Record<string, string> = { a: "а", b: "б", c: "ц", d: "д", e: "э", f: "ф", g: "г", h: "х", i: "и", j: "ж", k: "к", l: "л", m: "м", n: "н", o: "о", p: "п", q: "к", r: "р", s: "с", t: "т", u: "у", v: "в", w: "в", x: "х", y: "й", z: "з" };
 
+/** One word in either alphabet as a passport would print it, for telling whether two spellings are the same name (Мөнх, Мүнх, Munkh). */
+export const latinKey = (word: string): string => latinLetters([...word.toLowerCase()].map((char) => LATIN[char]?.[0] ?? char).join(""));
+
+/** Letter-by-letter Cyrillic («Дулмандакх», «Тсэцэг», «Ньямаа») as the name is really written. «Батсүх» keeps its тс. */
+export const tidySpelling = (name: string): string =>
+  toTitleCase(name.trim().replace(/кх/giu, "х").replace(/(^|[\s-])тс/giu, "$1ц").replace(/нья/giu, "ня"));
+
 /** A first try at one Latin name when nobody has spelled it in Cyrillic: always shown for checking. */
 export function toCyrillicName(latin: string): string {
-  if (isCyrillic(latin)) return toTitleCase(latin.trim());
+  if (isCyrillic(latin)) return tidySpelling(latin);
   const words = latin.toLowerCase().replace(/ö/g, "ө").replace(/ü/g, "ү").split(/(\s+|-)/);
   return toTitleCase(words.map((word) => {
     // A word with neither a nor o is front-voweled: its u is ү (or ө, which staff correct).
@@ -46,7 +53,8 @@ export function toCyrillicName(latin: string): string {
     for (let at = 0; at < word.length;) {
       const pair = DIGRAPHS.find(([from]) => word.startsWith(from, at));
       if (pair) { out += pair[1]; at += pair[0].length; continue; }
-      out += word[at] === "u" && front ? "ү" : SINGLE[word[at]] ?? word[at];
+      // The i closing ai, ei, oi, ui is й.
+      out += word[at] === "u" && front ? "ү" : word[at] === "i" && /[aeou]/.test(word[at - 1] ?? "") ? "й" : SINGLE[word[at]] ?? word[at];
       at += 1;
     }
     return out;

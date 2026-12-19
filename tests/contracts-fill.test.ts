@@ -149,6 +149,32 @@ test("the child's photo came last and is listed first: an adult still signs, the
   assert.deepEqual((await order("Someone Else")).travellers.map((person) => person.documentId), [7, 8, 9]);
 });
 
+test("an old reading does not say which word is the surname: the model's order is used and marked", async () => {
+  const old = (id: number, fullName: string) => { const person = passport(id, "", "", "UB88010112", "1988-01-01"); return { ...person, fields: { ...person.fields, fullName, passportNumber: `E${id}`, registerNumber: `UB8801011${id}` } }; };
+  const names = async (fullName: string, surname: string, given: string) => (await draftOf([answer({ names: [{ passport: 1, surname, given }] })], { passports: [old(1, fullName)] })).draft.travellers[0];
+  assert.equal((await names("BOLD TURSHILT", "Туршилт", "Болд")).name, "Туршилт Болд");
+  const person = await names("NOMINKHAND TURSHILTOV", "Тошилтов", "Номинханд"); // one word misspelled: the order still holds
+  assert.equal(person.name, "Туршилтов Номинханд");
+  assert.ok(["Нэрийн кирилл бичиглэлийг шалгаарай", "Овог, нэрийн дарааллыг шалгаарай"].every((warning) => person.warnings.includes(warning)));
+  assert.equal((await names("Дулмандакх Туршилт", "Туршилт", "Дулмандах")).name, "Туршилт Дулмандах");
+});
+
+test("only the children are written: they are counted, the adults come from the passports or are asked about", async () => {
+  const kids = answer({ adults: null, children: [{ age: 14, unit: "year" }, { age: 7, unit: "year" }, { age: 1, unit: "year" }] });
+  const alone = await draftOf([kids], { passports: [] });
+  assert.deepEqual([alone.draft.patch.adultCount, alone.draft.patch.childCount, alone.draft.patch.infantCount], ["1", "1", "1"]);
+  assert.ok(alone.draft.flags.some((flag) => flag.level === "problem" && flag.field === "adultCount"));
+  const withPassports = await draftOf([kids]);
+  assert.equal(withPassports.draft.patch.adultCount, "2");
+});
+
+test("ages the chat leaves out come from the passports, and doubts the rules already cover are not repeated", async () => {
+  const { draft, text } = await draftOf([answer({ children: [{ age: null, unit: "year" }], doubts: ["Паспорт 3 байна, тоог шалгана уу.", "Хүүхдийн үнэ чатад заагаагүй байна.", "Хөнгөлөлт хэнд хамаарах нь тодорхойгүй."] })]);
+  assert.deepEqual([draft.patch.adultCount, draft.patch.childCount], ["2", "1"]);
+  assert.doesNotMatch(text, /нас чатад алга|Паспорт 3|заагаагүй/);
+  assert.match(text, /Хөнгөлөлт хэнд/);
+});
+
 test("a trip with two hotels: the chat's hotel sets the fare, otherwise staff choose", async () => {
   const chosen = await draftOf([answer({ trip: "T2", hotel: "Beta", prices: {}, adults: 2, children: [] })]);
   assert.deepEqual([chosen.draft.patch.adultPrice, chosen.draft.trip?.hotel], ["5,000,000", "Beta Resort"]);
@@ -162,6 +188,8 @@ test("someone only typed in the chat is added; a register number not in that mes
   const typed = (register: string) => answer({ adults: 3, typed_people: [{ surname: "туршилт", given: "сараа", register, message: 5 }] });
   const good = await draftOf([typed("УБ92050511")], { messages });
   assert.deepEqual([good.draft.travellers[2].name, good.draft.travellers[2].register], ["Туршилт Сараа", "Уб92050511"]);
+  const twice = await draftOf([answer({ typed_people: [{ surname: "Мүнх", given: "Туршилт", register: null, message: 5 }] })], { messages });
+  assert.equal(twice.draft.travellers.length, 3, "a passport's owner typed in the chat is one person");
   const invented = await draftOf([typed("УБ11111111")], { messages });
   assert.equal(invented.draft.travellers[2].register, "");
 });

@@ -18,6 +18,7 @@ The model only points at things. A trip must be one it was given, a day one that
 message the bot or staff wrote, a Cyrillic name must spell the passport's Latin one. Anything else is left out or marked
 for staff. Register numbers are not sent to the model. Nothing is saved or sent to the customer by itself.
 
-A passport prints the register letters in Latin and U can be У, Ү or Ө, so staff always choose between the readings.
+A passport prints the register letters in Latin and U can be У, Ү or Ө, so staff always choose between the readings. A photo
+read before December 2026 does not say which word is the surname; that is marked too, and one press swaps the two.
 
 Tests: `tests/contracts-form.test.ts`, `contracts-fill.test.ts`, `contracts-store.test.ts` (no model, in-memory database).

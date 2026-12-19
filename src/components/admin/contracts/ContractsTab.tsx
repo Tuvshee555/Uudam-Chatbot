@@ -171,13 +171,18 @@ export function ContractsTab({ apiFetch, startFrom, onStarted }: {
     if (!choice) { fareRequest.current += 1; setFares(null); return edit((current) => ({ ...current, trip: null })); }
     const trip = trips?.find((option) => option.id === choice.tripId);
     const [tripYear, tripMonth, tripDay] = choice.date?.split("-") ?? [];
+    // Only the hotel was chosen after a chat was read: a price we promised in the chat stays, empty ones are filled.
+    const keepPromised = Boolean(open?.review && open.trip?.tripId === choice.tripId && open.trip.date === choice.date);
     edit((current) => ({
       ...current, trip: choice,
       // A saved contract opens with nothing automatic; a trip picked in it must still carry the total and the term along.
       form: patchForm(current.form, { ...(trip && { tripDestination: trip.name }), ...(choice.date && { tripYear, tripMonth: String(Number(tripMonth)), tripDay: String(Number(tripDay)) }) }, { total: true, end: true, duration: true }),
     }));
     const dayFares = await loadFares(choice);
-    if (dayFares) edit((current) => ({ ...current, form: patchForm(current.form, farePatch(dayFares)) }));
+    if (dayFares) edit((current) => {
+      const prices = Object.entries(farePatch(dayFares)).filter(([field]) => !keepPromised || !current.form.data[field as ContractField].trim());
+      return { ...current, form: patchForm(current.form, Object.fromEntries(prices)) };
+    });
   }
 
   function applyDraft(draft: FillDraft, customer: FillCustomer) {
