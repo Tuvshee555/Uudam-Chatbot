@@ -44,6 +44,7 @@ import {
   isFrustratedHandoffRequest as detectFrustratedHandoffRequest,
   isHandoffRequest as detectHandoffRequest,
 } from "./handoffDetection";
+import { humanChips } from "./humanButton";
 import { GRAPH_API_BASE } from "./metaGraph";
 import { isSharedTripPost } from "./sharedTripPost";
 
@@ -253,6 +254,7 @@ export async function sendPhotoAlbum(
       photoUrls.map((url) => ({ imageUrl: url })),
       token,
       traceOpts,
+      humanChips(),
     );
     delivered.push(...photoUrls);
   } catch {

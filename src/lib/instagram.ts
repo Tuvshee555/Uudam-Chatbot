@@ -4,6 +4,7 @@ import { isMetaOutboundDisabled, logMetaOutboundSuppressed } from "./metaOutboun
 import { logInfo } from "./observability";
 import { fetchWithRetry } from "./resilience";
 import { BOT_MESSAGE_METADATA, quickReplyTitle, type UpstreamTraceOptions } from "./messenger";
+import { offerHumanButton } from "./humanButton";
 import { GRAPH_API_BASE } from "./metaGraph";
 
 const env = getEnv();
@@ -38,7 +39,7 @@ export async function sendTextMessage(
       body: JSON.stringify({
         messaging_type: "RESPONSE",
         recipient: { id: recipientId },
-        message: { text, metadata: BOT_MESSAGE_METADATA },
+        message: offerHumanButton({ text, metadata: BOT_MESSAGE_METADATA }),
       }),
     },
     {
@@ -94,7 +95,7 @@ export async function sendQuickReplies(
       body: JSON.stringify({
         messaging_type: "RESPONSE",
         recipient: { id: recipientId },
-        message: { text, quick_replies: quickReplies, metadata: BOT_MESSAGE_METADATA },
+        message: offerHumanButton({ text, quick_replies: quickReplies, metadata: BOT_MESSAGE_METADATA }),
       }),
     },
     {

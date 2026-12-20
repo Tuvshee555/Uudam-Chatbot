@@ -4,6 +4,7 @@ import { isMetaOutboundDisabled, logMetaOutboundSuppressed } from "./metaOutboun
 import { logInfo, logWarn } from "./observability";
 import { recordOutboundMessage } from "./outboundMessages";
 import { fetchWithRetry, UpstreamHttpError } from "./resilience";
+import { offerHumanButton } from "./humanButton";
 import { quickReplyTitle } from "./quickReplyTitle";
 import { isReferReply } from "./reply";
 import { deliverMessengerText } from "./metaTextDelivery";
@@ -69,6 +70,7 @@ async function postToMessenger(
   const recipientId = (body.recipient as { id?: string } | undefined)?.id ?? "";
   if ((body.message as { metadata?: unknown } | undefined)?.metadata === BOT_MESSAGE_METADATA) {
     await assertBotMaySend(recipientId, trace);
+    body = { ...body, message: offerHumanButton(body.message as object) };
   }
 
   const startedAt = Date.now();
@@ -193,7 +195,7 @@ function quickRepliesOf(chips: Chip[]) {
 export async function sendQuickReplies(
   recipientId: string,
   text: string,
-  labels: string[],
+  labels: Chip[],
   token: string,
   trace?: UpstreamTraceOptions,
 ) {

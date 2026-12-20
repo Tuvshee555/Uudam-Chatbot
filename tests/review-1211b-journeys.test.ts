@@ -165,13 +165,13 @@ test("a list of 8 trips is one short line and ONE album of 8 numbered pages; its
         assert.equal(listed(url).id, rowTrip(list, index + 1), `page ${index + 1} is the trip on row ${index + 1}`);
         assert.match(new URL(url).searchParams.get("v") ?? "", /-fixturecover$/u, "its current page, not its bare photo");
       }
-      assert.deepEqual(album[0].chips.map((chip) => chip.title), ["1", "2", "3", "4", "5", "6", "7", "8"]);
+      assert.deepEqual(album[0].chips.map((chip) => chip.title), ["👤 Хүнтэй холбогдох", "1", "2", "3", "4", "5", "6", "7", "8"]);
       const second = pictureIsland().find((entry) => entry.id === rowTrip(list, 2))!;
-      assert.equal(album[0].chips[1].payload, `2. ${second.route_name}`, "a tapped chip says its row");
+      assert.equal(album[0].chips[2].payload, `2. ${second.route_name}`, "a tapped chip says its row");
       const row = first.history.filter((entry) => entry.role === "assistant").at(-1)!;
       assert.deepEqual([row.text, row.attachments.length, first.leads.length], [list, 8, 0], "the list stays the bot's last message, with its pages on its row");
 
-      const picked = await say(sender, sender === "pages1" ? "2" : album[0].chips[1].payload);
+      const picked = await say(sender, sender === "pages1" ? "2" : album[0].chips[2].payload);
       assert.match(picked.sends[0]?.text ?? "", new RegExp(second.route_name.replace(/[–-]/gu, ".")), `row 2 is answered: ${textOf(picked.sends)}`);
       assert.match(textOf(picked.sends), new RegExp(`/trips/${second.id}\\b`), "its own link follows (a page in a list is not its picture)");
       assert.deepEqual(picturesOf(sender).slice(8).map((image) => [listed(image.url).id, listed(image.url).n]), [[second.id, "1"]], "and its page, whole");
@@ -244,7 +244,7 @@ test("without the pages a list of 8 trips is the same short line and ONE set of 
         assert.match(card.subtitle, /\d{1,2}\/\d{1,2}/u, `its dates: ${card.subtitle}`);
         assert.match(card.link ?? "", new RegExp(`/trips/${shown.id}$`));
       }
-      assert.deepEqual(carousel[0].chips.map((chip) => chip.title), ["1", "2", "3", "4", "5", "6", "7", "8"]);
+      assert.deepEqual(carousel[0].chips.map((chip) => chip.title), ["👤 Хүнтэй холбогдох", "1", "2", "3", "4", "5", "6", "7", "8"]);
       assert.doesNotMatch(list, /Өөр \d+ сонголт|💰|📅|⏳/u, `nothing hidden, no card lines: ${list}`);
       assert.match(list, /Дугаарыг нь бичээрэй/u, list);
       assert.doesNotMatch(list.split("\n").filter((line) => !PHONE_INVITE.test(line)).join("\n"), /дугаараа бич/u, `the footer is not read as the phone ask: ${list}`);

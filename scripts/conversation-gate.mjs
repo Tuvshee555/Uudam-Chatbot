@@ -36,7 +36,7 @@ const result = spawnSync(process.execPath, ["--import", "tsx", "--test", "--test
   "tests/get-started-nudge-journeys.test.ts", "tests/more-options-journeys.test.ts", "tests/traffic-sweep-journeys.test.ts",
   // The follow-up series (owner, 2026-12-18): up to three messages to a silent customer, rules only, no model call.
   "tests/follow-up-series.test.ts", "tests/follow-up-series-journeys.test.ts",
-  "tests/review-1118-journeys.test.ts", "tests/weekly-chat-journeys.test.ts", "tests/review-1205-journeys.test.ts", "tests/review-1209-journeys.test.ts", "tests/review-1211-journeys.test.ts", "tests/review-1211b-journeys.test.ts", "tests/review-1213-journeys.test.ts", "tests/review-1215-journeys.test.ts", "tests/review-1216-journeys.test.ts", "tests/review-1219-journeys.test.ts", "tests/phone-text-journeys.test.ts",
+  "tests/review-1118-journeys.test.ts", "tests/weekly-chat-journeys.test.ts", "tests/review-1205-journeys.test.ts", "tests/review-1209-journeys.test.ts", "tests/review-1211-journeys.test.ts", "tests/review-1211b-journeys.test.ts", "tests/review-1213-journeys.test.ts", "tests/review-1215-journeys.test.ts", "tests/review-1216-journeys.test.ts", "tests/review-1219-journeys.test.ts", "tests/human-button-journeys.test.ts", "tests/phone-text-journeys.test.ts",
   // The trip's link and pictures after the first answer about it (owner, 2026-12-03).
   "tests/trip-cards-journeys.test.ts"],
 { cwd: process.cwd(), env, stdio: "inherit" });

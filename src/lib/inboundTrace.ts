@@ -34,6 +34,9 @@ export function traceInbound<T>(outcome: InboundOutcome, run: () => Promise<T>):
   return store.run(outcome, run);
 }
 
+/** The message being handled now; undefined outside one. */
+export const currentInbound = (): Readonly<InboundOutcome> | undefined => store.getStore();
+
 /** Records part of the current message's outcome; a no-op outside a traced message. */
 export function noteInbound(update: (outcome: InboundOutcome) => void): void {
   const outcome = store.getStore();

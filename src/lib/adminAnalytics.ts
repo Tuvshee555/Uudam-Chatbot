@@ -142,7 +142,7 @@ function cleanQuestion(text: string): string {
 // "most asked" list ("Холбоо барих дугаар", "Манай хаяг", "hi", "[phone]") and hid the
 // questions staff should answer in the trip data.
 const NOT_A_QUESTION =
-  /^(?:холбоо барих дугаар|манай хаяг|хөтөлбөр үзэх|зураг үзэх|асуулт асуух|захиалга өгөх|зөвлөхтэй холбогдох|мэдээлэл|мэдээлэл авах|get started|эхлэх|hi+|hello|hey|сайн\s*б(?:айна|на)\s*уу|сайн уу|sain\s*b(?:aina|n)\s*uu|sn\s*bn?u+|\[[a-z_]+\]|\[хэрэглэгч[^\]]*\]|can you tell me more about your ad\??|is anyone available to chat\??|\?+|ok|за|баярлалаа)$/i;
+  /^(?:холбоо барих дугаар|манай хаяг|хөтөлбөр үзэх|зураг үзэх|асуулт асуух|захиалга өгөх|(?:зөвлөхтэй|хүнтэй) холбогдох|мэдээлэл|мэдээлэл авах|get started|эхлэх|hi+|hello|hey|сайн\s*б(?:айна|на)\s*уу|сайн уу|sain\s*b(?:aina|n)\s*uu|sn\s*bn?u+|\[[a-z_]+\]|\[хэрэглэгч[^\]]*\]|can you tell me more about your ad\??|is anyone available to chat\??|\?+|ok|за|баярлалаа)$/i;
 export function isNotAQuestion(text: string): boolean {
   return NOT_A_QUESTION.test(text.trim().replace(/[.!]+$/, ""));
 }

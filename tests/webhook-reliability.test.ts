@@ -211,7 +211,7 @@ test("webhook retries transient send failure then dedupes completed event", asyn
   }
 });
 
-test("webhook keeps a greeting reply free of unsolicited operator buttons", async () => {
+test("webhook greets with the one button that reaches a person, and no other", async () => {
   applyTestEnv();
   const handler = await loadWebhookHandler();
 
@@ -260,7 +260,7 @@ test("webhook keeps a greeting reply free of unsolicited operator buttons", asyn
     const result = await callWebhook(handler, payload);
 
     assert.equal(result.statusCode, 200);
-    assert.deepEqual(quickReplyTitles, []);
+    assert.deepEqual(quickReplyTitles, ["👤 Хүнтэй холбогдох"]);
   } finally {
     globalThis.fetch = originalFetch;
   }

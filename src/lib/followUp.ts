@@ -31,7 +31,8 @@
  */
 import { getEnv, pageTokenForRecipient } from "./env";
 import { classifyMessageNeed, isSocialMessage, type MessageNeed } from "./messageNeed";
-import { sendQuickReplies, sendTextMessage } from "./messenger";
+import { HUMAN_CHIP } from "./humanButton";
+import { sendQuickReplies } from "./messenger";
 import { SMART_BUTTON_LABELS } from "./smartButtonLabels";
 import { isMetaOutboundDisabled } from "./metaOutboundKillSwitch";
 import { queryNeon } from "./neonDb";
@@ -276,9 +277,9 @@ async function followUpOne(candidate: Candidate, now: Date): Promise<string> {
     // The bot's own send path: the bot metadata makes the send-time takeover guard apply. The programme offer
     // carries the «Хөтөлбөр үзэх» button, which the webhook answers with the trip's programme.
     if (candidate.slot === "program") {
-      await sendQuickReplies(senderId, candidate.question, [SMART_BUTTON_LABELS.PROGRAM], page.token, { source: "api.cron.follow_up" });
+      await sendQuickReplies(senderId, candidate.question, [SMART_BUTTON_LABELS.PROGRAM, HUMAN_CHIP], page.token, { source: "api.cron.follow_up" });
     } else {
-      await sendTextMessage(senderId, candidate.question, page.token, { source: "api.cron.follow_up" });
+      await sendQuickReplies(senderId, candidate.question, [HUMAN_CHIP], page.token, { source: "api.cron.follow_up" });
     }
   } catch (error) {
     if (isStaffTakeoverSendBlocked(error)) return skip(`takeover_blocked:${error.reason}`);

@@ -91,7 +91,7 @@ test("follow-up journeys: one question after silence, never over a person, never
       assert.deepEqual(to(first, "fu-seen"), [PROGRAM_OFFER]);
       const lastSend = harness.sendMetadata().filter((send) => send.senderId === "fu-seen").at(-1);
       assert.equal(lastSend?.metadata, BOT_MESSAGE_METADATA, "sent through the bot's own path: the send-time takeover guard applies");
-      assert.deepEqual(lastSend?.quickReplies, ["Хөтөлбөр үзэх"], "with the programme button");
+      assert.deepEqual(lastSend?.quickReplies, ["Хөтөлбөр үзэх", "Хүнтэй холбогдох"], "with the programme button and the way to a person");
       assert.equal(harness.history.filter((row) => row.sender_id === "fu-seen").at(-1)?.text, PROGRAM_OFFER, "stored as the bot's message");
       tick(31 * MIN);
       assert.deepEqual(to(await cron(), "fu-seen"), [], "never a second follow-up for the same answer");

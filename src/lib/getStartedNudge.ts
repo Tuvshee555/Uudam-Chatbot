@@ -22,7 +22,8 @@ import { BOOKING_WEBSITE_URL } from "./bookingWebsite";
 import { getEnv, pageTokenForRecipient } from "./env";
 import { EXISTING_CUSTOMER_DAYS, FOLLOW_UP_WINDOW_MS, isQuietHour } from "./followUp";
 import { isGetStartedText, isKnownGreetingPhrase } from "./greetingPhrases";
-import { sendTextMessage } from "./messenger";
+import { HUMAN_CHIP } from "./humanButton";
+import { sendQuickReplies } from "./messenger";
 import { isMetaOutboundDisabled } from "./metaOutboundKillSwitch";
 import { queryNeon } from "./neonDb";
 import { ownedBrandSql } from "./brand";
@@ -206,7 +207,7 @@ async function nudgeOne(candidate: Candidate, now: Date): Promise<string> {
   if (raced) return skip(`before_send:${raced}`);
   try {
     // The bot's own send path: the bot metadata makes the send-time takeover guard apply.
-    await sendTextMessage(senderId, GET_STARTED_NUDGE_TEXT, page.token, { source: "api.cron.get_started_nudge" });
+    await sendQuickReplies(senderId, GET_STARTED_NUDGE_TEXT, [HUMAN_CHIP], page.token, { source: "api.cron.get_started_nudge" });
   } catch (error) {
     if (isStaffTakeoverSendBlocked(error)) return skip(`takeover_blocked:${error.reason}`);
     logWarn("get_started_nudge.send_failed", { senderHash, message: error instanceof Error ? error.message.slice(0, 160) : "unknown" });
