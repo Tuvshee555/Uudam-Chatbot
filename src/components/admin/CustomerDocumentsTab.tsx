@@ -20,7 +20,7 @@ import type {
   DocumentSenderSummary,
 } from "@/lib/adminTypes";
 import { formatTime } from "@/lib/adminUtils";
-import { passportFields, passportNeedsReread, passportSheetLine } from "@/lib/passportFields";
+import { passportCopyLines, passportFields, passportNeedsReread, passportSheetLine } from "@/lib/passportFields";
 import { PhotoLightbox } from "./CustomerDocumentPreview";
 import {
   DOCUMENT_CATEGORY_ICONS,
@@ -373,6 +373,34 @@ export function CustomerDocumentsTab({
     ? personPhones.phones
     : selectedSenderSummary?.phones || [];
 
+  /** The one-line copy of every passport on screen, all with one click: a line for each person. */
+  function copyAllLinesButton(docs: CustomerDocument[]) {
+    const passports = docs.filter((doc) => documentCategory(doc.category) === "passport");
+    const lines = passportCopyLines(passports.map((doc) => passportFields(doc.extracted_json)));
+    if (showDeleted || lines.count < 2) return null;
+    const copy = async () => {
+      if (!(await copyText(lines.text))) { toast.error("Хуулж чадсангүй."); return; }
+      const notes = [
+        lines.incomplete && `${lines.incomplete} мөрөнд мэдээлэл дутуу`,
+        lines.unread && `${lines.unread} зураг уншигдаагүй тул ороогүй`,
+        lines.repeated && `давхардсан ${lines.repeated} зургийг нэг удаа авсан`,
+      ].filter(Boolean);
+      const message = `${lines.count} хүний мөр хуулагдлаа.${notes.length ? ` Анхаар: ${notes.join(", ")}.` : ""}`;
+      if (lines.incomplete || lines.unread) toast.info(message);
+      else toast.success(message);
+    };
+    return (
+      <button
+        type="button"
+        onClick={() => void copy()}
+        title="Хүн бүрийн овог, нэр, регистр, паспорт № — нэг хүн нэг мөр"
+        className="inline-flex items-center gap-1.5 rounded-md bg-brand px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-brand-hover active:scale-95"
+      >
+        <Icons.copy size={14} /> {lines.count} хүнийг нэг дор хуулах
+      </button>
+    );
+  }
+
   /** Every passport of the open customer as spreadsheet lines: surname, name, register, passport, birth, expiry. */
   async function copyPassportSheet(docs: CustomerDocument[]) {
     const lines = docs.map((doc) => passportSheetLine(passportFields(doc.extracted_json)));
@@ -654,7 +682,8 @@ export function CustomerDocumentsTab({
               ))}
             </Select>
           )}
-          <div className="ml-auto flex items-center gap-2">
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+            {view === "all" && category === "passport" && copyAllLinesButton(visibleDocuments)}
             {view === "all" && category === "passport" && rereadMissingButton(visibleDocuments)}
             <button
               type="button"
@@ -853,12 +882,13 @@ export function CustomerDocumentsTab({
               if (!docs || docs.length === 0) return null;
               return (
                 <div key={key} className="space-y-2">
-                  <div className="flex items-center gap-2">
-                    <p className="text-sm font-semibold text-ink">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="mr-auto text-sm font-semibold text-ink">
                       {DOCUMENT_CATEGORY_ICONS[key]} {DOCUMENT_CATEGORY_LABELS[key]}{" "}
                       <span className="font-normal text-ink-muted">({docs.length})</span>
                     </p>
-                    {key === "passport" && <span className="ml-auto">{rereadMissingButton(docs)}</span>}
+                    {key === "passport" && copyAllLinesButton(docs)}
+                    {key === "passport" && rereadMissingButton(docs)}
                     {key === "passport" && !showDeleted && (
                       <button
                         type="button"

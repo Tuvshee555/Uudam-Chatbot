@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test, { before } from "node:test";
 import { applyTestEnv } from "./helpers/env";
-import { passportCopyLine, passportDate, passportExpiry, passportFields, passportNeedsReread, passportReadingProven, passportSheetLine, readMrz } from "../src/lib/passportFields";
+import { passportCopyLine, passportCopyLines, passportDate, passportExpiry, passportFields, passportNeedsReread, passportReadingProven, passportSheetLine, readMrz } from "../src/lib/passportFields";
 import type { CustomerDocument } from "../src/lib/customerDocuments";
 import type { RereadDeps } from "../src/lib/passportReread";
 
@@ -257,4 +257,19 @@ test("the lead's number comes first, then typed ones, then those on photos; thre
     documents: ["94000044 96000055"],
   });
   assert.deepEqual(phones, ["99000011", "88000022", "95000033"]);
+});
+
+test("many passports copy together: a line each, in order, the same passport once, unread photos counted", () => {
+  const person = (surname: string, given_name: string, register_number: string, passport_number: string) =>
+    passportFields({ passport: { surname, given_name, register_number, passport_number } });
+  const copied = passportCopyLines([
+    person("OVOGA", "NERA", "UB90010112", "E0000001"),
+    person("OVOGB", "NERB", "", "E0000002"),
+    passportFields({ passport: {} }),
+    person("OVOGB", "NERB", "UB91020213", "e0000002"),
+    person("OVOGC", "NERC", "", "E0000003"),
+  ]);
+  assert.equal(copied.text, "OVOGA NERA UB90010112 E0000001\nOVOGB NERB UB91020213 e0000002\nOVOGC NERC E0000003");
+  assert.deepEqual([copied.count, copied.repeated, copied.unread, copied.incomplete], [3, 1, 1, 1]);
+  assert.deepEqual(passportCopyLines([]), { text: "", count: 0, repeated: 0, unread: 0, incomplete: 0 });
 });

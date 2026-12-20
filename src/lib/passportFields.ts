@@ -254,6 +254,27 @@ export function passportCopyLine(fields: PassportFields): string {
     .map((value) => value.replace(/\s+/g, " ").trim()).filter(Boolean).join(" ");
 }
 
+/**
+ * The copy line of every passport, one under another, in the order given. A passport photographed twice gives one line
+ * (the fuller reading); a photo with nothing read gives none. `incomplete` counts lines with a name or number missing.
+ */
+export function passportCopyLines(list: PassportFields[]): { text: string; count: number; repeated: number; unread: number; incomplete: number } {
+  const filled = (fields: PassportFields) => [fields.fullName, fields.registerNumber, fields.passportNumber].filter(Boolean).length;
+  const kept = new Map<string, PassportFields>();
+  let repeated = 0;
+  let unread = 0;
+  for (const fields of list) {
+    const line = passportCopyLine(fields);
+    if (!line) { unread += 1; continue; }
+    const key = fields.passportNumber.toUpperCase() || line.toUpperCase();
+    const before = kept.get(key);
+    if (before) repeated += 1;
+    if (!before || filled(fields) > filled(before)) kept.set(key, fields);
+  }
+  const rows = [...kept.values()];
+  return { text: rows.map(passportCopyLine).join("\n"), count: rows.length, repeated, unread, incomplete: rows.filter((fields) => filled(fields) < 3).length };
+}
+
 /** One spreadsheet line: surname, given name, register, passport number, birth date, expiry date. */
 export function passportSheetLine(fields: PassportFields): string {
   const name = fields.surname && fields.givenName ? [fields.surname, fields.givenName] : ["", fields.fullName];
