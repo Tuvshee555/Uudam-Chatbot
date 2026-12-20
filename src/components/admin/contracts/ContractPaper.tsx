@@ -3,8 +3,8 @@ import { createPortal } from "react-dom";
 import { cx } from "@/components/ui";
 import { formatMoney, MONEY_FIELDS, toNumber, toTitleCase } from "@/lib/contracts/form";
 import { CONSENT_QUESTION, CONTRACT_PAGES, ORGANIZER_LINES, piecesOf, TOURIST_LINES, type ContractBlock } from "@/lib/contracts/text";
+import { CONTRACT_CSS, FULL_PT, SHEET_RATIO, SMALLEST_PT } from "@/lib/contracts/paperCss";
 import type { ConsentChoice, ContractData, ContractField, ContractSettings } from "@/lib/contracts/types";
-import styles from "./contractPaper.module.css";
 
 /** The grey word in an empty blank, and how wide the blank is (px). */
 const BLANKS: Partial<Record<ContractField, [placeholder: string, width: number]>> = {
@@ -18,6 +18,9 @@ const BLANKS: Partial<Record<ContractField, [placeholder: string, width: number]
 const NAMES: ReadonlySet<ContractField> = new Set<ContractField>(["touristName", "travelerFullName"]);
 
 const shown = (field: ContractField, value: string) => (MONEY_FIELDS.has(field) && toNumber(value) ? formatMoney(toNumber(value)) : value.trim());
+
+/** Drawn, not typed: the font of the PDF has no tick, and a lost tick would be a lost consent. */
+const TICK = <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M2 6.6 4.8 9.6 10.2 2.6" /></svg>;
 
 type Change = (field: ContractField, value: string) => void;
 /** The blank being typed in, with what it held before; null when it is left. */
@@ -42,7 +45,7 @@ function EditableBlank({ field, value, onChange, onHold }: { field: ContractFiel
       data-field={field}
       data-placeholder={placeholder}
       style={{ "--blank": `${width}px` } as CSSProperties}
-      className={cx(styles.field, !value.trim() && styles.empty)}
+      className={cx("ct-field", !value.trim() && "ct-empty")}
       onFocus={() => onHold({ field, value })}
       onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); event.currentTarget.blur(); } }}
       onInput={(event) => onChange(field, (event.currentTarget.textContent ?? "").replace(/[\r\n]+/g, " "))}
@@ -60,7 +63,7 @@ function EditableBlank({ field, value, onChange, onHold }: { field: ContractFiel
 function Blank({ field, data, onChange, onHold }: { field: ContractField; data: ContractData; onChange?: Change; onHold?: (held: Held) => void }) {
   if (onChange) return <EditableBlank field={field} value={data[field]} onChange={onChange} onHold={onHold ?? (() => undefined)} />;
   const value = shown(field, data[field]);
-  return <span className={cx(styles.field, !value && styles.empty)} style={{ "--blank": `${BLANKS[field]?.[1] ?? 60}px` } as CSSProperties}>{value}</span>;
+  return <span className={cx("ct-field", !value && "ct-empty")} style={{ "--blank": `${BLANKS[field]?.[1] ?? 60}px` } as CSSProperties}>{value}</span>;
 }
 
 type PaperProps = {
@@ -90,7 +93,7 @@ function Block({ block, ...paper }: { block: ContractBlock } & PaperProps) {
   if (block.kind === "clause") return <p><Line text={block.text} {...paper} /></p>;
   if (block.kind === "number") {
     return (
-      <div className={styles.number}>
+      <div className="ct-number">
         <span><Line text="{contractYear} оны {contractMonth} сар {contractDay} өдөр" {...paper} /></span>
         <span>№ {data.contractNumberPrefix}<Blank field="contractNumberSuffix" data={data} onChange={onChange} /></span>
         <span>Улаанбаатар хот</span>
@@ -100,10 +103,10 @@ function Block({ block, ...paper }: { block: ContractBlock } & PaperProps) {
   if (block.kind === "consent") {
     return (
       <>
-        <p className={styles.question}>{CONSENT_QUESTION}</p>
-        <div className={styles.consent}>
+        <p className="ct-question">{CONSENT_QUESTION}</p>
+        <div className="ct-consent">
           {([["yes", "Зөвшөөрнө"], ["no", "Зөвшөөрөхгүй"]] as const).map(([choice, label]) => {
-            const inner = <><span className={styles.box}>{data.socialConsent === choice ? "✓" : ""}</span>{label}</>;
+            const inner = <><span className="ct-box">{data.socialConsent === choice && TICK}</span>{label}</>;
             return onConsent
               ? <button key={choice} type="button" aria-pressed={data.socialConsent === choice} onClick={() => onConsent(data.socialConsent === choice ? "" : choice)}>{inner}</button>
               : <span key={choice}>{inner}</span>;
@@ -114,8 +117,8 @@ function Block({ block, ...paper }: { block: ContractBlock } & PaperProps) {
   }
   return (
     <>
-      <h2 className={styles.signed}>Гэрээ байгуулсан:</h2>
-      <div className={styles.signatures}>
+      <h2 className="ct-signed">Гэрээ байгуулсан:</h2>
+      <div className="ct-signatures">
         <section>
           <h3>Жуулчин:</h3>
           {TOURIST_LINES.map((line) => <p key={line}><Line text={line} {...paper} /></p>)}
@@ -124,16 +127,16 @@ function Block({ block, ...paper }: { block: ContractBlock } & PaperProps) {
           <h3>Жуулчлал зохион байгуулагч:</h3>
           {ORGANIZER_LINES.map((line) => {
             const [label, rest] = [line.slice(0, line.indexOf("{")), line.slice(line.indexOf("{"))];
-            return <p key={line}>{label}<span className={styles.ours}><Line text={rest} {...paper} /></span></p>;
+            return <p key={line}>{label}<span className="ct-ours"><Line text={rest} {...paper} /></span></p>;
           })}
-          <div className={styles.marks}>
+          <div className="ct-marks">
             <span>Гарын үсэг:</span>
             <span>(Тамга, тэмдэг)</span>
             {/* Pictures from the settings (data: URLs): next/image has nothing to optimise here. */}
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            {settings.signatureImage && <img className={styles.signature} src={settings.signatureImage} alt="Гарын үсэг" />}
+            {settings.signatureImage && <img className="ct-signature" src={settings.signatureImage} alt="Гарын үсэг" />}
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            {settings.stampImage && <img className={styles.stamp} src={settings.stampImage} alt="Тамга" />}
+            {settings.stampImage && <img className="ct-stamp" src={settings.stampImage} alt="Тамга" />}
           </div>
         </section>
       </div>
@@ -141,15 +144,12 @@ function Block({ block, ...paper }: { block: ContractBlock } & PaperProps) {
   );
 }
 
-const Pages = (paper: PaperProps) => CONTRACT_PAGES.map((blocks, page) => (
-  <article key={page} className={styles.page} data-contract-page={page + 1}>
+/** The three sheets. Without onChange they are plain text: what is printed, and what the server makes the PDF from. */
+export const ContractPages = (paper: PaperProps) => CONTRACT_PAGES.map((blocks, page) => (
+  <article key={page} className="ct-page" data-contract-page={page + 1}>
     {blocks.map((block, index) => <Block key={index} block={block} {...paper} />)}
   </article>
 ));
-
-const FULL_PT = 11.4;
-const SMALLEST_PT = 8.6;
-const A4_RATIO = 297 / 210;
 
 /** The contract on screen, typed into directly. Long names make the letters a little smaller instead of spilling past a sheet. */
 export function ContractPaper(paper: PaperProps) {
@@ -161,7 +161,7 @@ export function ContractPaper(paper: PaperProps) {
     const root = document.documentElement;
     const spills = () => pages.some((page) => {
       const box = page.getBoundingClientRect();
-      return box.width > 0 && box.height / box.width > A4_RATIO + 0.002;
+      return box.width > 0 && box.height / box.width > SHEET_RATIO;
     });
     let pt = FULL_PT;
     root.style.setProperty("--contract-pt", `${pt}pt`);
@@ -170,7 +170,7 @@ export function ContractPaper(paper: PaperProps) {
       root.style.setProperty("--contract-pt", `${pt}pt`);
     }
   }, [data, settings]);
-  return <div ref={ref} className={styles.stack}><Pages {...paper} /></div>;
+  return <div ref={ref} className="ct-stack"><style>{CONTRACT_CSS}</style><ContractPages {...paper} /></div>;
 }
 
 const PRINT_RULES = `
@@ -188,9 +188,9 @@ const PRINT_RULES = `
  */
 export function ContractPrintCopy({ data, settings }: { data: ContractData; settings: ContractSettings }) {
   return createPortal(
-    <div id="contract-print" className={styles.printed}>
+    <div id="contract-print" className="ct-printed">
       <style>{PRINT_RULES}</style>
-      <Pages data={data} settings={settings} />
+      <ContractPages data={data} settings={settings} />
     </div>,
     document.body,
   );

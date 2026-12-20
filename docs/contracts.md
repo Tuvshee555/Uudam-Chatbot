@@ -10,6 +10,22 @@ The travel contract, written in the admin. It replaced a separate site (December
 - **PDF** is the browser's own print of `ContractPrintCopy`: always 3 A4 sheets; long names make the letters smaller.
 - **Deleting** only hides a contract (`deleted_at`).
 
+## «Чатаар илгээх»
+
+`src/lib/contracts/send.ts`. A signed-in admin presses it, sees who gets it, and presses once more: the saved contract goes
+to that Messenger customer as a PDF, then the payment message (edited in the settings; empty = only the PDF). Nothing else
+in the code sends a contract.
+
+- The PDF is made on the server (`pdf.ts`) from the same sheets and styles as the page (`ContractPages`, `paperCss.ts`),
+  with a bundled font that has Times New Roman's widths. The consent tick is drawn, because no bundled font has one.
+- What is sent is read from the database, so it is saved first. Every try is a row in `travel_contract_sends`; only one can
+  run per contract, and sending it again has to be asked for.
+- Facebook refuses a customer who has not written for 24 hours. Staff are told, and the payment message is not sent alone.
+- It works in a chat a consultant has taken over, does not pause or release the bot, and is kept in the chat history as our
+  side's message, which also stops the automatic follow-up messages.
+
+Tests: `tests/contracts-send.test.ts` (pretend Facebook). Never try it on a real customer.
+
 ## «Чатаас бөглөх»
 
 `src/lib/contracts/fill.ts` holds the rules, `fillRun.ts` loads the chat, passports and trips. One model call per press

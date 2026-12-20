@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button, Input, Modal } from "@/components/ui";
+import { Button, Input, Modal, Textarea } from "@/components/ui";
 import type { ContractOrganizer, ContractSettings } from "@/lib/contracts/types";
 
 const FIELDS: Array<[keyof ContractOrganizer, string]> = [
@@ -63,6 +63,7 @@ export function ContractSettingsDialog({ settings, onSave, onClose }: {
           ))}
         </div>
         <p className="text-[13px] text-ink">Дугаарын эхлэлийг өөрчилбөл (жишээ нь шинэ онд) шинэ гэрээ 1-ээс эхэлнэ. Хуучин гэрээний дугаар хэвээр үлдэнэ.</p>
+        <Textarea label="Гэрээг чатаар илгээсний дараа явах мессеж" hint="Хоосон бол зөвхөн гэрээ явна." rows={3} value={draft.sendNote} onChange={(event) => { const { value } = event.target; setDraft((current) => ({ ...current, sendNote: value })); }} />
         <div className="grid gap-3 sm:grid-cols-2">
           {([["signatureImage", "Гарын үсэг"], ["stampImage", "Тамга"]] as const).map(([key, label]) => (
             <label key={key} className="block cursor-pointer rounded-lg border border-line-strong p-3 text-[13px] font-semibold text-ink hover:border-brand">

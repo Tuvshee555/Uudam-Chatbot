@@ -575,7 +575,19 @@ export function buildFbFileMessageBody(recipientId: string, source: { attachment
 }
 
 /** Send an uploaded attachment; returns Meta's message id so the send can be logged and recognised as the bot's own. */
-export async function sendFbFileAttachmentDetailed(recipientId: string, attachmentId: string, pageToken: string): Promise<FbSendDetail> {
+export function sendFbFileAttachmentDetailed(recipientId: string, attachmentId: string, pageToken: string): Promise<FbSendDetail> {
+  return sendFbBodyDetailed(buildFbFileMessageBody(recipientId, { attachmentId }), pageToken);
+}
+
+/**
+ * One text a person pressed a button to send. Unlike messenger.ts sendTextMessage it is not held back when a
+ * consultant owns the chat: the consultant is the one sending it.
+ */
+export function sendFbTextDetailed(recipientId: string, text: string, pageToken: string): Promise<FbSendDetail> {
+  return sendFbBodyDetailed({ recipient: { id: recipientId }, messaging_type: "RESPONSE", message: { text, metadata: BOT_MESSAGE_METADATA } }, pageToken);
+}
+
+async function sendFbBodyDetailed(body: Record<string, unknown>, pageToken: string): Promise<FbSendDetail> {
   const none = { status: null, errorCode: null, errorSubcode: null, errorMessage: null, messageId: null, recipientId: null };
   if (isMetaOutboundDisabled()) {
     logMetaOutboundSuppressed("fbAttachmentUpload.sendFbFileAttachmentDetailed");
@@ -585,7 +597,7 @@ export async function sendFbFileAttachmentDetailed(recipientId: string, attachme
     const resp = await fetch(graphUrl("/me/messages", pageToken), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(buildFbFileMessageBody(recipientId, { attachmentId })),
+      body: JSON.stringify(body),
     });
     if (!resp.ok) {
       const error = await readFbError(resp);

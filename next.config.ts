@@ -52,6 +52,7 @@ const nextConfig: NextConfig = {
     // The readiness checklist only checks that the fonts and the logo exist (no browser is started).
     "/api/admin/catalogue/state": ["./public/fonts/*.ttf", "./public/poster/uudam-logo.jpg"],
     "/api/trip-cards": CATALOGUE_RENDER_FILES,
+    "/api/admin/contract-send": CATALOGUE_RENDER_FILES,
     "/api/poster-pdf": [
       "./public/fonts/*.ttf",
       "./public/poster/*",

@@ -62,7 +62,13 @@ export type ContractRecord = {
   data: ContractData;
   createdAt: string;
   updatedAt: string;
+  /** The last time it went to a customer in Messenger (send.ts). */
+  sent: ContractSend | null;
 };
+
+/** "file_only": the PDF arrived, the payment message did not. "unknown": Facebook did not answer, so it may have arrived. */
+export type ContractSendStatus = "sent" | "file_only" | "failed" | "unknown";
+export type ContractSend = { at: string; senderId: string; status: ContractSendStatus };
 
 /**
  * Our side of the contract. Kept in the database and edited in the tab's settings, never in the code: the
@@ -88,12 +94,16 @@ export type ContractSettings = {
   /** data: URLs, so they are only ever sent to a signed-in admin. */
   signatureImage: string;
   stampImage: string;
+  /** Sent to the customer right after the contract; empty: only the contract is sent. */
+  sendNote: string;
 };
+
+export const DEFAULT_SEND_NOTE = "Гүйлгээний утган дээр ФБ нэр утасны дугаараа бичээд хуулгаа явуулаарай. Гүйлгээ орсны дараа аяллын суудал баталгаажна. Баярлалаа";
 
 export const EMPTY_ORGANIZER: ContractOrganizer = {
   companyName: "", companyRegister: "", representative: "", signerName: "", signerRegister: "", address: "", phones: "", bankAccount: "", numberPrefix: "",
 };
-export const EMPTY_SETTINGS: ContractSettings = { organizer: EMPTY_ORGANIZER, signatureImage: "", stampImage: "" };
+export const EMPTY_SETTINGS: ContractSettings = { organizer: EMPTY_ORGANIZER, signatureImage: "", stampImage: "", sendNote: DEFAULT_SEND_NOTE };
 
 export const DEFAULT_COUNTRY = "БНХАУ";
 

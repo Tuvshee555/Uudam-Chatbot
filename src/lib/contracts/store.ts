@@ -5,7 +5,7 @@
 import { randomUUID } from "node:crypto";
 import { queryNeon, withNeonClient } from "../neonDb";
 import { nextNumber } from "./form";
-import { contractDataFrom, contractNumberOf, EMPTY_ORGANIZER, type ContractData, type ContractRecord, type ContractSettings } from "./types";
+import { contractDataFrom, contractNumberOf, DEFAULT_SEND_NOTE, EMPTY_ORGANIZER, type ContractData, type ContractRecord, type ContractSend, type ContractSettings } from "./types";
 
 export const CONTRACT_SCHEMA_SQL = `
   CREATE TABLE IF NOT EXISTS travel_contracts (
@@ -29,13 +29,24 @@ export const CONTRACT_SCHEMA_SQL = `
   CREATE TABLE IF NOT EXISTS travel_contract_fill_days (
     day DATE PRIMARY KEY,
     calls INTEGER NOT NULL DEFAULT 0
-  );`;
+  );
+  CREATE TABLE IF NOT EXISTS travel_contract_sends (
+    id UUID PRIMARY KEY,
+    contract_id UUID NOT NULL,
+    sender_id TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'sending',
+    reason TEXT NOT NULL DEFAULT '',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  );
+  CREATE INDEX IF NOT EXISTS idx_travel_contract_sends_contract ON travel_contract_sends (contract_id, created_at DESC);
+  CREATE UNIQUE INDEX IF NOT EXISTS uq_travel_contract_sends_running ON travel_contract_sends (contract_id) WHERE status = 'sending';`;
 
 let schemaReady: Promise<void> | null = null;
 
 export class ContractStoreError extends Error {}
 
-function ensureContractSchema(): Promise<void> {
+export function ensureContractSchema(): Promise<void> {
   schemaReady ||= (async () => {
     for (const statement of CONTRACT_SCHEMA_SQL.split(";").map((part) => part.trim()).filter(Boolean)) {
       if (!(await queryNeon(statement))) throw new ContractStoreError("no_database");
@@ -44,16 +55,22 @@ function ensureContractSchema(): Promise<void> {
   return schemaReady;
 }
 
-type Row = { id: string; title: string; contract_number: string; tourist_name: string; sender_id: string | null; data: unknown; created_at: Date | string; updated_at: Date | string };
+type Row = { id: string; title: string; contract_number: string; tourist_name: string; sender_id: string | null; data: unknown; created_at: Date | string; updated_at: Date | string; sent: ContractSend | null };
 const iso = (value: Date | string) => new Date(value).toISOString();
 const toRecord = (row: Row): ContractRecord => ({
   id: row.id, title: row.title, contractNumber: row.contract_number, touristName: row.tourist_name, senderId: row.sender_id,
   data: contractDataFrom(row.data), createdAt: iso(row.created_at), updatedAt: iso(row.updated_at),
+  sent: row.sent ? { ...row.sent, at: iso(row.sent.at) } : null,
 });
 
 // All of them: staff scroll the list, and a cut list looks like lost contracts. A contract is under 1 KB.
 const LIST_LIMIT = 1000;
-const COLUMNS = "id, title, contract_number, tourist_name, sender_id, data, created_at, updated_at";
+/** A send still «running» after this was cut off: whether it arrived is not known. */
+export const SEND_STALE_SQL = "INTERVAL '3 minutes'";
+// A failed try is not shown over an earlier one that arrived.
+const COLUMNS = `id, title, contract_number, tourist_name, sender_id, data, created_at, updated_at,
+  (SELECT json_build_object('at', s.created_at, 'senderId', s.sender_id, 'status', CASE s.status WHEN 'sending' THEN 'unknown' ELSE s.status END) FROM travel_contract_sends s
+    WHERE s.contract_id = travel_contracts.id AND (s.status IN ('sent', 'file_only', 'unknown') OR (s.status = 'sending' AND s.created_at < NOW() - ${SEND_STALE_SQL})) ORDER BY s.created_at DESC LIMIT 1) AS sent`;
 
 export async function listContracts(search = ""): Promise<ContractRecord[]> {
   await ensureContractSchema();
@@ -66,6 +83,12 @@ export async function listContracts(search = ""): Promise<ContractRecord[]> {
 
 const SUFFIXES_SQL = `SELECT data->>'contractNumberSuffix' AS suffix FROM travel_contracts
   WHERE deleted_at IS NULL AND COALESCE(NULLIF(data->>'contractNumberPrefix', ''), $1) = $1 ORDER BY created_at DESC, id LIMIT 3000`;
+
+export async function getContract(id: string): Promise<ContractRecord | null> {
+  await ensureContractSchema();
+  const row = (await queryNeon<Row>(`SELECT ${COLUMNS} FROM travel_contracts WHERE id = $1 AND deleted_at IS NULL`, [id]))?.rows?.[0];
+  return row ? toRecord(row) : null;
+}
 
 export async function nextContractNumber(prefix: string): Promise<{ prefix: string; suffix: string }> {
   await ensureContractSchema();
@@ -136,7 +159,8 @@ export function contractSettingsFrom(value: unknown): ContractSettings {
     organizer[key] = typeof text === "string" ? text.replace(/\s+/g, " ").trim().slice(0, 400) : "";
   }
   const image = (input: unknown) => (typeof input === "string" && input.length <= MAX_IMAGE_CHARS && IMAGE.test(input) ? input : "");
-  return { organizer, signatureImage: image(source.signatureImage), stampImage: image(source.stampImage) };
+  const sendNote = typeof source.sendNote === "string" ? source.sendNote.trim().slice(0, 1500) : DEFAULT_SEND_NOTE;
+  return { organizer, signatureImage: image(source.signatureImage), stampImage: image(source.stampImage), sendNote };
 }
 
 export async function getContractSettings(): Promise<ContractSettings> {

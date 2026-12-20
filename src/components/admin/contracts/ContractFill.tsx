@@ -8,18 +8,16 @@ export type FillCustomer = { senderId: string; name: string };
 
 const when = (iso: string) => new Date(iso).toLocaleDateString("mn-MN", { month: "numeric", day: "numeric", timeZone: "Asia/Ulaanbaatar" });
 
-/** Choose a customer, press once, get a draft. Opening this window or searching in it costs nothing. */
-export function ContractFillDialog({ apiFetch, preset, onClose, onDraft }: {
+/** Messenger customers by name or phone; whoever sent a passport last comes first. */
+export function CustomerPicker({ apiFetch, chosen, disabled = false, onChoose }: {
   apiFetch: ApiFetch;
-  /** Opened from a customer's passports: already chosen. */
-  preset: FillCustomer | null;
-  onClose: () => void;
-  onDraft: (draft: FillDraft, customer: FillCustomer) => void;
+  /** senderId */
+  chosen: string | null;
+  disabled?: boolean;
+  onChoose: (customer: FillCustomer) => void;
 }) {
   const [search, setSearch] = useState("");
   const [customers, setCustomers] = useState<ContractCustomer[] | null>(null);
-  const [chosen, setChosen] = useState<FillCustomer | null>(preset);
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -29,13 +27,47 @@ export function ContractFillDialog({ apiFetch, preset, onClose, onDraft }: {
         .then(async (response) => {
           const json = (await response.json().catch(() => ({}))) as { customers?: ContractCustomer[]; error?: string };
           if (!live) return;
-          if (!response.ok) setError(json.error || "Хэрэглэгчдийг ачаалж чадсангүй.");
+          setError(response.ok ? "" : json.error || "Хэрэглэгчдийг ачаалж чадсангүй.");
           setCustomers(json.customers ?? []);
         })
         .catch(() => { if (live) { setError("Холболт тасарлаа."); setCustomers([]); } });
     }, search ? 300 : 0);
     return () => { live = false; window.clearTimeout(timer); };
   }, [apiFetch, search]);
+
+  return (
+    <div className="space-y-3">
+      {error && <p role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger">{error}</p>}
+      <Input aria-label="Хэрэглэгч хайх" placeholder="Нэр эсвэл утсаар хайх…" value={search} disabled={disabled} onChange={(event) => setSearch(event.target.value)} />
+      {!customers ? <div className="flex justify-center py-6"><Spinner className="h-6 w-6 text-brand" /></div> : (
+        <ul className="max-h-[46vh] space-y-1 overflow-y-auto">
+          {customers.map((customer) => (
+            <li key={customer.senderId}>
+              <button type="button" disabled={disabled} aria-pressed={chosen === customer.senderId} onClick={() => onChoose({ senderId: customer.senderId, name: customer.name })}
+                className={cx("flex w-full items-center justify-between gap-3 rounded-lg border px-3 py-2 text-left text-ink", chosen === customer.senderId ? "border-brand bg-brand-soft" : "border-line bg-surface hover:border-brand")}>
+                <span className="min-w-0"><span className="block truncate text-sm font-semibold">{customer.name || "Нэргүй хэрэглэгч"}</span><span className="block text-[13px]">{[customer.phones[0], `сүүлд ${when(customer.lastSeen)}`].filter(Boolean).join(" · ")}</span></span>
+                {customer.passports > 0 && <span className="shrink-0 rounded-full bg-brand-soft px-2 py-0.5 text-[13px] font-semibold text-brand">{customer.passports} паспорт</span>}
+              </button>
+            </li>
+          ))}
+          {!customers.length && <li className="py-4 text-center text-sm text-ink">Хэрэглэгч олдсонгүй.</li>}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/** Choose a customer, press once, get a draft. Opening this window or searching in it costs nothing. */
+export function ContractFillDialog({ apiFetch, preset, onClose, onDraft }: {
+  apiFetch: ApiFetch;
+  /** Opened from a customer's passports: already chosen. */
+  preset: FillCustomer | null;
+  onClose: () => void;
+  onDraft: (draft: FillDraft, customer: FillCustomer) => void;
+}) {
+  const [chosen, setChosen] = useState<FillCustomer | null>(preset);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
 
   async function read() {
     if (!chosen || busy) return;
@@ -67,21 +99,7 @@ export function ContractFillDialog({ apiFetch, preset, onClose, onDraft }: {
     >
       <div className="space-y-3">
         {error && <p role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger">{error}</p>}
-        <Input aria-label="Хэрэглэгч хайх" placeholder="Нэр эсвэл утсаар хайх…" value={search} disabled={busy} onChange={(event) => setSearch(event.target.value)} />
-        {!customers ? <div className="flex justify-center py-6"><Spinner className="h-6 w-6 text-brand" /></div> : (
-          <ul className="max-h-[46vh] space-y-1 overflow-y-auto">
-            {customers.map((customer) => (
-              <li key={customer.senderId}>
-                <button type="button" disabled={busy} aria-pressed={chosen?.senderId === customer.senderId} onClick={() => setChosen({ senderId: customer.senderId, name: customer.name })}
-                  className={cx("flex w-full items-center justify-between gap-3 rounded-lg border px-3 py-2 text-left text-ink", chosen?.senderId === customer.senderId ? "border-brand bg-brand-soft" : "border-line bg-surface hover:border-brand")}>
-                  <span className="min-w-0"><span className="block truncate text-sm font-semibold">{customer.name || "Нэргүй хэрэглэгч"}</span><span className="block text-[13px]">{[customer.phones[0], `сүүлд ${when(customer.lastSeen)}`].filter(Boolean).join(" · ")}</span></span>
-                  {customer.passports > 0 && <span className="shrink-0 rounded-full bg-brand-soft px-2 py-0.5 text-[13px] font-semibold text-brand">{customer.passports} паспорт</span>}
-                </button>
-              </li>
-            ))}
-            {!customers.length && <li className="py-4 text-center text-sm text-ink">Хэрэглэгч олдсонгүй.</li>}
-          </ul>
-        )}
+        <CustomerPicker apiFetch={apiFetch} chosen={chosen?.senderId ?? null} disabled={busy} onChoose={setChosen} />
       </div>
     </Modal>
   );

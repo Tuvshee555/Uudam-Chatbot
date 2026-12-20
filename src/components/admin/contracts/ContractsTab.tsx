@@ -6,6 +6,7 @@ import { autoTitle, autoTitleOwner, changeField, fileNameOf, formatMoney, newCon
 import { contractNumberOf, EMPTY_SETTINGS, type ConsentChoice, type ContractData, type ContractField, type ContractRecord, type ContractSettings } from "@/lib/contracts/types";
 import { ContractFillDialog, ContractReview, openFlags, type FillCustomer, type Review } from "./ContractFill";
 import { ContractFormPanel, TripPicker, type TripChoice } from "./ContractFormPanel";
+import { ContractSendDialog } from "./ContractSendDialog";
 import { ContractPaper, ContractPrintCopy } from "./ContractPaper";
 import { ContractSettingsDialog } from "./ContractSettingsDialog";
 
@@ -58,6 +59,7 @@ export function ContractsTab({ apiFetch, startFrom, onStarted }: {
   const [saving, setSaving] = useState(false);
   const [numberTaken, setNumberTaken] = useState<NumberTaken | null>(null);
   const [filling, setFilling] = useState<{ preset: FillCustomer | null } | null>(startFrom ? { preset: startFrom } : null);
+  const [sending, setSending] = useState<ContractRecord | null>(null);
   const [editingSettings, setEditingSettings] = useState(false);
   const [removed, setRemoved] = useState<ContractRecord | null>(null);
   const [loadError, setLoadError] = useState("");
@@ -204,8 +206,9 @@ export function ContractsTab({ apiFetch, startFrom, onStarted }: {
     ...current, review: current.review && { ...current.review, travellers }, form: patchForm(current.form, { touristName: touristLine(travellers) }, { signer: true }),
   }));
 
-  async function save(options: { keepNumber?: boolean; suffix?: string } = {}): Promise<void> {
-    if (!open || saving) return;
+  /** The saved contract, or null when it was not saved (staff are told why). */
+  async function save(options: { keepNumber?: boolean; suffix?: string } = {}): Promise<ContractRecord | null> {
+    if (!open || saving) return null;
     const form = options.suffix ? patchForm(open.form, { contractNumberSuffix: options.suffix }) : open.form;
     const { id, senderId } = open;
     setNumberTaken(null);
@@ -214,7 +217,7 @@ export function ContractsTab({ apiFetch, startFrom, onStarted }: {
       const { ok, json } = await call<{ contract?: ContractRecord; numberTaken?: NumberTaken }>("/api/admin/contracts", {
         method: "POST", body: JSON.stringify({ id, title, senderId, data: form.data, keepNumber: options.keepNumber === true }),
       });
-      if (json.numberTaken) return setNumberTaken(json.numberTaken);
+      if (json.numberTaken) { setNumberTaken(json.numberTaken); return null; }
       if (!ok || !json.contract) throw new Error(json.error);
       const saved = json.contract;
       // Anything typed while the save was on its way stays on screen and still counts as unsaved.
@@ -223,8 +226,10 @@ export function ContractsTab({ apiFetch, startFrom, onStarted }: {
         : current && { ...current, id: saved.id });
       toast.success("Гэрээ хадгалагдлаа.");
       void loadList(search);
+      return saved;
     } catch (error) {
       toast.error((error instanceof Error && error.message) || "Хадгалж чадсангүй. Дахин оролдоно уу.");
+      return null;
     } finally {
       setSaving(false);
     }
@@ -256,6 +261,15 @@ export function ContractsTab({ apiFetch, startFrom, onStarted }: {
 
   function printPdf() {
     if (mayExport()) window.print();
+  }
+
+  /** What the customer gets is what is saved, so it is saved first. */
+  async function startSending() {
+    if (!open) return;
+    if (!ready) return toast.error("Эхлээд «Манай талын мэдээлэл»-ийг бөглөнө үү.");
+    const saved = open.id && !open.dirty ? contracts?.find((contract) => contract.id === open.id) ?? null : null;
+    const contract = saved ?? await save();
+    if (contract) setSending(contract);
   }
 
   async function downloadWord() {
@@ -328,6 +342,7 @@ export function ContractsTab({ apiFetch, startFrom, onStarted }: {
                   <button type="button" onClick={() => openContract(contract)} className="min-w-0 flex-1 px-3 py-2 text-left text-ink">
                     <span className="block break-words text-[13.5px] font-semibold leading-snug">{contract.title}</span>
                     <span className="mt-0.5 block text-[13px]">{contract.contractNumber} · {when(contract.updatedAt)}</span>
+                    {contract.sent && <span className="mt-0.5 block text-[13px] font-semibold text-brand">{contract.sent.status === "unknown" ? "Илгээсэн эсэх тодорхойгүй" : "Илгээсэн"} · {when(contract.sent.at)}</span>}
                   </button>
                   <button type="button" aria-label={`Устгах: ${contract.title}`} title="Устгах" onClick={() => void remove(contract)} className="m-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-ink hover:bg-danger-soft hover:text-danger"><Icons.trash size={14} /></button>
                 </div>
@@ -346,6 +361,7 @@ export function ContractsTab({ apiFetch, startFrom, onStarted }: {
                 className="h-10 min-w-48 flex-1 rounded-md border border-transparent bg-transparent px-2 text-[15px] font-semibold text-ink placeholder:text-ink! hover:border-line-strong focus:border-brand" />
               {open.dirty && <span className="text-[13px] font-medium text-warning">Хадгалаагүй</span>}
               <Button size="sm" onClick={() => void save()} loading={saving}>Хадгалах</Button>
+              <Button size="sm" variant="secondary" onClick={() => void startSending()} disabled={saving}><Icons.send size={15} /> Чатаар илгээх</Button>
               <Button size="sm" variant="secondary" onClick={printPdf}><Icons.download size={15} /> PDF</Button>
               <Button size="sm" variant="secondary" onClick={() => void downloadWord()}><Icons.download size={15} /> Word</Button>
             </div>
@@ -371,6 +387,14 @@ export function ContractsTab({ apiFetch, startFrom, onStarted }: {
       </section>
 
       {filling && nextNumber && <ContractFillDialog apiFetch={apiFetch} preset={filling.preset} onClose={() => setFilling(null)} onDraft={(draft, customer) => { if (mayLeave()) applyDraft(draft, customer); else setFilling(null); }} />}
+      {sending && settings && (
+        <ContractSendDialog
+          apiFetch={apiFetch} contract={sending} note={settings.sendNote} unchecked={unchecked.length}
+          onClose={() => setSending(null)}
+          onSent={(text) => { setSending(null); toast.success(text); void loadList(search); }}
+          onChanged={() => void loadList(search)}
+        />
+      )}
       {editingSettings && <ContractSettingsDialog settings={settings ?? EMPTY_SETTINGS} onSave={saveSettings} onClose={() => setEditingSettings(false)} />}
       <Modal
         open={Boolean(numberTaken)}
