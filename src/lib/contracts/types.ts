@@ -48,6 +48,10 @@ export type ContractData = {
   travelerPhone: string;
   travelerSignatureText: string;
   socialConsent: ConsentChoice;
+  /** Not printed. Ages or birth dates of the children without a passport photo: «13, 2019.05.02, 8 сар». */
+  childAges: string;
+  /** Not printed. Passport photos of people who are not on this trip, by their document numbers: «12,45». */
+  notTravelling: string;
 };
 
 export type ContractField = Exclude<keyof ContractData, "socialConsent">;
@@ -113,7 +117,7 @@ export const EMPTY_CONTRACT: ContractData = {
   startYear: "", startMonth: "", startDay: "", endYear: "", endMonth: "", endDay: "", duration: "",
   adultCount: "", adultPrice: "", childCount: "", childPrice: "", smallChildCount: "", smallChildPrice: "", infantCount: "", infantPrice: "",
   extraCost: "", extraPer: "", extraCostNote: "", discount: "", discountPer: "", discountNote: "", totalPrice: "",
-  travelerFullName: "", travelerRegister: "", travelerAddress: "", travelerPhone: "", travelerSignatureText: "", socialConsent: "",
+  travelerFullName: "", travelerRegister: "", travelerAddress: "", travelerPhone: "", travelerSignatureText: "", socialConsent: "", childAges: "", notTravelling: "",
 };
 
 export const CONTRACT_FIELDS = Object.keys(EMPTY_CONTRACT) as Array<keyof ContractData>;

@@ -12,6 +12,7 @@ import { logInfo, logWarn } from "../observability";
 import { recordOutboundMessage } from "../outboundMessages";
 import { fetchThreadMessages } from "../staffTakeover";
 import { dbAppendStaffMessages } from "../travelSessionDb";
+import { sentFileName } from "./form";
 import { ensureContractSchema, getContract, getContractSettings, SEND_STALE_SQL } from "./store";
 import type { ContractSendStatus } from "./types";
 
@@ -25,9 +26,6 @@ export async function contractRecipient(senderId: string): Promise<ContractRecip
   ))?.rows?.[0];
   return row ? { senderId, name: (row.display_name || "").trim(), lastWroteAt: row.last_user ? new Date(row.last_user).toISOString() : null } : null;
 }
-
-/** «Geree-26-1-474.pdf»: plain letters, because a file name in Cyrillic can arrive broken. */
-export const sentFileName = (contractNumber: string): string => `Geree-${contractNumber.replace(/[^A-Za-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "Uudam"}.pdf`;
 
 const WHY: Record<FbFailureClass, string> = {
   window_closed: "Facebook зөвшөөрсөнгүй: хэрэглэгч сүүлийн 24 цагт бичээгүй байна. Хэрэглэгч бичмэгц дахин илгээнэ үү, эсвэл PDF-ээ татаад Messenger-ээс өөрөө явуулна уу.",
@@ -112,7 +110,7 @@ export async function sendContract({ contractId, senderId, again = false, noteOn
   try {
     if (!noteOnly) {
       const pdf = await deps.renderPdf(contract.data, settings);
-      const upload = await uploadPdfBufferDetailed(pdf, sentFileName(contract.contractNumber), token);
+      const upload = await uploadPdfBufferDetailed(pdf, sentFileName(contract, recipient.name), token);
       if (!upload.ok || !upload.attachmentId) return await failed(upload, "upload", false);
       const file = await sendFbFileAttachmentDetailed(senderId, upload.attachmentId, token);
       if (!file.ok) return await failed(file, "file", true);

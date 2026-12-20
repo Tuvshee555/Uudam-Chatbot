@@ -18,6 +18,7 @@ import { storedWebsiteTripSlug, websiteTripSlugFromUrl } from "../bookingWebsite
 import type { PassportFields } from "../passportFields";
 import type { ConversationRow } from "../travelSessionDb";
 import type { TravelTrip } from "../travelTypes";
+import { ageText, type ContractPassport } from "./ages";
 import { ageInMonths, contractFares, contractTripOptions, tierForAge, type ContractFares, type TierKey } from "./fares";
 import { formatMoney, toTitleCase } from "./form";
 import { birthFromRegister, latinKey, registerFitsBirth, registerOptions, spellsLatin, tidySpelling, toCyrillicName } from "./names";
@@ -317,6 +318,11 @@ function uniquePassports(passports: FillPassport[]): Array<FillPassport & { inde
   });
 }
 
+/** The same passports for the age check, as the photos were read when they arrived: no model call. */
+export const passportsForAges = (passports: FillPassport[]): ContractPassport[] => uniquePassports(passports).map(({ documentId, photoUrl, fields }) => (
+  { documentId, photoUrl, name: fields.fullName, register: fields.registerNumber, birthDate: fields.birthDate || birthFromRegister(fields.registerNumber) }
+));
+
 /**
  * The passport's name in Cyrillic, surname first. Each word uses the model's spelling when it really spells the
  * passport's word, and letter rules otherwise. Photos read before December 2026 do not say which word is the surname:
@@ -358,7 +364,7 @@ function passportTraveller({ documentId, photoUrl, fields, index }: FillPassport
   const place = months === null ? { tier: "adult" as const, sure: false } : tierForAge(months, Number(birthDate.slice(0, 4)), fares);
   if (months === null) warnings.push("Төрсөн өдөр уншигдаагүй тул том хүн гэж тооцов");
   else if (!place.sure) warnings.push(`${Math.floor(months / 12)} настай: ${TIER_WORD[place.tier].toLowerCase()} гэж тооцов`);
-  return { documentId, photoUrl, latin: fields.fullName, name, register: options[0] ?? "", registerOptions: options, birthDate, tier: place.tier, warnings };
+  return { documentId, photoUrl, latin: fields.fullName, name, register: options[0] ?? "", registerOptions: options, birthDate, tier: place.tier, ageSure: place.sure, warnings };
 }
 
 /** The customer is the traveller whose given name they use on Facebook, in either alphabet: 0 the same name, 1 its short form («Болдоо» no, «Bold» for Болдбаатар yes), 2 neither. */
@@ -397,7 +403,7 @@ function travellersOf(answer: FillAnswer, prompt: FillPrompt, input: FillInput, 
       continue;
     }
     travellers.push({
-      documentId: null, photoUrl: "", latin: "", name: toTitleCase(typed.name), register: options[0] ?? "", registerOptions: options, birthDate: "", tier: "adult",
+      documentId: null, photoUrl: "", latin: "", name: toTitleCase(typed.name), register: options[0] ?? "", registerOptions: options, birthDate: "", tier: "adult", ageSure: false,
       warnings: ["Паспорт ирээгүй, чатад бичсэнээр авлаа", ...(options.length ? [] : ["Регистр алга"])],
     });
   }
@@ -419,6 +425,9 @@ function countsOf(answer: FillAnswer, travellers: FillTraveller[], fares: Contra
     if (child.age === null) { unknownAge += 1; counts.child += 1; continue; }
     counts[tierForAge(child.unit === "month" ? child.age : child.age * 12, null, fares).tier] += 1;
   }
+  // «Хүүхэд» in a chat can be a teenager: the trip's ages decide the fare, and staff are told.
+  const grown = answer.children.filter((child) => child.age !== null && tierForAge(child.unit === "month" ? child.age : child.age * 12, null, fares).tier === "adult");
+  if (grown.length) flag("check", "adultCount", `Чатад хүүхэд гэсэн ч ${grown.map((child) => ageText(child.unit === "month" ? child.age! : child.age! * 12)).join(", ")}: энэ аялалд том хүний үнээр явна.`);
   const askAges = () => { if (unknownAge) flag("check", "childCount", `${unknownAge} хүүхдийн нас чатад алга. Аль үнээр тооцохыг шалгаарай.`); };
   if (answer.adults === null) {
     askAges();
@@ -430,9 +439,15 @@ function countsOf(answer: FillAnswer, travellers: FillTraveller[], fares: Contra
   const said = answer.adults + answer.children.length;
   // The passports tell the ages the chat left out.
   if (unknownAge && travellers.length === said && byPassport.adult === answer.adults) return byPassport;
+  const differs = TIER_KEYS.some((tier) => counts[tier] !== byPassport[tier]);
+  // Everybody's passport is here and the trip's ages are clear: the birth date is right, whatever the chat called them.
+  if (differs && travellers.length === said && travellers.every((traveller) => traveller.birthDate && traveller.ageSure)) {
+    flag("check", "adultCount", `Насны ангилал зөрж байна: чатад ${countText(counts)}, паспортын төрсөн өдрөөр ${countText(byPassport)}. Паспортынхаар авлаа.`);
+    return byPassport;
+  }
   askAges();
   if (travellers.length && travellers.length !== said) flag("check", "adultCount", `Чатад ${said} хүн гэсэн, паспорт/нэр ${travellers.length} байна.`);
-  else if (travellers.length && TIER_KEYS.some((tier) => counts[tier] !== byPassport[tier])) {
+  else if (travellers.length && differs) {
     flag("check", "adultCount", `Насны ангилал зөрж байна: чатад ${countText(counts)}, паспортоор ${countText(byPassport)}. Чатынхаар авлаа.`);
   }
   return counts;
@@ -506,12 +521,16 @@ export function assembleDraft(answer: FillAnswer, prompt: FillPrompt, input: Fil
     flag("problem", "tripDay", answer.date ? `Чатад ${answer.date} гэж гарсан ч энэ аялал тэр өдөр гарахгүй байна.` : "Явах өдөр чатаас тодорхойгүй.");
   }
 
-  const travellers = travellersOf(answer, prompt, input, date ?? ubTime.format(input.now).slice(0, 10), fares);
+  const tripDay = date ?? ubTime.format(input.now).slice(0, 10);
+  const travellers = travellersOf(answer, prompt, input, tripDay, fares);
   patch.touristName = touristLine(travellers);
   if (!travellers.length) flag("problem", "touristName", "Паспорт ирээгүй, нэр чатад алга. Нэр, регистрийг гараар бичнэ үү.");
   else if (travellers.some((traveller) => traveller.warnings.length)) flag("check", "touristName", "Нэр, регистрийг паспортын зурагтай тулгана уу.");
 
   const counts = countsOf(answer, travellers, fares, flag);
+  // A child without a passport photo: the age the chat gives is kept for the age check.
+  const minors = travellers.filter((traveller) => (ageInMonths(traveller.birthDate, tripDay) ?? Infinity) < 18 * 12).length;
+  if (!minors) patch.childAges = answer.children.flatMap((child) => (child.age === null ? [] : [child.unit === "month" ? `${child.age} сар` : String(child.age)])).join(", ");
   for (const tier of TIER_KEYS) {
     patch[COUNT_FIELD[tier]] = counts[tier] ? String(counts[tier]) : "";
     const listed = fares?.tiers[tier]?.amount;

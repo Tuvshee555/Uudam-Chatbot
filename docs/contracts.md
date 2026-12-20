@@ -10,6 +10,23 @@ The travel contract, written in the admin. It replaced a separate site (December
 - **PDF** is the browser's own print of `ContractPrintCopy`: always 3 A4 sheets; long names make the letters smaller.
 - **Deleting** only hides a contract (`deleted_at`).
 
+- **Name**: Facebook name - trip - how many - departure day, until staff type their own. Names in the order used before
+  20 December 2026 still count as automatic. The customer's file has the same name in Latin letters (`sentFileName`).
+
+## «Насны шалгалт»
+
+`src/lib/contracts/ages.ts`. Is everybody on the line their age pays for? The trip's own ages decide (`ContractFares.bands`:
+the fare's ages, then the trip's `age_rules`), on the departure day. A 13-year-old is an adult on most trips and a child on some.
+
+- Ages come from the customer's passport photos (the fields read when the photo arrived, no new model call), the register
+  numbers in the contract, and `childAges`, where staff type the age or birth date of a child without a passport.
+- Most contracts name only the person who signs, so a child whose age nobody knows is asked about, never guessed.
+- A disagreement is shown above the paper, beside the prices and in the send window, with a button that corrects the
+  headcount. Nothing is corrected by itself. Only a headcount nobody has typed is filled, and only from passports.
+- Trips priced by the child's height are not judged by age. Where the trip gives no ages the words are «байж магадгүй».
+- `childAges` and `notTravelling` are saved with the contract and never printed.
+- In «Чатаас бөглөх» the passports win over the chat when everybody's passport is there and the trip's ages are clear.
+
 ## «Чатаар илгээх»
 
 `src/lib/contracts/send.ts`. A signed-in admin presses it, sees who gets it, and presses once more: the saved contract goes

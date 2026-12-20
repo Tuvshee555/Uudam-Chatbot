@@ -9,7 +9,8 @@ import { queryNeon } from "../neonDb";
 import { askOpenAIChatParts } from "../openaiFallback";
 import { passportFields } from "../passportFields";
 import { dbGetConversationRows } from "../travelSessionDb";
-import { FILL_SOURCE, FILL_SYSTEM, fillFromChat, type AskModel, type FillInput, type FillOutcome } from "./fill";
+import type { ContractPassport } from "./ages";
+import { FILL_SOURCE, FILL_SYSTEM, fillFromChat, passportsForAges, type AskModel, type FillInput, type FillOutcome, type FillPassport } from "./fill";
 import { claimFillCall } from "./store";
 
 const ask: AskModel = async (prompt) => {
@@ -22,17 +23,24 @@ const ask: AskModel = async (prompt) => {
   return { ok: false, error: failure === "billing" || failure === "quota" ? "AI-ийн цэнэг дууссан байна. Админд мэдэгдээрэй." : "AI одоогоор хариулсангүй. Дахин оролдоно уу." };
 };
 
+async function loadPassports(senderId: string): Promise<FillPassport[]> {
+  const documents = await listCustomerDocuments({ senderId, status: "all", category: "passport", limit: 60 });
+  return documents.filter((doc) => doc.category === "passport").map((doc) => ({ documentId: Number(doc.id), photoUrl: adminCustomerDocument(doc).stored_url, fields: passportFields(doc.extracted_json) }));
+}
+
+/** Who the customer sent passports of, for the age check. Reads the database only. */
+export const contractPassports = async (senderId: string): Promise<ContractPassport[]> => passportsForAges(await loadPassports(senderId));
+
 async function loadFillInput(senderId: string, now = new Date()): Promise<FillInput> {
-  const [messages, documents, phones, sender, { trips }] = await Promise.all([
+  const [messages, passports, phones, sender, { trips }] = await Promise.all([
     dbGetConversationRows(senderId),
-    listCustomerDocuments({ senderId, status: "all", category: "passport", limit: 60 }),
+    loadPassports(senderId),
     phonesForSenders([senderId]).catch(() => new Map<string, string[]>()),
     queryNeon<{ display_name: string | null }>("SELECT display_name FROM travel_senders WHERE sender_id = $1", [senderId]),
     loadCallCatalogue(),
   ]);
   return {
-    customerName: (sender?.rows?.[0]?.display_name || "").trim(), messages, phones: phones.get(senderId) ?? [], trips, now,
-    passports: documents.filter((doc) => doc.category === "passport").map((doc) => ({ documentId: Number(doc.id), photoUrl: adminCustomerDocument(doc).stored_url, fields: passportFields(doc.extracted_json) })),
+    customerName: (sender?.rows?.[0]?.display_name || "").trim(), messages, phones: phones.get(senderId) ?? [], trips, now, passports,
   };
 }
 

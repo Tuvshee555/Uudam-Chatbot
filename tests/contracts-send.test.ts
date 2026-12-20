@@ -58,7 +58,7 @@ test("the PDF goes first, then exactly the owner's message, also in a chat a con
   const { press, rows, listContracts } = await setup();
   assert.deepEqual(await press(), { ok: true, status: "sent" });
   assert.deepEqual(sent.map((call) => call.edge), ["message_attachments", "messages", "messages"]);
-  assert.equal(sent[0].file, "Geree-98-1-7.pdf");
+  assert.equal(sent[0].file, "Turshilt - Zenora.pdf");
   const [file, note] = sent.slice(1).map((call) => JSON.parse(call.body));
   assert.deepEqual([file.recipient.id, file.message.attachment.payload.attachment_id], ["buyer-1", "att-1"]);
   assert.deepEqual([note.recipient.id, note.message.text], ["buyer-1", NOTE]);

@@ -66,11 +66,14 @@ test("names: every word starts with a capital, initials included", () => {
 
 test("the contract's own name and file name", () => {
   const { data } = patchForm(newContractForm(NUMBER, NOW), { tripDestination: "Зенора хотын аялал", tripYear: "2098", tripMonth: "12", tripDay: "30", adultCount: "4", childCount: "1", infantCount: "1" });
-  assert.equal(autoTitle(data, "Bold Test"), "Bold Test - Зенора хотын аялал - 2098.12.30 - 4 том 1 хүүхэд 1 нярай");
+  assert.equal(autoTitle(data, "Bold Test"), "Bold Test - Зенора хотын аялал - 4 том хүн 1 хүүхэд 1 нярай - 2098.12.30");
   assert.equal(autoTitle(EMPTY_CONTRACT), "Нэргүй гэрээ");
   assert.equal(autoTitleOwner(autoTitle(data, "Bold Test"), data), "Bold Test");
   assert.equal(autoTitleOwner(autoTitle(data), data), "");
   assert.equal(autoTitleOwner("Bold Test - гэр бүл", data), null);
+  // Names made before 20 December 2026 still follow the contract.
+  assert.equal(autoTitleOwner("Bold Test - Зенора хотын аялал - 2098.12.30 - 4 том 1 хүүхэд 1 нярай", data), "Bold Test");
+  assert.equal(autoTitleOwner(autoTitle(data).split(" - ")[0] + " - Зенора хотын аялал - 2098.12.30 - 4 том 1 хүүхэд 1 нярай", data), "");
   assert.equal(fileNameOf('Bold: "A/B" <x>?'), "Bold A B x");
 });
 
@@ -113,7 +116,8 @@ test("every blank the wording uses exists, and every blank of the contract is so
   const pieces = lines.flatMap((line) => piecesOf(line, data));
   const used = new Set(pieces.flatMap((piece) => (piece.kind === "field" ? [piece.field] : [])));
   for (const field of used) assert.ok(CONTRACT_FIELDS.includes(field), field);
-  const elsewhere = new Set(["contractNumberPrefix", "contractNumberSuffix", "socialConsent", "extraPer", "discountPer"]);
+  // The last two only serve the age check: they are never printed.
+  const elsewhere = new Set(["contractNumberPrefix", "contractNumberSuffix", "socialConsent", "extraPer", "discountPer", "childAges", "notTravelling"]);
   assert.deepEqual(CONTRACT_FIELDS.filter((field) => !elsewhere.has(field) && !used.has(field as never)), []);
   for (const piece of pieces) {
     if (piece.kind === "org") assert.ok(piece.key in ORG, piece.key);

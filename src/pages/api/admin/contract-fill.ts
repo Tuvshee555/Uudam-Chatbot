@@ -1,6 +1,6 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { requireAdminAccess } from "../../../lib/adminAccess";
-import { runContractFill } from "../../../lib/contracts/fillRun";
+import { contractPassports, runContractFill } from "../../../lib/contracts/fillRun";
 import { listContractCustomers } from "../../../lib/contracts/store";
 import { phonesForSenders } from "../../../lib/documentSenderPhones";
 import { beginRequestTrace, finishRequestTrace, logError } from "../../../lib/observability";
@@ -13,6 +13,7 @@ const FILL_RATE_WINDOW_MS = 10 * 60 * 1000;
 
 /**
  * GET ?q=            customers to fill a contract from
+ * GET ?passportsOf=  that customer's passports as they were read on arrival, for the age check
  * POST { senderId }  reads that customer's chat and passports into a draft. The only contract route that spends model
  *                    credit, and only on the button; the draft is returned, never saved and never sent to anyone.
  */
@@ -21,6 +22,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   res.setHeader("Cache-Control", "no-store");
   try {
     if (!(await requireAdminAccess(req, res, "api.admin.contract_fill"))) return;
+    if (req.method === "GET" && typeof req.query.passportsOf === "string") {
+      return res.status(200).json({ passports: await contractPassports(req.query.passportsOf.trim().slice(0, 120)) });
+    }
     if (req.method === "GET") {
       const customers = await listContractCustomers(typeof req.query.q === "string" ? req.query.q : "");
       const phones = await phonesForSenders(customers.map((customer) => customer.senderId)).catch(() => new Map<string, string[]>());

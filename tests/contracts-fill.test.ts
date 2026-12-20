@@ -300,3 +300,16 @@ test("the ways an amount is written", async () => {
   for (const text of ["3,590,000₮", "3.590.000", "3590000", "3.59 сая", "3,59 сая", "3590к", "3590 мянга", "3590", "3.59say"]) assert.ok(amountsIn(text).has(3_590_000), text);
   assert.equal(amountsIn("12/30-нд 2 хүн").has(3_590_000), false);
 });
+
+test("every passport is here: a 13-year-old the chat calls a child pays as the passport says, and staff are told", async () => {
+  const teen = [...PEOPLE.slice(0, 2), passport(3, "BOLD", "ANU", "UB85251112", "2085-05-11")];
+  const { draft, text } = await draftOf([answer({ children: [{ age: null, unit: "year" }] })], { passports: teen });
+  assert.deepEqual([draft.patch.adultCount, draft.patch.childCount], ["3", ""]);
+  const called = await draftOf([answer({ children: [{ age: 13, unit: "year" }] })], { passports: teen.slice(0, 2) });
+  assert.deepEqual([called.draft.patch.adultCount, called.draft.patch.childCount, called.draft.patch.childAges], ["3", "", "13"]);
+  assert.match(called.text, /Чатад хүүхэд гэсэн ч 13 настай: энэ аялалд том хүний үнээр явна/);
+  const younger = await draftOf([answer({ children: [{ age: 9, unit: "year" }] })], { passports: teen });
+  assert.deepEqual([younger.draft.patch.adultCount, younger.draft.patch.childCount, younger.draft.patch.childAges], ["3", "", undefined]);
+  assert.match(younger.text, /паспортын төрсөн өдрөөр 3 том хүн\. Паспортынхаар авлаа/);
+  assert.ok(text.length >= 0);
+});

@@ -18,6 +18,8 @@ export type FillTraveller = {
   registerOptions: string[];
   birthDate: string;
   tier: TierName;
+  /** The trip's ages settle the line for this birth date. */
+  ageSure: boolean;
   warnings: string[];
 };
 

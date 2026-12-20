@@ -3,7 +3,8 @@
  * the same resolver the bot quotes from; a fare it does not know stays empty for staff to type, never guessed. A full
  * or closed day still shows its fares: the contract is often written for the last seats.
  */
-import { resolveTripOffer, resolveTripOfferFareCard, type NormalizedPassengerFare, type OfferAgeBand } from "../tripOffers";
+import { ageRulesFromExtra } from "../ageRules";
+import { ageBand, resolveTripOffer, resolveTripOfferFareCard, type NormalizedPassengerFare, type OfferAgeBand } from "../tripOffers";
 import { upcomingDepartures } from "../tripFareBlock";
 import { customerDate } from "../customerDate";
 import type { TravelTrip } from "../travelTypes";
@@ -19,6 +20,10 @@ export type ContractFares = {
   packages: string[];
   /** "Суудал дүүрсэн" when the day is no longer on sale. */
   closed: string;
+  /** Who pays on each line by the trip's own words: the fare's ages, otherwise the trip's age rules. */
+  bands: Record<TierKey, OfferAgeBand | null>;
+  /** The children's fares go by height («1,2 м-1,4 м»), which no birth date can settle. */
+  byHeight: boolean;
 };
 
 export type ContractTripDate = { date: string; label: string; closed: string };
@@ -48,9 +53,17 @@ const amountOf = (fare: NormalizedPassengerFare): number | null =>
 /** How old the band's youngest child is, for putting the older band first. */
 const youngest = (band: OfferAgeBand | null): number => (!band ? -1 : band.unit === "month" ? band.min : (3000 - band.max) * 12);
 
+const BY_HEIGHT = /өнд[өү]р|\d\s*м(?!\p{L})|\d\s*см/iu;
+
+/** The ages saved on the trip itself. A line they do not mention, or mention in other words, is null. */
+function ruleBands(trip: TravelTrip): ContractFares["bands"] {
+  const rules = ageRulesFromExtra(trip.extra);
+  return { adult: ageBand(rules.adult), child: ageBand(rules.child), smallChild: null, infant: ageBand(rules.infant) };
+}
+
 export function contractFares(trip: TravelTrip, selection: { date: string; hotel?: string | null; package?: string | null }, now = new Date()): ContractFares {
   const result = resolveTripOfferFareCard(trip, { date: selection.date, hotel: selection.hotel || null, package: selection.package || null, passengers: [] }, now);
-  const empty: ContractFares = { status: "none", tiers: {}, others: [], hotels: [], packages: [], closed: closedText(trip, selection.date, now) };
+  const empty: ContractFares = { status: "none", tiers: {}, others: [], hotels: [], packages: [], closed: closedText(trip, selection.date, now), bands: ruleBands(trip), byHeight: BY_HEIGHT.test(ageRulesFromExtra(trip.extra).child) };
   if (result.status === "needs_selection") {
     const hotels = result.fields.includes("hotel") ? result.options : [];
     const packages = !hotels.length && result.fields.includes("package") ? result.options : [];
@@ -81,7 +94,15 @@ export function contractFares(trip: TravelTrip, selection: { date: string; hotel
   const adult = single("adult") ?? rows("adult")[0];
   const infant = single("infant") ?? rows("infant")[0];
   const tiers: ContractFares["tiers"] = { ...(adult && { adult }), ...(child && { child }), ...(smallChild && { smallChild }), ...(infant && { infant }) };
-  return { ...empty, status: Object.keys(tiers).length ? "ready" : "none", tiers, others };
+  const bands: ContractFares["bands"] = {
+    adult: rows("adult")[0]?.band ?? empty.bands.adult,
+    // The rule speaks of children as a whole: with two lines it does not say which of them.
+    child: child?.band ?? (smallChild ? null : empty.bands.child),
+    smallChild: smallChild?.band ?? null,
+    infant: rows("infant")[0]?.band ?? empty.bands.infant,
+  };
+  const byHeight = empty.byHeight || children.some((row) => !row.band && BY_HEIGHT.test(row.label));
+  return { ...empty, status: Object.keys(tiers).length ? "ready" : "none", tiers, others, bands, byHeight };
 }
 
 /** Whole months between two ISO dates. */
@@ -97,14 +118,20 @@ const inBand = (band: OfferAgeBand | null, months: number, birthYear: number | n
     : birthYear !== null && birthYear >= band!.min && birthYear <= band!.max);
 
 /**
- * Which of the four lines a person of this age pays on: by the trip's own age bands, otherwise the usual ones (under 2
- * an infant, under 12 a child). `sure` is false when the trip states no band that settles it.
+ * Which of the four lines a person of this age pays on: by the trip's own ages, otherwise the usual ones (under 2 an
+ * infant, under 12 a child). `sure` is false when the trip's words do not settle it: no ages given, a gap between two
+ * lines, or an age both lines claim.
  */
-export function tierForAge(months: number, birthYear: number | null, fares: ContractFares | null): { tier: TierKey; sure: boolean } {
-  const tiers = fares?.tiers ?? {};
-  for (const tier of ["infant", "smallChild", "child"] as const) if (inBand(tiers[tier]?.band ?? null, months, birthYear)) return { tier, sure: true };
+export function tierForAge(months: number, birthYear: number | null, fares: Pick<ContractFares, "bands"> | null): { tier: TierKey; sure: boolean } {
+  const bands = fares?.bands;
+  const claimed = (["infant", "smallChild", "child", "adult"] as const).filter((tier) => inBand(bands?.[tier] ?? null, months, birthYear));
+  if (claimed.length === 1) return { tier: claimed[0], sure: true };
+  // «0-2 нас» beside «2-11 нас»: an infant is under two.
+  if (claimed.length && months < 24 && claimed.includes("infant")) return { tier: "infant", sure: true };
+  const children = claimed.filter((tier) => tier === "child" || tier === "smallChild");
+  // The same ages with and without a bed: a child for certain, the bed is for staff to say.
+  if (children.length) return { tier: children.includes("child") ? "child" : "smallChild", sure: children.length === claimed.length };
   if (months < 24) return { tier: "infant", sure: true };
   if (months >= 18 * 12) return { tier: "adult", sure: true };
-  const banded = Boolean(tiers.child?.band || tiers.smallChild?.band);
-  return months < 12 * 12 ? { tier: "child", sure: false } : { tier: "adult", sure: banded };
+  return months < 12 * 12 ? { tier: "child", sure: false } : { tier: "adult", sure: Boolean(bands?.child || bands?.smallChild) };
 }

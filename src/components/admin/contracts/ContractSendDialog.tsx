@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Button, Modal, Spinner } from "@/components/ui";
 import type { ContractRecipient } from "@/lib/contracts/send";
+import { sentFileName } from "@/lib/contracts/form";
 import type { ContractRecord } from "@/lib/contracts/types";
 import { CustomerPicker, type FillCustomer } from "./ContractFill";
 
@@ -10,7 +11,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const when = (iso: string) => new Date(iso).toLocaleString("mn-MN", { timeZone: "Asia/Ulaanbaatar", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
 
 /** Who gets the contract and what goes with it, then one press. A contract cannot be taken back once it is in somebody's chat. */
-export function ContractSendDialog({ apiFetch, contract, note, unchecked, onClose, onSent, onChanged }: {
+export function ContractSendDialog({ apiFetch, contract, note, unchecked, ageWarning, onClose, onSent, onChanged }: {
   apiFetch: ApiFetch;
   /** As saved: exactly this is sent. */
   contract: ContractRecord;
@@ -18,6 +19,8 @@ export function ContractSendDialog({ apiFetch, contract, note, unchecked, onClos
   note: string;
   /** Points of the chat reader nobody has ticked off yet. */
   unchecked: number;
+  /** Somebody is on a line their age does not pay for, or a child's age is not known. */
+  ageWarning: string;
   onClose: () => void;
   onSent: (text: string) => void;
   /** Something went out but not everything. */
@@ -107,10 +110,11 @@ export function ContractSendDialog({ apiFetch, contract, note, unchecked, onClos
               <button type="button" disabled={busy} className="shrink-0 font-semibold text-brand underline" onClick={() => choose(null)}>Өөр хүн</button>
             </div>
             {sentBefore && <p className="rounded-lg bg-warning-soft px-3 py-2">{sentBefore.status === "unknown" ? `${when(sentBefore.at)}-д илгээсэн ч очсон эсэх тодорхойгүй. Чатаа шалгана уу.` : `Энэ гэрээг ${when(sentBefore.at)}-д илгээсэн.${contract.updatedAt > sentBefore.at ? " Түүнээс хойш өөрчлөгдсөн." : ""}`}</p>}
+            {ageWarning && <p role="alert" className="rounded-lg bg-danger-soft px-3 py-2 font-semibold">{ageWarning}</p>}
             {unchecked > 0 && <p className="rounded-lg bg-warning-soft px-3 py-2">Шалгаагүй {unchecked} зүйл үлдсэн байна.</p>}
             {quiet && <p className="rounded-lg bg-warning-soft px-3 py-2">Сүүлийн 24 цагт бичээгүй тул Facebook илгээхийг зөвшөөрөхгүй байж магадгүй.</p>}
             <ol className="list-inside list-decimal space-y-1.5">
-              <li>Гэрээ PDF: <strong>{contract.title}</strong></li>
+              <li>Файл: <strong className="break-words">{sentFileName(contract, recipient.name)}</strong></li>
               {note && <li>Мессеж: <span className="whitespace-pre-line">«{note}»</span></li>}
             </ol>
           </>

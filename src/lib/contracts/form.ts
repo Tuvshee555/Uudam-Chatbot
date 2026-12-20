@@ -57,11 +57,16 @@ export function contractTotal(data: ContractData): number {
 /** Blanks that hold an amount of money, written with commas on the paper. */
 export const MONEY_FIELDS: ReadonlySet<ContractField> = new Set<ContractField>(["adultPrice", "childPrice", "smallChildPrice", "infantPrice", "extraCost", "discount", "totalPrice"]);
 
+/** More than any group: a price typed into the headcount. */
+const MAX_PEOPLE = 500;
+
 /** What is wrong with the amounts as typed, in words for staff: a discount over the total, and «10%» or «50 мянга», which read as 10₮ and 50₮. */
 export function moneyWarnings(data: ContractData): string[] {
   const labels: Array<[ContractField, string]> = [...TIERS.filter((tier) => tierShown(data, tier)).map((tier): [ContractField, string] => [tier.price, tier.label]), ["extraCost", "Нэмэх"], ["discount", "Хасах"]];
   const small = labels.filter(([field]) => toNumber(data[field]) > 0 && toNumber(data[field]) < 1000).map(([field, label]) => `${label} ${formatMoney(toNumber(data[field]))}₮`);
+  const crowd = TIERS.filter((tier) => toCount(data[tier.count]) > MAX_PEOPLE).map((tier) => `${tier.label} ${formatMoney(toCount(data[tier.count]))}`);
   return [
+    ...(crowd.length ? [`Хүний тоо буруу байна: ${crowd.join(", ")}. Үнийг тооны нүдэнд бичсэн байж магадгүй.`] : []),
     ...(small.length ? [`${small.join(", ")} гэж уншлаа. Хувь, «мянга», «сая»-гаар биш, бүтэн төгрөгөөр бичнэ үү: 100,000.`] : []),
     ...(toNumber(data.discount) > 0 && contractTotal(data) <= 0 ? ["Хасах дүн нийт дүнгээс их байна."] : []),
   ];
@@ -177,30 +182,66 @@ export function newContractForm(number: { prefix: string; suffix: string }, now 
   });
 }
 
-/** "4 том 1 хүүхэд": as staff end a contract's name. */
+/** "4 том хүн 1 хүүхэд", in the contract's name. */
 export function partyLabel(data: ContractData): string {
   const adults = toCount(data.adultCount);
   const children = toCount(data.childCount) + toCount(data.smallChildCount);
   const infants = toCount(data.infantCount);
-  return [adults ? `${adults} том` : "", children ? `${children} хүүхэд` : "", infants ? `${infants} нярай` : ""].filter(Boolean).join(" ");
+  return [adults ? `${adults} том хүн` : "", children ? `${children} хүүхэд` : "", infants ? `${infants} нярай` : ""].filter(Boolean).join(" ");
 }
 
-/** The contract's name in the list and on the PDF, the way staff write it: who - trip - day - how many. */
+/** The contract's name in the list and on the files: Facebook name - trip - how many - departure day. */
 export function autoTitle(data: ContractData, customerName = ""): string {
+  const { who, trip, day, party } = titleParts(data, customerName);
+  return joined([who, trip, party, day]);
+}
+
+const joined = (parts: string[]) => parts.filter(Boolean).join(" - ").replace(/\s+/g, " ").slice(0, 200);
+function titleParts(data: ContractData, customerName: string) {
   const who = customerName.trim() || firstTourist(data.touristName).name || data.travelerFullName.trim() || "Нэргүй гэрээ";
   const day = [data.tripYear, data.tripMonth, data.tripDay].map((part) => part.trim());
-  return [who, data.tripDestination.trim(), day.every(Boolean) ? day.join(".") : "", partyLabel(data)].filter(Boolean).join(" - ").replace(/\s+/g, " ").slice(0, 200);
+  return { who, trip: data.tripDestination.trim(), day: day.every(Boolean) ? day.join(".") : "", party: partyLabel(data) };
+}
+/** How names were made until 20 December 2026: the day before the people, «4 том». */
+function oldAutoTitle(data: ContractData, customerName = ""): string {
+  const { who, trip, day, party } = titleParts(data, customerName);
+  return joined([who, trip, day, party.replace("том хүн", "том")]);
 }
 
 /** Whose name a saved title starts with when the rest is still the automatic one ("" = the first tourist's). Null: staff typed the title themselves. */
 export function autoTitleOwner(title: string, data: ContractData): string | null {
-  if (title === autoTitle(data)) return "";
+  const isAuto = (owner?: string) => title === autoTitle(data, owner) || title === oldAutoTitle(data, owner);
+  if (isAuto()) return "";
   const owner = title.split(" - ")[0];
-  return owner && title === autoTitle(data, owner) ? owner : null;
+  return owner && isAuto(owner) ? owner : null;
 }
 
 /** A file name Windows accepts. */
 export const fileNameOf = (title: string): string => title.replace(/[\\/:*?"<>|\r\n]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 150) || "Гэрээ";
+
+const FILE_LATIN: Record<string, string> = {
+  а: "a", б: "b", в: "v", г: "g", д: "d", е: "e", ё: "yo", ж: "j", з: "z", и: "i", й: "i", к: "k", л: "l", м: "m", н: "n", о: "o", ө: "u", п: "p", р: "r", с: "s", т: "t", у: "u", ү: "u",
+  ф: "f", х: "h", ц: "ts", ч: "ch", ш: "sh", щ: "sh", ъ: "", ы: "y", ь: "i", э: "e", ю: "yu", я: "ya",
+};
+/** In the letters people type Mongolian with on a phone: «Өндөрбат, Хайнан» → «Undurbat Hainan». */
+export const inLatin = (value: string): string => [...value.normalize("NFC")].map((char) => {
+  const latin = FILE_LATIN[char.toLowerCase()] ?? char;
+  return char === char.toLowerCase() ? latin : latin.charAt(0).toUpperCase() + latin.slice(1);
+}).join("").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9.\- ]+/g, " ").replace(/\s+/g, " ").trim();
+
+const MAX_SENT_TRIP = 60;
+/**
+ * The file the customer gets: «Baljinnyam Undurbat - Hainan - 2 tom hun 1 huuhed - 2026.12.27.pdf». Latin letters,
+ * because a Cyrillic file name can arrive broken. It starts with their Facebook name also when the contract was
+ * written by hand; a title staff typed themselves is kept.
+ */
+export function sentFileName(contract: { title: string; contractNumber: string; data: ContractData }, facebookName: string): string {
+  const owner = autoTitleOwner(contract.title, contract.data);
+  const { who, trip, day, party } = titleParts(contract.data, owner || (inLatin(facebookName) ? facebookName : ""));
+  const shortTrip = inLatin(trip === trip.toUpperCase() ? toTitleCase(trip) : trip).replace(new RegExp(`^(.{0,${MAX_SENT_TRIP}})(?:\\s.*)?$`), "$1").slice(0, MAX_SENT_TRIP);
+  const name = owner === null ? inLatin(contract.title) : joined([inLatin(who).slice(0, 60), shortTrip, inLatin(party), day]);
+  return `${name.slice(0, 170).replace(/[\s.\-]+$/, "") || `Geree ${inLatin(contract.contractNumber)}`.trim()}.pdf`;
+}
 
 /** The contract numbers so far, newest contract first → the next one nobody has. A number like "000000" is a test, not a place to continue from. */
 export function nextNumber(suffixesNewestFirst: string[]): string {

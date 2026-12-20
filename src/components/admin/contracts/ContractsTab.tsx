@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button, cx, IconButton, Icons, Input, Modal, Spinner, useToast } from "@/components/ui";
+import { checkAges, countsByAge, departureDay, type ContractPassport } from "@/lib/contracts/ages";
 import { touristLine, type FillDraft, type FillTraveller } from "@/lib/contracts/draft";
 import type { ContractFares, ContractTripOption } from "@/lib/contracts/fares";
 import { autoTitle, autoTitleOwner, changeField, fileNameOf, formatMoney, newContractForm, patchForm, savedAuto, type ContractForm } from "@/lib/contracts/form";
 import { contractNumberOf, EMPTY_SETTINGS, type ConsentChoice, type ContractData, type ContractField, type ContractRecord, type ContractSettings } from "@/lib/contracts/types";
-import { ContractFillDialog, ContractReview, openFlags, type FillCustomer, type Review } from "./ContractFill";
+import { ageWarning, ContractAges } from "./ContractAges";
+import { ContractFillDialog, ContractReview, CustomerPicker, openFlags, type FillCustomer, type Review } from "./ContractFill";
 import { ContractFormPanel, TripPicker, type TripChoice } from "./ContractFormPanel";
 import { ContractSendDialog } from "./ContractSendDialog";
 import { ContractPaper, ContractPrintCopy } from "./ContractPaper";
@@ -19,12 +21,14 @@ type Open = {
   form: ContractForm;
   trip: TripChoice | null;
   review: Review | null;
+  /** Nobody has typed a headcount yet: it follows the ages that are known. */
+  autoCounts: boolean;
   /** Something typed since the last save. */
   dirty: boolean;
 };
 type NumberTaken = { number: string; takenBy: string; next: string };
 
-const blank = (number: NextNumber): Open => ({ id: null, title: "", senderId: null, customerName: "", form: newContractForm(number), trip: null, review: null, dirty: false });
+const blank = (number: NextNumber): Open => ({ id: null, title: "", senderId: null, customerName: "", form: newContractForm(number), trip: null, review: null, autoCounts: true, dirty: false });
 
 // The contract being written stays while staff look something up in another tab. In memory only: it holds personal data.
 let kept: Open | null = null;
@@ -39,6 +43,21 @@ function farePatch(fares: ContractFares): Partial<ContractData> {
     ...(smallChild && { smallChildPrice: formatMoney(smallChild.amount) }), ...(infant && { infantPrice: formatMoney(infant.amount) }),
   };
 }
+
+const COUNT_FIELDS: ReadonlySet<ContractField> = new Set<ContractField>(["adultCount", "childCount", "smallChildCount", "infantCount"]);
+/** A headcount nobody typed follows the people whose age is known. */
+const recount = (open: Open, passports: ContractPassport[], fares: ContractFares | null): Open => {
+  const counts = open.autoCounts ? countsByAge(open.form.data, passports, fares) : null;
+  return counts ? { ...open, form: patchForm(open.form, counts) } : open;
+};
+
+/** The trip on sale a saved contract is for: the same name and departure day, when only one fits. */
+function tripOf(data: ContractData, trips: ContractTripOption[]): TripChoice | null {
+  const date = departureDay(data);
+  const found = trips.filter((trip) => trip.name.toLowerCase() === data.tripDestination.trim().toLowerCase() && trip.dates.some((day) => day.date === date));
+  return found.length === 1 ? { tripId: found[0].id, date, hotel: null, package: null } : null;
+}
+const NO_PASSPORTS: ContractPassport[] = [];
 
 export function ContractsTab({ apiFetch, startFrom, onStarted }: {
   apiFetch: (url: string, init?: RequestInit) => Promise<Response>;
@@ -63,6 +82,11 @@ export function ContractsTab({ apiFetch, startFrom, onStarted }: {
   const [editingSettings, setEditingSettings] = useState(false);
   const [removed, setRemoved] = useState<ContractRecord | null>(null);
   const [loadError, setLoadError] = useState("");
+  const [choosingCustomer, setChoosingCustomer] = useState(false);
+  const [sent, setSent] = useState<{ senderId: string; passports: ContractPassport[] } | null>(null);
+  /** One more each time a contract is opened: its trip and fares are looked up once. */
+  const [shown, setShown] = useState(1);
+  const lookedUp = useRef(0);
   const fareRequest = useRef(0);
   const panelBox = useRef<HTMLDivElement>(null);
   const listRequest = useRef(0);
@@ -110,6 +134,17 @@ export function ContractsTab({ apiFetch, startFrom, onStarted }: {
   }, [call]);
 
   useEffect(() => { kept = open; }, [open]);
+
+  const senderId = open?.senderId ?? null;
+  const passports = sent && sent.senderId === senderId ? sent.passports : NO_PASSPORTS;
+  useEffect(() => {
+    if (!senderId) return;
+    let live = true;
+    call<{ passports?: ContractPassport[] }>(`/api/admin/contract-fill?passportsOf=${encodeURIComponent(senderId)}`)
+      .then(({ ok, json }) => { if (live && ok && json.passports) setSent({ senderId, passports: json.passports }); })
+      .catch(() => null);
+    return () => { live = false; };
+  }, [call, senderId]);
   useEffect(() => { if (startFrom) onStarted(); }, [startFrom, onStarted]);
   const dirty = Boolean(open?.dirty);
   useEffect(() => {
@@ -134,7 +169,10 @@ export function ContractsTab({ apiFetch, startFrom, onStarted }: {
   }, [open, fileName]);
 
   const edit = useCallback((change: (current: Open) => Open) => setOpen((current) => (current ? { ...change(current), dirty: true } : current)), []);
-  const onField = useCallback((field: ContractField, value: string) => edit((current) => ({ ...current, form: changeField(current.form, field, value) })), [edit]);
+  const onField = useCallback((field: ContractField, value: string) => edit((current) => {
+    const next = { ...current, autoCounts: current.autoCounts && !COUNT_FIELDS.has(field), form: changeField(current.form, field, value) };
+    return recount(next, passports, fares);
+  }), [edit, passports, fares]);
   const onConsent = useCallback((socialConsent: ConsentChoice) => edit((current) => ({ ...current, form: patchForm(current.form, { socialConsent }) })), [edit]);
 
   const mayLeave = () => !open?.dirty || window.confirm("Хадгалаагүй өөрчлөлт байна. Хадгалахгүйгээр үргэлжлүүлэх үү?");
@@ -144,6 +182,7 @@ export function ContractsTab({ apiFetch, startFrom, onStarted }: {
     setFares(null);
     setOpen(next);
     setPanel("form");
+    setShown((count) => count + 1);
     // From the top: a list scrolled far down must not open a contract with its checks out of sight.
     window.requestAnimationFrame(() => panelBox.current?.scrollTo(0, 0));
   }
@@ -157,10 +196,10 @@ export function ContractsTab({ apiFetch, startFrom, onStarted }: {
     if (contract.id === open?.id && open.dirty) return setPanel("form");
     // A title nobody changed by hand keeps following the contract (it is the PDF's name).
     const owner = autoTitleOwner(contract.title, contract.data);
-    show({ id: contract.id, title: owner === null ? contract.title : "", senderId: contract.senderId, customerName: owner ?? "", form: { data: contract.data, auto: savedAuto(contract.data) }, trip: null, review: null, dirty: false });
+    show({ id: contract.id, title: owner === null ? contract.title : "", senderId: contract.senderId, customerName: owner ?? "", form: { data: contract.data, auto: savedAuto(contract.data) }, trip: null, review: null, autoCounts: false, dirty: false });
   }
 
-  async function loadFares(choice: TripChoice): Promise<ContractFares | null> {
+  const loadFares = useCallback(async (choice: TripChoice): Promise<ContractFares | null> => {
     const request = ++fareRequest.current;
     setFares(null);
     if (!choice.date) return null;
@@ -170,14 +209,28 @@ export function ContractsTab({ apiFetch, startFrom, onStarted }: {
     if (!result?.ok || !result.json.fares) { toast.error("Энэ өдрийн үнийг уншиж чадсангүй. Гараар бичиж болно."); return null; }
     setFares(result.json.fares);
     return result.json.fares;
-  }
+  }, [call, toast]);
+
+  // The fares and ages of the contract just opened: for the age check only, nothing on the paper changes.
+  useEffect(() => {
+    if (!trips || !open || lookedUp.current === shown) return;
+    lookedUp.current = shown;
+    const choice = open.trip ?? tripOf(open.form.data, trips);
+    if (!choice?.date) return;
+    const timer = window.setTimeout(() => {
+      if (!open.trip) setOpen((current) => (current && current.id === open.id && !current.trip ? { ...current, trip: choice } : current));
+      void loadFares(choice);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [trips, open, shown, loadFares]);
 
   async function pickTrip(choice: TripChoice | null) {
     if (!choice) { fareRequest.current += 1; setFares(null); return edit((current) => ({ ...current, trip: null })); }
     const trip = trips?.find((option) => option.id === choice.tripId);
     const [tripYear, tripMonth, tripDay] = choice.date?.split("-") ?? [];
-    // Only the hotel was chosen after a chat was read: a price we promised in the chat stays, empty ones are filled.
-    const keepPromised = Boolean(open?.review && open.trip?.tripId === choice.tripId && open.trip.date === choice.date);
+    // Only the hotel was chosen after a chat was read, or in a saved contract: a price already agreed stays, empty ones are filled.
+    const sameDay = open?.trip?.tripId === choice.tripId && open.trip.date === choice.date;
+    const keepPromised = Boolean(sameDay && (open?.review || (open?.id && !open.trip?.hotel && !open.trip?.package)));
     edit((current) => ({
       ...current, trip: choice,
       // A saved contract opens with nothing automatic; a trip picked in it must still carry the total and the term along.
@@ -186,7 +239,7 @@ export function ContractsTab({ apiFetch, startFrom, onStarted }: {
     const dayFares = await loadFares(choice);
     if (dayFares) edit((current) => {
       const prices = Object.entries(farePatch(dayFares)).filter(([field]) => !keepPromised || !current.form.data[field as ContractField].trim());
-      return { ...current, form: patchForm(current.form, Object.fromEntries(prices)) };
+      return recount({ ...current, form: patchForm(current.form, Object.fromEntries(prices)) }, passports, dayFares);
     });
   }
 
@@ -194,17 +247,28 @@ export function ContractsTab({ apiFetch, startFrom, onStarted }: {
     if (!nextNumber) return;
     const fresh = blank(nextNumber);
     show({
-      ...fresh, senderId: customer.senderId, customerName: draft.customerName || customer.name, trip: draft.trip, dirty: true,
+      ...fresh, senderId: customer.senderId, customerName: draft.customerName || customer.name, trip: draft.trip, autoCounts: false, dirty: true,
       form: patchForm(fresh.form, draft.patch),
       review: { flags: draft.flags.map((flag) => ({ ...flag, done: false })), travellers: draft.travellers },
     });
     setFilling(null);
-    if (draft.trip) void loadFares(draft.trip);
   }
 
-  const changeTravellers = (travellers: FillTraveller[]) => edit((current) => ({
-    ...current, review: current.review && { ...current.review, travellers }, form: patchForm(current.form, { touristName: touristLine(travellers) }, { signer: true }),
-  }));
+  const changeTravellers = (travellers: FillTraveller[]) => edit((current) => {
+    const gone = (current.review?.travellers ?? []).flatMap(({ documentId }) => (documentId && !travellers.some((person) => person.documentId === documentId) ? [documentId] : []));
+    const notTravelling = [...current.form.data.notTravelling.split(",").filter(Boolean), ...gone].join(",");
+    return { ...current, review: current.review && { ...current.review, travellers }, form: patchForm(current.form, { touristName: touristLine(travellers), notTravelling }, { signer: true }) };
+  });
+
+  const ages = useMemo(() => (open ? checkAges(open.form.data, passports, fares) : null), [open, passports, fares]);
+  const ageText = ageWarning(ages);
+  const fixCounts = () => { if (ages?.fix) edit((current) => ({ ...current, autoCounts: false, form: patchForm(current.form, ages.fix!) })); };
+  const leaveOut = (documentId: number) => edit((current) => recount({ ...current, form: patchForm(current.form, { notTravelling: [...current.form.data.notTravelling.split(",").filter(Boolean), documentId].join(",") }) }, passports, fares));
+
+  function chooseCustomer(customer: FillCustomer) {
+    setChoosingCustomer(false);
+    edit((current) => ({ ...current, senderId: customer.senderId, customerName: customer.name, form: current.senderId === customer.senderId ? current.form : patchForm(current.form, { notTravelling: "" }) }));
+  }
 
   /** The saved contract, or null when it was not saved (staff are told why). */
   async function save(options: { keepNumber?: boolean; suffix?: string } = {}): Promise<ContractRecord | null> {
@@ -256,7 +320,8 @@ export function ContractsTab({ apiFetch, startFrom, onStarted }: {
   const ready = Boolean(settings?.organizer.companyName && settings.organizer.signerName);
   const mayExport = () => {
     if (!ready) { toast.error("Эхлээд «Манай талын мэдээлэл»-ийг бөглөнө үү."); return false; }
-    return !unchecked.length || window.confirm(`Шалгаагүй ${unchecked.length} зүйл үлдсэн байна. Тэгсэн ч файл болгох уу?`);
+    const left = [ageText, unchecked.length ? `Шалгаагүй ${unchecked.length} зүйл үлдсэн байна.` : ""].filter(Boolean).join("\n\n");
+    return !left || window.confirm(`${left}\n\nТэгсэн ч файл болгох уу?`);
   };
 
   function printPdf() {
@@ -296,7 +361,10 @@ export function ContractsTab({ apiFetch, startFrom, onStarted }: {
     return null;
   }
 
-  const flagged = useMemo(() => new Set((open?.review?.flags ?? []).flatMap((flag) => (flag.field && !flag.done ? [flag.field] : []))), [open?.review]);
+  const flagged = useMemo(() => new Set<ContractField>([
+    ...(open?.review?.flags ?? []).flatMap((flag) => (flag.field && !flag.done ? [flag.field] : [])),
+    ...(ages?.fix ? [...COUNT_FIELDS].filter((field) => field in ages.fix! && ages.fix![field] !== open?.form.data[field].trim()) : []),
+  ]), [open, ages]);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
@@ -326,6 +394,13 @@ export function ContractsTab({ apiFetch, startFrom, onStarted }: {
               <ContractFormPanel
                 form={open.form} flagged={flagged} fares={fares} onChange={onField} onConsent={onConsent}
                 onAutoTotal={() => edit((current) => ({ ...current, form: patchForm(current.form, {}, { total: true }) }))}
+                customer={
+                  <div className="flex items-center justify-between gap-2 text-[13px] text-ink">
+                    <span className="min-w-0 truncate">{open.senderId ? <strong className="text-sm">{open.customerName || "Сонгосон"}</strong> : "Сонговол нэр нь гэрээний нэрэнд орж, паспортын нас шалгагдана."}</span>
+                    <button type="button" className="shrink-0 font-semibold text-brand underline" onClick={() => setChoosingCustomer(true)}>{open.senderId ? "Солих" : "Сонгох"}</button>
+                  </div>
+                }
+                ages={ages && <ContractAges check={ages} counted={open.autoCounts && ages.people.some((person) => person.source === "passport" && person.months !== null)} onRemove={leaveOut} onFix={fixCounts} />}
                 picker={<TripPicker trips={trips} failed={tripsFailed} choice={open.trip} fares={fares} onPick={(choice) => void pickTrip(choice)} onRetry={() => void loadTrips()} />}
               />
             </>
@@ -365,6 +440,14 @@ export function ContractsTab({ apiFetch, startFrom, onStarted }: {
               <Button size="sm" variant="secondary" onClick={printPdf}><Icons.download size={15} /> PDF</Button>
               <Button size="sm" variant="secondary" onClick={() => void downloadWord()}><Icons.download size={15} /> Word</Button>
             </div>
+            {ageText && (
+              <div className={cx("flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-line px-4 py-2.5 text-sm text-ink", ages?.result === "wrong" ? "bg-danger-soft" : "bg-warning-soft")}>
+                <Icons.alert size={16} className="shrink-0" />
+                <p className="min-w-0 flex-1 font-medium">{ageText}</p>
+                {ages?.fix && <Button size="sm" onClick={fixCounts}>Засах</Button>}
+                {!ages?.fix && panel !== "form" && <Button size="sm" variant="secondary" onClick={() => setPanel("form")}>Нас бичих</Button>}
+              </div>
+            )}
             <div className="scroll-area min-h-0 flex-1 overflow-auto bg-surface-sunken p-5">
               {settings ? (
                 <>
@@ -389,12 +472,15 @@ export function ContractsTab({ apiFetch, startFrom, onStarted }: {
       {filling && nextNumber && <ContractFillDialog apiFetch={apiFetch} preset={filling.preset} onClose={() => setFilling(null)} onDraft={(draft, customer) => { if (mayLeave()) applyDraft(draft, customer); else setFilling(null); }} />}
       {sending && settings && (
         <ContractSendDialog
-          apiFetch={apiFetch} contract={sending} note={settings.sendNote} unchecked={unchecked.length}
+          apiFetch={apiFetch} contract={sending} note={settings.sendNote} unchecked={unchecked.length} ageWarning={ageText}
           onClose={() => setSending(null)}
           onSent={(text) => { setSending(null); toast.success(text); void loadList(search); }}
           onChanged={() => void loadList(search)}
         />
       )}
+      <Modal open={choosingCustomer} onClose={() => setChoosingCustomer(false)} title="Facebook хэрэглэгч" description="Нэр нь гэрээ, файлын нэрийн эхэнд орно. Явуулсан паспортоор нь нас шалгана.">
+        {choosingCustomer && <CustomerPicker apiFetch={apiFetch} chosen={open?.senderId ?? null} onChoose={chooseCustomer} />}
+      </Modal>
       {editingSettings && <ContractSettingsDialog settings={settings ?? EMPTY_SETTINGS} onSave={saveSettings} onClose={() => setEditingSettings(false)} />}
       <Modal
         open={Boolean(numberTaken)}

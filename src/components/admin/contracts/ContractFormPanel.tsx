@@ -23,7 +23,7 @@ function Section({ title, aside, children }: { title: string; aside?: ReactNode;
   );
 }
 
-function Field({ field, label, form, flagged, onChange, money, name, className }: FormProps & { field: ContractField; label: string; money?: boolean; name?: boolean; className?: string }) {
+function Field({ field, label, form, flagged, onChange, money, name, placeholder, className }: FormProps & { field: ContractField; label: string; money?: boolean; name?: boolean; placeholder?: string; className?: string }) {
   const [typing, setTyping] = useState(false);
   const value = form.data[field];
   return (
@@ -33,6 +33,7 @@ function Field({ field, label, form, flagged, onChange, money, name, className }
         value={!typing && money && toNumber(value) ? formatMoney(toNumber(value)) : value}
         inputMode={money ? "numeric" : undefined}
         autoComplete="off"
+        placeholder={placeholder}
         className={cx("text-ink", flagged.has(field) && "border-warning! bg-warning-soft")}
         onFocus={() => setTyping(true)}
         onBlur={() => { setTyping(false); if (name && toTitleCase(value) !== value) onChange(field, toTitleCase(value)); }}
@@ -104,8 +105,11 @@ export function TripPicker({ trips, failed, choice, fares, onPick, onRetry }: {
   );
 }
 
-export function ContractFormPanel({ picker, fares, onAutoTotal, onConsent, ...props }: FormProps & {
+export function ContractFormPanel({ customer, picker, ages, fares, onAutoTotal, onConsent, ...props }: FormProps & {
+  /** Whose contract it is on Facebook. */
+  customer: ReactNode;
   picker: ReactNode;
+  ages: ReactNode;
   fares: ContractFares | null;
   onAutoTotal: () => void;
   onConsent: (choice: ConsentChoice) => void;
@@ -115,6 +119,8 @@ export function ContractFormPanel({ picker, fares, onAutoTotal, onConsent, ...pr
   const total = contractTotal(data);
   return (
     <div>
+      <Section title="Facebook хэрэглэгч">{customer}</Section>
+
       <Section title="Аялал">
         {picker}
         <div className="grid grid-cols-[6rem_1fr] gap-2">
@@ -144,6 +150,11 @@ export function ContractFormPanel({ picker, fares, onAutoTotal, onConsent, ...pr
           <Field {...props} field="travelerPhone" label="Утас" />
           <Field {...props} field="travelerAddress" label="Хаяг" />
         </div>
+      </Section>
+
+      <Section title="Насны шалгалт">
+        {ages}
+        <Field {...props} field="childAges" label="Паспортгүй хүүхдийн нас эсвэл төрсөн өдөр" placeholder="13, 2019.05.02, 8 сар" />
       </Section>
 
       <Section title="Төлбөр">

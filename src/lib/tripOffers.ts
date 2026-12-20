@@ -286,7 +286,7 @@ export function priceRowPackageLabel(raw: Row, now: Date): string | null {
 }
 
 /** Inclusive completed ages: 2-11 years covers months 24 through 143. */
-function ageBand(text: string): OfferAgeBand | null {
+export function ageBand(text: string): OfferAgeBand | null {
   const value = text.toLowerCase();
   const births = /\b(20\d{2}|19\d{2})\s*[-\u2013\u2014]\s*(20\d{2}|19\d{2})\b/.exec(value);
   if (births) return Number(births[1]) <= Number(births[2]) ? { unit: "birth_year", min: Number(births[1]), max: Number(births[2]) } : null;
