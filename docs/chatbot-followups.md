@@ -33,51 +33,18 @@ Open:
 - A departure and a return day together («12.26 yavaad 1.3 irheer») go to staff when no trip fits both.
 - `npm run qa:live` was not run: the OpenAI balance it uses is empty on purpose.
 
-## 2026-12-18 — the follow-up series (`src/lib/followUpSeries.ts`, journeys in `tests/follow-up-series-journeys.test.ts`)
+## 2026-12-22 — every timed follow-up message removed
 
-Owner: customers get their answer and go quiet; a catch-up brings some back and staff cannot do it by hand. Fifteen
-days of real chats before that day: 262 of 428 finished chats ended on a consultant's message (mostly a website link
-or a pasted «we are busy, call us»), where the one 30-minute follow-up never ran; it reached 20 of the 105 chats that
-ended on the bot and 13 of its 47 messages were answered.
+Owner: texts sent some time after a customer went quiet are not good, remove them completely. Gone: the one question after
+30 minutes (since 2026-11-12), the series of up to three messages (since 2026-12-18) and the message after a silent «Get
+Started» (since 2026-11-14), with their admin card, settings, log and scheduled job. The bot now only answers. The question
+it asks inside an answer stays (`nextQuestion.ts`). `tests/no-follow-up-journeys.test.ts` holds it: a silent customer gets
+nothing all day, even with the old switches still in the settings.
 
-- **Up to three messages** while the customer stays silent, all inside Meta's 24 hours from the customer's last
-  message: (1) an hour after the last message in the chat, about that chat (the bot's own next question, or what staff
-  sent); (2) about four hours later, the phone; (3) the last, 23 hours after the customer's last message («did you
-  pick your trip?»). A reply ends it. Nothing between 22:00 and 09:00; the last one is pulled back to 21:00.
-- **No model call, ever** (owner: "cost nearly zero"). The decision is rules (`followUpSeriesRules.ts`), the wording
-  is fixed text with several versions (`followUpSeriesText.ts`): no price, date or trip name of its own, no button.
-- **After a consultant wrote**, only when everything they wrote is trip information the rules can read (a link, a
-  price, a date, a programme, a pasted text) and nothing came of it. Payment, contract, passport, deposit, discount,
-  the office, a call, a phone number, a file, a booking lead, «Би хариулна», or a consultant's text the rules cannot
-  read (a picture, a text of their own): no message. The conversation is handed back to the bot before the message
-  goes, as «Ботод буцаах» does, so the customer's reply is answered; a consultant who writes again takes it over again.
-- **Switch:** Bot tab → «Дуугүй болсон хэрэглэгчид дагалдах мессеж»: off / dry run / on (`extra.follow_up_series`,
-  or `FOLLOW_UP_SERIES`). A dry run records what it would send (`travel_follow_up_series_log`, shown in the same card
-  with the reasons it stayed out) and sends nothing, and the old 30-minute follow-up keeps running beside it. With the
-  series on, that follow-up is replaced by message 1.
-- **On since 2026-12-18** (owner: "make it live"), for both brands. Before the switch the rules were replayed,
-  read-only, over the 41 real chats of the last day: 18 would get a message; six corrections came out of reading them
-  (a consultant's late «call us» is their answer, not a nudge; after it message 1 says the question was not answered
-  and asks for it again; the bot's «which trip?» is asked again; a consultant's «did you pick?» and phone number are
-  not repeated; «хямдарсан» is discount talk; a silence first seen late gets the last message alone).
-- A message first written by the series never states a fact. When a customer answers it, the normal bot answers.
-- **First morning read (2026-12-19, 24 messages sent, every one read against its chat):** three corrections.
-  A customer who named a place and got a list of trips was asked «which direction, and when?» (6 of 8 such messages:
-  on Messenger the list is pictures under one short line, so the thread read like a bare «which trip?»); they are now
-  asked about the trips that were sent (`after_list`). A consultant's own question after the bot's answer («which date,
-  how many of you?») got «sorry we could not answer earlier»; it now points at that question (`staff_question`). The
-  second brand's sends were not logged (`travel_follow_up_series_log` was missing from `SECONDARY_WRITABLE_TABLES`),
-  so its card was empty; its messages had gone out.
-- Left as it is: a pasted «we are busy, call us» two minutes after the bot's full answer still gets the apology
-  message. Read the answered share of `after_call_us` before changing it.
-
-Open:
-- A consultant's picture is unreadable to the rules (a poster or a bank slip look the same), so those chats get nothing.
-- A consultant's hand-typed text with a word the rules do not know gets nothing. The card counts these
-  («Ажилтны бичсэнийг дүрэм уншиж чадаагүй»); read the count before deciding whether more words are worth adding.
-- Customers quiet for more than 24 hours cannot be reached by the bot (Meta); a person in the inbox still can.
-- Whether three messages in a day cost blocks or angry replies is not measured yet: watch the first week after switching on.
-- `npm run qa:live` was not run for this change: it is a paid model run, and the series calls no model.
+- The five-minute GitHub job is now `keep-warm.yml`: it only keeps the AI cache from expiring and writes to nobody.
+- The old columns of `travel_senders` and the table `travel_follow_up_series_log` are no longer used; they were left in
+  the production database.
+- The daily reminder (Bot tab) is a separate feature and is switched off there.
 
 ## 2026-12-18 — real chats 12-16 .. 12-18 (journeys in `tests/review-1218-journeys.test.ts`)
 

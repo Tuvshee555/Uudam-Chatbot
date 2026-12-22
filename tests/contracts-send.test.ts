@@ -140,16 +140,6 @@ test("the message can be changed or switched off in the settings", async () => {
   assert.equal(sent.length, 2, "only the contract");
 });
 
-test("the automatic follow-up messages leave somebody who got a contract alone", async () => {
-  const { planSeries } = await import("../src/lib/followUpSeriesRules");
-  const now = Date.now();
-  const thread = [{ at: now - 3 * 3600_000, from: "customer" as const, text: "Зенора хэдэн өдөр вэ" }, { at: now - 2.9 * 3600_000, from: "bot" as const, text: "7 өдөр 6 шөнө" }];
-  const plan = (stored: typeof thread | Array<{ at: number; from: "staff"; text: string }>) => planSeries({ now, thread, stored, spellKey: 1, state: { spellKey: null, step: 0, lastAt: null }, armed: null, pause: null, leads: [], phones: "", isPasted: () => false, senderKey: "x" } as never);
-  assert.notEqual(plan([]).action, "stop");
-  const after = plan([{ at: now - 2 * 3600_000, from: "staff", text: "📄 Аяллын гэрээ илгээсэн: № Х-98-1-7" }]);
-  assert.ok(after.action === "stop" && after.reason === "business_talk", JSON.stringify(after));
-});
-
 test("the server's PDF is three A4 sheets with every value, also with a long list of names", { timeout: 120_000 }, async (t) => {
   const { isRenderBrowserAvailable } = await import("../src/lib/catalogue/render/browser");
   if (!(await isRenderBrowserAvailable())) return t.skip("no Chrome here");

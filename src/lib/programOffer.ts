@@ -1,5 +1,5 @@
 /**
- * A typed "yes" under the follow-up's programme offer ("Аяллын дэлгэрэнгүй хөтөлбөрийг авах уу?") is the
+ * A typed "yes" under a programme offer ("Аяллын дэлгэрэнгүй хөтөлбөрийг авах уу?") is the
  * «Хөтөлбөр үзэх» button: the customer gets the programme of the trip in play, through the same path as a tap.
  * Without this a bare "тийм" / "за" under the offer is an acknowledgement and the customer gets nothing.
  *

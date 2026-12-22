@@ -28,14 +28,13 @@ const result = spawnSync(process.execPath, ["--import", "tsx", "--test", "--test
   "tests/understanding-catalogue-need.test.ts", "tests/understanding-live-2026-11-11.test.ts", "tests/understanding-title-note.test.ts",
   "tests/understanding-fa-cal.test.ts", "tests/understanding-fa-ctx.test.ts", "tests/understanding-fa-need.test.ts",
   "tests/understanding-checker-2026-11-11.test.ts",
-  // Next question + 10-minute follow-up (owner 2026-11-12): the bot asks one useful thing, and once after silence.
-  "tests/understanding-next-question.test.ts", "tests/follow-up-journeys.test.ts",
+  // Next question (owner 2026-11-12): the bot asks one useful thing inside its answer, and never writes on its own
+  // to a customer who went quiet (owner 2026-12-22).
+  "tests/understanding-next-question.test.ts", "tests/no-follow-up-journeys.test.ts",
   // Consultant-grade date handling (2026-11-13): a comma date, a city shared by several trips, the nearest
   // real departures when none matches, "the date doesn't suit me", and the ended-trip notice staying in its lane.
   "tests/destination-alternatives-journeys.test.ts", "tests/archived-notice-journeys.test.ts", "tests/customer-number-formats.test.ts", "tests/review-fixes-journeys.test.ts",
-  "tests/get-started-nudge-journeys.test.ts", "tests/more-options-journeys.test.ts", "tests/traffic-sweep-journeys.test.ts",
-  // The follow-up series (owner, 2026-12-18): up to three messages to a silent customer, rules only, no model call.
-  "tests/follow-up-series.test.ts", "tests/follow-up-series-journeys.test.ts",
+  "tests/more-options-journeys.test.ts",
   "tests/review-1118-journeys.test.ts", "tests/weekly-chat-journeys.test.ts", "tests/review-1205-journeys.test.ts", "tests/review-1209-journeys.test.ts", "tests/review-1211-journeys.test.ts", "tests/review-1211b-journeys.test.ts", "tests/review-1213-journeys.test.ts", "tests/review-1215-journeys.test.ts", "tests/review-1216-journeys.test.ts", "tests/review-1219-journeys.test.ts", "tests/human-button-journeys.test.ts", "tests/phone-text-journeys.test.ts",
   // The trip's link and pictures after the first answer about it (owner, 2026-12-03).
   "tests/trip-cards-journeys.test.ts"],

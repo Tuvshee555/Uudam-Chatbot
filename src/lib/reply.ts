@@ -2,7 +2,7 @@ import type { TravelTrip } from "./travelTypes";
 import { parseDepartureDateText, withoutVerifiedReturnDays } from "./travelDates";
 import { withoutHolidaySpans } from "./holidayCalendar";
 import { BOOKING_WEBSITE_URL } from "./bookingWebsite";
-import { FOLLOW_UP_ALL_TRIPS_WEB_LINE, NEXT_QUESTION_DESTINATION } from "./nextQuestionText";
+import { ALL_TRIPS_WEB_LINE, NEXT_QUESTION_DESTINATION } from "./nextQuestionText";
 import { mentionedOfferHotel, quotablePrices, tripBookingFacts, tripSupportsDate } from "./tripFacts";
 
 const WEBSITE_URL = "";
@@ -53,7 +53,7 @@ const INFO_WORD = /мэдээлэл|medeelel|medelel/iu;
  * "Аяллын мэдээлэл авъя" wants to know what trips there are: a bare "Аль аялал вэ?" left the customer talking to a wall
  * (owner, 2026-12-03). The website, then the one question that moves it on; the question stays last (nextQuestionText.ts).
  */
-export const TRIP_INFO_REPLY = `${FOLLOW_UP_ALL_TRIPS_WEB_LINE} ${BOOKING_WEBSITE_URL}\n${NEXT_QUESTION_DESTINATION}`;
+export const TRIP_INFO_REPLY = `${ALL_TRIPS_WEB_LINE} ${BOOKING_WEBSITE_URL}\n${NEXT_QUESTION_DESTINATION}`;
 
 /** "Аяллын мэдээлэл авъя", whether or not it also names a trip. */
 export function asksForTripInfo(text: string): boolean {

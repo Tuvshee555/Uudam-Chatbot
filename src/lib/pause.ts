@@ -11,8 +11,6 @@ import {
   dbTrackSender,
   type TrackedSender,
 } from "./travelDb";
-import { getStartedNudgeDelayMinutes } from "./getStartedNudge";
-import { noteNudgeArmed } from "./nudgeDue";
 
 export type PausedRow = {
   sender_id: string;
@@ -77,7 +75,6 @@ export async function trackSender(
 
 export async function markGetStarted(senderId: string, platform = "facebook"): Promise<void> {
   await dbMarkGetStarted(senderId, platform);
-  if (platform === "facebook") await noteNudgeArmed(getStartedNudgeDelayMinutes).catch(() => {});
 }
 
 export async function autoHandoffSender(senderId: string): Promise<void> {

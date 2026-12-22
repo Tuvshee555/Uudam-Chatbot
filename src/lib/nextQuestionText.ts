@@ -15,9 +15,8 @@ export const NEXT_QUESTION_PARTY = "Хэдэн хүн явах вэ? Хүүхэ�
 export const NEXT_QUESTION_BUDGET = "Нэг хүний төсөв ойролцоогоор хэд вэ?";
 export const NEXT_QUESTION_NEXT_STEP = "Захиалах бол утасны дугаараа бичээрэй, зөвлөх залгана 😊";
 /**
- * The follow-up after silence while one trip is in play (owner, 2026-11-13: "when someone doesn't answer for
- * 30 minutes send 'хөтөлбөр авах уу' or send the web with it"). Sent with the «Хөтөлбөр үзэх» button; a typed
- * "тийм" / "за" under it is that button (programOffer.ts).
+ * The programme offer of the follow-up messages removed on 2026-12-22. Never sent any more; stored conversations still
+ * end with it, so a "тийм" / "за" under it stays the «Хөтөлбөр үзэх» button (programOffer.ts).
  */
 export const NEXT_QUESTION_PROGRAM = "Хөтөлбөрийг нь авах уу? 😊";
 /**
@@ -41,12 +40,10 @@ const FORMER_WORDINGS: readonly string[] = [
   "Эдгээрээс аль нь танд илүү таалагдаж байна вэ? 😊",
   "Нэг хүнд ойролцоогоор ямар төсөв төлөвлөж байна вэ?",
 ];
-/** The line above a follow-up that carries a website link (the question stays last, so it is still recognised). */
-export const FOLLOW_UP_TRIP_WEB_LINE = "Зураг, хөтөлбөр:";
-export const FOLLOW_UP_ALL_TRIPS_WEB_LINE = "Бүх аялал:";
+/** The line that introduces a website link. */
+export const TRIP_WEB_LINE = "Зураг, хөтөлбөр:";
+export const ALL_TRIPS_WEB_LINE = "Бүх аялал:";
 
-const WEB_LINE_PREFIXES = [FOLLOW_UP_TRIP_WEB_LINE, FOLLOW_UP_ALL_TRIPS_WEB_LINE,
-  "Аяллын мэдээлэл, зургийг вэбээс ч харж болно:", "Бүх аяллыг эндээс харж болно:"];
 /** The programme offer, now and as worded until 2026-12-12. */
 const PROGRAM_OFFERS = [NEXT_QUESTION_PROGRAM, "Аяллын дэлгэрэнгүй хөтөлбөрийг авах уу? 😊"];
 
@@ -62,15 +59,6 @@ export function endsWithProgramOffer(text: string | null | undefined): boolean {
 }
 
 const withoutEmoji = (text: string) => text.replace(/\s*\p{Extended_Pictographic}️?\s*$/u, "");
-
-/** Is this message (or line) exactly one of the next questions, with or without its emoji? */
-export function isNextQuestionText(text: string): boolean {
-  // A follow-up may carry one website line above its question: it is still that question.
-  const lines = text.trim().split("\n").map((line) => line.trim()).filter(Boolean);
-  const value = lines.length === 2 && WEB_LINE_PREFIXES.some((prefix) => lines[0].startsWith(prefix))
-    ? lines[1] : text.trim();
-  return NEXT_QUESTION_TEXTS.some((question) => value === question || value === withoutEmoji(question));
-}
 
 /**
  * The bot's message without a next question added at its end. These are open questions ("how many

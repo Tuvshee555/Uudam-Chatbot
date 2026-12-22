@@ -12,7 +12,7 @@ import { metaErrorOf } from "./messengerPageHealth";
 import { logInfo, logWarn } from "./observability";
 import { notePrefix, notes } from "./sharedNotes";
 
-/** What the webhook reads. `message_reads` ("seen") sets off due follow-ups (trafficSweep.ts). */
+/** What the webhook reads. `message_reads` ("seen") keeps the AI cache warm (trafficSweep.ts). */
 export const PAGE_FIELDS = ["messages", "messaging_postbacks", "message_echoes", "message_reads", "messaging_referrals"];
 const ONCE_SECONDS = 24 * 60 * 60;
 

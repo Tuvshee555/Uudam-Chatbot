@@ -141,25 +141,6 @@ test("the lead count is read from the database once, then again only after a lea
   assert.equal(reads, 3);
 });
 
-test("a seen receipt sets off a waiting message when it is due, and nothing before", async () => {
-  const { nudgeIsDue, setNudgeDue, clearNudgeDue } = await import("../src/lib/nudgeDue");
-  const now = Date.now();
-  assert.equal(await nudgeIsDue(now), false, "nobody is waiting");
-  await setNudgeDue(now + 30 * 60_000);
-  assert.equal(await nudgeIsDue(now + 29 * 60_000), false);
-  assert.equal(await nudgeIsDue(now + 30 * 60_000), true);
-  await clearNudgeDue();
-  assert.equal(await nudgeIsDue(now + 60 * 60_000), false);
-});
-
-test("a message due at night is noted for 09:00 in Ulaanbaatar", async () => {
-  const { afterQuietHours } = await import("../src/lib/trafficSweep");
-  const at = (iso: string) => new Date(afterQuietHours(Date.parse(iso))).toISOString();
-  assert.equal(at("2098-02-01T14:20:00.000Z"), "2098-02-02T01:00:00.000Z", "22:20 → 09:00");
-  assert.equal(at("2098-02-01T00:59:00.000Z"), "2098-02-01T01:00:00.000Z", "08:59 → 09:00");
-  assert.equal(at("2098-02-01T13:59:00.000Z"), "2098-02-01T13:59:00.000Z", "21:59 stays");
-});
-
 test("trip rows are read again only after a trip changed, and a caller cannot change the kept ones", async (context) => {
   const { Pool } = await import("pg");
   let version: string | null = "2:a";
@@ -183,9 +164,7 @@ test("trip rows are read again only after a trip changed, and a caller cannot ch
 test("the notepad down: everything asks the database, as before", async () => {
   down = true;
   const { leadAttentionSummary } = await import("../src/lib/leadSummaryCache");
-  const { nudgeIsDue } = await import("../src/lib/nudgeDue");
   let reads = 0;
   for (let i = 0; i < 3; i++) await leadAttentionSummary(async () => { reads += 1; return []; });
   assert.equal(reads, 3);
-  assert.equal(await nudgeIsDue(), true, "a due message is never held back by the notepad");
 });

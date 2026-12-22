@@ -15,7 +15,7 @@ import { getBrand } from "../brand";
 import { metaRefusalReason, sendImageCarousel, sendImageMessage, sendImagesMessage, sendTextMessage, uploadImageAttachment, type CarouselCard, type Chip } from "../messenger";
 import { isMetaOutboundDisabled } from "../metaOutboundKillSwitch";
 import { queryNeon } from "../neonDb";
-import { FOLLOW_UP_TRIP_WEB_LINE } from "../nextQuestionText";
+import { TRIP_WEB_LINE } from "../nextQuestionText";
 import { classifyError, hashIdentifier, logInfo, logWarn, recordCounter } from "../observability";
 import { UpstreamHttpError } from "../resilience";
 import { recordReplyMediaDelivery } from "../replyMediaPolicy";
@@ -217,7 +217,7 @@ export async function sendTripCardsForReply(input: {
       if (before && !input.picked) return false;
       const link = publishedTripWebsiteLink(trip)!;
       if (!before) {
-        await sendTextMessage(senderId, `${FOLLOW_UP_TRIP_WEB_LINE} ${link}`, token, { ...trace, source: "api.webhook.trip_first_link" });
+        await sendTextMessage(senderId, `${TRIP_WEB_LINE} ${link}`, token, { ...trace, source: "api.webhook.trip_first_link" });
         linkSent = link;
         recordCounter("webhook.trip_first_link_sent_total", 1, { path: first.failTag });
       }

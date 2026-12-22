@@ -39,7 +39,7 @@ in the code sends a contract.
   run per contract, and sending it again has to be asked for.
 - Facebook refuses a customer who has not written for 24 hours. Staff are told, and the payment message is not sent alone.
 - It works in a chat a consultant has taken over, does not pause or release the bot, and is kept in the chat history as our
-  side's message, which also stops the automatic follow-up messages.
+  side's message.
 
 Tests: `tests/contracts-send.test.ts` (pretend Facebook). Never try it on a real customer.
 

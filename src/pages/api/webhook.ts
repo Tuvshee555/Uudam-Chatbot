@@ -146,7 +146,7 @@ import { sendFbFileAttachment, sendFbFileByUrl } from "../../lib/fbAttachmentUpl
 import { buildTripWeatherReply, isWeatherTurn } from "../../lib/tripWeather";
 import { placeWeatherAnswer } from "../../lib/placeWeather";
 import { catalogueFollowupLabel, handleCatalogueTurn, handleTesterPairingTurn, noteBlockedCatalogueRequest } from "../../lib/webhookCatalogue";
-import { planReplyQuestion, settleFollowUp } from "../../lib/replyQuestion";
+import { planReplyQuestion } from "../../lib/replyQuestion";
 const env = getEnv();
 const PAGE_TOKENS = new Map(env.facebookPages.map((p) => [p.pageId, p.token]));
 const FALLBACK_TOKEN = env.tokenPage;
@@ -444,7 +444,7 @@ async function handleMessageTurn(
     openedTripIds(senderId, text),
   ]);
   // "1" under a bulleted hotel / package / date question is that option, not a number with no list.
-  // "тийм" under the follow-up's programme offer is the «Хөтөлбөр үзэх» button (programOffer.ts).
+  // "тийм" under a programme offer (sent until 2026-12-22) is the «Хөтөлбөр үзэх» button (programOffer.ts).
   // Right after several rows were answered at once, a bare «3» is row 3 of the numbered pictures still on screen, not
   // the 3rd date under the last answer (review 12-11: it was read as that date).
   const rowAfterPicks = /^\s*\d{1,2}\s*[.!?]*\s*$/u.test(text) && Number(text.trim().replace(/\D/gu, "")) >= 1
@@ -591,9 +591,9 @@ async function handleMessageTurn(
       return false;
     }
     noteInbound((outcome) => { outcome.route = input.failTag; });
-    // A trip answer that asks nothing gets the next question; the reply arms the follow-up (replyQuestion.ts).
+    // A trip answer that asks nothing gets the next question (replyQuestion.ts).
     // A reply that ends on its own closing question gets no second one.
-    const asked = input.closingQuestion ? { reply, followUp: null }
+    const asked = input.closingQuestion ? { reply }
       : await planReplyQuestion({ ...questionContext(), failTag: input.failTag, reply, decisionOutcome: input.decision?.outcome });
     // A trip list goes out as one short line and each trip's page, numbered, in one album (else as swipeable cards). Its
     // checked text is what is stored, without the party-and-phone line: the list turn asks one thing, which trip.
@@ -684,7 +684,6 @@ async function handleMessageTurn(
         classification: classifyError(error),
       });
     }
-    await settleFollowUp(senderId, asked);
     // «Аль аялал вэ?» asked under a numbered list is about that list: a number typed next picks from it. Reading the
     // message as "no trip meant" had dropped the list, and «2» got silence (live 12-11).
     if (isWhichTripQuestion(input.reply) && groundingPending?.candidateTripIds.length && lastBotReply && isTripChoiceQuestion(lastBotReply)) {
@@ -2607,8 +2606,6 @@ async function handleMessageTurn(
     });
     return;
   }
-  // The model's answer is never extended; it only arms the follow-up (replyQuestion.ts).
-  const asked = await planReplyQuestion({ ...questionContext(), failTag: "model_reply", reply: safeReply });
   recordReplyPresentation({ reply: safeReply, userText: text, path: "webhook_ai", latencyMs: Date.now() - replyStartedAt });
   let replyButtons: string[] = [...aiButtons];
   if (platform === "facebook") {
@@ -2679,7 +2676,6 @@ async function handleMessageTurn(
       classification: classifyError(error),
     });
   }
-  await settleFollowUp(senderId, asked);
   await rememberTurn("api.webhook.reply");
   const linkSent = await sendTripMediaForReply(
     platform,
@@ -3420,7 +3416,7 @@ export default async function handler(
             }
           }
         }
-        // The follow-up and get-started sweeps also run on traffic (GitHub's schedule ran them hours late).
+        // Upkeep on customer traffic: the AI cache, trip pictures (trafficSweep.ts). Never a message to a customer.
         scheduleSweepsFromTraffic({ quiet: !somethingToDo });
         };
         if (deliveredBy === "hub") {

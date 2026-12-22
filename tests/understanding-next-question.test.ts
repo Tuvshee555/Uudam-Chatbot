@@ -25,7 +25,7 @@ const ledger = (extra: Partial<ConstraintLedger> = {}): ConstraintLedger =>
   ({ destinations: [], dateScope: null, passengers: [], groupSize: null, purpose: null, updatedAt: now.getTime(), ...extra });
 const FARE_CARD = "НОРВЕЛ АЯЛАЛ\n\nТом хүн (12+ нас): 1,791,000₮\nХүүхэд (2-11 нас): 1,591,000₮";
 function ask(overrides: Partial<NextQuestionInput>) {
-  return nextQuestion({ purpose: "reply", reply: FARE_CARD, previousBotText: null, history: [], customerText: "", selection: null,
+  return nextQuestion({ reply: FARE_CARD, previousBotText: null, history: [], customerText: "", selection: null,
     pendingTripIds: [], ledger: null, trips: TRIPS, phoneKnown: false, now, ...overrides });
 }
 
@@ -42,9 +42,9 @@ test("(b) a list on screen and nothing chosen: which one (numbered or not)", () 
   assert.equal(ask({ reply: numbered, pendingTripIds: ["norvel", "velmor"] })?.text, NEXT_QUESTION_PICK);
   const bulleted = "Эдгээр аяллын гарах өдрүүд:\n• НОРВЕЛ АЯЛАЛ: 3/15\n• ВЕЛМОР АЯЛАЛ: 3/20";
   assert.equal(ask({ reply: bulleted, pendingTripIds: ["norvel", "velmor"] })?.text, NEXT_QUESTION_PICK_UNNUMBERED);
-  // The list already asks which one: a follow-up asks the party instead, never the same thing again.
+  // The list already asks which one: the party instead, never the same thing again.
   const asking = `${numbered}\n\nАль аяллыг нь сонирхож байна вэ?\n1 эсвэл 2 гэж бичээрэй 😊`;
-  assert.equal(ask({ purpose: "follow_up", reply: asking, pendingTripIds: ["norvel", "velmor"] })?.text, NEXT_QUESTION_PARTY);
+  assert.equal(ask({ reply: asking, pendingTripIds: ["norvel", "velmor"] })?.text, NEXT_QUESTION_PARTY);
   // A stale pending list does not count when the reply is about one trip.
   assert.equal(ask({ pendingTripIds: ["norvel", "velmor"], selection: select("norvel") })?.slot, "date");
 });
@@ -69,28 +69,19 @@ test("(d) trip and date known, party unknown: how many; (f) all known: the consu
 test("(e) browsing broadly with the party known and no price: the budget", () => {
   const party = ledger({ passengers: [{ kind: "adult", count: 2 }] });
   const reply = "Ямар аялал, чиглэл сонирхож байна вэ?";
-  assert.equal(ask({ purpose: "follow_up", reply, ledger: party })?.text, NEXT_QUESTION_BUDGET);
-  assert.equal(ask({ purpose: "follow_up", reply: `${reply}\nТом хүн 1,791,000₮`, ledger: party }), null, "a price already in play");
-  assert.equal(ask({ purpose: "follow_up", reply, ledger: party, customerText: "5 сая төсөвтэй" }), null, "a budget already given");
+  assert.equal(ask({ reply, ledger: party })?.text, NEXT_QUESTION_BUDGET);
+  assert.equal(ask({ reply: `${reply}\nТом хүн 1,791,000₮`, ledger: party }), null, "a price already in play");
+  assert.equal(ask({ reply, ledger: party, customerText: "5 сая төсөвтэй" }), null, "a budget already given");
 });
 
 test("never the question the bot just asked, never one already in the reply", () => {
   // The previous message asked the date; the next answer asks the party, not the date again.
   assert.equal(ask({ selection: select("norvel"), previousBotText: "Аль гарах өдрөөр аялах вэ?" })?.slot, "party");
-  // The party was asked last time and is still unknown: a reply adds nothing more ...
+  // The party was asked last time and is still unknown: a reply adds nothing more.
   assert.equal(ask({ selection: select("norvel", { date: "2098-03-15" }), previousBotText: NEXT_QUESTION_PARTY }), null);
-  // ... and the follow-up after silence offers the programme (owner, 2026-11-13), never the party again;
-  assert.equal(ask({ purpose: "follow_up", selection: select("norvel", { date: "2098-03-15" }), reply: `${FARE_CARD}\n\n${NEXT_QUESTION_PARTY}` })?.slot, "program");
-  // once the programme went out, it hands the booking to the consultant.
-  assert.equal(ask({ purpose: "follow_up", selection: select("norvel", { date: "2098-03-15" }),
-    reply: `${FARE_CARD}\nPDF хөтөлбөрийг хавсаргалаа.\n\n${NEXT_QUESTION_PARTY}` })?.slot, "next_step");
   // A party total that asked the departure ("9 том хүн" → totals + "Аль гарах өдрөөр аялах вэ?"): the same.
   const nine = select("norvel", { passengers: [{ kind: "adult", count: 9 }] });
   assert.equal(ask({ selection: nine, reply: `${FARE_CARD}\nАль гарах өдрөөр аялах вэ?\n• 3 сарын 15` }), null, "the answer itself adds nothing");
-  assert.equal(ask({ purpose: "follow_up", selection: nine, reply: `${FARE_CARD}\nАль гарах өдрөөр аялах вэ?\n• 3 сарын 15` })?.slot, "program");
-  // The programme offer is asked once: never again right after it.
-  assert.equal(ask({ purpose: "follow_up", selection: nine, previousBotText: "Аяллын дэлгэрэнгүй хөтөлбөрийг авах уу? 😊",
-    reply: `${FARE_CARD}\nАль гарах өдрөөр аялах вэ?\n• 3 сарын 15` })?.slot, "next_step");
   // The destination question also asks the month.
   assert.equal(ask({ reply: "Хэдэн сард аялах вэ?" }), null);
 });
@@ -98,7 +89,7 @@ test("never the question the bot just asked, never one already in the reply", ()
 test("the phone ask (owner, 2026-11-14: 'wanted numbers most'): from the first answer, at most every third message", async () => {
   const { phoneInvite } = await import("../src/lib/nextQuestion");
   const { PHONE_INVITE, PARTY_AND_PHONE_INVITE } = await import("../src/lib/nextQuestionText");
-  const base: NextQuestionInput = { purpose: "reply", reply: FARE_CARD, previousBotText: null, history: [], customerText: "", selection: select("norvel"),
+  const base: NextQuestionInput = { reply: FARE_CARD, previousBotText: null, history: [], customerText: "", selection: select("norvel"),
     pendingTripIds: [], ledger: null, trips: TRIPS, phoneKnown: false, now };
   const earlier = [{ role: "user", text: "норвел" }, { role: "assistant", text: FARE_CARD }];
   assert.equal(phoneInvite(base, null)?.text, PARTY_AND_PHONE_INVITE, "the first answer asks too (most who leave, leave after it)");
@@ -112,7 +103,6 @@ test("the phone ask (owner, 2026-11-14: 'wanted numbers most'): from the first a
   assert.equal(phoneInvite({ ...base, history: askedTwoAgo }, null), null, "asked two messages ago");
   const askedThreeAgo = [...askedTwoAgo, { role: "user", text: "зочид буудал" }, { role: "assistant", text: "4 одтой зочид буудал." }];
   assert.ok(phoneInvite({ ...base, history: askedThreeAgo }, null), "asked again on the third message");
-  assert.equal(phoneInvite({ ...base, history: earlier, purpose: "follow_up" }, null), null, "never on the follow-up itself");
 });
 
 test("null: a full or unknown trip is not sold further; nothing worth asking is nothing", () => {

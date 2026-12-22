@@ -185,7 +185,7 @@ test("poster: fare columns and the linked trip's fares are discounted; infant an
 test("write guard: a secondary may write only its customer tables", () => {
   const allowed = [
     "INSERT INTO travel_senders (sender_id) VALUES ($1) ON CONFLICT (sender_id) DO UPDATE\n SET last_seen = NOW()",
-    "UPDATE travel_senders SET follow_up_sent_at = NOW() WHERE sender_id = $1",
+    "UPDATE travel_senders SET last_seen = NOW() WHERE sender_id = $1",
     "WITH due AS (SELECT sender_id FROM travel_senders FOR UPDATE SKIP LOCKED) UPDATE travel_senders s SET x = 1 FROM due",
     "INSERT INTO travel_leads (kind) VALUES ('handoff') RETURNING id",
     "SELECT * FROM travel_trip_entries WHERE id = $1",
@@ -196,8 +196,6 @@ test("write guard: a secondary may write only its customer tables", () => {
     "-- update travel_trip_entries\nSELECT 1",
     "SELECT 'UPDATE travel_trip_entries SET x=1' AS text",
     "INSERT INTO travel_sweep_lock (id, last_run_at) VALUES (2, NOW()) ON CONFLICT (id) DO UPDATE SET last_run_at = NOW()",
-    // The follow-up series' own log: refused until 2026-12-19, so the second brand's Bot tab showed nothing it had sent.
-    "INSERT INTO travel_follow_up_series_log (sender_id, brand, spell_at, step, kind, outcome, reason, staff_chat, text) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
   ];
   for (const sql of allowed) assert.equal(classifyBrandWrite(sql).allowed, true, sql);
   const blocked: Array<[string, string]> = [

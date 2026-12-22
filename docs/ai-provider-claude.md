@@ -78,7 +78,7 @@ effort level; only how the same prompt is cached.
   the spend table, which counts a touch as a read.
 - **A touch that writes is not repeated** until a real answer comes.
 - **The window is wider and the night is bridged for the reply prompt**: a touch from 35 minutes on (was 40), for
-  twelve hours after the last question (was eight), and the scheduled follow-up job touches too. The which-trip text
+  twelve hours after the last question (was eight), and a scheduled job (`keep-warm.yml`) touches too. The which-trip text
   opens with the day's date, so it is not kept past midnight in Ulaanbaatar.
 
 **Cache writes were the largest single cost**: about 125,000 tokens a day written to the one-hour cache at $4 a million

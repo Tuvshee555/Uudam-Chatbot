@@ -54,9 +54,8 @@ evidence that the chatbot works.
   route of any project (demo chat, bot, webhook, eval route). One Anthropic account pays for several projects; a test
   script on another project's live demo emptied it in a day and left this bot without AI.
 - Routine tests never call a model: `scripts/run-tests.mjs` strips every provider key and runs with a mock.
-- The follow-up series (`src/lib/followUpSeries.ts`: up to three messages to a customer who went quiet) never calls a
-  model (owner, 2026-12-18: "I want cost to be nearly a zero"). Its decisions are rules and its wording is fixed text;
-  do not add a model call to it. When the rules are not sure, it sends nothing.
+- New bot features should add nearly no model spend: rules and fixed text first (owner, 2026-12-18: "I want cost to be
+  nearly a zero").
 - A cheaper model may be compared with the answering one only silently (`src/lib/understandingShadow.ts`): after the
   real answer is decided, until a set end date, under a daily cap in code. A model is switched only on that evidence
   (owner, 2026-12-19: "nothing real will happen, we always compare for 3 days"; and accuracy comes before cost).
@@ -90,6 +89,8 @@ evidence that the chatbot works.
 ## Bot answer rules (owner's, non-negotiable)
 
 - No data, no answer: if the trip data does not hold the answer, the bot sends nothing and staff get a hand-off lead. Never a guessed trip, a vague-word mapping, or a polite deflection presented as an answer.
+- The bot only answers. It never writes on its own to a customer who went quiet: the timed follow-up messages were removed
+  completely (owner, 2026-12-22) and `tests/no-follow-up-journeys.test.ts` holds it. Do not bring them back unless he asks.
 - Every customer-facing reply must leave through `deliverFastPathReply` (or the model path) in `src/pages/api/webhook.ts`, where `tripGrounding.ts` holds back a one-trip reply about a trip the conversation never pointed to. Do not add a branch that sends around it.
 - Before pushing any change to trip matching, routing or reply wording, run `npm run gate` (read-only, no AI calls) and read every changed decision it prints. `npm run gate -- --save` only after the changes are judged correct.
 - Never write a real trip, place, price or date into code, comments, tests or scripts; use invented names.

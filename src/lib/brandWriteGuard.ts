@@ -40,8 +40,6 @@ export const SECONDARY_WRITABLE_TABLES = new Set([
   // Its own drawn trip pictures and their drawing claims (tripCards/store.ts), keyed by brand.
   "trip_card_images",
   "trip_card_claims",
-  // What its follow-up series sent or left alone, keyed by brand: without it the second brand's Bot tab card stayed empty.
-  "travel_follow_up_series_log",
 ]);
 
 export type WriteVerdict =

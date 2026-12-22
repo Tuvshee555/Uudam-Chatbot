@@ -70,7 +70,7 @@ async function tokenFor(senderId: string): Promise<string | null> {
   return null;
 }
 
-/** In the chat's history as our side's message: the next reader, the bot and the follow-up series know the contract went out. */
+/** In the chat's history as our side's message: the next reader and the bot know the contract went out. */
 async function remember(senderId: string, mid: string | null, text: string): Promise<void> {
   if (!mid) return;
   await Promise.all([recordOutboundMessage(mid, senderId), dbAppendStaffMessages(senderId, [{ mid, text, at: new Date() }])])

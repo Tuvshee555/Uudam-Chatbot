@@ -623,45 +623,6 @@ export async function ensureTravelSchema() {
       await client.query(`
         ALTER TABLE travel_senders ADD COLUMN IF NOT EXISTS brand TEXT NOT NULL DEFAULT '';
       `);
-      // The one follow-up question after a customer leaves the bot's answer on seen (followUp.ts):
-      // what the last answer armed and when ('' = nothing armed), and when one was last sent.
-      await client.query(`
-        ALTER TABLE travel_senders
-          ADD COLUMN IF NOT EXISTS follow_up_slot     TEXT NOT NULL DEFAULT '',
-          ADD COLUMN IF NOT EXISTS follow_up_question TEXT NOT NULL DEFAULT '',
-          ADD COLUMN IF NOT EXISTS follow_up_armed_at TIMESTAMPTZ NULL,
-          ADD COLUMN IF NOT EXISTS follow_up_sent_at  TIMESTAMPTZ NULL;
-      `);
-      // The follow-up series (followUpSeries.ts): which silence it belongs to (the customer's last message), how many
-      // of its messages went out, when the last one did, when to look again, and whether that silence is finished.
-      await client.query(`
-        ALTER TABLE travel_senders
-          ADD COLUMN IF NOT EXISTS series_spell_at TIMESTAMPTZ NULL,
-          ADD COLUMN IF NOT EXISTS series_step     INTEGER NOT NULL DEFAULT 0,
-          ADD COLUMN IF NOT EXISTS series_last_at  TIMESTAMPTZ NULL,
-          ADD COLUMN IF NOT EXISTS series_next_at  TIMESTAMPTZ NULL,
-          ADD COLUMN IF NOT EXISTS series_done     BOOLEAN NOT NULL DEFAULT FALSE;
-      `);
-      // What the series sent, would have sent (dry run) or ruled out, with the reason. The bot's own wording only:
-      // never a customer's text.
-      await client.query(`
-        CREATE TABLE IF NOT EXISTS travel_follow_up_series_log (
-          id         BIGSERIAL PRIMARY KEY,
-          sender_id  TEXT NOT NULL,
-          brand      TEXT NOT NULL DEFAULT '',
-          spell_at   TIMESTAMPTZ NULL,
-          step       INTEGER NOT NULL DEFAULT 0,
-          kind       TEXT NOT NULL DEFAULT '',
-          outcome    TEXT NOT NULL,
-          reason     TEXT NOT NULL DEFAULT '',
-          staff_chat BOOLEAN NOT NULL DEFAULT FALSE,
-          text       TEXT NOT NULL DEFAULT '',
-          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-        );
-      `);
-      await client.query(`
-        CREATE INDEX IF NOT EXISTS idx_follow_up_series_log_created ON travel_follow_up_series_log (created_at DESC);
-      `);
       // A cheaper model's reading of a customer message beside the answering model's (understandingShadow.ts).
       await client.query(`
         CREATE TABLE IF NOT EXISTS travel_understanding_shadow (
@@ -683,22 +644,13 @@ export async function ensureTravelSchema() {
       await client.query(`
         CREATE INDEX IF NOT EXISTS idx_understanding_shadow_created ON travel_understanding_shadow (candidate, created_at DESC);
       `);
-      // The series looks for customers by their last message of the past day.
+      // Chats are read by age (chatRetention.ts and the 30-day looks at staff texts).
       await client.query(`
         CREATE INDEX IF NOT EXISTS idx_travel_conversations_created ON travel_conversations (created_at);
       `);
-      // The one message after a «Get Started» tap nobody followed (getStartedNudge.ts): when the last tap was
-      // handled (sent or ruled out). A later tap (get_started_at newer than this) is handled again.
-      await client.query(`
-        ALTER TABLE travel_senders ADD COLUMN IF NOT EXISTS get_started_nudge_at TIMESTAMPTZ NULL;
-      `);
-      // One row: when the sweeps last ran from customer traffic (trafficSweep.ts), so they run once per few minutes.
+      // One row per brand: when the upkeep last ran from customer traffic (trafficSweep.ts), so it runs once per few minutes.
       await client.query(`
         CREATE TABLE IF NOT EXISTS travel_sweep_lock (id INT PRIMARY KEY, last_run_at TIMESTAMPTZ NOT NULL);
-      `);
-      await client.query(`
-        CREATE INDEX IF NOT EXISTS idx_travel_senders_follow_up
-          ON travel_senders (follow_up_armed_at) WHERE follow_up_slot <> '';
       `);
       // Model spend per day, environment, model and call site (aiUsage.ts): production and
       // testing are always counted apart.
