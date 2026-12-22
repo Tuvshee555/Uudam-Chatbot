@@ -89,7 +89,8 @@ test("a tapped trip name carries no question of its own", () => {
 });
 
 test("tapping a '…шууд нислэгтэй аялал' trip returns its full card, not only 'Энэ аялал шууд нислэгтэй'", () => {
-  const reply = buildStructuredTripReply(joinContextAndTurn(DIRECT.route_name, `1. ${DIRECT.route_name}`), CATALOG) || "";
+  // A fixed "today" before the yearless «12 сарын 20»: on the real clock it broke once December 20 passed (2026-12-22).
+  const reply = buildStructuredTripReply(joinContextAndTurn(DIRECT.route_name, `1. ${DIRECT.route_name}`), CATALOG, new Date("2026-11-01T04:00:00Z")) || "";
   assert.match(reply, /Том хүн: 1,111,111₮/);
   assert.match(reply, /12 сарын 20|12\/20/);
   assert.doesNotMatch(reply, /Энэ аялал шууд нислэгтэй\./);
@@ -585,7 +586,7 @@ test("a head count under a which-trip list prices every listed trip", async () =
   const routed = await routing.routeFastPathText({ senderId: sender, text: "2 том хүн 2 хүүхэд", contextualUserText: "2 том хүн 2 хүүхэд", trips: [a, b] });
   assert.equal(routed.scopedClarify?.length, 2);
   const { buildAmbiguousPassengerTotalReply } = await import("../src/lib/travelFastPaths");
-  const reply = buildAmbiguousPassengerTotalReply("2 том хүн 2 хүүхэд", [a, b]) || "";
+  const reply = buildAmbiguousPassengerTotalReply("2 том хүн 2 хүүхэд", [a, b], new Date("2026-11-01T04:00:00Z")) || "";
   assert.match(reply, /4,222,220₮/);
   assert.match(reply, /3,333,330₮/);
 });
