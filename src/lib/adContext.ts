@@ -95,11 +95,15 @@ function namesNothing(text: string, trips: TravelTrip[], now: Date): boolean {
     && resolveTripFromUserMessage(text, trips, { allowLooseFallback: false }).status === "not_found" && !unknownPlaceTokens(text, trips).length;
 }
 
-const INFO_ASK = /мэдээл|medeel|medel|дэлгэрэнгүй|delgeren|танилцуулга|taniltsuulga|хөтөлбөр|h[ou]t[ou]lb|\binfo/iu;
+const INFO_ASK = /маршрут|marshrut|мэдээл|medeel|medel|дэлгэрэнгүй|delgeren|танилцуулга|taniltsuulga|хөтөлбөр|h[ou]t[ou]lb|\binfo/iu;
 const PRICE_ASK = /(?:^|\s)(?:хэд|үнэ\p{L}*|hed|une\p{L}*|vne\p{L}*)(?=\s|$|[?.!])/iu;
 
 /** «Ene Хайнан aylal sonirhoj bna»: this one, with the place between the words. */
 const THIS_ONE = /(?:^|\s)(?:энэ|ene)\s+(?:\p{L}+\s+){0,2}(?:аял|a[iy]a?l)/iu;
+
+/** «<sight> очих уу», «үзэх үү»: a question about what the trip does. */
+const VISITS = /(?:оч|үз|ор|och|uz|or)(?:их|эх|ох|но|нэ|ih|eh|oh|no|ne)\s*(?:юу|уу|үү|yu|uu|vv)(?!\p{L})/iu;
+const ASKS_FOR_TRIPS = /аял|ayl|ayal|гар(?:ах|на)|gar(?:ah|na)/iu;
 
 export type AdAnswer = { trip: TravelTrip; pick: boolean } | { list: TravelTrip[]; first?: TravelTrip } | null;
 
@@ -123,14 +127,20 @@ export function answerFromAd(input: { context: AdContext | null; text: string; t
     // The place and the day both fit the advertised trip: it is the trip they are asking about, not a list of others.
     if (candidate && asked?.kind === "dates" && asked.dates.some((date) => upcomingDepartures(candidate, now).includes(date))) return { trip: candidate, pick: false };
     if (!candidate || asked) return null;
-    return refersToThisTrip(text) || THIS_ONE.test(text) ? { trip: candidate, pick: false } : { list: resolved.candidates, first: candidate };
+    return refersToThisTrip(text) || THIS_ONE.test(text) || VISITS.test(text) ? { trip: candidate, pick: false } : { list: resolved.candidates, first: candidate };
   }
   if (resolved.status === "verified") return null;
   const scope = requestedDepartureScope(text, now);
   if (scope) {
-    // A day the ad's one trip leaves on, with no place or kind typed, is about that trip.
-    if (!one || scope.kind !== "dates" || scope.dates.length !== 1 || !upcomingDepartures(one, now).includes(scope.dates[0])) return null;
-    return namesNothing(text.replace(/\d[\d./-]*/gu, " "), open, now) ? { trip: one, pick: false } : null;
+    // A day the ad's trip leaves on, with no place or kind typed, is about that trip.
+    if (scope.kind !== "dates" || scope.dates.length !== 1) return null;
+    const leaving = own.filter((trip) => upcomingDepartures(trip, now).includes(scope.dates[0]));
+    // «12/28 хөтөлбөр авъя», «1.4 д 2 том 3 хүүхэд» about the one advertised trip, full or not leaving that day: that is
+    // said, with its other days (12-21, 12-22: silence). «12/28-нд гарах аялал» asks for any trip.
+    // Several of its trips leave that day: the day's whole list answers, as before.
+    if (leaving.length > 1) return null;
+    const about = leaving.length ? leaving : one && !ASKS_FOR_TRIPS.test(text) ? [one] : [];
+    return about.length && namesNothing(text.replace(/\d[\d./-]*/gu, " "), open, now) ? { trip: about[0], pick: false } : null;
   }
   if (!namesNothing(text, open, now) || isKnownGreetingPhrase(text)) return null;
   const last = input.lastUserText;

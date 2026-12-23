@@ -27,7 +27,7 @@ import { CALENDAR_FOLLOWUP_WORDS } from "./dateWords";
 import { withoutHolidayWords } from "./holidayCalendar";
 import { getTripNameHaystack } from "./travelFastPathsSearch";
 import { isAttributeWord } from "./travelModeWords";
-import { GENERIC_ROUTE_WORDS, isHomeCityWord, phoneticLatinText } from "./travelTextNorm";
+import { GENERIC_ROUTE_WORDS, isHomeCityWord, phoneticLatinText, placeSound } from "./travelTextNorm";
 import type { TravelTrip } from "./travelTypes";
 
 /** Whole words (exact match) that are never a place: time, party, question and filler words. */
@@ -80,6 +80,9 @@ const ASKING_WORDS = new Set<string>([
   "илгээ", "илгээе", "ilgee", "ilgeeye", "явуул", "yavuul", "ywuul", "yvuul", "uzuul", "uzeheer", "uzehuu", "uzehgui", "ороогүй", "хийлгэж", "хичээл", "hicheel",
   "амрах", "амралтын", "amrah", "amralt", "amraltiin", "amraltaar", "amraltig", "amrana", "сурагчид", "сурагчдын", "suragchid", "suragchdiin",
   "улсын", "ulsiin", "олонд", "olon", "хоорондоо", "hoorond", "khoorond", "энгийн", "engiin", "хямдралын", "hyamdralin", "байгуулъя", "байгаамуу", "байгаан", "baidalaa", "урагшаа", "uragshaa",
+  // 12-20 .. 12-22: «4 hun yawnaa», «medeelel away», «хүүхдийн насны хязгаар», «төлбөртэй эсэх» met silence.
+  "yawna", "yavna", "ywna", "yvna", "авья", "авя", "away", "awya", "awiya", "хязгаар", "хязгаартай", "hyazgaar", "hyzgaar", "эсэх", "эсэхийг", "eseh", "esehiig",
+  "охин", "охид", "охинтой", "ohin", "ohid", "ohintoi", "ohinoo", "охиноо", "цамхаг", "цамхагт", "цамхагад", "tsamhag",
 ].map((word) => word.replace(/(\p{L})\1+/gu, "$1")));
 
 /** «Let me see it» as typed: "хари", "хариа", "харъя", "харж", "hari", "hariya", "khari". */
@@ -165,7 +168,7 @@ function stem(word: string): string {
 function inCatalogue(word: string, words: ReturnType<typeof catalogueWords>): boolean {
   const prefix = stem(word);
   if (words.cyrillic.some((known) => known.startsWith(prefix) || (known.length >= 5 && word.startsWith(known.slice(0, Math.max(4, known.length - 2)))))) return true;
-  const latin = phoneticLatinText(word);
+  const latin = placeSound(word);
   if (latin.length < 4) return false;
   const latinPrefix = stem(latin);
   return words.phonetic.some((known) => known.startsWith(latinPrefix) || latin.startsWith(stem(known)));

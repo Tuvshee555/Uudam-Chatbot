@@ -67,11 +67,19 @@ const WORD_THEN_COUNT_CHAIN = new RegExp(`(?<![\\p{L}\\d]|\\d\\s+)${WORD_THEN_CO
 const WORD_THEN_COUNT_PAIR = new RegExp(`(${PARTY_WORD})\\s*[:-]?\\s*(\\d{1,2})\\s*[,;]?\\s*`, "giu");
 
 /** «13 настай 2 хүүхэд»: one age said for the counted children right after it, so every one of them is that age. */
+const AGES_THEN_CHILDREN = /(?<![\d.,/-])((?:\d{1,2}\s*[,\s]\s*)+\d{1,2})\s*-?\s*(?:тай|тэй|той|tai|tei|toi)\s+([2-9])\s*(?=хүүхэд)/giu;
+/** «Аав ээж 2 хүүхэдтэй»: both parents travel. «Аав ээжтэйгээ» is somebody with their parents, not this. */
+const BOTH_PARENTS = /(?<!\p{L})(?:аав|aa[wv])\s*,?\s*(?:(?:ба|болон|ba|bolon)\s+)?(?:ээж|eej)(?!\p{L})/iu;
 const SAME_AGE_CHILDREN = /(?<![\d.,/-]|(?:\d|болон|ба|ba|bolon)\s+)(\d{1,2})\s*(?:настай|насны|nastai|nasnii|nasny)\s+([2-9])\s*(?=хүүх|huuh)/iu;
 
 function parsePassengerText(text: string): { passengers: RequestedPassenger[]; unsupported: boolean } {
   // «явмаар байна..13 настай»: dots typed as a pause are not a decimal point.
   text = canonicalPartyWords(text.replace(/\.{2,}/gu, " "))
+    // «15, 11, 4 тэй 3 хүүхэд»: as many numbers as children are their ages.
+    .replace(AGES_THEN_CHILDREN, (whole, list: string, count: string) => {
+      const ages = list.split(/[,\s]+/u).map(Number);
+      return ages.length === Number(count) && ages.every((age) => age < 18) ? `${ages.join(", ")} настай ${count} ` : whole;
+    })
     // «3н том хүн»: the case ending typed on the number, which left the party unread (live 12-17: no total).
     .replace(/(?<![\d.,-])(\d{1,2})\s*-?\s*(?:н|нь)(?=\s+(?:том|tom|хүүх|huuh|хүн))/giu, "$1")
     // «том хүн 3 хүүхэд 2», «tom hun 2, huuhed 1 nyarai 1»: every count stands after its word. Read as written it gave
@@ -106,6 +114,12 @@ function parsePassengerText(text: string): { passengers: RequestedPassenger[]; u
   if (peopleAndChildren && !result.some((row) => row.kind === "adult") && !/(?:том|tom)\s*$/iu.test(text.slice(0, peopleAndChildren.index))) {
     result.unshift({ kind: "adult", count: Number(peopleAndChildren[1]) });
   }
+  // «2 охинтой, 1 охин 12 настай, 1 охин 5 настай»: the children counted together, then one by one.
+  const children = result.filter((row) => row.kind === "child");
+  if (children.length > 2 && children[0].count > 1 && children[0].count === children.slice(1).reduce((sum, row) => sum + row.count, 0)) {
+    result.splice(result.indexOf(children[0]), 1);
+  }
+  if (children.length && !result.some((row) => row.kind === "adult") && BOTH_PARENTS.test(text)) result.unshift({ kind: "adult", count: 2 });
   const ages: Array<{ age: number; ageUnit: "year" | "month" }> = [];
   // "6 болон 2 насны 2 хүүхэдтэй" (Oct 24 shape): ages joined by "болон" and given as "насны"
   // were not read, so the family's children lost their ages.
@@ -210,7 +224,7 @@ const DAY_OF_PROGRAMME = /(?<![\d.,/-])(\d{1,2})\s*(?:-?р|-?r|дахь|дэх|d
 
 /** "50 хүн", "12 hun": ten to 999 people, counted as one group (not priced as separate adults). */
 function groupSizeOf(text: string): number | null {
-  const match = /(?<![\d.,-])(\d{2,3})\s*(?:хүн|hun|hvn)(?!\p{L})/iu.exec(text);
+  const match = /(?<![\d.,-])(\d{2,3})\s*(?:хүн|hun|hvn)(?:ий|ii)?(?!\p{L})/iu.exec(text);
   const count = match ? Number(match[1]) : 0;
   return count >= 10 && count <= 999 ? count : null;
 }

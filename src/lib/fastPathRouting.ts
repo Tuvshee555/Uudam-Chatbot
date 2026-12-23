@@ -1026,6 +1026,9 @@ async function routeFastPathTextInner(input: {
     await setTripSelection(senderId, null);
     return { matchText: markNoTrip(text), scopedClarify: null };
   }
+  // The same words right after the ad's price button: the whole trip, not the price it was just sent (12-22).
+  if (tripInPlay && isAdPricePreset(input.history?.findLast((message) => message.role === "user")?.text ?? "") && !pendingTrips.length && !choice && !tappedOwnButton && asksForTripInfo(text) && isGenericTripRequest(text)
+    && !buildTripRequest(text, trips, undefined, now).topics.length) return chose(tripInPlay, undefined, true);
 
   // A generic follow-up on the selected trip ("хоол багтсан уу", "ene aylal dotor hool orson uu",
   // "huuhded hungulult bga yu"): no trip name, no place word, a topic the data answers. The

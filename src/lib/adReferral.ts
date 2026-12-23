@@ -86,6 +86,12 @@ async function fetchPostText(postId: string | undefined, token: string | null | 
   }
 }
 
+/** The title fits one trip and the picture (or staff) says another: the picture's trip is the one advertised. */
+export function advertisedTrip(byTitle: TravelTrip | null, sold: Pick<ReturnType<typeof tripsOfAd>, "trips" | "by">): TravelTrip | null {
+  if (!byTitle || (sold.by !== "staff" && sold.by !== "picture") || sold.trips.some((own) => own.id === byTitle.id)) return byTitle;
+  return sold.trips.length === 1 ? sold.trips[0] : null;
+}
+
 let tableReady: Promise<unknown> | null = null;
 function ensureTable() {
   tableReady ||= queryNeon(`CREATE TABLE IF NOT EXISTS travel_ad_referrals (
@@ -108,7 +114,7 @@ export async function rememberAdReferral(input: {
   try {
     const exactRef = typeof input.referral.ref === "string" && Boolean(input.referral.ref.trim());
     const postText = exactRef ? "" : await fetchPostText(input.referral.ads_context_data?.post_id, input.pageToken);
-    const trip = exactRef ? tripFromRef(input.referral.ref, input.trips)
+    let trip = exactRef ? tripFromRef(input.referral.ref, input.trips)
       : tripFromAdText(referralText(input.referral, postText), input.trips);
     await setTripSelection(input.senderId, trip
       ? { tripId: trip.id, date: null, hotel: null, package: null, passengers: [] }
@@ -119,6 +125,11 @@ export async function rememberAdReferral(input: {
     const record = exactRef ? null : await adRecordFor(input.referral);
     const sold = exactRef ? null : tripsOfAd({ title: referralText(input.referral, postText), imageText: record?.imageText ?? "",
       staffTripIds: record?.staffTripIds ?? [], trips: input.trips });
+    const advertised = sold ? advertisedTrip(trip, sold) : trip;
+    if (advertised !== trip) {
+      trip = advertised;
+      await setTripSelection(input.senderId, trip ? { tripId: trip.id, date: null, hotel: null, package: null, passengers: [] } : null);
+    }
     await setAdContext(input.senderId, sold ? { adId: String(input.referral.ad_id ?? ""), tripIds: sold.trips.map((own) => own.id) } : null);
     logInfo("webhook.ad_referral", {
       source: input.referral.source ?? null, type: input.referral.type ?? null, adId: input.referral.ad_id ?? null,

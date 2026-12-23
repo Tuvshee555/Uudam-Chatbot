@@ -22,6 +22,8 @@ import { GENERIC_ROUTE_WORDS, normText } from "./travelTextNorm";
 import { isReferReply } from "./reply";
 import { ADULT_COUNT_QUESTION } from "./selectionAnswer";
 
+const CHILD_AGE_LIMIT = /(?:хүүх|huuh)\p{L}*\s+(?:нас|nas)\p{L}*\s+(?:хязгаар|hya?zgaar)/iu;
+
 /** "Баасан гараг бүр", "өдөр бүр": a recurring schedule written as text, with no calendar dates. */
 export function recurringScheduleTexts(trip: TravelTrip): string[] {
   return (trip.departure_dates || []).filter((text) => typeof text === "string" && !/\d/.test(text)
@@ -387,11 +389,14 @@ export function buildTripAnswerPlan(input: {
   // Children or infants with no adult ("2 хүүхэдтэй"): a "Нийт" over the minors alone
   // read as the family's price (live replay 2026-10-30). Their per-person fares are
   // given and the one missing fact, the number of adults, is asked.
-  const minorsOnly = request.topics.includes("price") && partyPassengers.length > 0 && !partyPassengers.some((passenger) => passenger.kind === "adult");
+  const minorsOnly = request.topics.includes("price") && partyPassengers.length > 0
+    // «14 настай хүүхэдтэйгээ»: the teenager pays an adult's fare on many trips, but is not the adult who was not counted.
+    && !partyPassengers.some((passenger) => passenger.kind === "adult" && !(passenger.age !== undefined && passenger.age < 18 && passenger.ageUnit !== "month"));
   let pricePassengers = minorsOnly ? [] : partyPassengers;
   // "1 настай хүүхэд хэд вэ": the fare shown is the one the stated AGE falls in (нярай), not the
   // one the word "хүүхэд" names — a one-year-old was quoted the child fare (dev evaluation 2026-11-02).
-  let minorKinds: PassengerKind[] | null = minorsOnly ? [...new Set(partyPassengers.map((passenger) => passenger.kind))] : null;
+  let minorKinds: PassengerKind[] | null = minorsOnly
+    ? [...new Set(partyPassengers.flatMap((passenger): PassengerKind[] => passenger.kind === "adult" ? ["adult", "child"] : [passenger.kind]))] : null;
   const requirements: TripRequirement[] = [];
   if (request.days) requirements.push({ kind: "days", days: request.days });
   if (request.transport) requirements.push({ kind: "transport", transport: request.transport });
@@ -720,6 +725,8 @@ export function buildTripAnswerPlan(input: {
   // A trip new to the conversation is named: the customer may not know which one is meant. So is one answered with
   // nothing but its link (live 2026-12-03: a bare URL as the whole reply).
   if ((route.newTrip || lines.every((line) => /^https?:\/\/\S+$/u.test(line))) && lines.length && !lines[0].includes(trip.route_name)) lines.unshift(trip.route_name);
+  // «Хүүхдийн насны хязгаар ямар байна?»: a child's fare without its ages does not answer it.
+  if (CHILD_AGE_LIMIT.test(intentText) && answered.has("price") && !lines.some((line) => /\d[^\n]*нас/u.test(line))) missingFact("price", "child_age");
   for (const topic of incomplete.keys()) answered.delete(topic);
   let missing = request.topics.filter((topic) => !answered.has(topic));
   // A topic only the understanding model read (nothing in the customer's words asks it) does not

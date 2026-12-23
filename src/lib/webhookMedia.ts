@@ -593,7 +593,9 @@ export function isQuestionAboutBooking(text: string): boolean {
   return BOOKING_TERMS_WORD.test(norm) && ASKING.test(norm);
 }
 
-export function isBookingIntent(text: string): boolean {
+export function isBookingIntent(message: string): boolean {
+  // «Захиалгат галт тэрэгний аялал» is a chartered train, not a booking (12-21: «Утасны дугаараа бичнэ үү»).
+  const text = message.replace(/(?<!\p{L})(?:захиалгат|zahialgat)(?!\p{L})/giu, " ");
   const normalized = normalizeLowerText(text);
   if (!normalized) return false;
   const phonetic = phoneticLatinText(text);

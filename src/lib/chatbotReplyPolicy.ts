@@ -2,6 +2,9 @@ import { sanitizeAssistantReply, stripRepeatedGreeting } from "./reply";
 import type { PassengerKind } from "./tripOffers";
 import { ALL_OF_US } from "./travelTextNorm";
 
+/** «14 настай хүүхэдтэйгээ»: past the child fares of most trips, so the adult fare is part of the answer. */
+const TEENAGER = /(?<![\d.,/-])1[2-7]\s*(?:нас|nas)\p{L}*\s+(?:хүүх|huuh)/iu;
+
 export const CHATBOT_REPLY_RULES = [
   "Answer directly, like a brief human message. Prefer labels and facts over complete sentences. No introduction, sales pitch, repeated question, repeated trip name, or closing offer to help.",
   "For one fact, aim for about 10 words on one line. Use extra lines only for requested facts or necessary fare qualifications. No paragraphs or unsolicited trip overview. Essential fare conditions must never be omitted to meet a length budget.",
@@ -24,7 +27,7 @@ export function replyPreferences(text: string) {
   if (/хүүх(?:эд|дийн|дэд|дүүд)|child|huuhed|huuhdiin|huuhded/i.test(text)) fareKinds.push("child");
   if (/нярай|infant|nyarai/i.test(text)) fareKinds.push("infant");
   // «4үүлээ … 2 хүүхэдтэй»: the adults among the four are asked about too.
-  if (fareKinds.length && !fareKinds.includes("adult") && ALL_OF_US.test(text)) fareKinds.unshift("adult");
+  if (fareKinds.length && !fareKinds.includes("adult") && (ALL_OF_US.test(text) || TEENAGER.test(text))) fareKinds.unshift("adult");
   const terms = [
     ["deposit", /урьдчилгаа|deposit|uridchilgaa|urdchilgaa/i],
     ["payment", /(?<!хө)төлбөр|төлөх|үлдэгд|payment|pay\b|tulbur|tuluh|uldegd/i],

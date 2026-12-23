@@ -8,9 +8,14 @@
 
 export const GENERIC_ROUTE_WORDS = new Set([
   // «12.30-ны орой» is a time of day beside a date, not the «…оройн зоогтой» trip (live 2026-12-06). Exact word only:
-  // «оройн зоогтой аялал» still matches by «оройн» and «зоогтой».
+  // «оройн зоогтой аялал» still matches by «зоогтой». «Оройн мэнд», «өглөө, оройн хоолтой» are a greeting and a meal,
+  // and «Маршрут» asks for the programme, not for the trip with that word in its name (12-20 .. 12-22).
   "орой",
   "oroi",
+  "оройн",
+  "oroin",
+  "маршрут",
+  "marshrut",
   "аялал",
   "аяллын",
   "хот",
@@ -449,6 +454,9 @@ export function phoneticLatinText(text: string) {
     .trim();
 }
 
+/** A place word by sound, «ay» and «ai» being one («Mayron», «Mairon»). */
+export const placeSound = (word: string) => phoneticLatinText(word).replace(/([aeou])y(?=[bcdfghjklmnpqrstvwxz])/g, "$1i");
+
 const GENERIC_ROUTE_WORDS_PHONETIC = new Set(
   Array.from(GENERIC_ROUTE_WORDS, (word) => phoneticLatinText(word)).filter(Boolean),
 );
@@ -585,8 +593,8 @@ export function phoneticTokenMatches(queryToken: string, candidateToken: string)
   );
 }
 
-/** «4-үүлээ», «4уулаа», «4uulee»: so many of us in all, the children among them. */
-export const ALL_OF_US = /(?<![\d.,/-])([2-9])\s*-?\s*(?:үү|уу|vv|uu)л(?:ээ|аа)(?!\p{L})|(?<![\d.,/-])([2-9])\s*-?\s*(?:uu|vv|u|v)l(?:ee|aa)(?!\p{L})/iu;
+/** «4-үүлээ», «4уулаа», «4uulee», «5лаа»: so many of us in all, the children among them. */
+export const ALL_OF_US = /(?<![\d.,/-])([2-9])\s*-?\s*(?:үү|уу|vv|uu)?л(?:ээ|аа)(?!\p{L})|(?<![\d.,/-])([2-9])\s*-?\s*(?:uu|vv|u|v)?l(?:ee|aa)(?!\p{L})/iu;
 
 /**
  * The party words as customers type them in Latin or short ("3tom hun 1 huhd 1 nyrai", "2 hvvhed", "1 nyalh"), read as
@@ -598,6 +606,8 @@ export function canonicalPartyWords(text: string): string {
     .replace(/(?<!\p{L})t[oу]m\s*h[uvү]n(?!\p{L})/giu, "том хүн")
     .replace(/(?<!\p{L})(?:h[uvү]{1,2}h?e?d|h[uvү]{2}hd|хүүхд|хvvхэд|хуухэд)(?!\p{L})/giu, "хүүхэд")
     .replace(/(?<!\p{L})(?:ny?a?rai|niarai|nyalh|nialh|нялх|нярйа)(?!\p{L})/giu, "нярай")
+    // «2 ohintoi», «1 охин 5 настай», «2 хүүтэй»: counted daughters and sons are children.
+    .replace(/(?<![\d.,/-])(\d)\s*(?:о(?:хин|хид)|o(?:k?hin|k?hid)|хүү|h[uv]{2})(?:той|тэй|toi|tei|tai)?(?!\p{L})/giu, "$1 хүүхэд")
     // «8 nas ohin», «14,7,2 nastai huuhduud»: a girl, a boy (only right after an age) and "children".
     .replace(/(?<!\p{L})h[uvү]{2}hd[uvү]{2}d(?!\p{L})/giu, "хүүхдүүд")
     .replace(/(?<!\p{L})o(?:k?h)in(?!\p{L})/giu, "охин")

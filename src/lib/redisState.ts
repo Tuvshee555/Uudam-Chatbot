@@ -126,11 +126,11 @@ function ensureRedisClient(): Redis | null {
   return redisClient;
 }
 
-async function connectRedis(): Promise<Redis | null> {
+async function connectRedis(urgent = false): Promise<Redis | null> {
   const client = ensureRedisClient();
   if (!client) return null;
 
-  if (Date.now() < nextConnectAttemptAt) {
+  if (!urgent && Date.now() < nextConnectAttemptAt) {
     return null;
   }
 
@@ -161,9 +161,12 @@ async function connectRedis(): Promise<Redis | null> {
 export async function withRedis<T>(
   operation: string,
   task: (client: Redis) => Promise<T>,
+  /** After a failure every command is refused for a moment. `urgent` goes ahead: the claim of a customer's message must
+   * not be lost because some other command was slow. */
+  options: { urgent?: boolean } = {},
 ): Promise<T | null> {
   if (!redisEnabled()) return null;
-  const client = await connectRedis();
+  const client = await connectRedis(options.urgent);
   if (!client) {
     recordCounter("redis.unavailable_total", 1, { operation, reason: "connect" });
     return null;

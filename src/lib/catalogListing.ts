@@ -41,6 +41,7 @@ import { requestedPassengersFromText, type RequestedPassenger } from "./tripRequ
 import { addDays, bookableDates, daysApart, holidayDatesFor, holidayDatesToShow, todayInUb, tripDays, type ResolvedHoliday } from "./holidayDepartures";
 import { isVerbOrFunctionWord, reportedPlaceIsInMessage, unknownPlaceTokens } from "./placeLikeTokens";
 import type { TravelTrip } from "./travelTypes";
+import { placeSound } from "./travelTextNorm";
 import { verifyTripReply } from "./tripReplyVerification";
 
 const WHOLE_CATALOG_RE =
@@ -248,7 +249,7 @@ const LATIN_WORD_RE = /^[a-z]+$/;
 function wordMatchesName(token: string, word: string): boolean {
   if (word.startsWith(stem(token))) return true;
   if (!LATIN_WORD_RE.test(token)) return false;
-  const sound = phoneticLatinText(token);
+  const sound = placeSound(token);
   return sound.length >= 4 && phoneticLatinText(word).startsWith(stem(sound));
 }
 
@@ -696,7 +697,9 @@ export function buildCatalogListingReply(rawIntentText: string, trips: TravelTri
   }
 }
 
-function catalogListingReply(typedText: string, trips: TravelTrip[], now: Date): Listing | null {
+function catalogListingReply(message: string, trips: TravelTrip[], now: Date): Listing | null {
+  // «"<place>" аялал 1 сард»: a quoted place is the same place (12-21: every January trip was listed).
+  const typedText = message.replace(/["“”„«»]/gu, " ");
   if (hasCalendarWeekWindow(typedText)) return null;
   // «1290000 нь нислэгтэй үнэ үү» asks about the trips sold at that price, not for the direct-flight list (12-15).
   if (/(?<![\d.,'])\d{1,2}(?:[.,' ]\d{3}){2}(?![\d])|(?<![\d.,'])\d{6,8}\s*(?:₮|төг\p{L}*|нь|ni)(?!\p{L})/u.test(typedText)) return null;

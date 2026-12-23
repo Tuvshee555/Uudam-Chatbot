@@ -552,6 +552,8 @@ function stripLeakedPlaceholders(text: string): string {
 
 function stripMarkdown(text: string): string {
   return text
+    // A hotel stored only as its stars («****») is said in words; read as bold marks it left «Буудал: **».
+    .replace(/(?<=[^\s*][ \t]*)(?<![\p{L}\d*])(\*{3,5})(?=[ \t]+[^\s*]|[ \t]*$)/gmu, (stars) => `${stars.length} одтой`)
     // [link text](url) → just the url
     .replace(/\[([^\]]*)\]\((https?:\/\/[^)]+)\)/g, "$2")
     // **bold** or __bold__ → plain

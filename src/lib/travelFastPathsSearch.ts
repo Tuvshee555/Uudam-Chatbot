@@ -2119,8 +2119,9 @@ const AD_PREFILL_MORE_RE = /^(?:hi|hello)?[!.,\s]*can\s+i\s+learn\s+more\s+about
 /**
  * Meta's price button on an ad, as Mongolian Facebook shows it: «Аяллын үнийг түрээслэх боломжтой юу?» (a machine
  * translation; it asks the trip's price). Ten customers sent it 12-03 .. 12-06 and every one got silence.
+ * The same button on a newer ad reads «Аяллын үнийг төлбөртэй эсэх?» (15 people 12-22 .. 12-23, silence again).
  */
-const AD_PRICE_PRESET_RE = /^аяллын\s+үнийг\s+түрээслэх\s+боломжтой\s+юу\s*[?.!]*$/iu;
+const AD_PRICE_PRESET_RE = /^аяллын\s+үнийг\s+(?:түрээслэх\s+боломжтой\s+юу|төлбөртэй\s+эсэх)\s*[?.!]*$/iu;
 
 export function isAdPricePreset(text: string): boolean {
   return AD_PRICE_PRESET_RE.test(text.trim());

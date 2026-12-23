@@ -1,5 +1,6 @@
 import type { NextApiRequest } from "next";
 import { randomUUID } from "node:crypto";
+import type Redis from "ioredis";
 import { getEnv } from "./env";
 import { sharedMap, sharedSet } from "./processState";
 import { withRedis } from "./redisState";
@@ -250,14 +251,23 @@ export function markEventProcessed(key: string) {
   processedEvents.set(key, Date.now());
   return true;
 }
+/** Redis answered too late or not at all: the same step once more. Only for steps that are safe to repeat. */
+async function withRedisTwice<T>(operation: string, task: (redis: Redis, retry: boolean) => Promise<T>): Promise<T | null> {
+  const first = await withRedis(operation, (redis) => task(redis, false), { urgent: true });
+  if (first !== null) return first;
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  return withRedis(operation, (redis) => task(redis, true), { urgent: true });
+}
 export async function claimEventForProcessingConsistent(key: string): Promise<EventClaim> {
   if (env.redisReplayEnabled) {
-    const redisClaim = await withRedis("webhook.event_claim", async (redis) => {
+    // Made before the first try: a claim that timed out here may have been stored all the same. Facebook's redelivery
+    // then met our own claim, was skipped as a duplicate and the customer got silence (28 messages, 12-19 .. 12-23).
+    const claimToken = `${Date.now()}:${Math.random().toString(36).slice(2, 10)}`;
+    const redisClaim = await withRedisTwice("webhook.event_claim", async (redis, retry) => {
       const completed = await redis.exists(processedEventRedisKey(key));
       if (completed > 0) {
         return { state: "already_completed" as EventClaimState };
       }
-      const claimToken = `${Date.now()}:${Math.random().toString(36).slice(2, 10)}`;
       const acquired = await redis.set(
         processingEventRedisKey(key),
         claimToken,
@@ -265,7 +275,7 @@ export async function claimEventForProcessingConsistent(key: string): Promise<Ev
         EVENT_PROCESSING_TTL_MS,
         "NX",
       );
-      if (acquired !== "OK") {
+      if (acquired !== "OK" && !(retry && (await redis.get(processingEventRedisKey(key))) === claimToken)) {
         return { state: "in_progress" as EventClaimState };
       }
       // The first delivery may have completed between the two calls above: it drops its processing key, so this
@@ -280,6 +290,8 @@ export async function claimEventForProcessingConsistent(key: string): Promise<Ev
       };
     });
     if (!redisClaim) {
+      // Whatever was stored is ours and nobody will answer for it: the redelivery must be free to.
+      await withRedis("webhook.event_claim_undo", (redis) => redis.eval(REDIS_CONVERSATION_UNLOCK_LUA, 1, processingEventRedisKey(key), claimToken), { urgent: true });
       recordCounter("webhook.redis_fallback_total", 1, {
         operation: "event_claim",
       });
@@ -300,7 +312,7 @@ export async function claimEventForProcessingConsistent(key: string): Promise<Ev
     return {
       state: "acquired",
       complete: async () => {
-        const completed = await withRedis("webhook.event_complete", async (redis) => {
+        const completed = await withRedisTwice("webhook.event_complete", async (redis) => {
           const pipeline = redis.pipeline();
           pipeline.set(
             processedEventRedisKey(key),
@@ -329,7 +341,7 @@ export async function claimEventForProcessingConsistent(key: string): Promise<Ev
         }
       },
       release: async () => {
-        const released = await withRedis("webhook.event_release", async (redis) => {
+        const released = await withRedisTwice("webhook.event_release", async (redis) => {
           const result = await redis.eval(
             REDIS_CONVERSATION_UNLOCK_LUA,
             1,
