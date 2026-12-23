@@ -5,12 +5,13 @@ import { customerImagePreviewUrl } from "../../../lib/customerImageAccess";
 import { beginRequestTrace, finishRequestTrace, logError } from "../../../lib/observability";
 import { dayFrom, inOrder, listDay, matches, MAX_AMOUNT, moneyOf, type RegisterFilter } from "../../../lib/register/money";
 import { readExpenses, saveExpense, setExpenseRemoved } from "../../../lib/register/expenseStore";
+import { inPick, type Pick } from "../../../lib/register/overview";
 import { shownUnder } from "../../../lib/register/people";
 import { correctPassport, findPassports, notePerson, placePassport, savePerson, setPersonRemoved } from "../../../lib/register/peopleStore";
-import { addEntry, attachShot, factsFrom, landFrom, landMistake, mergeBookings, readBookings, readOwners, readShots, RegisterRefusal, saveDetails, saveFacts, saveLand, saveOwners, setEntryRemoved, skipShot, unmergeBooking, unskipShot, uuidFrom } from "../../../lib/register/store";
+import { addEntry, attachShot, factsFrom, landFrom, landMistake, mergeBookings, readBookings, readOwners, readShots, RegisterRefusal, saveDetails, saveFacts, saveLand, saveOwners, setEntryDay, setEntryRemoved, skipShot, unmergeBooking, unskipShot, uuidFrom } from "../../../lib/register/store";
 import { ENTRY_KINDS, OWNER_KINDS, type EntryKind, type RegisterPayload } from "../../../lib/register/types";
 
-const FILTERS: readonly RegisterFilter[] = ["active", "debt", "overdue", "people", "land", "fix", "gone", "cancelled", "all"];
+const FILTERS: readonly RegisterFilter[] = ["active", "debt", "overdue", "soon", "people", "noland", "land", "fix", "gone", "cancelled", "all"];
 const today = () => { const { year, month, day } = todayParts(); return `${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`; };
 const need = (value: unknown): string => {
   const id = uuidFrom(value);
@@ -34,7 +35,7 @@ function sendExcel(res: NextApiResponse, file: Buffer, latin: string, name: stri
 
 /**
  * GET                          every booking, with the transfer screenshots nobody has entered yet
- * GET ?excel=company|admin     the same as an Excel file (&q=, &filter=); "admin" only for an owner
+ * GET ?excel=company|admin     the same as an Excel file (&q=, &filter=, and &by= &from= &to= for one bar of the overview); "admin" only for an owner
  * GET ?people=YYYY-MM-DD       everybody who leaves that day as an Excel list (&booking= for one booking)
  * GET ?passports=…             passport photos from any chat, by name or number
  * POST { action, … }           one change; answers with the fresh list, so the screen always shows what is saved
@@ -67,8 +68,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       const filter = FILTERS.find((item) => item === req.query.filter) ?? "all";
       const search = typeof req.query.q === "string" ? req.query.q.slice(0, 120) : "";
       const day = today();
+      const by = (["due", "leave", "company"] as const).find((item) => item === req.query.by) ?? null;
+      const pick: Pick | null = by && { by, from: by === "company" ? String(req.query.from ?? "").slice(0, 120) : dayFrom(req.query.from), to: dayFrom(req.query.to) };
       // An owner's company file has the same people as their screen, and nothing about land in it.
-      const listed = inOrder((await readBookings(owner)).filter((booking) => matches(booking, search) && shownUnder(booking, moneyOf(booking, day), filter)), filter === "gone");
+      const listed = inOrder((await readBookings(owner)).filter((booking) => { const money = moneyOf(booking, day); return matches(booking, search) && shownUnder(booking, money, filter) && (!pick || inPick({ booking, money }, pick)); }), filter === "gone");
       const bookings = forOwner ? listed : listed.map((booking) => ({ ...booking, land: null, entries: booking.entries.filter((entry) => !OWNER_KINDS.has(entry.kind)) }));
       const { registerWorkbook } = await import("../../../lib/register/excel");
       const file = await registerWorkbook(bookings, day, forOwner, forOwner ? { bookings: await readBookings(true), expenses: await readExpenses(true) } : undefined);
@@ -100,6 +103,12 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         break;
       }
       case "removeEntry": await setEntryRemoved(need(body.id), true, me, owner); break;
+      case "entryDay": {
+        const day = dayFrom(body.day);
+        if (!day) throw new RegisterRefusal("Өдөр буруу байна.");
+        await setEntryDay(need(body.id), day, owner);
+        break;
+      }
       case "restoreEntry": await setEntryRemoved(need(body.id), false, me, owner); break;
       case "details": await saveDetails(need(body.bookingId), (body.patch && typeof body.patch === "object" ? body.patch : {}) as Record<string, unknown>, me); break;
       case "attachShot": {

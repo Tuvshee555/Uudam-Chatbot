@@ -1,13 +1,17 @@
 import { useState } from "react";
-import { Button, cx, IconButton, Icons, Input, Textarea } from "@/components/ui";
+import { Menu } from "@/components/admin/Menu";
+import { Button, cx, IconButton, Icons, Input } from "@/components/ui";
 import { formatMoney } from "@/lib/contracts/form";
 import { inFilter, partyText, stateText, tonesOf, type BookingMoney } from "@/lib/register/money";
 import type { Booking, FoundPassport, TransferShot } from "@/lib/register/types";
+import { DueDay } from "./RegisterDay";
 import { RegisterEntries } from "./RegisterEntries";
 import { RegisterLand } from "./RegisterLand";
+import { RegisterNote } from "./RegisterNote";
+import { Meter, Section } from "./RegisterParts";
 import { RegisterPeople } from "./RegisterPeople";
 import { RegisterShot } from "./RegisterShots";
-import { longDay, toneClass, useDraft, type AddEntry, type Change, type SkipShot } from "./registerUi";
+import { longDay, shortDay, toneClass, type AddEntry, type Change, type SkipShot } from "./registerUi";
 
 /** Everything about one booking. Remounted for each booking (key), so nothing typed for one can be saved to another. */
 export function RegisterDetail({ booking, money, today, shots, bookings, ownerView, rate, companies, busy, onAdd, onChange, onSkip, onOpenContract, onOpenChat, onEdit, onMerge, onFind, onPeopleExcel, onReread, onClose }: {
@@ -33,107 +37,105 @@ export function RegisterDetail({ booking, money, today, shots, bookings, ownerVi
   onClose: () => void;
 }) {
   const { facts } = booking;
-  // Empty until somebody types, so a colleague's newer note is shown, and is never written over by opening the box.
-  const [note, setNote, noteOpen] = useDraft<{ text: string; was: string }>(`${booking.id}:note`);
   const [channel, setChannel] = useState<string | null>(null);
   const tones = tonesOf(money);
   const details = (patch: Record<string, unknown>, done?: string) => onChange({ action: "details", bookingId: booking.id, patch }, done);
-  const quietly = (patch: Record<string, unknown>, done?: string) => onChange({ action: "details", bookingId: booking.id, patch }, done, true);
-  async function saveNote(force = false) {
-    if (!note) return;
-    if (note.text.trim() === booking.note) return setNote(null);
-    setNote(null);
-    if (!(await quietly({ note: note.text, ...(!force && { noteWas: note.was }) }, "Тэмдэглэл хадгалагдлаа.")) && !noteOpen()) setNote(note);
-  }
+  const quietly = (patch: Record<string, unknown>) => onChange({ action: "details", bookingId: booking.id, patch }, undefined, true);
   async function saveChannel() {
     if (channel !== null && channel.trim() !== booking.channel && !(await quietly({ channel }))) return;
     setChannel(null);
   }
-  const noteClash = note !== null && note.was !== booking.note && note.text.trim() !== booking.note;
+  const daysTo = (day: string) => Math.round((Date.parse(day) - Date.parse(today)) / 86_400_000);
   // As in the list: no balance is shown where none is counted.
   const uncounted = money.problem !== null || money.phase === "cancelled" || (money.phase === "history" && money.balance > 0);
-  const box = "min-w-0 px-2 py-1.5 text-ink";
+  const left = facts.startDate && !booking.dateDoubt && money.phase === "coming" ? daysTo(facts.startDate) : null;
+  const state = stateText(money) || (left === null ? "" : left === 0 ? "Өнөөдөр явна" : `${left} хоногийн дараа явна`);
+  const late = money.overdue && money.due ? -daysTo(money.due) : 0;
+  const extras = booking.entries.filter((entry) => entry.kind === "extra");
+  const warnings = [
+    booking.dateDoubt && "Гэрээн дээрх явах өдөр буруу бололтой. Гэрээг нээж засна уу.",
+    booking.contractDeleted && "Гэрээг нь устгасан байна. Төлбөр бичигдсэн тул энд үлдсэн, үлдэгдэлд тооцохгүй. Шинэ гэрээ рүү нь нэгтгэх, эсвэл аяллыг цуцална уу.",
+    money.problem === "no_price" && "Аялагчийн үнэ бичигдээгүй тул үлдэгдлийг тооцохгүй байна.",
+    money.problem === "no_day" && !booking.dateDoubt && "Явах өдөр бичигдээгүй тул үлдэгдлийг тооцохгүй байна. Гэрээг нээж өдрийг нь бичнэ үү.",
+  ].filter((text): text is string => typeof text === "string");
+  const priceLine = (key: string, name: string, amount: number, detail = "") => (
+    <div key={key} className="flex items-baseline gap-2"><dt className="min-w-0 flex-1 break-words">{name}{detail && <span className="tabular-nums"> {detail}</span>}</dt><dd className="shrink-0 font-semibold tabular-nums">{amount < 0 && "−"}{formatMoney(Math.abs(amount))}₮</dd></div>
+  );
 
   return (
-    <aside id="register-panel" aria-label={`Бүртгэл: ${facts.customer}`} onKeyDown={(event) => { if (event.key === "Escape" && !(event.target as HTMLElement).closest('[role="dialog"]')) onClose(); }} className="scroll-area flex min-h-0 shrink-0 flex-col overflow-y-auto border-l border-line-strong bg-surface max-lg:absolute max-lg:inset-0 max-lg:z-30 lg:w-[22.5rem]">
-      <header className="flex items-start sticky top-0 z-10 gap-2 border-b border-line bg-surface px-3 py-2.5">
-        <div className="min-w-0 flex-1 text-ink">
-          <h2 className="break-words text-[15px] font-bold leading-tight">{facts.customer}</h2>
-          {facts.phone && <a href={`tel:${facts.phone.replace(/[^\d+]/g, "")}`} className="text-[13px] font-semibold text-brand">{facts.phone}</a>}
-          <p className="mt-0.5 break-words text-[13px] leading-snug">{facts.trip || "Аяллын нэр бичигдээгүй"}</p>
-          <p className="text-[13px] leading-snug">{[facts.startDate ? longDay(facts.startDate) : "Явах өдөр бичигдээгүй", partyText(facts), stateText(money)].filter(Boolean).join(" · ")}</p>
+    <aside id="register-panel" aria-label={`Бүртгэл: ${facts.customer}`} onKeyDown={(event) => { if (event.key === "Escape" && !(event.target as HTMLElement).closest('[role="dialog"]')) onClose(); }} className="scroll-area flex min-h-0 shrink-0 flex-col overflow-y-auto border-l border-line-strong bg-surface max-lg:absolute max-lg:inset-0 max-lg:z-30 lg:w-[24rem]">
+      <header className="sticky top-0 z-10 border-b border-line-strong bg-surface px-4 pb-2.5 pt-3 text-ink">
+        <div className="flex items-start gap-2">
+          <h2 className="min-w-0 flex-1 break-words text-[17px] font-bold leading-tight">{facts.customer}</h2>
+          <IconButton size="xs" label="Хаах" className="!border-transparent" onClick={onClose}><Icons.close size={18} /></IconButton>
         </div>
-        <IconButton size="xs" label="Хаах" onClick={onClose}><Icons.close size={18} /></IconButton>
-      </header>
-
-      <div className="space-y-4 px-3 py-3">
-        {booking.dateDoubt && <p className="rounded-sm bg-danger-soft px-2.5 py-1.5 text-[13px] font-medium text-ink">Гэрээн дээрх явах өдөр буруу бололтой. Гэрээг нээж засна уу.</p>}
-        {booking.contractDeleted && <p className="rounded-sm bg-warning-soft px-2.5 py-1.5 text-[13px] font-medium text-ink">Гэрээг нь устгасан байна. Төлбөр бичигдсэн тул энд үлдсэн, үлдэгдэлд тооцохгүй. Шинэ гэрээ рүү нь нэгтгэх, эсвэл аяллыг цуцална уу.</p>}
-        {money.problem === "no_price" && <p className="rounded-sm bg-warning-soft px-2.5 py-1.5 text-[13px] font-medium text-ink">Аялагчийн үнэ бичигдээгүй тул үлдэгдлийг тооцохгүй байна.</p>}
-        {money.problem === "no_day" && !booking.dateDoubt && <p className="rounded-sm bg-warning-soft px-2.5 py-1.5 text-[13px] font-medium text-ink">Явах өдөр бичигдээгүй тул үлдэгдлийг тооцохгүй байна. Гэрээг нээж өдрийг нь бичнэ үү.</p>}
-        <div className="flex flex-wrap gap-1.5">
+        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+          {facts.phone && <a href={`tel:${facts.phone.replace(/[^\d+]/g, "")}`} className="inline-flex h-8 items-center gap-1.5 rounded-sm border border-line-strong px-2.5 text-[13px] font-semibold tabular-nums hover:bg-surface-sunken"><Icons.phone size={14} /> {facts.phone}</a>}
           {booking.contractId
-            ? <Button size="xs" variant="secondary" disabled={booking.contractDeleted} onClick={() => onOpenContract(booking.contractId!)}><Icons.edit size={14} /> Гэрээ {booking.contractNumber}</Button>
+            ? <Button size="xs" variant="secondary" disabled={booking.contractDeleted} aria-label={`Гэрээ ${booking.contractNumber}`} title={booking.contractNumber} onClick={() => onOpenContract(booking.contractId!)}><Icons.file size={14} /> Гэрээ</Button>
             : <Button size="xs" variant="secondary" onClick={onEdit}><Icons.edit size={14} /> Засах</Button>}
           {booking.senderId && <Button size="xs" variant="secondary" onClick={() => onOpenChat(booking.senderId!)}>Чат</Button>}
-          <Button size="xs" variant="secondary" onClick={onMerge}>Нэгтгэх</Button>
+          <Menu label="Бүртгэлийн бусад үйлдэл" items={[
+            { label: "Нэгтгэх", hint: "Нэг хүн хоёр бичигдсэн бол.", onSelect: onMerge },
+            { label: booking.cancelled ? "Цуцлалтыг буцаах" : "Аялал цуцалсан", danger: !booking.cancelled, disabled: busy, onSelect: () => void details({ cancelled: !booking.cancelled }, booking.cancelled ? "Бүртгэлд буцаалаа." : "Цуцалсан гэж тэмдэглэлээ.") },
+          ]}><Icons.more size={16} /></Menu>
         </div>
+      </header>
+
+      <div className="space-y-2 px-4 py-3 text-[13px] text-ink">
+        <p className="break-words text-[14px] font-semibold leading-snug">{facts.trip || "Аяллын нэр бичигдээгүй"}</p>
+        <p className="leading-snug">{facts.startDate ? longDay(facts.startDate) : "Явах өдөр бичигдээгүй"}{partyText(facts) && `, ${partyText(facts)}`}{booking.contractNumber && <span className="block">Гэрээ <span className="font-semibold">{booking.contractNumber}</span></span>}</p>
+        {state && <p><span className={cx("inline-block rounded px-1.5 py-0.5 font-semibold", money.problem ? "bg-danger-soft text-danger" : money.phase === "cancelled" ? "bg-surface-sunken" : money.phase === "coming" ? "bg-brand-soft" : toneClass("green"))}>{state}</span></p>}
+        {warnings.map((text) => <p key={text} className="rounded-sm bg-warning-soft px-2.5 py-1.5 font-medium">{text}</p>)}
         {booking.merged.map((item) => (
-          <p key={item.id} className="flex items-center justify-between gap-2 rounded-sm border border-line-strong px-2.5 py-1.5 text-[13px] text-ink"><span className="min-w-0 break-words">Нэгтгэсэн: {item.name}</span>
+          <p key={item.id} className="flex items-center justify-between gap-2 rounded-sm bg-surface-sunken px-2.5 py-1.5"><span className="min-w-0 break-words">Нэгтгэсэн: {item.name}</span>
             <button type="button" disabled={busy} className="shrink-0 font-semibold text-brand underline" onClick={() => void onChange({ action: "unmerge", from: item.id }, "Салгалаа.")}>Салгах</button>
           </p>
         ))}
+      </div>
 
-        <div className="grid grid-cols-3 divide-x divide-line-strong overflow-hidden rounded-sm border border-line-strong">
-          <div className={box}><p className="text-[12px]">Нийт</p><p className="text-[14px] font-bold tabular-nums">{formatMoney(money.total)}</p></div>
-          <div className={cx(box, toneClass(tones.paid))}><p className="text-[12px]">Төлсөн</p><p className="text-[14px] font-bold tabular-nums">{formatMoney(money.paid)}</p></div>
-          <div className={cx(box, toneClass(tones.balance))}><p className="text-[12px]">{money.balance < 0 ? "Илүү төлсөн" : "Үлдэгдэл"}</p><p className="text-[14px] font-bold tabular-nums">{uncounted ? "—" : formatMoney(Math.abs(money.balance))}</p></div>
+      <section aria-label="Үлдэгдэл" className={cx("mx-4 mb-3 space-y-2 rounded-md px-3.5 py-3 text-ink", money.phase === "cancelled" || money.problem ? "bg-surface-sunken" : toneClass(tones.balance))}>
+        <div className="flex items-baseline justify-between gap-2">
+          <span className="text-[13px] font-semibold">{money.balance < 0 && !uncounted ? "Илүү төлсөн" : "Үлдэгдэл"}</span>
+          {money.owed > 0 && money.due && <span className={cx("text-[13px] font-semibold", late > 0 && "text-danger-hover")}>{late > 0 ? `${shortDay(money.due)}-нд төлөх байсан, ${late} хоног хэтэрсэн` : daysTo(money.due) === 0 ? "Өнөөдөр төлнө" : `${shortDay(money.due)} хүртэл, ${daysTo(money.due)} хоног`}</span>}
         </div>
-        {facts.fares.length > 0 && <p className="text-[13px] tabular-nums text-ink">Тариф: {facts.fares.map((fare) => `${fare.count} × ${formatMoney(fare.price)}₮`).join(", ")}</p>}
-        {facts.adjustments.map((extra, index) => <p key={index} className="text-[13px] text-ink">{extra.amount > 0 ? "+" : "−"}{formatMoney(Math.abs(extra.amount))}₮ {extra.name}: гэрээнд орсон, дахин нэмэх хэрэггүй.</p>)}
-        {money.phase === "history" && money.balance > 0 && <p className="text-[13px] text-ink">Бүртгэл эхлэхээс өмнө явсан аялал. Үлдэгдлийг төлсөн эсэх бичигдээгүй тул өр гэж тооцохгүй.</p>}
+        <p className="text-[24px] font-bold leading-none">{uncounted ? "—" : money.balance === 0 ? "Бүгд төлсөн" : `${formatMoney(Math.abs(money.balance))}₮`}</p>
+        <Meter part={money.paid} whole={money.total} label={`${formatMoney(money.total)}₮-өөс ${formatMoney(money.paid)}₮ төлсөн`} className={uncounted || money.balance <= 0 ? "!bg-white/70" : "!bg-white"} />
+        <p className="flex justify-between gap-2 text-[13px]"><span>Төлсөн <strong className="tabular-nums">{formatMoney(money.paid)}₮</strong></span><span>Нийт <strong className="tabular-nums">{formatMoney(money.total)}₮</strong></span></p>
+        {money.phase === "history" && money.balance > 0 && <p className="text-[13px]">Бүртгэл эхлэхээс өмнө явсан аялал. Үлдэгдлийг төлсөн эсэх бичигдээгүй тул өр гэж тооцохгүй.</p>}
+      </section>
 
-        <section className="space-y-1.5">
-          <h3 className="text-[13px] font-bold text-ink">Аялагчийн төлбөр</h3>
-          {shots.map((shot) => <RegisterShot key={shot.id} shot={shot} bookings={bookings} fixed={booking} today={today} busy={busy} onAdd={onAdd} onSkip={onSkip} />)}
-          <RegisterEntries booking={booking} kind="payment" today={today} left={Math.abs(money.balance)} offer={money.balance > 0 && !uncounted} busy={busy} onAdd={onAdd} onChange={onChange} />
-        </section>
+      <Section title="Төлбөр">
+        {shots.map((shot) => <RegisterShot key={shot.id} shot={shot} bookings={bookings} fixed={booking} today={today} busy={busy} onAdd={onAdd} onSkip={onSkip} />)}
+        <RegisterEntries booking={booking} kind="payment" today={today} left={Math.abs(money.balance)} offer={money.balance > 0 && !uncounted} folded={money.balance <= 0 || money.phase === "history"} busy={busy} onAdd={onAdd} onChange={onChange} />
+        <label className="flex min-h-8 items-center gap-2 text-[13px] text-ink">
+          <input type="checkbox" checked={money.confirmed} disabled={busy} onChange={(event) => void details({ confirmed: event.target.checked === (money.paid > 0) ? null : event.target.checked })} /> <strong>Баталгаажсан</strong>
+          <span>{booking.confirmed === null ? "(төлбөр ороход өөрөө тэмдэглэгдэнэ)" : "(гараар өөрчилсөн)"}</span>
+        </label>
+      </Section>
 
-        <section className="space-y-1.5">
-          <h3 className="text-[13px] font-bold text-ink">Нэмэлт төлбөр</h3>
-          <RegisterEntries booking={booking} kind="extra" today={today} left={Math.abs(money.balance)} busy={busy} onAdd={onAdd} onChange={onChange} />
-        </section>
+      <Section title="Үнэ" aside={`${formatMoney(money.total)}₮`}>
+        <dl className="space-y-1 text-[13px] text-ink">
+          {facts.fares.map((fare, index) => priceLine(`fare${index}`, fare.label, fare.count * fare.price, `${fare.count} × ${formatMoney(fare.price)}`))}
+          {facts.adjustments.map((extra, index) => priceLine(`extra${index}`, `${extra.name} (гэрээнд орсон)`, extra.amount))}
+        </dl>
+        <RegisterEntries booking={booking} kind="extra" today={today} left={Math.abs(money.balance)} folded busy={busy} onAdd={onAdd} onChange={onChange} />
+        {extras.length > 0 && facts.adjustments.length > 0 && <p className="text-[12px] text-ink">«Гэрээнд орсон» дүн нийт үнэд аль хэдийн багтсан.</p>}
+      </Section>
 
-        <RegisterPeople booking={booking} left={!inFilter(money, "people")} busy={busy} onChange={onChange} onFind={onFind} onDownload={onPeopleExcel} onReread={onReread} />
+      <RegisterPeople booking={booking} left={!inFilter(money, "people")} busy={busy} onChange={onChange} onFind={onFind} onDownload={onPeopleExcel} onReread={onReread} />
 
-        <section className="space-y-2.5">
-          <div className="grid grid-cols-2 gap-2">
-            <Input dense key={money.due ?? "none"} label="Үлдэгдэл төлөх өдөр" type="date" defaultValue={money.due ?? ""} onBlur={(event) => { const { value } = event.target; if (value !== (money.due ?? "")) void quietly({ dueDate: value || null }); }} />
-            <Input dense label="Суваг" placeholder="Viber, оффис…" value={channel ?? booking.channel} onChange={(event) => setChannel(event.target.value)} onBlur={() => void saveChannel()} />
-          </div>
-          {booking.dueDate
-            ? <button type="button" className="text-[13px] font-semibold text-brand underline" onClick={() => void details({ dueDate: null })}>Өдрийг автоматаар болгох</button>
-            : money.due && <p className="text-[13px] text-ink">Явахаас 14 хоногийн өмнө гэж автоматаар тавив. Өөрчилж болно.</p>}
-          <label className={cx("flex items-center gap-2 min-h-8 rounded-sm border border-line-strong px-2.5 py-1 text-[13px] font-semibold text-ink", toneClass(tones.confirmed))}>
-            <input type="checkbox" checked={money.confirmed} disabled={busy} onChange={(event) => void details({ confirmed: event.target.checked === (money.paid > 0) ? null : event.target.checked })} /> Баталгаажсан
-            {booking.confirmed === null && <span className="font-normal">(төлбөр ороход өөрөө тэмдэглэгдэнэ)</span>}
-            {booking.confirmed !== null && <span className="font-normal">(гараар өөрчилсөн)</span>}
-          </label>
-          <Textarea dense label="Тэмдэглэл" rows={3} value={note?.text ?? booking.note} onChange={(event) => setNote({ text: event.target.value, was: note?.was ?? booking.note })} onBlur={() => { if (!noteClash) void saveNote(); }} />
-          {noteClash && (
-            <div className="rounded-sm bg-warning-soft px-2.5 py-1.5 text-[13px] text-ink">
-              <p>Энэ хооронд өөр хүн бичсэн: <span className="whitespace-pre-line font-semibold">{booking.note || "(хоосолсон)"}</span></p>
-              <p className="mt-1 flex gap-4"><button type="button" className="font-semibold text-brand underline" onClick={() => void saveNote(true)}>Минийхээр хадгалах</button><button type="button" className="font-semibold text-brand underline" onClick={() => setNote(null)}>Тэднийхийг үлдээх</button></p>
-            </div>
-          )}
-        </section>
-      </div>
+      <Section title="Тэмдэглэл, хугацаа">
+        <RegisterNote booking={booking} onChange={onChange} />
+        <div className="space-y-1.5">
+          <p className="text-[13px] font-semibold text-ink">Үлдэгдэл төлөх өдөр</p>
+          <DueDay booking={booking} money={money} today={today} onChange={onChange} />
+          {!booking.dueDate && money.due && <p className="text-[12px] text-ink">Автоматаар: явахаас 14 хоногийн өмнө.</p>}
+          <Input dense label="Суваг" placeholder="Viber, оффис…" value={channel ?? booking.channel} onChange={(event) => setChannel(event.target.value)} onBlur={() => void saveChannel()} />
+        </div>
+      </Section>
 
-      {ownerView && <RegisterLand booking={booking} money={money} today={today} busy={busy} rate={rate} companies={companies} onAdd={onAdd} onChange={onChange} />}
-
-      <div className="border-t border-line px-3 py-3">
-        <Button size="xs" variant="secondary" disabled={busy} onClick={() => void details({ cancelled: !booking.cancelled }, booking.cancelled ? "Бүртгэлд буцаалаа." : "Цуцалсан гэж тэмдэглэлээ.")}>{booking.cancelled ? "Цуцлалтыг буцаах" : "Аялал цуцалсан"}</Button>
-      </div>
+      {ownerView && <RegisterLand booking={booking} bookings={bookings} money={money} today={today} busy={busy} rate={rate} companies={companies} onAdd={onAdd} onChange={onChange} />}
     </aside>
   );
 }

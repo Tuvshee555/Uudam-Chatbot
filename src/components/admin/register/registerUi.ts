@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useSyncExternalStore } from "react";
 import type { Tone } from "@/lib/register/money";
 import type { Booking, EntryKind, TransferShot } from "@/lib/register/types";
 
@@ -24,13 +24,32 @@ export const bandDay = (day: string, today: string): string => `${day.slice(0, 4
 /** What is typed and not saved yet, by booking: clicking another customer, or another tab, does not lose it. */
 const drafts = new Map<string, unknown>();
 export const hasDraft = (key: string): boolean => drafts.has(key);
+const watchers = new Set<() => void>();
+/** Counted only when something typed appears or is gone, not at every letter: the sheet marks the cells that wait to be saved. */
+let changes = 0;
+const watch = (watcher: () => void) => { watchers.add(watcher); return () => { watchers.delete(watcher); }; };
+export const useDraftMarks = (): number => useSyncExternalStore(watch, () => changes, () => 0);
+/** The bookings with something typed and not saved. */
+export const draftBookings = (): Set<string> => new Set([...drafts.keys()].filter((key) => !key.startsWith("expense:")).map((key) => key.slice(0, key.indexOf(":"))));
+export function writeDraft(key: string, next: unknown): void {
+  const had = drafts.has(key);
+  if (next === null) drafts.delete(key); else drafts.set(key, next);
+  if (had !== drafts.has(key)) changes += 1;
+  for (const watcher of [...watchers]) watcher();
+}
 /** As it is now, also for an answer that comes back after the form was closed. */
 export const readDraft = <T,>(key: string): T | null => (drafts.get(key) as T | undefined) ?? null;
+/** Seen by every form that shows it: the side panel and a cell never hold two versions of one amount. */
 export function useDraft<T>(key: string): [T | null, (next: T | null) => void, () => boolean] {
-  const [value, setValue] = useState<T | null>(() => (drafts.get(key) as T | undefined) ?? null);
-  const set = (next: T | null) => {
-    if (next === null) drafts.delete(key); else drafts.set(key, next);
-    setValue(next);
-  };
-  return [value, set, () => drafts.has(key)];
+  const value = useSyncExternalStore(watch, () => (drafts.get(key) as T | undefined) ?? null, () => null);
+  return [value, (next) => writeDraft(key, next), () => drafts.has(key)];
 }
+
+/** The keyboard went on to something else on the page. Another window coming in front is not that: somebody is looking a day up at the bank. */
+export const leftBox = ({ currentTarget, relatedTarget }: { currentTarget: HTMLElement; relatedTarget: EventTarget | null }): boolean => !currentTarget.contains(relatedTarget as Node | null) && document.hasFocus() && !currentTarget.contains(document.activeElement);
+
+/** A form opened on a cell of the sheet instead of in the side panel: it takes the keyboard at once, and is gone as soon as what was typed is sent. */
+export type InCell = { onSent: () => void };
+
+/** «12.9 сая»: for charts, where the exact amount is in the tip and in the list. */
+export const moneyShort = (amount: number): string => (Math.abs(amount) >= 1_000_000 ? `${(amount / 1_000_000).toFixed(1).replace(/\.0$/, "")} сая` : amount ? `${Math.round(amount / 1000)} мянга` : "0");

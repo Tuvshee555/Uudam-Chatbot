@@ -13,7 +13,7 @@ export function Menu({ label, children, items, busy = false }: { label: string; 
     document.addEventListener("pointerdown", outside);
     // It hangs from the button's right edge; near the left of the page it is moved back into sight.
     const list = root.current?.querySelector<HTMLElement>('[role="menu"]');
-    const edge = (document.getElementById("admin-content")?.getBoundingClientRect().left ?? 0) + 8;
+    const edge = ((root.current?.closest("#register-panel") ?? document.getElementById("admin-content"))?.getBoundingClientRect().left ?? 0) + 8;
     if (list && list.getBoundingClientRect().left < edge) list.style.translate = `${edge - list.getBoundingClientRect().left}px`;
     root.current?.querySelector<HTMLButtonElement>('[role="menuitem"]:not(:disabled)')?.focus();
     return () => document.removeEventListener("pointerdown", outside);

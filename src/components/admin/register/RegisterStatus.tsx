@@ -21,7 +21,7 @@ export function RegisterStatus({ totals, cancelledOnly, ownerView, zoom, onZoom,
             {totals.cancelled > 0 && <span>Цуцалсан {totals.cancelled}{totals.cancelledPaid !== 0 && <>, тэднээс авсан <strong className="tabular-nums">{formatMoney(totals.cancelledPaid)}₮</strong></>}</span>}
             {!cancelledOnly && <>{sum("Төлсөн", totals.paid)}{sum("Үлдэгдэл", totals.owed)}</>}
             {totals.overdueCount > 0 && <span className="text-danger">Хэтэрсэн {totals.overdueCount}: <strong className="tabular-nums">{formatMoney(totals.overdue)}₮</strong></span>}
-            {ownerView && !cancelledOnly && <>{sum("Ландад төлөх", totals.landLeft)}{sum("Ашиг", totals.profit)}{totals.noLand > 0 && <span>({totals.noLand} бүртгэлд ланд үнэ бичээгүй)</span>}</>}
+            {ownerView && !cancelledOnly && <>{sum("Ландад төлөх", totals.landLeft)}{sum("Ашиг", totals.profit)}{totals.noLand > 0 && <span title="Ланд үнэ, эсвэл аялагчийн үнэ нь бичигдээгүй">({totals.noLand} бүртгэлийн ашиг ороогүй)</span>}</>}
           </>
         )}
       </p>

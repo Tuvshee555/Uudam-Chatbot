@@ -13,7 +13,7 @@ import { toNumber } from "../contracts/form";
 import { contractDataFrom } from "../contracts/types";
 import { customerImagePreviewUrl } from "../customerImageAccess";
 import { queryNeon, withNeonClient } from "../neonDb";
-import { dayFrom, factsOfContract, faresTotal, isDateDoubtful, isRate, MAX_AMOUNT } from "./money";
+import { dayFrom, factsOfContract, faresTotal, isDateDoubtful, isRate, landGap, MAX_AMOUNT } from "./money";
 import { line, record, RegisterRefusal, RegisterStoreError, UB_DAY } from "./base";
 import { travellers, type ContractPeople } from "./people";
 import { readPassportDocs, readPersonRows } from "./peopleRead";
@@ -134,14 +134,10 @@ export function factsFrom(value: unknown): BookingFacts {
   };
 }
 
-/** Half a land price: what is left blank would be counted as profit without a word. */
+/** Checked again here: the form is not the only thing that can send one. */
 export function landMistake(value: unknown): string | null {
   const lines = record(value).lines;
-  const items = (Array.isArray(lines) ? lines : []).map(record).map((item) => ({ priced: Number(item.unit) > 0, count: whole(item.count, 500), yuan: item.currency !== "MNT" }));
-  if (items.some((item) => item.priced && !item.count)) return "Ланд үнийн хажууд хүний тоог бичнэ үү.";
-  if (!items.some((item) => item.priced)) return null;
-  if (items.some((item) => !item.priced && item.count)) return "Ланд үнэ нь хоосон мөр байна. Үнийг нь бичих, эсвэл ланд төлбөргүй бол мөрийг хасна уу.";
-  return items.some((item) => item.priced && item.yuan) && items.some((item) => item.priced && !item.yuan) && !isRate(Number(record(value).rate)) ? "Юанийн ханшийг бичнэ үү." : null;
+  return landGap({ rate: Number(record(value).rate), lines: (Array.isArray(lines) ? lines : []).map(record).map((item) => ({ unit: Number(item.unit), count: whole(item.count, 500), currency: item.currency === "MNT" ? "MNT" : "CNY" })) });
 }
 
 export function landFrom(value: unknown): Land {
@@ -314,6 +310,14 @@ export async function setEntryRemoved(id: string, removed: boolean, who: string,
     }
     await client.query(`UPDATE travel_register_entries SET removed_at = ${removed ? "NOW()" : "NULL"}, removed_by = $2 WHERE id = $1`, [id, removed ? who : null]);
     if (entry.document_id !== null) await (removed ? forgetChat : learnChat)(client, entry.booking_id, Number(entry.document_id));
+  });
+}
+
+/** The day an amount came in or went out: most of the old Excel's have none. The amount itself is never changed, only taken out and written again. */
+export async function setEntryDay(id: string, day: string, owner: boolean): Promise<void> {
+  await inTransaction(async (client) => {
+    const done = await client.query(`UPDATE travel_register_entries SET day = $2::date WHERE id = $1 AND removed_at IS NULL AND ($3 OR NOT kind = ANY($4)) RETURNING id`, [id, day, owner, [...OWNER_KINDS]]);
+    if (!done.rows.length) throw new RegisterRefusal("Энэ бичилт олдсонгүй. Хуудсыг шинэчилнэ үү.", 404);
   });
 }
 

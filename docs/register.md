@@ -52,14 +52,37 @@ Only the addresses in `travel_register_settings` under `owners`. The server leav
 
 The boss works in Excel all day, so the list has to be at least as quick to read as her file (redesign 2026-12-23).
 
-- One customer = one line, 26 px. Nothing wraps: what does not fit is in the tip (a mark in the cell's corner, as an Excel comment has) and in the side panel. Do not put a second line, a badge or a big button into the sheet.
+- One customer = one line, 26 px. Nothing wraps: what does not fit is in the tip (a mark in the cell's corner, as an Excel comment has) and in the side panel. The day of each payment, the names of other costs and «Явсан» have columns of their own: they were hidden in tips once and she missed them. Do not put a second line, a badge or a big button into the sheet.
 - Her words and shades: «3т 1х», green `#d9ead3`, pink, yellow. A band per departure day carries the sums of the lines under it.
 - `RegisterSheet.tsx` is the sheet, `RegisterStatus.tsx` the sums and the zoom under it. Zoom, hidden land columns and the folded menu are kept in the browser (`useStored`).
-- Ctrl and the wheel zoom; ↑ ↓ go from customer to customer, Esc closes the panel, Ctrl+B folds the menu.
+- Ctrl and the wheel zoom; the arrows and Tab go from cell to cell, Ctrl+C copies one, Esc closes the panel, Ctrl+B folds the menu.
+- The keyboard's own focus is the selected cell (`data-cell="id:column"`), so moving about renders nothing.
 - What is used now and then goes into a menu (`Menu.tsx`), not into the toolbar.
+
+### Typing in the cells
+
+One press selects a cell, typing or a second press opens it (`RegisterCell.tsx`), Enter saves and goes one line down, Esc throws it away. A finger opens the side panel instead.
+
+- The forms are the side panel's own (`RegisterEntries`, `LandPrice`, `RegisterNote`), with the same drafts, so a rule is written once.
+- «Төлсөн» never overwrites: what is typed is one more payment, with its day. A minus in front is money back. An amount left without Enter is kept and marked `!` on its cell; a note and a due day are saved when they are left.
+- What the server refused waits on its own line («Дахин илгээх»), never in the box where the next amount is typed. Somebody with something unsaved who is not on the screen is named above the list (`draftBookings`).
+- «Төлсөн өдөр» edits the day of a payment already there. «Үлдэгдэл» is worked out and cannot be typed.
+- A due day without a year is the last such day before the trip (`dueTyped`), and the form always shows the whole day it understood.
+- The line being typed on stays listed until its form closes, and the «same payment?» question waits for it (`editing` in `RegisterTab`).
+- A land price over 50,000 yuan for one person is refused: it is tugrik typed as yuan.
+- Name, trip, day, people and fare are the contract's. Typing there opens the panel and says so.
+- A payment without a day (the old Excel) shows «өдөр?»; the day is put in by pressing it (`entryDay`). The amount itself is never edited.
+
+### «Самбар»
+
+The first screen until somebody chooses another (`admin.register.view`). `overview.ts` works it out, `RegisterHome.tsx` and `RegisterCharts.tsx` draw it (plain HTML, no chart library).
+
+- Every number opens the customers behind it, and the list then shows the same sum. A new one needs a filter in `inFilter` or a `Pick`, which the Excel file follows too.
+- Draw only what the register knows. Money by the day it came in is left out: most payments from before the register have no day. Profit by month stays a table while most months lack land prices.
+- No decoration: a bar, a meter or a split bar that answers one question. Late is red, came in is green, still owed is pink.
 
 ## Changing it
 
 - Anything new about land or money that only an owner may see must be left out in `readBookings(owner)`, not hidden on the screen. `tests/register-store.test.ts` checks the raw answer.
 - Writes go through `inTransaction`, one at a time, so two people cannot enter the same transfer twice.
-- `node --import tsx --test tests/register-money.test.ts tests/register-people.test.ts tests/register-store.test.ts`
+- `node --import tsx --test tests/register-money.test.ts tests/register-overview.test.ts tests/register-people.test.ts tests/register-store.test.ts`

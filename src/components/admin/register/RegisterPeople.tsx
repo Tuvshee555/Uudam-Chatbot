@@ -3,6 +3,7 @@ import { Button, cx, IconButton, Icons, Input, Modal } from "@/components/ui";
 import { CopyRow, copyText } from "@/components/admin/CustomerDocumentCard";
 import { ageOf, issuesOf, peopleState, sheetLines } from "@/lib/register/people";
 import type { Booking, FoundPassport, PersonFields, Traveller } from "@/lib/register/types";
+import { Section } from "./RegisterParts";
 import { toneClass, type Change } from "./registerUi";
 
 /** Opens the photo in a new tab: a signed, expiring link of our own server, so next/image cannot cache it. */
@@ -106,10 +107,7 @@ export function RegisterPeople({ booking, left, busy, onChange, onFind, onDownlo
   const unnamed = left ? 0 : state.missing - going.filter((person) => !person.documentIds.length && !person.passportNumber).length;
 
   return (
-    <section className="space-y-2">
-      <h3 className="flex items-center justify-between gap-2 text-[13px] font-bold text-ink">Зорчигчид
-        {!left && state.need > 0 && <span className={cx("rounded px-1.5 text-[12.5px] tabular-nums", state.complete ? toneClass("green") : state.missing ? toneClass("pink") : toneClass("paleYellow"))}>Паспорт {state.passports} / {state.need}</span>}
-      </h3>
+    <Section title="Зорчигчид" aside={!left && state.need > 0 && <span className={cx("rounded px-1.5 py-0.5", state.complete ? toneClass("green") : state.missing ? toneClass("pink") : toneClass("paleYellow"))}>Паспорт {state.passports} / {state.need}</span>}>
       {!left && !booking.senderId && state.missing > 0 && <p className="text-[13px] text-ink">Чат нь холбогдоогүй тул паспорт өөрөө орж ирэхгүй. «Хүн нэмэх» дээр дарж нэрээр нь хайна уу.</p>}
       {!left && state.extra > 0 && <p className="rounded-sm bg-warning-soft px-2.5 py-1.5 text-[13px] text-ink">Гэрээнд {state.need} хүн, энд {state.going} байна. Явахгүй хүнийг хасах, эсвэл гэрээний тоог засна уу.</p>}
       {ask.length > 0 && (
@@ -139,7 +137,7 @@ export function RegisterPeople({ booking, left, busy, onChange, onFind, onDownlo
         </div>
       )}
       {editing && <PersonDialog person={editing === "new" ? null : editing} newId={() => idOf(editing === "new" ? "new" : editing.key)} booking={booking} busy={busy} onChange={onChange} onFind={onFind} onClose={() => setEditing(null)} />}
-    </section>
+    </Section>
   );
 }
 

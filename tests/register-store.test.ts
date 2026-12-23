@@ -87,6 +87,21 @@ test("a payment is written once: a resend, a repeat and two people at the same m
   assert.equal((await api(STAFF, { body: { action: "restoreEntry", id: first } })).json.bookings[0].entries.length, 3);
 });
 
+test("the day of an amount is put in later; the amount stays, and an owner's amount is out of reach for the others", async () => {
+  const { contract, api, entry } = await setup();
+  const id = await contract("1");
+  const paid = (await api(STAFF, entry(id, "payment", 500_000, { day: null }))).json.bookings[0].entries[0];
+  assert.equal(paid.day, null);
+  const dated = await api(STAFF, { body: { action: "entryDay", id: paid.id, day: "2098-02-03" } });
+  assert.deepEqual(dated.json.bookings[0].entries.map((item) => [item.id, item.amount, item.day]), [[paid.id, 500_000, "2098-02-03"]]);
+  assert.equal((await api(STAFF, { body: { action: "entryDay", id: paid.id, day: "2098-02-31" } })).status, 400);
+  const land = (await api(OWNER, entry(id, "land", 100_000))).json.bookings[0].entries.find((item) => item.kind === "land")!;
+  assert.equal((await api(STAFF, { body: { action: "entryDay", id: land.id, day: "2098-02-04" } })).status, 404);
+  assert.equal((await api(OWNER, { body: { action: "entryDay", id: land.id, day: "2098-02-04" } })).status, 200);
+  await api(STAFF, { body: { action: "removeEntry", id: paid.id } });
+  assert.equal((await api(STAFF, { body: { action: "entryDay", id: paid.id, day: "2098-02-05" } })).status, 404, "one taken out is not changed");
+});
+
 test("land prices, other costs and profit never leave the server for anybody but an owner", async () => {
   const { contract, api, entry, setContractDeleted } = await setup();
   const id = await contract("1");

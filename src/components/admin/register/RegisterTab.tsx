@@ -4,18 +4,21 @@ import { useStored } from "@/components/admin/useStored";
 import { Button, cx, IconButton, Icons, Spinner, useToast } from "@/components/ui";
 import { formatMoney } from "@/lib/contracts/form";
 import { inOrder, matches, moneyOf, totalsOf, type RegisterFilter } from "@/lib/register/money";
+import { inPick } from "@/lib/register/overview";
 import { shownUnder } from "@/lib/register/people";
 import { awaitsPayment, bookingsForShot } from "@/lib/register/shots";
-import type { BookingFacts, FoundPassport, RegisterEntry, RegisterPayload } from "@/lib/register/types";
+import type { Booking, BookingFacts, FoundPassport, RegisterEntry, RegisterPayload } from "@/lib/register/types";
 import { BookingDialog, MergeDialog, OwnersDialog, SameEntryDialog, type SameAnswer } from "./RegisterDialogs";
 import { RegisterDetail } from "./RegisterDetail";
+import { RegisterHome, type Shown } from "./RegisterHome";
 import { RegisterMonths } from "./RegisterMonths";
 import { RegisterSheet, sheetWidth, ZoomArea, type Row } from "./RegisterSheet";
 import { RegisterShot } from "./RegisterShots";
 import { DEFAULT_ZOOM, RegisterStatus, zoomFrom, zoomStep } from "./RegisterStatus";
-import { type AddEntry, type Change, type SkipShot } from "./registerUi";
+import { draftBookings, useDraftMarks, type AddEntry, type Change, type SkipShot } from "./registerUi";
 
-const FILTERS: Array<[RegisterFilter, string]> = [["active", "Явах"], ["debt", "Үлдэгдэлтэй"], ["overdue", "Хугацаа хэтэрсэн"], ["people", "Паспорт дутуу"], ["land", "Ланд төлөөгүй"], ["fix", "Засах"], ["gone", "Явсан"], ["cancelled", "Цуцалсан"], ["all", "Бүгд"]];
+const FILTERS: Array<[RegisterFilter, string]> = [["active", "Явах"], ["debt", "Үлдэгдэлтэй"], ["overdue", "Хугацаа хэтэрсэн"], ["soon", "7 хоногт төлөх"], ["people", "Паспорт дутуу"], ["noland", "Ланд үнэ бичээгүй"], ["land", "Ланд төлөөгүй"], ["fix", "Засах"], ["gone", "Явсан"], ["cancelled", "Цуцалсан"], ["all", "Бүгд"]];
+type View = "home" | "list" | "shots" | "months";
 type Reply = Partial<RegisterPayload> & { error?: string; code?: string; savedId?: string; existing?: RegisterEntry };
 type Ask = { customer: string; existing: RegisterEntry; fromPicture: boolean; answer: (answer: SameAnswer) => void };
 
@@ -32,7 +35,15 @@ export function RegisterTab({ apiFetch, onOpenContract, onOpenChat }: {
   const [filter, setFilter] = useState<RegisterFilter>("active");
   const [openId, setOpenId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [view, setView] = useState<"list" | "shots" | "months">("list");
+  /** The first time it opens on what needs somebody; after that where each person left it. */
+  const [viewChoice, setView] = useStored("admin.register.view", "home");
+  const view = viewChoice as View;
+  /** Only the customers behind one bar of «Самбар». */
+  const [picked, setPicked] = useState<Shown | null>(null);
+  /** The line whose cell is open for typing. */
+  const [editing, setEditing] = useState<string | null>(null);
+  useDraftMarks();
+  const [hint, setHint] = useStored("admin.register.hint", "1");
   /** The owner's columns can be put away while somebody else looks at the screen. */
   const [landChoice, setLandChoice] = useStored("admin.register.land", "1");
   const showLand = landChoice === "1";
@@ -43,6 +54,12 @@ export function RegisterTab({ apiFetch, onOpenContract, onOpenChat }: {
   const [dialog, setDialog] = useState<"new" | "edit" | "merge" | "owners" | null>(null);
   const [downloading, setDownloading] = useState(false);
   const [ask, setAsk] = useState<Ask | null>(null);
+  /** Two amounts typed quickly can both be asked about: one question after another. */
+  const asking = useRef<Promise<unknown>>(Promise.resolve());
+  /** Gone to another tab: a question nobody can answer is closed, and its amount waits as «Хадгалагдаагүй» for the way back. */
+  const away = useRef(false);
+  const answering = useRef<((answer: SameAnswer) => void) | null>(null);
+  useEffect(() => { away.current = false; return () => { away.current = true; answering.current?.("cancel"); }; }, []);
   const [skipped, setSkipped] = useState<{ id: number; name: string } | null>(null);
   /** Requests go one after another: an older answer never replaces a newer one on the screen. */
   const queue = useRef<Promise<unknown>>(Promise.resolve());
@@ -103,9 +120,15 @@ export function RegisterTab({ apiFetch, onOpenContract, onOpenChat }: {
     let { ok, json } = await send(body);
     if (!ok && json.code === "same_entry" && json.existing) {
       const { existing } = json;
-      const answer = await new Promise<SameAnswer>((resolve) => setAsk({ customer: booking.facts.customer, existing, fromPicture: Boolean(draft.documentId), answer: resolve }));
-      setAsk(null);
-      if (answer === "cancel") return false;
+      const asked = asking.current.then(() => new Promise<SameAnswer>((resolve) => {
+        if (away.current) return resolve("cancel");
+        answering.current = resolve;
+        setAsk({ customer: booking.facts.customer, existing, fromPicture: Boolean(draft.documentId), answer: resolve });
+      }));
+      asking.current = asked;
+      const answer = await asked;
+      setAsk((now) => (now?.existing === existing ? null : now));
+      if (answer === "cancel") { toast.info(`${booking.facts.customer}: ${formatMoney(draft.amount)}₮ бичигдээгүй.`); return false; }
       // Nothing is added: the picture goes to the payment it belongs to, or away when that one has its own.
       if (answer === "same" && !draft.documentId) return true;
       if (answer === "same" && existing.documentId !== null) return change({ action: "skipShot", documentId: draft.documentId });
@@ -113,7 +136,7 @@ export function RegisterTab({ apiFetch, onOpenContract, onOpenChat }: {
       ({ ok, json } = await send({ ...body, again: true }));
     }
     if (ok) toast.success(`${booking.facts.customer}: ${formatMoney(draft.amount)}₮ бичигдлээ.`);
-    else toast.error(json.error || "Хадгалж чадсангүй.");
+    else toast.error(`${booking.facts.customer}, ${formatMoney(draft.amount)}₮: ${json.error || "Хадгалж чадсангүй."}`);
     return ok;
   }, [change, send, toast]);
 
@@ -125,7 +148,7 @@ export function RegisterTab({ apiFetch, onOpenContract, onOpenChat }: {
   const rows = useMemo<Row[]>(() => (data?.bookings ?? []).map((booking) => ({ booking, money: moneyOf(booking, today) })), [data, today]);
   const money = useMemo(() => new Map(rows.map((row) => [row.booking.id, row.money])), [rows]);
   const found = useMemo(() => rows.filter(({ booking }) => matches(booking, search)), [rows, search]);
-  const shown = useMemo<Row[]>(() => inOrder(found.filter((row) => shownUnder(row.booking, row.money, filter)).map((row) => row.booking), filter === "gone").map((booking) => ({ booking, money: money.get(booking.id)! })), [found, filter, money]);
+  const shown = useMemo<Row[]>(() => inOrder(rows.filter((row) => row.booking.id === editing || (matches(row.booking, search) && shownUnder(row.booking, row.money, filter) && (!picked || inPick(row, picked)))).map((row) => row.booking), filter === "gone").map((booking) => ({ booking, money: money.get(booking.id)! })), [rows, search, filter, picked, editing, money]);
   const totals = useMemo(() => totalsOf(shown), [shown]);
   const shotsOf = useMemo(() => {
     const map = new Map<string, RegisterPayload["shots"]>();
@@ -137,6 +160,12 @@ export function RegisterTab({ apiFetch, onOpenContract, onOpenChat }: {
   const ownerView = Boolean(data?.owner) && showLand;
   const companies = useMemo(() => [...new Set((data?.bookings ?? []).map((booking) => booking.land?.company ?? "").filter(Boolean))].sort(), [data]);
   const rate = useMemo(() => [...(data?.bookings ?? [])].sort((a, b) => b.createdOn.localeCompare(a.createdOn)).find((booking) => booking.land?.rate)?.land?.rate ?? 0, [data]);
+
+  /** The list also comes back by itself: the last picture entered, or the owner's part put away. */
+  const shownView: View = view === "months" ? (ownerView ? "months" : "list") : view === "shots" ? (data?.shots.length ? "shots" : "list") : view === "home" ? "home" : "list";
+  // It stays there: a new picture an hour later does not take the list away from somebody who is typing in it.
+  useEffect(() => { if (data && view !== shownView) setView(shownView); }, [data, view, shownView, setView]);
+  const listed = shownView === "list";
 
   async function saveFacts(facts: BookingFacts, newId: string): Promise<string | null> {
     const { ok, json } = await send({ action: "facts", facts, ...(dialog === "edit" ? { bookingId: openId } : { newId }) });
@@ -175,7 +204,15 @@ export function RegisterTab({ apiFetch, onOpenContract, onOpenChat }: {
     }
   }, [apiFetch, load, toast]);
 
-  const download = (land: boolean) => save({ excel: land ? "admin" : "company", filter, q: search }, `Бүртгэл ${today}${land ? " (ланд, ашиг)" : ""}.xlsx`);
+  /** The name, trip, day and fare are the contract's: they are put right there. */
+  const locked = (booking: Booking, worked: boolean) => {
+    setOpenId(booking.id);
+    if (worked) return toast.info("Энэ нүд өөрөө бодогдож гардаг. Мөнгийг «Төлсөн» нүдэнд бичихэд үлдэгдэл өөрчлөгдөнө.");
+    if (booking.contractId) toast.info("Энэ нүд гэрээнээс гардаг. «Гэрээ» дээр дарж засна уу."); else setDialog("edit");
+  };
+  /** The file holds what the list shows; from the other pages, everybody. Its name says which. */
+  const part = !listed ? "бүгд" : [picked?.name ?? FILTERS.find(([key]) => key === filter)![1], search].filter(Boolean).join(", ");
+  const download = (land: boolean) => save({ excel: land ? "admin" : "company", ...(listed ? { filter, q: search, ...(picked && { by: picked.by, from: picked.from ?? "", to: picked.to ?? "" }) } : { filter: "all" }) }, `Бүртгэл ${today} (${part.replace(/[\\/:*?"<>|]+/g, "-")}${land ? "; ланд, ашиг" : ""}).xlsx`);
   async function save(query: Record<string, string>, name: string) {
     setDownloading(true);
     try {
@@ -199,55 +236,76 @@ export function RegisterTab({ apiFetch, onOpenContract, onOpenChat }: {
     );
   }
 
-  /** The list also comes back by itself: the last picture entered, or the owner's part put away. */
-  const shownView = view === "months" && ownerView ? "months" : view === "shots" && data.shots.length > 0 ? "shots" : "list";
-  const pressed = (on: boolean) => (on ? "!border-brand !bg-brand-soft !text-brand" : "");
+  const views: Array<[View, string, string]> = [["home", "Самбар", ""], ["list", "Жагсаалт", ""], ...(data.shots.length > 0 ? [["shots", "Шилжүүлгийн зураг", String(data.shots.length)] as [View, string, string]] : []), ...(ownerView ? [["months", "Сарын дүн", ""] as [View, string, string]] : [])];
+  const show = (next: RegisterFilter, only: Shown | null = null) => { setFilter(next); setPicked(only); setSearch(""); setOpenId(null); setView("list"); };
+  const go = (next: View) => { if (next === "home") setOpenId(null); setView(next); };
+  /** Typed for somebody who is not on the screen now: said here, or it would be forgotten. */
+  const waiting = [...draftBookings()].filter((id) => id !== openId && id !== editing && !(listed && shown.some((row) => row.booking.id === id))).map((id) => rows.find((row) => row.booking.id === id)?.booking).filter((booking) => booking !== undefined);
 
   return (
     <div className="relative flex min-h-0 flex-1">
       <section className="flex min-h-0 min-w-0 flex-1 flex-col">
         <div className="shrink-0 border-b border-line bg-surface">
           <div className="flex flex-wrap items-center gap-1.5 px-3 pt-2">
-            <label className="relative min-w-52 max-w-sm flex-1 max-md:min-w-36 max-md:basis-36">
+            <div role="group" aria-label="Бүртгэлийн хэсэг" className="scroll-area flex shrink-0 overflow-x-auto rounded-sm bg-surface-sunken p-0.5 max-md:w-full">
+              {views.map(([key, name, count]) => (
+                <button key={key} type="button" aria-pressed={shownView === key} aria-label={[name, count].filter(Boolean).join(" ")} title={key === "shots" ? "Чатаар ирсэн, бүртгээгүй шилжүүлгийн зураг" : undefined} onClick={() => go(key)}
+                  className={cx("flex h-7 shrink-0 items-center gap-1.5 rounded-[6px] px-2.5 text-[13px] font-semibold max-md:h-9", shownView === key ? "bg-surface text-brand shadow-xs" : "text-ink hover:bg-surface/60")}>{name}{count && <span className="rounded-full bg-brand px-1.5 text-[11px] font-bold tabular-nums text-white">{count}</span>}</button>
+              ))}
+            </div>
+            <label className="relative min-w-28 max-w-sm flex-1 max-md:min-w-36 max-md:basis-36">
               <span aria-hidden="true" className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2"><Icons.search size={15} /></span>
-              <input type="search" aria-label="Бүртгэл хайх" placeholder="Нэр, утас, аялал, өдөр (12/27)" value={search} onChange={(event) => { setSearch(event.target.value); setView("list"); }}
+              <input type="search" aria-label="Бүртгэл хайх" placeholder="Нэр, утас, аялал, өдөр (12/27)" value={search} onChange={(event) => { setSearch(event.target.value); setPicked(null); setView("list"); }}
                 className="h-8 w-full rounded-sm border border-line-strong bg-surface pl-8 pr-2 text-[13px] text-ink placeholder:text-ink-subtle focus:border-brand focus:ring-3 focus:ring-brand/10 max-md:h-10" />
             </label>
             <Button size="xs" className="max-md:order-2" onClick={() => setDialog("new")}><Icons.plus size={15} /> Гэрээгүй хүн</Button>
             <span className="flex-1 max-md:hidden" />
-            {data.shots.length > 0 && <Button size="xs" variant="secondary" aria-pressed={shownView === "shots"} className={cx("max-md:order-2", pressed(shownView === "shots"))} aria-label={`Шилжүүлгийн зураг ${data.shots.length}`} title="Чатаар ирсэн, бүртгээгүй шилжүүлгийн зураг" onClick={() => setView(shownView === "shots" ? "list" : "shots")}><Icons.image size={15} /> <span className="max-md:hidden">Шилжүүлгийн зураг</span><span className="md:hidden">Зураг</span> <span className="rounded-full bg-brand px-1.5 text-[11px] font-bold tabular-nums text-white">{data.shots.length}</span></Button>}
-            {ownerView && <Button size="xs" variant="secondary" aria-pressed={shownView === "months"} className={cx("max-md:order-2", pressed(shownView === "months"))} aria-label="Сарын дүн" title="Сарын дүн" onClick={() => setView(shownView === "months" ? "list" : "months")}><Icons.chart size={15} /> Сарын дүн</Button>}
             {ownerView
-              ? <Menu label="Excel татах" busy={downloading} items={[{ label: "Компанийн Excel", hint: "Ланд үнэ, ашиг аль нь ч орохгүй. Ажилтанд өгч болно.", onSelect: () => void download(false) }, { label: "Ланд, ашигтай Excel", hint: "Ланд үнэ, ашиг орсон. Зөвхөн танд.", onSelect: () => void download(true) }]}><Icons.download size={15} /> Excel</Menu>
+              ? <Menu label="Excel татах" busy={downloading} items={[{ label: "Компанийн Excel", hint: `${part}. Ланд үнэ, ашиг орохгүй.`, onSelect: () => void download(false) }, { label: "Ланд, ашигтай Excel", hint: `${part}. Ланд үнэ, ашиг орсон, зөвхөн танд.`, onSelect: () => void download(true) }]}><Icons.download size={15} /> Excel</Menu>
               : <Button size="xs" variant="secondary" loading={downloading} onClick={() => void download(false)}><Icons.download size={15} /> Excel</Button>}
             {data.owner
               ? <Menu label="Бусад тохиргоо" items={[
-                { label: showLand ? "Ланд, ашиг нуух" : "Ланд, ашиг харах", hint: showLand ? "Дэлгэцийг өөр хүнд үзүүлэхэд." : undefined, onSelect: () => { setLandChoice(showLand ? "0" : "1"); if (view === "months") setView("list"); } },
+                { label: showLand ? "Ланд, ашиг нуух" : "Ланд, ашиг харах", hint: showLand ? "Дэлгэцийг өөр хүнд үзүүлэхэд." : undefined, onSelect: () => { setLandChoice(showLand ? "0" : "1"); if (filter === "land" || filter === "noland") setFilter("active"); if (picked?.by === "company" || filter === "land" || filter === "noland") setPicked(null); } },
                 { label: "Ланд үнэ, ашгийг хэн харах вэ", onSelect: () => setDialog("owners") },
                 { label: "Шинэчлэх", onSelect: () => void load() },
               ]}><Icons.more size={16} /></Menu>
               : <IconButton size="xs" label="Шинэчлэх" onClick={() => void load()}><Icons.refresh size={15} /></IconButton>}
           </div>
-          <div className="scroll-area flex overflow-x-auto px-1.5 pt-1" role="group" aria-label="Хэнийг харуулах">
-            {FILTERS.filter(([key]) => (key !== "land" || ownerView) && (key !== "fix" || filter === "fix" || rows.some((row) => row.money.problem))).map(([key, name]) => {
-              const on = filter === key && shownView === "list";
+          {shownView === "list" ? <div className="scroll-area flex overflow-x-auto px-1.5 pt-1" role="group" aria-label="Хэнийг харуулах">
+            {FILTERS.filter(([key]) => ((key !== "land" && key !== "noland") || ownerView) && (key !== "fix" || filter === "fix" || rows.some((row) => row.money.problem))).map(([key, name]) => {
+              const on = filter === key;
               return (
-                <button key={key} type="button" aria-pressed={on} onClick={() => { setFilter(key); setView("list"); }}
+                <button key={key} type="button" aria-pressed={on} onClick={() => { setFilter(key); setPicked(null); }}
                   className={cx("h-8 shrink-0 border-b-2 px-2 text-[13px] transition-colors max-md:h-10", on ? "border-brand font-bold text-brand" : "border-transparent font-medium text-ink hover:border-line-strong")}>
                   {name} <span className={cx("tabular-nums", key === "fix" && "font-bold text-danger")}>{found.filter((row) => shownUnder(row.booking, row.money, key)).length}</span>
                 </button>
               );
             })}
-          </div>
+          </div> : <div className="h-2" />}
+          {shownView === "list" && picked && (
+            <p className="flex items-center gap-2 border-t border-line bg-brand-soft px-3 py-1 text-[13px] text-ink"><span>Зөвхөн <strong>{picked.name}</strong></span>
+              <button type="button" className="font-semibold text-brand underline" onClick={() => setPicked(null)}>Бүгдийг харах</button><button type="button" className="font-semibold text-brand underline" onClick={() => { setPicked(null); go("home"); }}>Самбар руу буцах</button>
+            </p>
+          )}
+          {shownView === "list" && hint === "1" && (
+            <p className="flex items-start gap-3 border-t border-line bg-warning-soft px-3 py-1.5 text-[13px] text-ink max-lg:hidden"><span className="flex-1"><strong>Excel шиг шууд бичдэг боллоо:</strong> Төлсөн, Төлсөн өдөр, Төлөх өдөр, Батал., Тэмдэглэл{ownerView && ", Ланд, Зардал"} нүдийг сонгоод бичнэ. Enter хадгална, Esc болино. Нэр дээр дарвал бүх мэдээлэл нь нээгдэнэ.</span>
+              <button type="button" className="shrink-0 font-semibold text-brand underline" onClick={() => setHint("0")}>Ойлголоо</button>
+            </p>
+          )}
           {skipped && (
             <p className="flex items-center justify-between gap-2 bg-warning-soft px-3 py-1.5 text-[13px] text-ink">Зургийг хаслаа: {skipped.name}
               <button type="button" className="font-semibold text-brand underline" onClick={() => void change({ action: "unskipShot", documentId: skipped.id }).then((ok) => { if (ok) setSkipped(null); })}>Буцаах</button>
             </p>
           )}
+          {waiting.length > 0 && (
+            <p className="flex flex-wrap items-center gap-x-3 border-t border-line bg-danger-soft px-3 py-1.5 text-[13px] text-ink"><span><strong>Бичээд хадгалаагүй:</strong> {waiting.slice(0, 3).map((booking) => booking.facts.customer).join(", ")}{waiting.length > 3 && `, бусад ${waiting.length - 3}`}</span>
+              <button type="button" className="font-semibold text-brand underline" onClick={() => { show("all"); setOpenId(waiting[0].id); }}>Нээж үзэх</button>
+            </p>
+          )}
           {loadError && <p role="alert" className="px-3 py-1.5 text-[13px] font-medium text-danger">{loadError}</p>}
         </div>
 
-        <ZoomArea area={sheet} key={`${shownView}:${filter}`} onStep={(direction) => setZoom(zoomStep(zoom, direction))}>
+        {shownView === "home" ? <RegisterHome rows={rows} shots={data.shots.length} today={today} ownerView={ownerView} onFilter={show} onPick={show} onShots={() => go("shots")} onMonths={() => go("months")} /> : <ZoomArea area={sheet} key={`${shownView}:${filter}`} onStep={(direction) => setZoom(zoomStep(zoom, direction))}>
           {shownView === "months" ? <RegisterMonths bookings={data.bookings} expenses={data.expenses} today={today} zoom={zoom} busy={busy} onChange={change} onOpen={setOpenId} /> : shownView === "shots" ? (
             <div className="grid content-start gap-2 px-3 py-3 xl:grid-cols-2">
               <p className="text-[13px] text-ink xl:col-span-2">Банкны дансаа шалгаад «Дансанд орсон» дарна. Дарах хүртэл юу ч бичигдэхгүй.</p>
@@ -255,15 +313,15 @@ export function RegisterTab({ apiFetch, onOpenContract, onOpenChat }: {
             </div>
           ) : (
             <>
-              <RegisterSheet rows={shown} all={rows} today={today} openId={openId} ownerView={ownerView} zoom={zoom} busy={downloading} shotsOf={shotsOf} onOpen={setOpenId} onClose={() => setOpenId(null)} onPeople={(day) => void save({ people: day }, `Зорчигчид ${day}.xlsx`)} />
+              <RegisterSheet rows={shown} all={rows} today={today} openId={openId} ownerView={ownerView} zoom={zoom} downloading={downloading} busy={busy} rate={rate} companies={companies} onAdd={addEntry} onChange={change} onLocked={locked} onEditing={setEditing} shotsOf={shotsOf} onOpen={setOpenId} onClose={() => setOpenId(null)} onPeople={(day) => void save({ people: day }, `Зорчигчид ${day}.xlsx`)} />
               {!shown.length && <p className="sticky left-0 py-12 text-center text-sm text-ink">
                 {search && found.length > 0 ? <>Энэ хэсэгт алга. <button type="button" className="font-semibold text-brand underline" onClick={() => setFilter("all")}>Бусад хэсэгт {found.length} байна: харах</button></> : search ? "Олдсонгүй." : "Энд бүртгэл алга."}
               </p>}
             </>
           )}
-        </ZoomArea>
-        <RegisterStatus totals={shownView === "list" ? totals : null} cancelledOnly={filter === "cancelled"} ownerView={ownerView} zoom={shownView === "shots" ? null : zoom} onZoom={setZoom}
-          onFit={shownView === "list" ? () => { if (sheet.current) setZoom(zoomFrom(String(Math.floor((sheet.current.clientWidth / sheetWidth(ownerView)) * 100)))); } : null} />
+        </ZoomArea>}
+        {shownView !== "home" && <RegisterStatus totals={shownView === "list" ? totals : null} cancelledOnly={filter === "cancelled"} ownerView={ownerView} zoom={shownView === "shots" ? null : zoom} onZoom={setZoom}
+          onFit={shownView === "list" ? () => { if (sheet.current) setZoom(zoomFrom(String(Math.floor((sheet.current.clientWidth / sheetWidth(ownerView)) * 100)))); } : null} />}
       </section>
 
       {open && (
@@ -284,7 +342,8 @@ export function RegisterTab({ apiFetch, onOpenContract, onOpenChat }: {
           }} />
       )}
       {dialog === "owners" && <OwnersDialog owners={data.owners} me={data.me} busy={busy} onClose={() => setDialog(null)} onSave={(owners, was) => void change({ action: "owners", owners, was }, "Хадгалагдлаа.").then((ok) => { if (ok) setDialog(null); })} />}
-      {ask && <SameEntryDialog customer={ask.customer} existing={ask.existing} fromPicture={ask.fromPicture} onAnswer={ask.answer} />}
+      {/* Waits while an amount is being typed on another line: it would take the keyboard in the middle of it. */}
+      {ask && !editing && <SameEntryDialog customer={ask.customer} existing={ask.existing} fromPicture={ask.fromPicture} onAnswer={ask.answer} />}
     </div>
   );
 }

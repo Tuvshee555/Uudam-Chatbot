@@ -26,6 +26,24 @@ export function dayFrom(value: unknown, since = 2000): string | null {
   const date = new Date(Date.UTC(year, month - 1, day));
   return year >= since && year < 2100 && date.getUTCMonth() === month - 1 && date.getUTCDate() === day ? match[0] : null;
 }
+/** The day money came in or went out, as staff type it: «12/27», «12.27» or whole. Without a year it is the last such day: money is written after it has moved, two weeks ahead at the most. */
+export function dayTyped(text: string, today: string): string | null {
+  const days = daysTyped(text, today), latest = addDays(today, 14);
+  return days.findLast((day) => day <= latest) ?? days[0] ?? null;
+}
+/** The day a balance is due: the last such day before they leave. «7/1» typed in December for a summer trip is next July, not five months ago. */
+export function dueTyped(text: string, today: string, startDate: string | null): string | null {
+  const days = daysTyped(text, today), since = addDays(today, -60), recent = days.filter((day) => day >= since);
+  return (startDate ? recent.findLast((day) => day <= startDate) : undefined) ?? recent[0] ?? days.at(-1) ?? null;
+}
+/** What was typed as a whole day, or the same day in the years around this one, the earliest first. */
+function daysTyped(text: string, today: string): string[] {
+  const whole = text.trim().replace(/[./]/g, "-");
+  const short = whole.match(/^(\d{1,2})-(\d{1,2})$/);
+  if (!short) { const parts = whole.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/); const day = parts && dayFrom(`${parts[1]}-${parts[2].padStart(2, "0")}-${parts[3].padStart(2, "0")}`); return day ? [day] : []; }
+  const year = Number(today.slice(0, 4));
+  return [year - 1, year, year + 1, year + 2].map((at) => dayFrom(`${at}-${short[1].padStart(2, "0")}-${short[2].padStart(2, "0")}`)).filter((day): day is string => day !== null);
+}
 export const addDays = (day: string, days: number): string => new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 
 /** Whose contract it is: the Facebook name its title starts with, without the register number some titles carry. */
@@ -103,6 +121,8 @@ export type BookingMoney = {
   owed: number;
   due: string | null;
   overdue: boolean;
+  /** To be paid today or within the six days after it. */
+  soon: boolean;
   confirmed: boolean;
   land: number;
   landPaid: number;
@@ -134,6 +154,7 @@ export function moneyOf(booking: Booking, today: string): BookingMoney {
   return {
     phase, problem, away: phase === "gone" && today <= returnDay(startDate!, booking.facts.trip), total, extra, paid, balance, owed, due,
     overdue: owed > 0 && due !== null && due < today,
+    soon: owed > 0 && due !== null && due >= today && due < addDays(today, 7),
     confirmed: booking.confirmed ?? paid > 0,
     land, landPaid, landLeft: Math.max(0, land - landPaid),
     landState: land <= 0 && landPaid <= 0 ? "none" : landPaid <= 0 ? "unpaid" : land > 0 && landPaid >= land ? "paid" : "part",
@@ -164,15 +185,18 @@ export const partyText = (facts: Pick<BookingFacts, "adults" | "children" | "inf
   [facts.adults ? `${facts.adults} том` : "", facts.children ? `${facts.children} хүүхэд` : "", facts.infants ? `${facts.infants} нярай` : ""].filter(Boolean).join(", ");
 export const peopleOf = (facts: Pick<BookingFacts, "adults" | "children" | "infants">): number => facts.adults + facts.children + facts.infants;
 
-/** «people»: passports to be asked for (people.ts settles it). «land» is the owner's: the land company is still to be paid. «fix»: not counted until staff put something right. */
-export type RegisterFilter = "active" | "debt" | "overdue" | "people" | "land" | "fix" | "gone" | "cancelled" | "all";
+/** «people»: passports to be asked for (people.ts settles it). «land» and «noland» are the owner's: the land company is still to be paid, or its price is not written, so there is no profit. «fix»: not counted until staff put something right. */
+export type RegisterFilter = "active" | "debt" | "overdue" | "soon" | "people" | "noland" | "land" | "fix" | "gone" | "cancelled" | "all";
 export function inFilter(money: BookingMoney, filter: RegisterFilter): boolean {
   if (filter === "all") return true;
   if (filter === "cancelled") return money.phase === "cancelled";
   if (filter === "debt") return money.owed > 0;
   if (filter === "overdue") return money.overdue;
+  if (filter === "soon") return money.soon;
+  // An old contract without a day and without money is not a trip to be priced (see «active» below).
+  if (filter === "noland") return money.land <= 0 && money.problem !== "contract_deleted" && (money.problem !== "no_day" || money.paid > 0) && (money.phase === "coming" || money.phase === "gone");
   if (filter === "people") return money.phase === "coming" && money.problem !== "contract_deleted" && money.problem !== "no_day";
-  if (filter === "land") return money.landLeft > 0 && (money.phase === "coming" || money.phase === "gone");
+  if (filter === "land") return money.landLeft > 0 && money.problem !== "contract_deleted" && (money.phase === "coming" || money.phase === "gone");
   if (filter === "fix") return money.problem !== null;
   if (filter === "gone") return money.phase === "gone" || money.phase === "history";
   // An old contract without a day is almost always a trip long gone: it waits under «fix», not among those who travel next.
@@ -204,6 +228,14 @@ export function matches(booking: Booking, search: string): boolean {
     words.includes(token) || latin.includes(plain(inLatin(token)) || token) || (/^\d{4,}$/.test(token) && digits.includes(token)));
 }
 
+const sameTrip = (a: Booking, b: Booking) => plain(a.facts.trip) !== "" && plain(a.facts.trip) === plain(b.facts.trip);
+/** The land price already written for the same trip: the same departure first, then the newest. Offered, never filled in by itself. */
+export function landLike(booking: Booking, bookings: Booking[]): Booking | null {
+  const near = (other: Booking) => (other.facts.startDate === booking.facts.startDate ? 1 : 0);
+  return bookings.filter((other) => other.id !== booking.id && !other.cancelled && other.land?.lines.length && sameTrip(other, booking))
+    .sort((a, b) => near(b) - near(a) || (b.facts.startDate ?? "").localeCompare(a.facts.startDate ?? "") || b.createdOn.localeCompare(a.createdOn))[0] ?? null;
+}
+
 /** The day a booking stands under in the table; empty when it has to be checked first. */
 export const listDay = (booking: Booking): string => (booking.dateDoubt ? "" : booking.facts.startDate ?? "");
 
@@ -212,14 +244,14 @@ export function inOrder(bookings: Booking[], newestFirst = false): Booking[] {
   return [...bookings].sort((a, b) => (newestFirst ? -1 : 1) * listDay(a).localeCompare(listDay(b)) || a.facts.trip.localeCompare(b.facts.trip) || a.facts.customer.localeCompare(b.facts.customer) || a.id.localeCompare(b.id));
 }
 
-export type Totals = { bookings: number; people: number; total: number; paid: number; owed: number; overdue: number; overdueCount: number; landLeft: number; profit: number; /** Bookings the profit leaves out: no land price yet. */ noLand: number; /** Listed, but not counted until staff put them right. */ problems: number; cancelled: number; cancelledPaid: number };
+export type Totals = { bookings: number; people: number; total: number; paid: number; owed: number; overdue: number; overdueCount: number; landLeft: number; profit: number; /** Bookings the profit leaves out: no land price yet, or no fare. */ noLand: number; /** Listed, but not counted until staff put them right. */ problems: number; cancelled: number; cancelledPaid: number };
 export function totalsOf(moneys: Array<{ booking: Booking; money: BookingMoney }>): Totals {
   const out: Totals = { bookings: 0, people: 0, total: 0, paid: 0, owed: 0, overdue: 0, overdueCount: 0, landLeft: 0, profit: 0, noLand: 0, problems: 0, cancelled: 0, cancelledPaid: 0 };
   for (const { booking, money } of moneys) {
     if (money.phase === "cancelled") { out.cancelled += 1; out.cancelledPaid += money.paid; continue; }
     if (money.problem) out.problems += 1;
     // The customer of a deleted contract is counted on the one written instead; the money that came in is real.
-    if (money.problem === "contract_deleted") { out.paid += money.paid; continue; }
+    if (booking.contractDeleted) { out.paid += money.paid; continue; }
     out.bookings += 1;
     out.people += peopleOf(booking.facts);
     out.total += money.total;
@@ -254,3 +286,14 @@ export function amountFrom(text: string, rest = 0): { amount: number } | { error
 export const yuanFrom = (text: string): number => toNumber(/^\s*\d+,\d{1,2}\s*$/.test(text) ? text.replace(",", ".") : text);
 export const yuanText = (value: number): string => value.toLocaleString("en-US", { maximumFractionDigits: 2 });
 export const isRate = (rate: number): boolean => rate >= 200 && rate <= 2000;
+/** No land costs one person more: a larger number is tugrik, or the price of everybody together. */
+const MAX_YUAN = 50_000;
+/** Half a land price, or null: what is left blank would be counted as profit without a word. A company alone may be saved. */
+export function landGap({ rate, lines }: Pick<Land, "rate" | "lines">): string | null {
+  const priced = lines.filter((line) => line.unit > 0);
+  if (priced.some((line) => !(line.count > 0))) return "Ланд үнийн хажууд хүний тоог бичнэ үү.";
+  if (!priced.length) return null;
+  if (lines.some((line) => !(line.unit > 0) && line.count > 0)) return "Ланд үнэ нь хоосон мөр байна. Үнийг нь бичих, эсвэл ланд төлбөргүй бол мөрийг хасна уу.";
+  if (priced.some((line) => line.currency === "CNY" && line.unit > MAX_YUAN)) return "Энд нэг хүний үнийг юаниар бичнэ: 4,000. Төгрөгөөр бол «юань» товчийг дарж ₮ болгоно уу.";
+  return priced.some((line) => line.currency === "CNY") && !isRate(rate) ? "Юанийн ханшаа зөв бичнэ үү: 550" : null;
+}
