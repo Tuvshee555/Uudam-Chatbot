@@ -1,28 +1,8 @@
-import { useEffect, useMemo, useSyncExternalStore } from "react";
+import { useEffect, useMemo } from "react";
 import { Icons, Logo, Modal, cx } from "@/components/ui";
 import type { TabKey } from "@/lib/adminTypes";
 import { AdminSidebarItem, NAV_GROUPS } from "./AdminSidebarItem";
-
-/**
- * Which groups the person opened or folded by hand, kept in this browser ({ groupId: open }). Read through
- * a small store so the first paint matches the server's (which cannot see it); when the browser refuses
- * storage (a private window) the choice lasts until the page is closed.
- */
-const FOLD_KEY = "admin.nav.groups";
-let foldMemory = "{}";
-const foldListeners = new Set<() => void>();
-const subscribeFolds = (listener: () => void) => {
-  foldListeners.add(listener);
-  return () => { foldListeners.delete(listener); };
-};
-function readFolds(): string {
-  try { return window.localStorage.getItem(FOLD_KEY) || foldMemory; } catch { return foldMemory; }
-}
-function writeFolds(value: string) {
-  foldMemory = value;
-  try { window.localStorage.setItem(FOLD_KEY, value); } catch { /* kept in memory only */ }
-  for (const listener of foldListeners) listener();
-}
+import { useStored } from "./useStored";
 
 export function AdminNavigation({
   tab,
@@ -30,6 +10,7 @@ export function AdminNavigation({
   mobileOpen,
   desktopHidden,
   onClose,
+  onToggleDesktop,
   onSelect,
   onSignOut,
 }: {
@@ -38,6 +19,7 @@ export function AdminNavigation({
   mobileOpen: boolean;
   desktopHidden: boolean;
   onClose: () => void;
+  onToggleDesktop: () => void;
   onSelect: (tab: TabKey) => void;
   onSignOut: () => void;
 }) {
@@ -52,18 +34,30 @@ export function AdminNavigation({
     return () => media.removeEventListener("change", closeOnDesktop);
   }, [mobileOpen, onClose]);
 
-  const savedFolds = useSyncExternalStore(subscribeFolds, readFolds, () => "{}");
+  // Ctrl+B, by the key's place: the letter on it is another one in the Cyrillic layout.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.code !== "KeyB" || event.repeat || document.querySelector('[aria-modal="true"]') || !(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || !window.matchMedia("(min-width: 768px)").matches) return;
+      event.preventDefault();
+      onToggleDesktop();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [onToggleDesktop]);
+
+  // Which groups the person opened or folded by hand ({ groupId: open }).
+  const [savedFolds, saveFolds] = useStored("admin.nav.groups", "{}");
   const chosen = useMemo<Record<string, boolean>>(() => {
     try {
       const saved: unknown = JSON.parse(savedFolds);
       return saved && typeof saved === "object" ? (saved as Record<string, boolean>) : {};
     } catch { return {}; }
   }, [savedFolds]);
-  const toggleGroup = (id: string, open: boolean) => writeFolds(JSON.stringify({ ...chosen, [id]: open }));
+  const toggleGroup = (id: string, open: boolean) => saveFolds(JSON.stringify({ ...chosen, [id]: open }));
 
   function links() {
     return (
-      <nav aria-label="Удирдлагын цэс" className="space-y-4">
+      <nav aria-label="Удирдлагын цэс" className="space-y-3">
         {NAV_GROUPS.map((group) => {
           const holdsOpenTab = group.items.some((item) => item.key === tab);
           const open = holdsOpenTab || (chosen[group.id] ?? !group.folded);
@@ -123,16 +117,31 @@ export function AdminNavigation({
       <aside
         id="admin-navigation"
         aria-label="Удирдлагын хэсгүүд"
+        inert={desktopHidden}
         className={cx(
-          "scroll-area hidden w-60 shrink-0 flex-col overflow-y-auto border-r border-line bg-surface lg:w-64",
-          !desktopHidden && "md:flex",
+          "hidden shrink-0 overflow-hidden bg-surface transition-[width] duration-200 ease-out-soft motion-reduce:transition-none md:block",
+          desktopHidden ? "w-0" : "w-60",
         )}
       >
-        <div className="flex h-14 shrink-0 items-center border-b border-line px-5">
-          <Logo className="min-w-0" />
+        <div className="flex h-full w-60 flex-col border-r border-line">
+          <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-line pl-4 pr-2">
+            <Logo className="min-w-0" />
+            <button
+              id="admin-navigation-hide"
+              type="button"
+              aria-label="Цэс хураах"
+              title="Цэс хураах (Ctrl+B)"
+              aria-controls="admin-navigation"
+              aria-expanded
+              onClick={onToggleDesktop}
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-sm text-ink transition-colors hover:bg-surface-sunken"
+            >
+              <Icons.sidebar size={18} />
+            </button>
+          </div>
+          <div className="scroll-area flex-1 overflow-y-auto px-3 py-3">{links()}</div>
+          <div className="shrink-0 border-t border-line px-3 py-2">{signOutButton}</div>
         </div>
-        <div className="flex-1 px-3 py-5">{links()}</div>
-        <div className="shrink-0 border-t border-line px-3 py-2">{signOutButton}</div>
       </aside>
       <Modal
         open={mobileOpen}

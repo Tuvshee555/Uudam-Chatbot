@@ -48,6 +48,16 @@ A transfer screenshot is only a suggestion. Nothing is counted until staff check
 
 Only the addresses in `travel_register_settings` under `owners`. The server leaves land prices, land payments, other costs, profit, months and office expenses out of the answer for everybody else, also the fact that such an amount exists. An empty list means nobody. An owner changes the list with the gear button.
 
+## The screen
+
+The boss works in Excel all day, so the list has to be at least as quick to read as her file (redesign 2026-12-23).
+
+- One customer = one line, 26 px. Nothing wraps: what does not fit is in the tip (a mark in the cell's corner, as an Excel comment has) and in the side panel. Do not put a second line, a badge or a big button into the sheet.
+- Her words and shades: «3т 1х», green `#d9ead3`, pink, yellow. A band per departure day carries the sums of the lines under it.
+- `RegisterSheet.tsx` is the sheet, `RegisterStatus.tsx` the sums and the zoom under it. Zoom, hidden land columns and the folded menu are kept in the browser (`useStored`).
+- Ctrl and the wheel zoom; ↑ ↓ go from customer to customer, Esc closes the panel, Ctrl+B folds the menu.
+- What is used now and then goes into a menu (`Menu.tsx`), not into the toolbar.
+
 ## Changing it
 
 - Anything new about land or money that only an owner may see must be left out in `readBookings(owner)`, not hidden on the screen. `tests/register-store.test.ts` checks the raw answer.

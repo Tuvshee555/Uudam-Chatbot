@@ -47,36 +47,37 @@ export function RegisterEntries({ booking, kind, today, left, offer = false, bus
   }
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-1.5">
       {entries.length > 0 ? (
-        <ul className="divide-y divide-line rounded-lg border border-line-strong">
+        <ul className="divide-y divide-line border-y border-line">
           {entries.map((entry) => (
-            <li key={entry.id} className="flex items-center gap-2 px-3 py-1.5 text-sm text-ink">
-              <span className="w-14 shrink-0 tabular-nums">{shortDay(entry.day)}</span>
+            <li key={entry.id} className="flex min-h-8 items-center gap-2 text-[13px] text-ink">
+              <span className="w-12 shrink-0 tabular-nums">{shortDay(entry.day)}</span>
               <span className="min-w-0 flex-1 break-words">{entry.name}{entry.documentId !== null && <span title="Шилжүүлгийн зургаас"> 📷</span>}</span>
               <strong className="shrink-0 tabular-nums">{formatMoney(entry.amount)}₮</strong>
               <button type="button" disabled={busy} aria-label={`Хасах: ${formatMoney(entry.amount)}₮`} title={entry.createdBy ? `Бичсэн: ${entry.createdBy}` : undefined}
                 onClick={() => void onChange({ action: "removeEntry", id: entry.id }).then((ok) => { if (ok) setRemoved(entry); })}
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md hover:bg-danger-soft hover:text-danger"><Icons.trash size={14} /></button>
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-sm hover:bg-danger-soft hover:text-danger"><Icons.trash size={14} /></button>
             </li>
           ))}
         </ul>
-      ) : text.empty && <p className="text-sm text-ink">{text.empty}</p>}
+      ) : text.empty && <p className="text-[13px] text-ink">{text.empty}</p>}
       {removed && (
-        <p className="flex items-center justify-between gap-2 rounded-lg bg-warning-soft px-3 py-1.5 text-sm text-ink">Хаслаа: {formatMoney(removed.amount)}₮
+        <p className="flex items-center justify-between gap-2 rounded-sm bg-warning-soft px-2 py-1 text-[13px] text-ink">Хаслаа: {formatMoney(removed.amount)}₮
           <button type="button" className="font-semibold text-brand underline" onClick={() => void onChange({ action: "restoreEntry", id: removed.id }).then((ok) => { if (ok) setRemoved(null); })}>Буцаах</button>
         </p>
       )}
-      <form className="space-y-2" onSubmit={(event) => { event.preventDefault(); if (!busy) void add(); }}>
-        {!dated && <Input aria-label={text.name} placeholder={text.name} value={form.name} onChange={(event) => set({ name: event.target.value })} />}
-        <div className="flex gap-2">
-          <span className="min-w-0 flex-1"><Input aria-label={`${text.add}: дүн`} inputMode="numeric" placeholder="1,500,000" value={form.amount} onChange={(event) => set({ amount: event.target.value })} /></span>
-          <span className="w-36 shrink-0"><Input aria-label={`${text.add}: өдөр`} type="date" value={form.day ?? today} onChange={(event) => set({ day: event.target.value || null })} /></span>
+      <form className="space-y-1.5" onSubmit={(event) => { event.preventDefault(); if (!busy) void add(); }}>
+        <div className="flex gap-1.5">
+          <span className="min-w-0 flex-1"><Input dense aria-label={`${text.add}: дүн`} inputMode="numeric" placeholder="1,500,000" value={form.amount} onChange={(event) => set({ amount: event.target.value })} /></span>
+          <span className="w-[7.75rem] shrink-0"><Input dense aria-label={`${text.add}: өдөр`} type="date" value={form.day ?? today} onChange={(event) => set({ day: event.target.value || null })} /></span>
         </div>
-        {dated && <Input aria-label={text.name} placeholder={text.name} value={form.name} onChange={(event) => set({ name: event.target.value })} />}
-        {error && <p role="alert" className="text-sm font-medium text-danger">{error}</p>}
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <Button size="sm" type="submit" disabled={busy}><Icons.plus size={14} /> {text.add}</Button>
+        <div className="flex gap-1.5">
+          <span className="min-w-0 flex-1"><Input dense aria-label={text.name} placeholder={text.name} value={form.name} onChange={(event) => set({ name: event.target.value })} /></span>
+          <Button size="xs" type="submit" disabled={busy}><Icons.plus size={14} /> {text.add}</Button>
+        </div>
+        {error && <p role="alert" className="text-[13px] font-medium text-danger">{error}</p>}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           {offer && left > 0 && <button type="button" className="text-[13px] font-semibold text-brand underline" onClick={() => set({ amount: formatMoney(left), minus: false })}>Үлдэгдэл бүгд: {formatMoney(left)}₮</button>}
           <label className={cx("flex items-center gap-1.5 text-[13px] text-ink", form.minus && "font-semibold")}><input type="checkbox" checked={form.minus} onChange={(event) => set({ minus: event.target.checked })} /> {text.minus}</label>
           {form.amount && <span className="text-[13px] font-semibold text-danger">Нэмээгүй байна</span>}

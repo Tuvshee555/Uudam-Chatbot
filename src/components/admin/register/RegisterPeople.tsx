@@ -11,7 +11,7 @@ function Photo({ url, name }: { url: string; name: string }) {
   return (
     <a href={url} target="_blank" rel="noreferrer" title="Томоор харах" className="shrink-0">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={url} alt={`Паспортын зураг: ${name}`} loading="lazy" className="h-24 w-32 rounded-md border border-line object-cover" />
+      <img src={url} alt={`Паспортын зураг: ${name}`} loading="lazy" className="h-20 w-28 rounded-sm border border-line object-cover" />
     </a>
   );
 }
@@ -42,18 +42,18 @@ function Person({ person, newId, booking, number, left, busy, onChange, onEdit, 
     ? { action: "passportPlace", bookingId: booking.id, documentIds: person.documentIds, personIds: person.rowIds, away: true }
     : { action: "person", id: newId(), bookingId: booking.id, person: typed, away: true }, `${nameOf(person)}: энэ аялалд явахгүй.`);
   return (
-    <li className="rounded-lg border border-line-strong text-ink">
-      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className={cx("flex w-full items-start gap-2 rounded-lg px-3 py-2 text-left", missing && toneClass("pink"))}>
-        <span className="w-5 shrink-0 text-sm tabular-nums">{number}.</span>
+    <li className="text-ink">
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className={cx("flex min-h-8 w-full items-start gap-1.5 px-1.5 py-1.5 text-left hover:bg-surface-sunken", missing && toneClass("pink"))}>
+        <span className="w-5 shrink-0 text-[13px] tabular-nums">{number}.</span>
         <span className="min-w-0 flex-1">
-          <span className="break-words text-sm font-semibold">{nameOf(person)}</span>
-          <span className="block text-[13px]">{[ageOf(person, booking), person.note].filter(Boolean).join(" · ")}</span>
-          {issues.map((issue) => <span key={issue.text} className={cx("block text-[13px] font-semibold", issue.grave && !missing && "text-danger")}>{issue.text}</span>)}
+          <span className="break-words text-[13px] font-semibold">{nameOf(person)}</span>
+          <span className="block text-[12.5px] empty:hidden">{[ageOf(person, booking), person.note].filter(Boolean).join(" · ")}</span>
+          {issues.map((issue) => <span key={issue.text} className={cx("block text-[12.5px] font-semibold", issue.grave && !missing && "text-danger")}>{issue.text}</span>)}
         </span>
         <span aria-hidden="true" className={cx("mt-0.5 shrink-0", open && "rotate-90")}><Icons.chevronRight size={16} /></span>
       </button>
       {open && (
-        <div className="space-y-2 border-t border-line px-3 py-2">
+        <div className="space-y-2 bg-surface-sunken px-2.5 py-2">
           <div className="flex gap-3">
             <Photo url={person.photoUrl} name={nameOf(person)} />
             <div className="min-w-0 flex-1">
@@ -68,7 +68,7 @@ function Person({ person, newId, booking, number, left, busy, onChange, onEdit, 
             <CopyRow label="Төрсөн" value={person.birthDate} mono />
             <CopyRow label="Дуусах" value={person.expiryDate} mono />
           </div>
-          <Input label="Өрөө, вагон, тэмдэглэл" value={note ?? person.note} placeholder="2 ортой өрөө, купе…" onChange={(event) => setNote(event.target.value)} onBlur={() => void saveNote()} />
+          <Input dense label="Өрөө, вагон, тэмдэглэл" value={note ?? person.note} placeholder="2 ортой өрөө, купе…" onChange={(event) => setNote(event.target.value)} onBlur={() => void saveNote()} />
           <div className="flex flex-wrap gap-x-4 gap-y-1">
             <button type="button" className={link} disabled={busy} onClick={onEdit}>Засах</button>
             {person.canReread && <button type="button" className={link} disabled={busy} title="AI зургийг нэг удаа дахин уншина" onClick={() => void onReread(person.documentIds[0])}>Зургаас дахин унших</button>}
@@ -107,13 +107,13 @@ export function RegisterPeople({ booking, left, busy, onChange, onFind, onDownlo
 
   return (
     <section className="space-y-2">
-      <h3 className="flex items-center justify-between gap-2 text-[15px] font-bold text-ink">Зорчигчид
-        {!left && state.need > 0 && <span className={cx("rounded px-2 py-0.5 text-sm tabular-nums", state.complete ? toneClass("green") : state.missing ? toneClass("pink") : toneClass("paleYellow"))}>Паспорт {state.passports} / {state.need}</span>}
+      <h3 className="flex items-center justify-between gap-2 text-[13px] font-bold text-ink">Зорчигчид
+        {!left && state.need > 0 && <span className={cx("rounded px-1.5 text-[12.5px] tabular-nums", state.complete ? toneClass("green") : state.missing ? toneClass("pink") : toneClass("paleYellow"))}>Паспорт {state.passports} / {state.need}</span>}
       </h3>
       {!left && !booking.senderId && state.missing > 0 && <p className="text-[13px] text-ink">Чат нь холбогдоогүй тул паспорт өөрөө орж ирэхгүй. «Хүн нэмэх» дээр дарж нэрээр нь хайна уу.</p>}
-      {!left && state.extra > 0 && <p className="rounded-lg bg-warning-soft px-3 py-2 text-sm text-ink">Гэрээнд {state.need} хүн, энд {state.going} байна. Явахгүй хүнийг хасах, эсвэл гэрээний тоог засна уу.</p>}
+      {!left && state.extra > 0 && <p className="rounded-sm bg-warning-soft px-2.5 py-1.5 text-[13px] text-ink">Гэрээнд {state.need} хүн, энд {state.going} байна. Явахгүй хүнийг хасах, эсвэл гэрээний тоог засна уу.</p>}
       {ask.length > 0 && (
-        <div className="space-y-2 rounded-lg bg-warning-soft px-3 py-2 text-sm text-ink">
+        <div className="space-y-2 rounded-sm bg-warning-soft px-2.5 py-1.5 text-[13px] text-ink">
           <p className="font-semibold">Эдгээр паспорт энэ аялалд хамаарах уу?</p>
           {ask.map((person) => (
             <div key={person.key} className="flex items-center gap-3">
@@ -125,15 +125,15 @@ export function RegisterPeople({ booking, left, busy, onChange, onFind, onDownlo
           ))}
         </div>
       )}
-      {going.length > 0 && <ol className="space-y-1.5">{going.map((person, index) => <Person key={person.key} person={person} newId={() => idOf(person.key)} booking={booking} number={index + 1} left={left} busy={busy} onChange={onChange} onReread={onReread} onEdit={() => setEditing(person)} />)}</ol>}
-      {unnamed > 0 && <p className={cx("rounded-lg border border-line-strong px-3 py-2 text-sm font-semibold text-ink", toneClass("pink"))}>{unnamed} хүний паспорт ирээгүй</p>}
-      <div className="flex flex-wrap gap-2">
-        <Button size="sm" variant="secondary" onClick={() => setEditing("new")}><Icons.plus size={14} /> Хүн нэмэх</Button>
-        {going.length > 0 && <Button size="sm" variant="secondary" title="Овог, нэр, регистр, паспорт, төрсөн, дуусах: Excel-д шууд буулгана" onClick={() => void copyText(sheetLines(booking.people)).then((done) => { if (done) { setCopied(true); window.setTimeout(() => setCopied(false), 1500); } })}>{copied ? <Icons.check size={14} /> : <Icons.copy size={14} />} {copied ? "Хуулагдлаа" : "Бүгдийг хуулах"}</Button>}
-        {going.length > 0 && <Button size="sm" variant="secondary" onClick={onDownload}><Icons.download size={14} /> Excel</Button>}
+      {going.length > 0 && <ol className="divide-y divide-line border-y border-line">{going.map((person, index) => <Person key={person.key} person={person} newId={() => idOf(person.key)} booking={booking} number={index + 1} left={left} busy={busy} onChange={onChange} onReread={onReread} onEdit={() => setEditing(person)} />)}</ol>}
+      {unnamed > 0 && <p className={cx("rounded-sm px-2.5 py-1.5 text-[13px] font-semibold text-ink", toneClass("pink"))}>{unnamed} хүний паспорт ирээгүй</p>}
+      <div className="flex flex-wrap gap-1.5">
+        <Button size="xs" variant="secondary" onClick={() => setEditing("new")}><Icons.plus size={14} /> Хүн нэмэх</Button>
+        {going.length > 0 && <Button size="xs" variant="secondary" title="Овог, нэр, регистр, паспорт, төрсөн, дуусах: Excel-д шууд буулгана" onClick={() => void copyText(sheetLines(booking.people)).then((done) => { if (done) { setCopied(true); window.setTimeout(() => setCopied(false), 1500); } })}>{copied ? <Icons.check size={14} /> : <Icons.copy size={14} />} {copied ? "Хуулагдлаа" : "Бүгдийг хуулах"}</Button>}
+        {going.length > 0 && <Button size="xs" variant="secondary" onClick={onDownload}><Icons.download size={14} /> Excel</Button>}
       </div>
       {away.length > 0 && (
-        <div className="text-sm text-ink">
+        <div className="text-[13px] text-ink">
           <button type="button" className={link} aria-expanded={showAway} onClick={() => setShowAway(!showAway)}>Энэ аялалд явахгүй: {away.length}</button>
           {showAway && away.map((person) => <p key={person.key} className="mt-1 flex items-center justify-between gap-2"><span className="min-w-0 break-words">{nameOf(person)}</span><button type="button" className={cx(link, "shrink-0")} disabled={busy} onClick={() => void place(person, false)}>Буцаах</button></p>)}
         </div>

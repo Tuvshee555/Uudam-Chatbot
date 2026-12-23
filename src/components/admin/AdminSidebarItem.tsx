@@ -79,7 +79,7 @@ export function AdminSidebarItem({
       onClick={onClick}
       aria-current={active ? "page" : undefined}
       className={cx(
-        "relative flex min-h-10 w-full items-center gap-3 rounded-lg px-3 py-2 text-[13px] font-medium transition-colors duration-150 focus-visible:outline-brand",
+        "relative flex min-h-10 w-full items-center gap-3 rounded-lg px-3 py-1.5 md:min-h-9 text-[13px] font-medium transition-colors duration-150 focus-visible:outline-brand",
         active
           ? "bg-brand-soft font-semibold text-brand"
           : "text-ink-muted hover:bg-surface-sunken hover:text-ink",

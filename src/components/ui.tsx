@@ -70,6 +70,21 @@ export const Icons = {
       <line x1="3" y1="18" x2="21" y2="18" />
     </>,
   ),
+  /** A window with a side panel: hides and shows the menu. */
+  sidebar: makeIcon(
+    <>
+      <rect x="3" y="4" width="18" height="16" rx="2.5" />
+      <line x1="9" y1="4" x2="9" y2="20" />
+    </>,
+  ),
+  minus: makeIcon(<line x1="5" y1="12" x2="19" y2="12" />),
+  more: makeIcon(
+    <>
+      <circle cx="5" cy="12" r="1" />
+      <circle cx="12" cy="12" r="1" />
+      <circle cx="19" cy="12" r="1" />
+    </>,
+  ),
   close: makeIcon(
     <>
       <line x1="6" y1="6" x2="18" y2="18" />
@@ -370,13 +385,14 @@ export function Spinner({ className }: { className?: string }) {
 }
 
 /* ----------------------------------------------------------------
-   Button — one system, five intents, three sizes
+   Button — one system, five intents, four sizes
    ---------------------------------------------------------------- */
 type ButtonVariant = "primary" | "secondary" | "ghost" | "danger" | "success";
-type ButtonSize = "sm" | "md" | "lg";
+/** «xs»: toolbars and panels beside a dense table; a finger needs more, so it grows on a phone. */
+type ButtonSize = "xs" | "sm" | "md" | "lg";
 
 const BTN_BASE =
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg border font-semibold transition-all duration-150 select-none active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100";
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap border font-semibold transition-all duration-150 select-none active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100";
 
 const BTN_VARIANT: Record<ButtonVariant, string> = {
   primary:
@@ -392,9 +408,10 @@ const BTN_VARIANT: Record<ButtonVariant, string> = {
 };
 
 const BTN_SIZE: Record<ButtonSize, string> = {
-  sm: "h-9 px-3 text-[13px]",
-  md: "h-10 px-4 text-sm",
-  lg: "h-11 px-5 text-sm",
+  xs: "h-8 rounded-sm px-2.5 text-[13px] max-md:h-10",
+  sm: "h-9 rounded-lg px-3 text-[13px]",
+  md: "h-10 rounded-lg px-4 text-sm",
+  lg: "h-11 rounded-lg px-5 text-sm",
 };
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
@@ -593,12 +610,14 @@ export function IconButton({
   label,
   onClick,
   disabled = false,
+  size = "md",
   className,
   children,
 }: {
   label: string;
   onClick: () => void;
   disabled?: boolean;
+  size?: "xs" | "md";
   className?: string;
   children: ReactNode;
 }) {
@@ -610,7 +629,8 @@ export function IconButton({
       disabled={disabled}
       onClick={onClick}
       className={cx(
-        "flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-line-strong bg-surface text-ink-muted transition-colors hover:border-brand hover:text-brand active:scale-95 disabled:cursor-not-allowed disabled:opacity-50",
+        "flex shrink-0 items-center justify-center border border-line-strong bg-surface text-ink-muted transition-colors hover:border-brand hover:text-brand active:scale-95 disabled:cursor-not-allowed disabled:opacity-50",
+        size === "xs" ? "h-8 w-8 rounded-sm max-md:h-10 max-md:w-10" : "h-10 w-10 rounded-md",
         className,
       )}
     >
@@ -623,25 +643,30 @@ export function IconButton({
    Form controls — label is always bound to the control
    ---------------------------------------------------------------- */
 const CONTROL_BASE =
-  "w-full rounded-md border bg-surface text-sm text-ink transition-all duration-150 placeholder:text-ink-subtle focus:border-brand focus:ring-3 focus:ring-brand/10 disabled:cursor-not-allowed disabled:bg-surface-sunken disabled:opacity-70";
+  "w-full border bg-surface text-ink transition-all duration-150 placeholder:text-ink-subtle focus:border-brand focus:ring-3 focus:ring-brand/10 disabled:cursor-not-allowed disabled:bg-surface-sunken disabled:opacity-70";
+
+const DENSE = "h-8 rounded-sm px-2 text-[13px] max-md:h-10";
+const DENSE_SELECT = "h-8 rounded-sm pl-2 text-[13px] max-md:h-10";
 
 function FieldShell({
   label,
   hint,
   error,
   htmlFor,
+  dense,
   children,
 }: {
   label?: string;
   hint?: string;
   error?: string;
   htmlFor: string;
+  dense?: boolean;
   children: ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className={cx("flex flex-col", dense ? "gap-1" : "gap-1.5")}>
       {label && (
-        <label htmlFor={htmlFor} className="text-sm font-medium text-ink">
+        <label htmlFor={htmlFor} className={cx("font-medium text-ink", dense ? "text-[12.5px]" : "text-sm")}>
           {label}
         </label>
       )}
@@ -656,6 +681,8 @@ function FieldShell({
 }
 
 type InputProps = InputHTMLAttributes<HTMLInputElement> & {
+  /** For panels beside a table: lower, with a smaller label. */
+  dense?: boolean;
   label?: string;
   hint?: string;
   error?: string;
@@ -665,6 +692,7 @@ export function Input({
   label,
   hint,
   error,
+  dense,
   id,
   className,
   ...rest
@@ -672,12 +700,12 @@ export function Input({
   const autoId = useId();
   const fieldId = id ?? autoId;
   return (
-    <FieldShell label={label} hint={hint} error={error} htmlFor={fieldId}>
+    <FieldShell label={label} hint={hint} error={error} htmlFor={fieldId} dense={dense}>
       <input
         id={fieldId}
         className={cx(
           CONTROL_BASE,
-          "h-10 px-3",
+          dense ? DENSE : "h-10 rounded-md px-3 text-sm",
           error ? "border-danger" : "border-line-strong",
           className,
         )}
@@ -688,6 +716,7 @@ export function Input({
 }
 
 type TextareaProps = TextareaHTMLAttributes<HTMLTextAreaElement> & {
+  dense?: boolean;
   label?: string;
   hint?: string;
   error?: string;
@@ -697,6 +726,7 @@ export function Textarea({
   label,
   hint,
   error,
+  dense,
   id,
   className,
   rows = 4,
@@ -705,13 +735,13 @@ export function Textarea({
   const autoId = useId();
   const fieldId = id ?? autoId;
   return (
-    <FieldShell label={label} hint={hint} error={error} htmlFor={fieldId}>
+    <FieldShell label={label} hint={hint} error={error} htmlFor={fieldId} dense={dense}>
       <textarea
         id={fieldId}
         rows={rows}
         className={cx(
           CONTROL_BASE,
-          "resize-y px-3 py-2 leading-relaxed",
+          dense ? "resize-y rounded-sm px-2 py-1.5 text-[13px] leading-snug" : "resize-y rounded-md px-3 py-2 text-sm leading-relaxed",
           error ? "border-danger" : "border-line-strong",
           className,
         )}
@@ -722,6 +752,7 @@ export function Textarea({
 }
 
 type SelectProps = SelectHTMLAttributes<HTMLSelectElement> & {
+  dense?: boolean;
   label?: string;
   hint?: string;
   error?: string;
@@ -731,6 +762,7 @@ export function Select({
   label,
   hint,
   error,
+  dense,
   id,
   className,
   children,
@@ -739,13 +771,14 @@ export function Select({
   const autoId = useId();
   const fieldId = id ?? autoId;
   return (
-    <FieldShell label={label} hint={hint} error={error} htmlFor={fieldId}>
+    <FieldShell label={label} hint={hint} error={error} htmlFor={fieldId} dense={dense}>
       <span className="relative block">
         <select
           id={fieldId}
           className={cx(
             CONTROL_BASE,
-            "h-10 appearance-none px-3 pr-9",
+            "appearance-none pr-9",
+            dense ? DENSE_SELECT : "h-10 rounded-md pl-3 text-sm",
             error ? "border-danger" : "border-line-strong",
             className,
           )}
@@ -852,7 +885,7 @@ export function DatePicker({
         onClick={() => setOpen((v) => !v)}
         className={cx(
           CONTROL_BASE,
-          "flex h-10 items-center justify-between gap-2 px-3 text-left",
+          "flex h-10 items-center justify-between gap-2 rounded-md px-3 text-left text-sm",
           "border-line-strong",
         )}
       >

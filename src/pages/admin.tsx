@@ -22,6 +22,7 @@ import { ErrorLogsTab } from "@/components/admin/ErrorLogsTab";
 import { SeasonsTab } from "@/components/admin/SeasonsTab";
 import { SettingsTab } from "@/components/admin/SettingsTab";
 import { TripsTab } from "@/components/admin/TripsTab";
+import { useStored } from "@/components/admin/useStored";
 import { TripCalendarTab } from "@/components/admin/TripCalendarTab";
 import { TripEditModal } from "@/components/admin/TripEditModal";
 import { useTripEditor } from "@/components/admin/tripEditor/useTripEditor";
@@ -97,7 +98,8 @@ export default function AdminPage() {
   const [settingsForm, setSettingsForm] = useState<SettingsForm | null>(null);
   const settingsBaselineRef = useRef<TravelBotSettings | null>(null);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  const [sidebarHidden, setSidebarHidden] = useState(false);
+  const [sidebarChoice, setSidebarChoice] = useStored("admin.nav.hidden", "0");
+  const sidebarHidden = sidebarChoice === "1";
   const [deletingTrip, setDeletingTrip] = useState<TravelTrip | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
   const [leads, setLeads] = useState<TravelLead[]>([]);
@@ -873,6 +875,13 @@ export default function AdminPage() {
       window.location.hash = nextTab;
     }
   }
+  /** The button that was pressed goes away with the menu, or comes back with it: the focus moves to the other one. Somebody typing elsewhere (Ctrl+B) keeps their place. */
+  function toggleSidebar() {
+    const hide = !sidebarHidden;
+    const leaving = document.activeElement?.closest("#admin-navigation, #admin-navigation-show");
+    setSidebarChoice(hide ? "1" : "0");
+    if (leaving) window.requestAnimationFrame(() => document.getElementById(hide ? "admin-navigation-show" : "admin-navigation-hide")?.focus());
+  }
   const fullBleed = tab === "assistant" || tab === "call" || tab === "contracts" || tab === "register";
   if (authState !== "signed_in") {
     return (
@@ -898,12 +907,13 @@ export default function AdminPage() {
         mobileOpen={mobileNavOpen}
         desktopHidden={sidebarHidden}
         onClose={() => setMobileNavOpen(false)}
+        onToggleDesktop={toggleSidebar}
         onSelect={selectAdminTab}
         onSignOut={() => void signOut()}
       />
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
       {/* Top bar */}
-      <header className="flex min-h-14 shrink-0 items-center justify-between gap-3 border-b border-line bg-surface px-3 sm:px-5">
+      <header className="flex min-h-12 shrink-0 items-center justify-between gap-3 border-b border-line bg-surface px-3">
         <div className="flex min-w-0 items-center gap-2">
           <button
             type="button"
@@ -914,16 +924,20 @@ export default function AdminPage() {
           >
             <Icons.menu size={20} />
           </button>
-          <button
-            type="button"
-            aria-label={sidebarHidden ? "Цэс харуулах" : "Цэс хураах"}
-            aria-controls="admin-navigation"
-            aria-expanded={!sidebarHidden}
-            onClick={() => setSidebarHidden((hidden) => !hidden)}
-            className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-surface-sunken hover:text-ink md:flex"
-          >
-            <Icons.menu size={20} />
-          </button>
+          {sidebarHidden && (
+            <button
+              id="admin-navigation-show"
+              type="button"
+              aria-label="Цэс харуулах"
+              title="Цэс харуулах (Ctrl+B)"
+              aria-controls="admin-navigation"
+              aria-expanded={false}
+              onClick={toggleSidebar}
+              className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-sm text-ink transition-colors hover:bg-surface-sunken md:flex"
+            >
+              <Icons.sidebar size={18} />
+            </button>
+          )}
           <Logo className="min-w-0 md:hidden" />
           <div className="hidden min-w-0 items-center gap-2 text-sm md:flex">
             <span className="text-ink-subtle">Удирдлага</span>
@@ -986,7 +1000,7 @@ export default function AdminPage() {
               </Alert>
             </div>
           )}
-          {readiness && readiness.issues.length > 0 && tab !== "call" && (
+          {readiness && readiness.issues.length > 0 && tab !== "call" && (tab !== "register" || readiness.issues.some((issue) => issue.severity === "critical")) && (
             <details className="mb-4 border-b border-line pb-3" open={readiness.issues.some((issue) => issue.severity === "critical")}>
               <summary className="cursor-pointer text-sm font-medium text-ink-muted">Системийн шалгалт: {readiness.score}/10 · {readiness.issues.length} анхааруулга</summary>
               <Alert

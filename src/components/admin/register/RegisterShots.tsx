@@ -40,16 +40,16 @@ export function RegisterShot({ shot, bookings, fixed, today, busy, onAdd, onSkip
   }
 
   return (
-    <article className="flex gap-3 rounded-lg border border-line-strong bg-surface p-3 text-ink">
+    <article className="flex gap-3 rounded-sm border border-line-strong bg-surface p-2.5 text-ink">
       <a href={shot.previewUrl} target="_blank" rel="noreferrer" title="Томоор харах" className="shrink-0">
         {/* A signed, expiring link of our own server: next/image cannot cache it. */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={shot.previewUrl} alt="Шилжүүлгийн зураг" loading="lazy" className="h-32 w-20 rounded-md border border-line object-cover object-top" />
+        <img src={shot.previewUrl} alt="Шилжүүлгийн зураг" loading="lazy" className="h-28 w-[4.5rem] rounded-sm border border-line object-cover object-top" />
       </a>
-      <div className="min-w-0 flex-1 space-y-2">
-        <p className="break-words text-[13px] leading-snug"><strong className="text-sm">{shot.senderName || "Нэргүй"}</strong>{shot.description && <> · {shot.description}</>}{foreign && shot.amount > 0 && <strong> · {formatMoney(shot.amount)} {shot.currency}</strong>}</p>
+      <div className="min-w-0 flex-1 space-y-1.5">
+        <p className="break-words text-[13px] leading-snug"><strong>{shot.senderName || "Нэргүй"}</strong>{shot.description && <> · {shot.description}</>}{foreign && shot.amount > 0 && <strong> · {formatMoney(shot.amount)} {shot.currency}</strong>}</p>
         {!fixed && (
-          <Select aria-label="Хэний төлбөр" value={chosen} onChange={(event) => { setChosen(event.target.value); setError(""); }}>
+          <Select dense aria-label="Хэний төлбөр" value={chosen} onChange={(event) => { setChosen(event.target.value); setError(""); }}>
             <option value="">{likely.length > 0 ? `${likely.length} бүртгэл таарч байна: сонгоно уу` : "Хэний төлбөр вэ?"}</option>
             {likely.map((booking) => <option key={booking.id} value={booking.id}>{label(booking)}</option>)}
             {likely.length > 0 && <option disabled>──────────</option>}
@@ -58,12 +58,12 @@ export function RegisterShot({ shot, bookings, fixed, today, busy, onAdd, onSkip
         )}
         {fixed && sure?.id !== fixed.id && <p className="text-[13px] font-semibold text-danger">Өөр хүний, эсвэл өөр аяллынх байж магадгүй. Нэр, утгыг нь шалгаарай.</p>}
         <div className="flex gap-2">
-          <span className="min-w-0 flex-1"><Input aria-label="Орсон дүн" inputMode="numeric" value={amount} placeholder="1,500,000" onChange={(event) => { setAmount(event.target.value); setError(""); }} /></span>
-          <span className="w-36 shrink-0"><Input aria-label="Орсон өдөр" type="date" value={day} onChange={(event) => setDay(event.target.value)} /></span>
+          <span className="min-w-0 flex-1"><Input dense aria-label="Орсон дүн" inputMode="numeric" value={amount} placeholder="1,500,000" onChange={(event) => { setAmount(event.target.value); setError(""); }} /></span>
+          <span className="w-32 shrink-0"><Input dense aria-label="Орсон өдөр" type="date" value={day} onChange={(event) => setDay(event.target.value)} /></span>
         </div>
         {error && <p role="alert" className="text-sm font-medium text-danger">{error}</p>}
         <div className="flex items-center justify-between gap-3">
-          <Button size="sm" disabled={busy} onClick={() => void enter()}>Дансанд орсон</Button>
+          <Button size="xs" disabled={busy} onClick={() => void enter()}>Дансанд орсон</Button>
           <button type="button" disabled={busy} className="text-[13px] font-semibold text-ink underline" onClick={() => onSkip(shot)}>Хамаагүй зураг</button>
         </div>
       </div>
