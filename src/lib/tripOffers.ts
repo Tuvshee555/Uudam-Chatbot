@@ -742,13 +742,18 @@ export function lowestAdultFareFrom(trip: TravelTrip, dates: string[] | null, no
   // a "from" price over a conflict could be the wrong row — no price then, as before.
   const seen = new Map<string, number>();
   const offers = normalizeTripOffers(trip, now);
-  // Price rows replace the trip's own figure: the base fare beside them is a stale scalar, never the lowest real fare.
-  const rowsOnly = offers.some((offer) => offer.source === "price_group");
+  // Price rows replace the trip's own figure on their days. A day no row prices is sold at the trip's own fare, as the
+  // answer for that day says (one dearer holiday row made a list say a higher «-аас» price than the other days have).
+  // A row without dates prices the whole trip.
+  const rows = offers.filter((offer) => offer.source === "price_group");
+  const undatedRow = rows.some((offer) => !offer.dates.length);
+  const rowDates = new Set(rows.flatMap((offer) => offer.dates));
   for (const offer of offers) {
     // A discount is conditional (pay by a deadline, a group): never the trip's "from" price.
-    if (offer.source === "discount" || (rowsOnly && offer.source !== "price_group")) continue;
+    if (offer.source === "discount") continue;
     const closed = new Set(offer.availability.filter((row) => !["open", "unknown"].includes(row.status)).map((row) => row.date));
-    const sold = offer.dates.filter((date) => date >= today && !closed.has(date) && (!wanted || wanted.has(date)));
+    const sold = offer.dates.filter((date) => date >= today && !closed.has(date) && (!wanted || wanted.has(date))
+      && (offer.source === "price_group" || !(undatedRow || rowDates.has(date))));
     if (!sold.length) continue;
     for (const fare of offer.fares) {
       if (fare.kind !== "adult" || fare.fare.kind !== "exact" || fare.fare.amount <= 0) continue;

@@ -262,7 +262,7 @@ function explicitDateCandidates(
   // as the CURRENT year, so an explicitly past-year date looked like a future one.
   // …and "11-13хүн", "2-11 нас", "3-4 сая" are counts, ages and money, not
   // November 13th (a group-size answer was read back as a date question).
-  for (const match of text.matchAll(/(?<![\d./-])(\d{1,2})[./-](\d{1,2})(?:\s*-?\s*(?:ны|ний|нд|д|nii?|nd))?(?![\d./-])(?!\s*(?:хүн|hun|нас|nas|сая|saya|кг|kg|хоног|шөнө|өдөр|удаа|мянга|₮|төг))/gi)) {
+  for (const match of text.matchAll(/(?<![\d./-])(\d{1,2})[./-](\d{1,2})(?:\s*-?\s*(?:ны|ний|нд|д|nii?|nd|d(?!\p{L}))|(?<=[./]\d\d)\s*(?:өдөр|өдрийн|udur|odor))?(?![\d./-])(?!\s*(?:хүн|hun|нас|nas|сая|saya|кг|kg|хоног|шөнө|өдөр|удаа|мянга|₮|төг))/giu)) {
     const month = Number(match[1]);
     const day = Number(match[2]);
     push(resolveYear(month, day), month, day);

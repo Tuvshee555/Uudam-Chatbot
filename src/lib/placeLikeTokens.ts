@@ -65,7 +65,7 @@ const FUNCTION_WORDS = new Set<string>([
   "hooron", "eheer", "ehnii", "dundur", "suuleer", "orchim", "havicaa", "uyeer", "uyed", "ene", "ter", "ingeed", "tegeed", "tegvel", "tegehdee", "harin", "gehdee", "bas", "bolon", "esvel",
   "hun", "huuhed", "huuhdiin", "huuhduud", "tom", "nyarai", "nastai", "nas", "gerbul", "naiz", "naizuud", "hamt", "hamtdaa", "bid", "bidend", "namaig", "nadad", "minii",
   "hello", "sain", "haashaa", "haana", "hashaa", "gadaad", "gadagshaa", "ulsruu", "orond", "yu", "uu", "ve", "be", "bilu", "yum", "yumaa", "lee", "shuu", "daa", "dee", "baina", "baigaa", "baih", "baidag", "bna", "bnaa", "bnuu", "bga", "bgaa", "bol", "boloh", "bolno", "bolomjtoi",
-  "yamar", "ali", "hed", "heden", "yaaj", "yagaad", "iim", "tiim", "gej", "geed", "gesen", "gedeg", "ni", "mdeelel", "medeelel", "medeelliig", "huvaari", "une", "vne", "unetei", "tulbur", "niit", "tugrug",
+  "gadaadad", "yamar", "ali", "hed", "heden", "yaaj", "yagaad", "iim", "tiim", "gej", "geed", "gesen", "gedeg", "ni", "mdeelel", "medeelel", "medeelliig", "huvaari", "une", "vne", "unetei", "tulbur", "niit", "tugrug",
   "aylal", "ayalal", "aylaliin", "aylaluud", "ayaluud", "aylaltai", "nisleg", "nislegtei", "shuud", "shiud", "shuul", "шуул", "gazar", "gazriin", "hosolson", "tsagaan", "uyeer", "bayar", "bayaraar",
   "neg", "nig", "hoyor", "hoyr", "gurav", "dorov", "tav", "zurgaa", "naim", "yes", "arav", "arvan",
 ]);
@@ -86,7 +86,7 @@ const ASKING_WORDS = new Set<string>([
 ].map((word) => word.replace(/(\p{L})\1+/gu, "$1")));
 
 /** «Let me see it» as typed: "хари", "хариа", "харъя", "харж", "hari", "hariya", "khari". */
-const LET_ME_SEE = /^(?:хар(?:[иы]й?[ая]?|[ъь]я|и?ж)|k?har(?:i?y?a?|i?j))$/u;
+const LET_ME_SEE = /^(?:хар(?:[иы]й?[ая]?|[ъь]я|и?ж)|(?:k?h|x)ar(?:i?y?a?|i?j))$/u;
 
 /** «Programme» in Latin letters, any vowels and ending: "hotolbor", "hutulburtei", "xutulbur". */
 const LATIN_PROGRAMME = /^[hx][aeouv]t[aeouv]?lb[aeouv]?r\p{L}*$/u;
@@ -219,6 +219,50 @@ export function respelledPlaces(text: string, trips: TravelTrip[]): string | nul
   });
   return changed ? said : null;
 }
+
+/**
+ * A slip of the fingers in a place name: its letters swapped («Vanlora» for «Valnora»), or one letter (or
+ * only its vowels) off when another word of the message names a place of the same trip. Null when nothing is corrected.
+ */
+export function slippedPlaces(text: string, trips: TravelTrip[]): string | null {
+  const known = new Map<string, { word: string; tripIds: Set<string> }>();
+  const open = trips.filter((trip) => trip.status === "active");
+  const skipped = (word: string) => word.length < 5 || GENERIC_ROUTE_WORDS.has(word) || isVerbOrFunctionWord(word) || isAttributeWord(word) || isHomeCityWord(word);
+  for (const trip of open) for (const word of getTripNameHaystack(trip).split(" ")) {
+    if (skipped(word)) continue;
+    const entry = known.get(placeSound(word)) ?? { word, tripIds: new Set<string>() };
+    entry.tripIds.add(trip.id);
+    known.set(placeSound(word), entry);
+  }
+  // «я» is «и» and «а» here: the slip is often in where the «и» went.
+  const letters = (word: string) => [...collapseRuns(phoneticLatinText(word.replace(/я/g, "иа").replace(/ю/g, "иу")).replace(/y/g, "i"))].sort().join("");
+  const said = text.toLowerCase().match(/\p{L}+/gu) ?? [];
+  // One word alone is asked about: «Та … чиглэлийг асууж байна уу?» (placeDidYouMean.ts).
+  if (said.length < 2) return null;
+  const beside = said.flatMap((word) => [...(known.get(placeSound(word))?.tripIds ?? [])]);
+  // «Vel Mora» for «Велмора»: a name typed as two words.
+  for (let index = 1; index < said.length; index += 1) beside.push(...(known.get(placeSound(said[index - 1] + said[index]))?.tripIds ?? []));
+  let changed = false;
+  const fixed = text.replace(/\p{L}+/gu, (typed) => {
+    const word = typed.toLowerCase(), sound = placeSound(word);
+    if (skipped(word) || sound.length < 5 || known.has(sound) || known.has(placeSound(word.replace(PLACE_CASE_ENDING, "")))) return typed;
+    const near = [...known].filter(([other, entry]) => other[0] === sound[0] && (
+      (sound.length >= 6 && letters(entry.word) === letters(word))
+      || (other.slice(0, 2) === sound.slice(0, 2) && (editWithin(sound, other, 1) || (other.length === sound.length && skeleton(other) === skeleton(sound))) && beside.some((id) => entry.tripIds.has(id)))));
+    // Two spellings of one place on the same trip are one place; words of unrelated trips are a guess.
+    if (!near.length || near.some(([, entry]) => ![...entry.tripIds].some((id) => near[0][1].tripIds.has(id)))) return typed;
+    changed = true;
+    return near[0][1].word;
+  });
+  return changed ? fixed : null;
+}
+
+/** «4 хотын аялал», «4hotiin aylal»: the trips named by how many cities they visit (12-23: silence). */
+export const CITY_COUNT = /(?<![\d.,/-])([2-9])\s*-?\s*(?:хотын|хоттой|[hx]ot(?:iin|in|oin|toi|tei))(?!\p{L})/iu;
+export const tripsOfCityCount = (text: string, trips: TravelTrip[]): TravelTrip[] => {
+  const count = CITY_COUNT.exec(text)?.[1];
+  return count ? trips.filter((trip) => trip.status === "active" && CITY_COUNT.exec(trip.route_name)?.[1] === count) : [];
+};
 
 /** Light verbs that make a compound verb with the noun before them: болгох / өгөх / хүргэх (any ending, any script). */
 const LIGHT_VERB = /^(?:болго|bolgo|өгө|өгч|өгөөч|ugu|ugch|ugooch|хүргэ|hurge)/iu;

@@ -222,6 +222,9 @@ function quotesWholeMessage(evidence: string, text: string, identity: string[] =
 
 const DAY_OF_PROGRAMME = /(?<![\d.,/-])(\d{1,2})\s*(?:-?р|-?r|дахь|дэх|dahi|dugaar|дугаар)\s*(?:өдөр|өдрийн|udur|odor|udriin)(?!\p{L})/iu;
 
+/** «Хүүхдийн насны хязгаар», «huuhdiin nasnii hyazgaar». */
+export const CHILD_AGE_LIMIT = /(?:хүүх|huuh)\p{L}*\s+(?:нас|nas)\p{L}*\s+(?:хязгаар|hya?zgaar)/iu;
+
 /** "50 хүн", "12 hun": ten to 999 people, counted as one group (not priced as separate adults). */
 function groupSizeOf(text: string): number | null {
   const match = /(?<![\d.,-])(\d{2,3})\s*(?:хүн|hun|hvn)(?:ий|ii)?(?!\p{L})/iu.exec(text);
@@ -246,6 +249,8 @@ export function buildTripRequest(text: string, trips: TravelTrip[], understandin
   // the feature; the inclusion word describes the trip and must not drop the price.
   const featurePrice = /(?:багтсан|bagtsan|орсон|orson|included|including)\s+(?:аяллын\s+|ayalliin\s+|aylliin\s+|trip\s+|tour\s+)?(?:үнэ|une|vne|price|cost)/i.test(turn);
   if (hasPriceIntent(priceTurn) && (!asksIncludes || featurePrice || /үнэ.{0,12}хэд|хэд.{0,12}үнэ|хэдэн\s*төг|(?:price|cost|une|vne).{0,12}(?:how|hed)/i.test(turn))) topics.add("price");
+  // «Хүүхдийн насны хязгаар ямар байна?» (an ad's stock question): the child fares with their ages.
+  if (CHILD_AGE_LIMIT.test(turn)) topics.add("price");
   // "Урьдчилгаа хэд вэ" asks the deposit, not the trip price; "хэд вэ" alone made it a price question
   // and the customer got the full fare card instead of an answer about the deposit.
   if (/урьдчилгаа|deposit|uridchilgaa/i.test(turn) && !/үнэ|une|price|төгрөг/i.test(turn)) topics.delete("price");

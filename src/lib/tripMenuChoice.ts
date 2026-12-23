@@ -5,7 +5,7 @@ type Turn = { role: "user" | "assistant"; text: string };
 
 /** An ordinal followed by a factual question refers to a displayed trip menu. */
 export function tripMenuQuestionIndex(text: string): number | null {
-  const match = /^\s*(\d+)\s*-?\s*(?:ийн|ын|р|iin|in|dahi|dugaar)\s+(?:(?:нь|ni)\s+)?((?:хөтөлбөр|үнэ|огноо|зураг|[hx][uoө]t[uoө]lb[uoө]r|une|vne|price|program|itinerary|pdf|zurag)[\s\S]*)$/iu.exec(text);
+  const match = /^\s*(\d+)\s*-?\s*(?:ийн|иын|ын|р|iin|in|dahi|dugaar)\s+(?:(?:нь|ni)\s+)?((?:хөтөлбөр|үнэ|огноо|зураг|[hx][uoөv]t[uoөv]lb[uoөv]r|une|vne|price|program|itinerary|pdf|zurag)[\s\S]*)$/iu.exec(text);
   if (!match) return null;
   return Number(match[1]) - 1;
 }

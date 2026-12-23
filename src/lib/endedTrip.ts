@@ -171,7 +171,11 @@ export type DirectionAlternative = { trip: TravelTrip; dates: string[]; inWindow
  * come first, then the ones sharing more places, then the soonest.
  */
 export function sameDirectionTrips(focus: TravelTrip, catalogue: TravelTrip[], window: AskedWindow | null, now = new Date()): DirectionAlternative[] {
-  const places = placeWordsOf(focus);
+  // The places in the trip's own name when it names any: a city it only changes trains in is not where it goes
+  // (12-23: a health-check trip offered as «ижил чиглэлд» of a trip to the sea).
+  const all = placeWordsOf(focus), title = normText(focus.route_name).split(/\s+/);
+  const named = all.filter((place) => title.some((word) => sameWord(place, word)));
+  const places = named.length ? named : all;
   if (!places.length) return [];
   const rows = catalogue.flatMap((trip) => {
     if (trip.id === focus.id || trip.status !== "active") return [];

@@ -11,7 +11,7 @@ const on = (destination: string, transport = "direct_flight") => ({ transport_ty
 const page = (slug: string) => ({ website_slug: slug, website_published: true });
 const catalogue = () => [
   trip("n1", "ТАРВИНА АРЛЫН ШУУД НИСЛЭГТЭЙ АЯЛАЛ", ["2098-02-08", "2098-02-15"], [4_490_000, 4_190_000, null], { extra: { ...on("Тарвина"), ...page("tarvina-direct") } }),
-  trip("n2", "ШИНЭ ОНЫ ТАРВИНА, ЛОРНАН ХОТЫН АЯЛАЛ", ["2098-02-25"], [2_890_000, 2_590_000, null], { extra: { ...on("Тарвина", "land_flight"), ...page("tarvina-feast"),
+  trip("n2", "ШИНЭ ОНЫ ТАРВИНА, ЛОРНАН ХОТЫН АЯЛАЛ", ["2098-02-25"], [2_890_000, 2_590_000, null], { extra: { ...on("Тарвина", "land_flight"), age_rules: null, ...page("tarvina-feast"),
     itinerary_days: [{ day: 1, title: "УЛААНБААТАР", description: "Галт тэргэнд сууна." }, { day: 2, title: "ТАРВИНА", description: "Тарвина цамхгийн гадна талд зураг авхуулна." }] } }),
   trip("n3", "КОРВИН ХОТЫН ОРОЙН ЗООГТОЙ АЯЛАЛ", ["2098-02-14", "2098-03-06"], [2_590_000, 2_390_000, null], { extra: { ...on("Корвин"), ...page("korvin") } }),
   trip("n4", "МЕЛДОР ХОТЫН АЯЛАЛ-2-Р МАРШРУТ", ["2098-02-18"], [1_290_000, 990_000, null], { hotel: "**** эсвэл адил зэрэглэлтэй буудал", extra: { ...on("Мелдор", "land"), ...page("meldor") } }),

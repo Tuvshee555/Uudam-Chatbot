@@ -5,6 +5,7 @@ import { normText } from "./travelTextNorm";
 import { queryNamedPlaces, resolveTripFromUserMessage, tripMentionsAllPlaces } from "./travelFastPathsSearch";
 import { websiteTripLinksInText } from "./bookingWebsite";
 import { tripFromRecentMenu, tripMenuQuestionIndex } from "./tripMenuChoice";
+import { slippedPlaces, tripsOfCityCount } from "./placeLikeTokens";
 import { detectContrastCue } from "./tripContrast";
 import { verdictAgainstAnchor } from "./tripIdentity";
 
@@ -71,7 +72,12 @@ function tripsFromWords(text: string, trips: TravelTrip[]): TravelTrip[] {
   if (shared.length) return shared;
   const places = queryNamedPlaces(words, trips).places;
   const byPlace = places.length ? trips.filter((trip) => tripMentionsAllPlaces(trip, places)) : [];
-  return byPlace;
+  if (byPlace.length) return byPlace;
+  // The routing's own readings of a name: «4hotiin aylal», and a place typed with its letters swapped.
+  const counted = tripsOfCityCount(words, trips);
+  if (counted.length) return counted;
+  const respelled = slippedPlaces(words, trips);
+  return respelled ? tripsFromWords(respelled, trips) : [];
 }
 
 const nameWords = (text: string) => normText(text).split(/[^\p{L}]+/u).filter((word) => word.length >= 4);

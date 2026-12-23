@@ -19,7 +19,7 @@ import { unknownPlaceTokens } from "./placeLikeTokens";
 import { requestedDepartureScope } from "./travelDates";
 import { isPassengerCountOnly } from "./travelFastPathsPricing";
 import { isAdPricePreset, isGenericTripRequest, queryWantsDirectFlight, queryWantsLandFlightCombo, queryWantsLandOnlyEnhanced, resolveTripFromUserMessage } from "./travelFastPathsSearch";
-import { upcomingDepartures } from "./tripFareBlock";
+import { dateIsOnSale, upcomingDepartures } from "./tripFareBlock";
 import { buildTripRequest } from "./tripRequest";
 import type { TravelTrip } from "./travelTypes";
 
@@ -91,7 +91,8 @@ const YES = /^(?:тийм(?:ээ?)?|тиим|за+|ок|ok(?:ey|ay)?|аан|ав
 /** The message names no trip, place, day or kind of its own: it is about what the customer is looking at. */
 function namesNothing(text: string, trips: TravelTrip[], now: Date): boolean {
   return !requestedDepartureScope(text, now) && !queryWantsDirectFlight(text) && !queryWantsLandFlightCombo(text) && !queryWantsLandOnlyEnhanced(text)
-    && !/(?:^|\s)(?:өөр|бусад|бүх|бүгд|ямар|хаашаа|uur|busad|buh|bvh|yamar|haashaa)(?=\s|$)/iu.test(text)
+    // «… ямар байна?» asks how something is, not which trips there are.
+    && !/(?:^|\s)(?:өөр|бусад|бүх|бүгд|ямар|хаашаа|uur|busad|buh|bvh|yamar|haashaa)(?=\s|$)/iu.test(text.replace(/(?:ямар|yamar)\s+(?:байна|байдаг|вэ|бэ|baina|baidag|ve|be)(?=[\s?.!]|$)/giu, " "))
     && resolveTripFromUserMessage(text, trips, { allowLooseFallback: false }).status === "not_found" && !unknownPlaceTokens(text, trips).length;
 }
 
@@ -139,7 +140,9 @@ export function answerFromAd(input: { context: AdContext | null; text: string; t
     // said, with its other days (12-21, 12-22: silence). «12/28-нд гарах аялал» asks for any trip.
     // Several of its trips leave that day: the day's whole list answers, as before.
     if (leaving.length > 1) return null;
-    const about = leaving.length ? leaving : one && !ASKS_FOR_TRIPS.test(text) ? [one] : [];
+    const about = leaving.length ? leaving : one && (!ASKS_FOR_TRIPS.test(text)
+      // «12-28 аялал байгаа юу» when no trip at all leaves that day: the ad's trip and its other days (12-23: silence).
+      || !open.some((trip) => upcomingDepartures(trip, now).some((date) => date === scope.dates[0] && dateIsOnSale(trip, date, now)))) ? [one] : [];
     return about.length && namesNothing(text.replace(/\d[\d./-]*/gu, " "), open, now) ? { trip: about[0], pick: false } : null;
   }
   if (!namesNothing(text, open, now) || isKnownGreetingPhrase(text)) return null;

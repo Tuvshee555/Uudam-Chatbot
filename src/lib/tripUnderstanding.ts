@@ -4,6 +4,7 @@
  * customer evidence bounds the identity, and the shared request parser checks
  * current constraints before a proposal may become a stored selection.
  */
+import { slippedPlaces } from "./placeLikeTokens";
 import type { TravelTrip } from "./travelTypes";
 import {
   getAliases,
@@ -414,7 +415,7 @@ export function notInCatalogReply(place: string): string {
   return `Уучлаарай, «${place}» чиглэлийн аялал одоогоор манайд байхгүй байна.`;
 }
 
-export async function understandTripMessage(input: {
+export async function understandTripMessage(typed: {
   text: string;
   history: UnderstandingHistory;
   trips: TravelTrip[];
@@ -425,6 +426,10 @@ export async function understandTripMessage(input: {
   ask: AskJson;
   now?: Date;
 }): Promise<Understanding | null> {
+  // The place the routing reads in a slip (fastPathRouting.ts) is the evidence here too, or the reading would be thrown away.
+  const respelled = slippedPlaces(typed.text, typed.trips);
+  const input = respelled ? { ...typed, text: respelled, history: typed.history.map((message, index, all) =>
+    index === all.length - 1 && message.role === "user" && message.text.trim() === typed.text.trim() ? { ...message, text: respelled } : message) } : typed;
   const { system, user, keys } = buildUnderstandingPrompt(input);
   if (keys.size === 0) return null;
   const raw = await input.ask(system, user).catch(() => null);

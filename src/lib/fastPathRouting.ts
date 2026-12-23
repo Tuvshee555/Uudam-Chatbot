@@ -70,10 +70,11 @@ import { holidayWindowOf } from "./askedWindow";
 import { asksWhatExists } from "./catalogListing";
 import { DATE_FOLLOWUP_WORDS } from "./dateWords";
 import { getInheritedDateScope } from "./inheritedDateScope";
-import { unknownPlaceTokens } from "./placeLikeTokens";
+import { unknownPlaceTokens, slippedPlaces, CITY_COUNT, tripsOfCityCount } from "./placeLikeTokens";
 import { placesMissingFromTrip, tripDescribesWord } from "./placeCoverage";
 import { departureAvailability, departureIsClosed } from "./departureAvailability";
 import { normalizeTripOffers } from "./tripOffers";
+import { evaluateTripRequirement } from "./tripFacts";
 import { quotedAdultFare, tripsSellingAdultFare } from "./quotedFare";
 import { buildCatalogListingReply } from "./catalogListing";
 import { isGenericRouteToken } from "./travelTextNorm";
@@ -303,8 +304,8 @@ export function parseNumberedChoice(text: string): { index: number; namePrefix: 
   const ordinal = /^\s*(\d{1,2})\s*-?\s*(?:р|дугаар|дахь|dahi)(?:\s+(?:нь|аялал|маршрут|хувилбар|сонголт|marshrut|ni))?\s*[.!?]?\s*$/iu.exec(text);
   if (ordinal) return { index: Number(ordinal[1]) - 1, namePrefix: "" };
   const numbered = /^\s*(\d{1,2})\s*(?:[.)]\s*([\s\S]*))?$/u.exec(text);
-  // «2.6-2.12 -ны аялал» is two dates, not row 2 of a list: a dotted date closed by another date or a day suffix.
-  if (!numbered || /^\s*\d{1,2}\.\d{1,2}\s*(?:[-–—]|\s*(?:ны|ний|нд|nd|nii)(?!\p{L})|\s*(?:яв|гар|ирэ|буц|yav|yvaa?d|gar|irh|ireh|buts))/u.test(text)) return null;
+  // «2.6-2.12 -ны аялал» is two dates, not row 2 of a list: a dotted date closed by another date, a day word or a head count.
+  if (!numbered || /^\s*\d{1,2}\.\d{1,2}\s*(?:[-–—]|\s*(?:ны|ний|нд|nd|nii|д|d|өдөр|өдрийн|udur|odor)(?!\p{L})|\s+\d{1,2}\s*(?:том|хүн|tom|hun)|\s*(?:яв|гар|ирэ|буц|yav|yvaa?d|gar|irh|ireh|buts))/u.test(text)) return null;
   const namePrefix = (numbered[2] || "").replace(/(?:\.\.\.|…)\s*$/u, "").trim();
   return { index: Number(numbered[1]) - 1, namePrefix };
 }
@@ -317,10 +318,12 @@ export function parseNumberedChoice(text: string): { index: number; namePrefix: 
 const MULTI_PICK_POSITION = /^(\d{1,2})(?:-?(?:р|r|дугаар|dugaar|дахь|dahi))?(?:-?(?:г|ийг|ыг|ийн|ын|iig|yg|g|iin))?$/u;
 const MULTI_PICK_JOINERS = new Set([",", "ба", "болон", "бас", "мөн", "and", "ba", "bolon", "bas", "&", "+"]);
 const MULTI_PICK_TAIL = new Set(["хоёул", "хоёулаа", "хоёуланг", "гурвуулаа", "гурвууланг", "hoyuul", "hoyulaa", "hoyulang", "gurvuulaa"]);
+/** «Аль алийг нь үзчихье», «хоёуланг нь», «бүгдийг нь»: every row of the list (12-23: silence). */
+const EVERY_ROW = /^(?:аль\s*алийг(?:\s*нь)?|хоёуланг(?:\s*нь)?|гурвууланг(?:\s*нь)?|бүгдийг(?:\s*нь)?|ali\s*aliig(?:\s*ni)?|hoyuulang(?:\s*ni)?|b[uv]gdiig(?:\s*ni)?)(?=\s|$)/iu;
 const MULTI_PICK_CASE = /^-?(?:г|ийг|ыг|g|iig)$/u;
 // «5 3 iig hari», «2, 4-ийг үзүүлээч», «3 5 ilgeegeech»: the asked-for look, with the rows. Unknown, the pick went to the
 // model, which had nothing to say, and the customer met silence (owner's own test, 2026-12-13).
-const MULTI_PICK_SHOW = /^(?:хар(?:и|ий|ъя|ья|ах|уул\p{L}*)|har(?:i|ii|ya|ah|uul\p{L}*)|үз(?:ье|ий|эх|үүл\p{L}*)|[uv]z(?:ye|ii|iy|eh|[uv][uv]l\p{L}*)|явуул\p{L}*|ya?v(?:uul|ul)\p{L}*|илгээ\p{L}*|ilgee\p{L}*|өг(?:өөч|нө|өөрэй)?|[ou]g(?:ooch|uuch|noo)?|мэдээл\p{L}*|medeel\p{L}*|дэлгэрэнгүй\p{L}*|delgerengu?i\p{L}*|авья|awya|awii|хэрэгтэй|heregtei)$/u;
+const MULTI_PICK_SHOW = /^(?:хар(?:и|ий|ъя|ья|ах|уул\p{L}*)|har(?:i|ii|ya|ah|uul\p{L}*)|үз(?:ье|ий|эх|чих\p{L}*|үүл\p{L}*)|[uv]z(?:ye|ii|iy|eh|chih\p{L}*|[uv][uv]l\p{L}*)|явуул\p{L}*|ya?v(?:uul|ul)\p{L}*|илгээ\p{L}*|ilgee\p{L}*|өг(?:өөч|нө|өөрэй)?|[ou]g(?:ooch|uuch|noo)?|мэдээл\p{L}*|medeel\p{L}*|дэлгэрэнгүй\p{L}*|delgerengu?i\p{L}*|авья|awya|awii|хэрэгтэй|heregtei)$/u;
 /** At most this many trips are answered in full for one message; more gets one short line asking for 1–3. */
 export const MULTI_PICK_MAX = 3;
 /**
@@ -368,8 +371,12 @@ export function listMultiPick(
   history: Array<{ role: "user" | "assistant"; text: string }>,
   pending: ClarificationState | null,
 ): { positions: number[]; missing?: number[] } | { tooMany: number[] } | null {
-  const picked = parseNumberedChoices(text, /хэдэн\s+хүн|хэдүүлээ/iu.test(history.findLast((message) => message.role === "assistant")?.text ?? ""));
   const listed = pending?.candidateTripIds.length ?? 0;
+  const rest = text.normalize("NFKC").toLowerCase().trim().replace(/[\s.!?]+$/u, "");
+  const every = EVERY_ROW.exec(rest);
+  const wantsEvery = every && rest.slice(every[0].length).split(/\s+/u).filter(Boolean).every((word) => PICK_FILLER.has(word) || MULTI_PICK_SHOW.test(word));
+  const picked = wantsEvery ? Array.from({ length: listed }, (_, index) => index + 1)
+    : parseNumberedChoices(text, /хэдэн\s+хүн|хэдүүлээ/iu.test(history.findLast((message) => message.role === "assistant")?.text ?? ""));
   if (!picked || listed < 2) return null;
   const last = lastAssistantReply(history);
   // Also right after several rows were answered: their list stays open (picksOnScreen).
@@ -384,6 +391,9 @@ export function listMultiPick(
   }
   return picked.length > MULTI_PICK_MAX ? { tooMany: picked } : { positions: picked };
 }
+
+/** «2 зүгээр санагдаж байна, шууд нислэгтэй юу»: row 2, and what is asked about it (12-23: every direct flight was listed). */
+const LIKED_ROW = /^\s*(\d{1,2})\s*(?:-?\s*(?:р|дахь|dahi)\s*)?(?:нь\s+|ni\s+)?(?:зүгээр|гоё|дажгүй|таалагд\p{L}*|сонирх\p{L}*|z[uv]geer|goy|taalagd\p{L}*|sonirh\p{L}*)(?!\p{L})(?:\s+(?:санагд\p{L}*|sanagd\p{L}*|юм|yum|шиг|shig|байна|baina|бна|bna|бн|bn))*[\s,.!]*([\s\S]*)$/iu;
 
 /** Trips whose name starts with a (possibly truncated) button title. */
 function tripsNamedByPrefix(prefix: string, pool: TravelTrip[]): TravelTrip[] {
@@ -475,8 +485,12 @@ export function isTripChoiceQuestion(reply: string): boolean {
  * from this message keeps only the trips that hold all of them, and none left means the bot does not
  * know (staff take it). Live 2026-11-07: a two-city ask got a list of one trip that held neither city.
  */
-export async function routeFastPathText(input: Parameters<typeof routeFastPathTextInner>[0]): Promise<FastPathRoute> {
-  const routed = await routeCoveringPlaces(input);
+export async function routeFastPathText(typed: Parameters<typeof routeFastPathTextInner>[0]): Promise<FastPathRoute> {
+  // A place typed with its letters swapped, or one letter off beside a place of the same trip, is read as that place.
+  const respelled = parseNumberedChoice(typed.text) ? null : slippedPlaces(typed.text, typed.trips);
+  const input = respelled ? { ...typed, text: respelled, contextualUserText: (typed.contextualUserText ?? "").replace(typed.text, () => respelled) } : typed;
+  const read = await routeCoveringPlaces(input);
+  const routed = respelled && !read.requestText ? { ...read, requestText: respelled } : read;
   const route = await withOtherPlacesQuestion(input, routed).catch(() => routed);
   // The customer's constraints outlive any one trip (constraintLedger.ts); never a reason to fail a turn.
   await recordConstraints(input.senderId, { text: route.requestText || input.text, trips: input.trips,
@@ -735,6 +749,24 @@ async function routeFastPathTextInner(input: {
   if (choice && !choice.namePrefix && !pendingTrips.length && previousSelection) {
     const row = trips.find((trip) => trip.status === "active" && trip.id === openRows[choice.index]);
     if (row && row.id !== previousSelection.tripId) return chose(row);
+  }
+  const liked = !choice && !tappedOwnButton && pendingTrips.length ? LIKED_ROW.exec(text) : null;
+  const likedTrip = liked ? pendingTrips[Number(liked[1]) - 1] : undefined;
+  if (liked && likedTrip && resolve(liked[2], trips).status === "not_found") {
+    const rest = liked[2].trim(), transport = rest ? buildTripRequest(rest, trips, undefined, now).transport : null;
+    requestText = rest || likedTrip.route_name;
+    const picked = await chose(likedTrip, undefined, !rest, true);
+    // The liked trip does not travel the way asked: the question is read as one about the trip just picked.
+    return transport && evaluateTripRequirement(likedTrip, { kind: "transport", transport }, now) !== "match"
+      ? routeFastPathTextInner({ ...input, text: rest, contextualUserText: rest }) : picked;
+  }
+  if (!choice && !tappedOwnButton && resolve(text, trips).status === "not_found") {
+    const counted = tripsOfCityCount(text, trips);
+    if (counted.length === 1) return chose(counted[0], undefined, isGenericTripRequest(text.replace(CITY_COUNT, " ")), true);
+    if (counted.length > 1) {
+      await setClarificationState(senderId, counted.map((trip) => trip.id));
+      return { matchText: text, scopedClarify: counted };
+    }
   }
   // What the ad the chat opened from shows answers a message that names no trip (adContext.ts).
   if (!pendingTrips.length && !previousSelection && !tappedOwnButton && !choice?.namePrefix) {

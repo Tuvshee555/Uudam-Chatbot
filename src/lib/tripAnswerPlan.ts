@@ -4,7 +4,7 @@ import { asksClockTime, scheduleTimeSection } from "./scheduleTimes";
 import { dealDateNote } from "./departureDeals";
 import type { TravelTrip } from "./travelTypes";
 import type { FastPathRoute } from "./fastPathRouting";
-import { buildTripRequest, mergeTripSelection, type TripRequest, type TripSelection, type TripTopic } from "./tripRequest";
+import { buildTripRequest, CHILD_AGE_LIMIT, mergeTripSelection, type TripRequest, type TripSelection, type TripTopic } from "./tripRequest";
 import { normalizeTripOffers, resolveTripOffer, resolveTripOfferFareCard, type PassengerKind, type TripOfferResult } from "./tripOffers";
 import { evaluateTripRequirement, tripTransport, type TripRequirement } from "./tripFacts";
 import { isFlightOriginAsk } from "./requestedFacts";
@@ -22,7 +22,6 @@ import { GENERIC_ROUTE_WORDS, normText } from "./travelTextNorm";
 import { isReferReply } from "./reply";
 import { ADULT_COUNT_QUESTION } from "./selectionAnswer";
 
-const CHILD_AGE_LIMIT = /(?:хүүх|huuh)\p{L}*\s+(?:нас|nas)\p{L}*\s+(?:хязгаар|hya?zgaar)/iu;
 
 /** "Баасан гараг бүр", "өдөр бүр": a recurring schedule written as text, with no calendar dates. */
 export function recurringScheduleTexts(trip: TravelTrip): string[] {
@@ -726,7 +725,15 @@ export function buildTripAnswerPlan(input: {
   // nothing but its link (live 2026-12-03: a bare URL as the whole reply).
   if ((route.newTrip || lines.every((line) => /^https?:\/\/\S+$/u.test(line))) && lines.length && !lines[0].includes(trip.route_name)) lines.unshift(trip.route_name);
   // «Хүүхдийн насны хязгаар ямар байна?»: a child's fare without its ages does not answer it.
-  if (CHILD_AGE_LIMIT.test(intentText) && answered.has("price") && !lines.some((line) => /\d[^\n]*нас/u.test(line))) missingFact("price", "child_age");
+  // The trip is known, so «which trip?» is the wrong question (five people on 12-23): staff are told, and the child's age is asked.
+  if (CHILD_AGE_LIMIT.test(intentText) && !lines.some((line) => /\d[^\n]*нас/u.test(line))) {
+    staffNotes.push("Хүүхдийн насны хязгаар асуусан: энэ аялалд насны ангилал бүртгэгдээгүй.");
+    staffLine = "Хүүхдийн насны ангиллыг аяллын зөвлөх тодруулж хэлнэ.";
+    lines.splice(0, lines.length, trip.route_name, staffLine, "Хүүхэд тань хэдэн настай вэ?");
+    answered.add("price");
+    incomplete.delete("price");
+    needsSelection = false;
+  }
   for (const topic of incomplete.keys()) answered.delete(topic);
   let missing = request.topics.filter((topic) => !answered.has(topic));
   // A topic only the understanding model read (nothing in the customer's words asks it) does not

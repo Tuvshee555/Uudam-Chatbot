@@ -295,6 +295,7 @@ export const PROGRAM_QUERY_SIGNALS = [
 const ALIAS_REPLACEMENTS: Array<[RegExp, string]> = [
   // A slip for «хөтөлбөр»: unread, it was taken for an unknown place and nothing was said (live 12-17).
   [/х(?:а|ө)(?:т|д)өлб(?:ө|о)р/gi, "хөтөлбөр"],
+  [/\b(?:ch|c)[uo]l[uo]{1,2}t(?:ei|oi|tei)?\b/gi, "чөлөөт"],
   [/\bnaadam\b/gi, "наадам"],
   [/наадмын/gi, "наадам"],
   [/\bnisleggvi\b/gi, "нислэггүй"],

@@ -2159,7 +2159,7 @@ const GENERIC_REQUEST_PHONETIC = new Set(
     "yavuulsaad", "yawuulsaad", "ywuulaad", "yavuulaad", "явуулаад", "явуулчих", "yavuulchih",
     "uguurei", "ugnu", "avei", "авей", "avay", "өгөөч", "өгнө", "өгөөрэй", "avii", "awii", "awah", "awya", "avya", "авмаар",
     "hergtei", "heregtei", "хэрэгтэй", "medmeer", "мэдмээр", "bn", "bnu", "bna", "bga", "baigaa", "tom",
-    "hun", "том", "хүн", "хүүхэд", "huuhed", "нярай", "nyrai", "tanai", "манайх", "sonirhoj", "сонирхож",
+    "hun", "hari", "harii", "xarii", "xari", "хари", "харъя", "harya", "том", "хүн", "хүүхэд", "huuhed", "нярай", "nyrai", "tanai", "манайх", "sonirhoj", "сонирхож",
   ].map((word) => phoneticLatinText(word)),
 );
 
@@ -2170,7 +2170,7 @@ export function hasProgramIntent(text: string) {
     // «Хөдөлбөр» is «хөтөлбөр» typed with д (live 2026-12-16: «Хөдөлбөр сонирхоё» got no programme).
     /х[аөо][тд][өо]лб[өо]р|зураг|өдөр\s*өдөр|program|pdf|itinerary|day\s*by\s*day/i.test(text) ||
     // Latin typing: "hutulbur hary", "hotolbor", "hutulbut" (a real typo), "hudulbur", "zurag".
-    /\b(?:k?h)[uoө][td][uoө]lb[uoө][rt]\w*|\bzurag\w*/i.test(text)
+    /\b(?:k?h|x)[uoөv][td][uoөv]lb[uoөv][rt]\w*|\bzurag\w*/i.test(text)
   );
 }
 
