@@ -1,15 +1,16 @@
 import { useState } from "react";
 import { Button, cx, IconButton, Icons, Input, Textarea } from "@/components/ui";
 import { formatMoney } from "@/lib/contracts/form";
-import { partyText, stateText, tonesOf, type BookingMoney } from "@/lib/register/money";
-import type { Booking, TransferShot } from "@/lib/register/types";
+import { inFilter, partyText, stateText, tonesOf, type BookingMoney } from "@/lib/register/money";
+import type { Booking, FoundPassport, TransferShot } from "@/lib/register/types";
 import { RegisterEntries } from "./RegisterEntries";
 import { RegisterLand } from "./RegisterLand";
+import { RegisterPeople } from "./RegisterPeople";
 import { RegisterShot } from "./RegisterShots";
 import { longDay, toneClass, useDraft, type AddEntry, type Change, type SkipShot } from "./registerUi";
 
 /** Everything about one booking. Remounted for each booking (key), so nothing typed for one can be saved to another. */
-export function RegisterDetail({ booking, money, today, shots, bookings, ownerView, rate, companies, busy, onAdd, onChange, onSkip, onOpenContract, onOpenChat, onEdit, onMerge, onClose }: {
+export function RegisterDetail({ booking, money, today, shots, bookings, ownerView, rate, companies, busy, onAdd, onChange, onSkip, onOpenContract, onOpenChat, onEdit, onMerge, onFind, onPeopleExcel, onReread, onClose }: {
   booking: Booking;
   money: BookingMoney;
   today: string;
@@ -26,6 +27,9 @@ export function RegisterDetail({ booking, money, today, shots, bookings, ownerVi
   onOpenChat: (senderId: string) => void;
   onEdit: () => void;
   onMerge: () => void;
+  onFind: (search: string) => Promise<FoundPassport[] | null>;
+  onPeopleExcel: () => void;
+  onReread: (documentId: number) => Promise<void>;
   onClose: () => void;
 }) {
   const { facts } = booking;
@@ -84,7 +88,7 @@ export function RegisterDetail({ booking, money, today, shots, bookings, ownerVi
           <div className={cx(box, toneClass(tones.paid))}><p className="text-[13px]">Төлсөн</p><p className="font-bold tabular-nums">{formatMoney(money.paid)}</p></div>
           <div className={cx(box, toneClass(tones.balance))}><p className="text-[13px]">{money.balance < 0 ? "Илүү төлсөн" : "Үлдэгдэл"}</p><p className="font-bold tabular-nums">{money.phase === "history" && money.balance > 0 ? "—" : formatMoney(Math.abs(money.balance))}</p></div>
         </div>
-        {facts.adjustments.map((extra) => <p key={extra.name} className="text-[13px] text-ink">{extra.amount > 0 ? "+" : "−"}{formatMoney(Math.abs(extra.amount))}₮ {extra.name}: гэрээнд орсон, дахин нэмэх хэрэггүй.</p>)}
+        {facts.adjustments.map((extra, index) => <p key={index} className="text-[13px] text-ink">{extra.amount > 0 ? "+" : "−"}{formatMoney(Math.abs(extra.amount))}₮ {extra.name}: гэрээнд орсон, дахин нэмэх хэрэггүй.</p>)}
         {money.phase === "history" && money.balance > 0 && <p className="text-[13px] text-ink">Бүртгэл эхлэхээс өмнө явсан аялал. Үлдэгдлийг төлсөн эсэх бичигдээгүй тул өр гэж тооцохгүй.</p>}
 
         <section className="space-y-2">
@@ -97,6 +101,8 @@ export function RegisterDetail({ booking, money, today, shots, bookings, ownerVi
           <h3 className="text-[15px] font-bold text-ink">Нэмэлт төлбөр</h3>
           <RegisterEntries booking={booking} kind="extra" today={today} left={Math.abs(money.balance)} busy={busy} onAdd={onAdd} onChange={onChange} />
         </section>
+
+        <RegisterPeople booking={booking} left={!inFilter(money, "people")} busy={busy} onChange={onChange} onFind={onFind} onDownload={onPeopleExcel} onReread={onReread} />
 
         <section className="space-y-3">
           <div className="grid grid-cols-2 gap-3">

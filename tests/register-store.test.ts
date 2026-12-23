@@ -33,7 +33,7 @@ async function setup() {
   const [store, contracts, types, schema, session, route] = await Promise.all([import("../src/lib/register/store"), import("../src/lib/contracts/store"), import("../src/lib/contracts/types"), import("../src/lib/travelSchema"), import("../src/lib/adminSession"), import("../src/pages/api/admin/register")]);
   await schema.ensureTravelSchema();
   await store.ensureRegisterSchema();
-  for (const table of ["travel_register_entries", "travel_register", "travel_register_skipped", "travel_register_settings", "travel_contracts", "travel_customer_documents", "travel_senders"]) await db.query(`DELETE FROM ${table}`);
+  for (const table of ["travel_register_expenses", "travel_register_people", "travel_register_entries", "travel_register", "travel_register_skipped", "travel_register_settings", "travel_contracts", "travel_customer_documents", "travel_senders"]) await db.query(`DELETE FROM ${table}`);
   await db.query("INSERT INTO travel_register_settings (key, value) VALUES ('owners', $1::jsonb)", [JSON.stringify([OWNER])]);
   const contract = async (suffix: string, patch = {}, title = `Туршилт ${suffix} - Зенора`) => {
     const saved = await contracts.saveContract({ title, data: types.contractDataFrom({ contractNumberPrefix: "Т-99-1-", contractNumberSuffix: suffix, touristName: "Туршилт Болд", tripDestination: "Зенора", tripYear: "2098", tripMonth: "4", tripDay: "1", adultCount: "2", adultPrice: "1,000,000", totalPrice: "2,000,000", ...patch }) });
@@ -227,6 +227,181 @@ test("a transfer screenshot waits until it is entered or put aside, and is enter
   assert.deepEqual([asked.status, asked.json.code], [409, "same_entry"]);
   const joined = await api(STAFF, { body: { action: "attachShot", id: existing.id, documentId: first, day: today } });
   assert.deepEqual([joined.json.shots.length, joined.json.bookings[0].entries.map((item) => [item.amount, item.day, item.documentId])], [0, [[1_600_000, today, first]]]);
+});
+
+test("taking a wrong merge apart gives the chat back too; half a land price is refused", async () => {
+  const { contract, api } = await setup();
+  const [one, two] = [await contract("1", { touristName: "" }), await contract("2")];
+  await db.query("UPDATE travel_contracts SET sender_id = 'chat-one' WHERE id = $1", [one]);
+  const sender = async (id: string) => (await api(OWNER)).json.bookings.find((item) => item.id === id)?.senderId ?? null;
+  const act = (body: Record<string, unknown>) => api(OWNER, { body });
+  const before = await sender(two);
+  await act({ action: "merge", from: one, into: two });
+  await act({ action: "unmerge", from: one });
+  assert.deepEqual([await sender(one), await sender(two)], ["chat-one", before]);
+  const line = (unit: number, count: number, currency = "CNY") => ({ unit, count, currency });
+  const save = async (lines: unknown[], rate = 550) => (await act({ action: "land", bookingId: one, land: { company: "", rate, people: 3, lines } })).status;
+  assert.deepEqual([await save([line(5000, 2), line(0, 1)]), await save([line(5000, 2), line(1_000_000, 1, "MNT")], 0), await save([line(0, 2), line(0, 1)]), await save([line(5000, 2)])], [400, 400, 200, 200]);
+});
+
+test("a passport is kept past 180 days while its trip is still ahead, and hidden after it", async () => {
+  const { contract, api } = await setup();
+  const { listCustomerDocuments } = await import("../src/lib/customerDocuments");
+  await api(OWNER);
+  const photo = async (sender: string) => Number((await db.query<{ id: string }>("INSERT INTO travel_customer_documents (sender_id, category, extracted_json, received_at) VALUES ($1, 'passport', '{}'::jsonb, NOW() - INTERVAL '200 days') RETURNING id", [sender])).rows[0].id);
+  const [ahead, gone, nobody] = [await photo("trip-ahead"), await photo("trip-gone"), await photo("no-trip")];
+  await db.query("UPDATE travel_contracts SET sender_id = 'trip-ahead' WHERE id = $1", [await contract("1")]);
+  await db.query("UPDATE travel_contracts SET sender_id = 'trip-gone' WHERE id = $1", [await contract("2", { tripYear: "2020" })]);
+  const read = async (sender: string, register: string) => { const id = await photo(sender); await db.query("UPDATE travel_customer_documents SET extracted_json = $2::jsonb WHERE id = $1", [id, JSON.stringify({ passport: { register_number: register } })]); return id; };
+  const [wife, past, noDay] = [await read("wife-chat", "BB90010112"), await read("wife-chat", "BB80010112"), await photo("no-day")];
+  await contract("3", { touristName: "Туршилт Дорж Бб90010112" });
+  await contract("4", { touristName: "Туршилт Туяа Бб80010112", tripYear: "2020" });
+  await db.query("UPDATE travel_contracts SET sender_id = 'no-day' WHERE id = $1", [await contract("5", { tripMonth: "", tripDay: "" })]);
+  // The sweep runs at most once in six hours of one process: this must be its first call here.
+  await listCustomerDocuments({});
+  const hidden = (await db.query<{ id: string }>("SELECT id FROM travel_customer_documents WHERE retention_hidden_at IS NOT NULL")).rows.map((item) => Number(item.id));
+  assert.deepEqual([hidden.includes(ahead), hidden.includes(gone), hidden.includes(nobody)], [false, true, true]);
+  assert.deepEqual([wife, past, noDay].map((id) => hidden.includes(id)), [false, true, false], "named in a contract from another chat; the same for a past trip; a trip without a day yet");
+});
+
+test("office expenses: only an owner sees, writes or takes them out, and a resend is one expense", async () => {
+  const { api } = await setup();
+  const id = randomUUID();
+  const act = (who: string, body: Record<string, unknown>) => api(who, { body });
+  const rent = { amount: 2_300_000, name: " Оффис  түрээс ", group: "Түрээс", day: "2098-01-05", month: "" };
+  assert.equal((await act(STAFF, { action: "expense", id, expense: rent })).status, 403);
+  await act(OWNER, { action: "expense", id, expense: rent });
+  let reply = await act(OWNER, { action: "expense", id, expense: { ...rent, month: "2098-02" } });
+  assert.deepEqual((reply.json.expenses as Array<Record<string, unknown>>).map((item) => [item.name, item.amount, item.day, item.month, item.group]), [["Оффис түрээс", 2_300_000, "2098-01-05", "2098-02", "Түрээс"]]);
+  assert.deepEqual((await api(STAFF)).json.expenses, []);
+  assert.deepEqual([(await act(STAFF, { action: "removeExpense", id })).status, (await act(OWNER, { action: "removeExpense", id })).json.expenses], [403, []]);
+  assert.equal((await act(OWNER, { action: "expense", id, expense: rent })).status, 409, "a removed one is not quietly written again");
+  reply = await act(OWNER, { action: "restoreExpense", id });
+  assert.equal((reply.json.expenses as unknown[]).length, 1);
+  for (const wrong of [{ amount: 0 }, { name: " " }, { group: "Өөр" }, { day: "2098-02-31" }, { day: null, month: "" }]) assert.equal((await act(OWNER, { action: "expense", id: randomUUID(), expense: { ...rent, ...wrong } })).status, 400, JSON.stringify(wrong));
+  const book = new ExcelJS.Workbook();
+  await book.xlsx.load((await api(OWNER, { query: { excel: "admin" } })).file as never);
+  assert.deepEqual(book.worksheets.map((sheet) => sheet.name), ["Бүртгэл (ланд, ашиг)", "Сарын дүн", "Оффисын зардал"]);
+  const company = new ExcelJS.Workbook();
+  await company.xlsx.load((await api(OWNER, { query: { excel: "company" } })).file as never);
+  assert.equal(company.worksheets.length, 1);
+});
+
+test("passports: placed, noted, corrected and typed by staff; they move with a merge and come back", async () => {
+  const { contract, api, ...store } = await setup();
+  await db.query("INSERT INTO travel_senders (sender_id, platform, display_name) VALUES ('buyer-1', 'facebook', 'Туршилт Ахлагч') ON CONFLICT DO NOTHING");
+  const photo = async (surname: string, given: string, register: string, number: string, status = "needs_review") => Number((await db.query<{ id: string }>("INSERT INTO travel_customer_documents (sender_id, category, status, extracted_json) VALUES ('buyer-1', 'passport', $1, $2::jsonb) RETURNING id", [status, JSON.stringify({ summary: "x", passport: { surname, given_name: given, full_name: `${surname} ${given}`, register_number: register, passport_number: number, expiry_date: "2099-01-01", nationality: "MNG", mrz: "x" } })])).rows[0].id);
+  const [bold, tuya] = [await photo("TURSHILT", "BOLD", "AB90010112", "E1111111"), await photo("TURSHILT", "TUYA", "AB92020213", "E2222222")];
+  await photo("TURSHILT", "HASAGDSAN", "AB80010112", "E7", "ignored");
+  const id = await contract("1", { touristName: "Туршилт Болд Аб90010112" });
+  const act = (body: Record<string, unknown>, who = STAFF) => api(who, { body });
+  const people = (reply: Reply, at = id) => reply.json.bookings.find((item) => item.id === at)!.people.map((person) => [person.name, person.status, person.note]);
+  assert.deepEqual(people(await api(STAFF)), [["TURSHILT BOLD", "going", ""]], "named in the contract, from any chat");
+  const search = await api(STAFF, { query: { passports: "ахлагч" } });
+  assert.deepEqual((search.json.found as Array<{ name: string }>).map((item) => item.name), ["TURSHILT TUYA", "TURSHILT BOLD"]);
+  assert.deepEqual(people(await act({ action: "passportPlace", bookingId: id, documentIds: [tuya], away: false })), [["TURSHILT BOLD", "going", ""], ["TURSHILT TUYA", "going", ""]]);
+  assert.deepEqual(people(await act({ action: "personNote", bookingId: id, documentIds: [tuya], note: " купе " }))[1], ["TURSHILT TUYA", "going", "купе"]);
+  assert.deepEqual(people(await act({ action: "passportPlace", bookingId: id, documentIds: [bold], away: true })).map((person) => person[1]), ["away", "going"]);
+
+  const person = { surname: "Туршилт", givenName: "Сараа", register: "аб 95030314", birthDate: "", expiryDate: "" };
+  const newId = randomUUID();
+  for (let press = 0; press < 2; press += 1) assert.equal((await act({ action: "person", id: newId, bookingId: id, person, note: "" })).status, 200);
+  let list = (await api(STAFF)).json.bookings[0].people;
+  assert.deepEqual([list.length, list[2].register, list[2].birthDate], [3, "АБ95030314", "1995-03-03"], "a resend is the same person");
+  assert.equal((await act({ action: "person", id: randomUUID(), bookingId: id, person: { surname: " " } })).status, 400);
+  assert.equal((await act({ action: "person", id: randomUUID(), bookingId: id, person: { ...person, birthDate: "1995-13-40" } })).status, 400);
+  assert.equal((await act({ action: "removePerson", ids: [newId] })).json.bookings[0].people.length, 2);
+  assert.equal((await act({ action: "restorePerson", ids: [newId] })).json.bookings[0].people.length, 3);
+
+  await act({ action: "person", id: newId, bookingId: id, person: { ...person, passportNumber: "e777" }, away: true });
+  await act({ action: "personNote", bookingId: id, documentIds: [], personIds: [newId], note: "вагон 5" });
+  let sara = (await act({ action: "person", id: newId, bookingId: id, person: { ...person, passportNumber: "e777" } })).json.bookings[0].people[2];
+  assert.deepEqual([sara.passportNumber, sara.note, sara.status], ["E777", "вагон 5", "away"], "a note touches nothing else, and a correction keeps the note and who travels");
+  await act({ action: "passportPlace", bookingId: id, documentIds: [], personIds: [newId], away: false });
+  await act({ action: "removePerson", ids: [newId] });
+  assert.equal((await act({ action: "person", id: newId, bookingId: id, person })).status, 409, "somebody a colleague removed is not saved into nothing");
+  assert.equal((await act({ action: "personNote", bookingId: id, documentIds: [], personIds: [newId], note: "x" })).status, 409);
+  await act({ action: "restorePerson", ids: [newId] });
+  sara = (await act({ action: "person", id: newId, bookingId: id, person, note: "" })).json.bookings[0].people[2];
+  assert.deepEqual([sara.note, sara.status], ["", "going"]);
+
+  const fixed = await act({ action: "passportFix", documentId: tuya, person: { surname: "TURSHILT", givenName: "TUYAA", register: "AB92020213", passportNumber: "e2222223", birthDate: "1992-02-02", expiryDate: "2099-01-01" } });
+  assert.equal(fixed.status, 200, JSON.stringify(fixed.json.error));
+  const saved = (await db.query<{ extracted_json: { summary: string; passport: Record<string, unknown> } }>("SELECT extracted_json FROM travel_customer_documents WHERE id = $1", [tuya])).rows[0].extracted_json;
+  assert.deepEqual([saved.summary, saved.passport.full_name, saved.passport.passport_number, saved.passport.nationality, saved.passport.staff_edited], ["x", "TURSHILT TUYAA", "E2222223", "MNG", true], "written to the photo itself, the rest of it kept");
+  assert.equal((await act({ action: "passportFix", documentId: 999_999, person })).status, 404);
+  assert.equal((await act({ action: "passportPlace", bookingId: id, documentIds: [999_999], away: false })).status, 404);
+  assert.equal((await act({ action: "passportPlace", bookingId: randomUUID(), documentIds: [tuya], away: false })).status, 404);
+
+  const other = (await act({ action: "facts", facts: { customer: "Туршилт гэрээгүй", startDate: "2098-04-01", adults: 1, total: 1_000_000 } })).json.savedId as string;
+  await act({ action: "person", id: randomUUID(), bookingId: other, person: { givenName: "Дорж", surname: "Туршилт" } });
+  await act({ action: "passportPlace", bookingId: other, documentIds: [tuya], away: true });
+  await store.mergeBookings(other, id, STAFF);
+  list = (await api(STAFF)).json.bookings[0].people;
+  assert.deepEqual(list.map((item) => [item.givenName, item.status]), [["BOLD", "away"], ["TUYAA", "going"], ["Сараа", "going"], ["Дорж", "going"]], "the answer already given on the booking that stays is kept");
+  await store.unmergeBooking(other, STAFF);
+  assert.deepEqual(people(await api(STAFF), other), [["TURSHILT TUYAA", "away", ""], ["Туршилт Дорж", "going", ""]]);
+
+  const file = await api(STAFF, { query: { people: "2098-04-01" } });
+  const book = new ExcelJS.Workbook();
+  await book.xlsx.load(file.file as never);
+  const rows = book.worksheets[0].getSheetValues().slice(1).map((cells) => (cells as unknown[]).slice(1));
+  assert.deepEqual(rows.slice(1).map((cells) => [cells[1], cells[3]]).sort((one, two) => String(one).localeCompare(String(two))), [["Туршилт 1", "Сараа"], ["Туршилт 1", "TUYAA"], ["Туршилт гэрээгүй", "Дорж"]].sort((one, two) => String(one).localeCompare(String(two))));
+  assert.ok(rows.flat().includes("E2222223") && !JSON.stringify(rows).includes("BOLD"), "somebody not travelling is not on the list");
+  assert.equal((await api(STAFF, { query: { people: "2097-01-01" } })).status, 404);
+  assert.equal((await api(null, { query: { people: "2098-04-01" } })).status, 401);
+  assert.equal((await api(null, { query: { passports: "TURSHILT" } })).status, 401);
+});
+
+test("one person with two notes after a merge: what is decided is decided for both, and a merge loses no answer", async () => {
+  const { contract, api, ...store } = await setup();
+  const act = (body: Record<string, unknown>) => api(STAFF, { body });
+  const id = await contract("1", { touristName: "Туршилт Дорж Вв91010112" });
+  const dorj = { surname: "Туршилт", givenName: "Дорж", register: "ВВ91010112" };
+  const hand = (await act({ action: "facts", facts: { customer: "Туршилт гараар", startDate: "2098-04-01", adults: 1, total: 1_000_000 } })).json.savedId as string;
+  const photo = async (given: string, number: string) => Number((await db.query<{ id: string }>("INSERT INTO travel_customer_documents (sender_id, category, extracted_json) VALUES ('merge-chat', 'passport', $1::jsonb) RETURNING id", [JSON.stringify({ passport: { surname: "TURSHILT", given_name: given, full_name: `TURSHILT ${given}`, passport_number: number, expiry_date: "2099-01-01" } })])).rows[0].id);
+  const [saraa, naraa] = [await photo("SARAA", "E31"), await photo("NARAA", "E32")];
+  await act({ action: "person", id: randomUUID(), bookingId: hand, person: dorj, note: "купе" });
+  await act({ action: "person", id: randomUUID(), bookingId: id, person: dorj, note: "1 өрөө" });
+  await act({ action: "passportPlace", bookingId: hand, documentIds: [saraa], away: true });
+  await act({ action: "passportPlace", bookingId: hand, documentIds: [naraa], away: false });
+  await act({ action: "personNote", bookingId: hand, documentIds: [naraa], note: "2 ортой өрөө" });
+  await act({ action: "personNote", bookingId: id, documentIds: [saraa], note: "утасдах" });
+  await act({ action: "passportPlace", bookingId: id, documentIds: [naraa], away: false });
+  await store.mergeBookings(hand, id, STAFF);
+  const list = async (at = id) => (await api(STAFF)).json.bookings.find((item) => item.id === at)!.people;
+  const seen = async (at = id) => (await list(at)).map((person) => [person.givenName, person.status, person.note]).sort((a, b) => a[0].localeCompare(b[0]));
+  const merged = await list();
+  const both = merged.find((person) => person.givenName === "Дорж")!;
+  assert.deepEqual([both.rowIds.length, both.note.split("; ").sort()], [2, ["1 өрөө", "купе"]]);
+  assert.deepEqual((await seen()).slice(0, 2), [["NARAA", "going", "2 ортой өрөө"], ["SARAA", "away", "утасдах"]]);
+  await act({ action: "personNote", bookingId: id, documentIds: [], personIds: both.rowIds, note: "шинэ" });
+  await act({ action: "passportPlace", bookingId: id, documentIds: [], personIds: both.rowIds, away: true });
+  assert.deepEqual((await seen())[2], ["Дорж", "away", "шинэ"]);
+  await store.unmergeBooking(hand, STAFF);
+  assert.deepEqual((await seen()).find(([name]) => name === "NARAA"), ["NARAA", "going", ""]);
+  assert.deepEqual((await seen(hand)).slice(0, 2), [["NARAA", "going", "2 ортой өрөө"], ["SARAA", "away", ""]]);
+});
+
+test("a transfer picture entered on the wrong booking and taken off again takes the customer's chat with it", async () => {
+  const { contract, api, entry } = await setup();
+  const [wrong, right] = [await contract("1"), await contract("2")];
+  const shot = async () => Number((await db.query<{ id: string }>("INSERT INTO travel_customer_documents (sender_id, category, extracted_json) VALUES ('shot-chat', 'payment_screenshot', '{}'::jsonb) RETURNING id")).rows[0].id);
+  const sender = async (id: string) => (await api(STAFF)).json.bookings.find((item) => item.id === id)!.senderId;
+  const [first, second] = [await shot(), await shot()];
+  const [one, two] = [entry(wrong, "payment", 500_000, { documentId: first }), entry(wrong, "payment", 600_000, { documentId: second })];
+  for (const press of [one, two]) assert.equal((await api(STAFF, press)).status, 200);
+  assert.equal(await sender(wrong), "shot-chat");
+  const idOf = (press: typeof one) => (press.body as { id: string }).id;
+  await api(STAFF, { body: { action: "removeEntry", id: idOf(one) } });
+  assert.equal(await sender(wrong), "shot-chat", "another picture of the same chat still says so");
+  await api(STAFF, { body: { action: "removeEntry", id: idOf(two) } });
+  assert.equal(await sender(wrong), null);
+  await api(STAFF, { body: { action: "restoreEntry", id: idOf(two) } });
+  assert.equal(await sender(wrong), "shot-chat");
+  await api(STAFF, { body: { action: "removeEntry", id: idOf(two) } });
+  assert.equal((await api(STAFF, entry(right, "payment", 600_000, { documentId: second }))).status, 200);
+  assert.deepEqual([await sender(wrong), await sender(right)], [null, "shot-chat"]);
 });
 
 test("a bad request changes nothing", async () => {

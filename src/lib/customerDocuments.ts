@@ -418,13 +418,25 @@ async function applySensitiveRetentionPolicy() {
   lastRetentionSweepAt = now;
   const ready = await ensureTravelSchema();
   if (!ready) return;
+  // A passport is still needed while its customer has a trip ahead, or one that ended within a month («Бүртгэл» shows
+  // it): this chat's, one staff put it on, or one whose contract names their register number. A trip without a day yet
+  // counts for a year. Compared as text: a mistyped year must not stop the whole sweep. The register's tables may not exist yet.
+  const register = (await queryNeon<{ ready: boolean }>("SELECT to_regclass('travel_contracts') IS NOT NULL AND to_regclass('travel_register') IS NOT NULL AND to_regclass('travel_register_people') IS NOT NULL AS ready").catch(() => null))?.rows[0]?.ready;
+  const needed = register ? `
+        AND NOT (d.category = 'passport' AND EXISTS (
+          SELECT 1 FROM travel_register r FULL JOIN travel_contracts c ON c.id = r.id
+          WHERE c.deleted_at IS NULL
+            AND (COALESCE(c.sender_id, r.sender_id) = d.sender_id OR COALESCE(c.id, r.id) IN (SELECT p.booking_id FROM travel_register_people p WHERE p.document_id = d.id AND p.away = FALSE AND p.removed_at IS NULL)
+              OR EXISTS (SELECT 1 FROM regexp_matches(c.data->>'touristName', '[0-9]{8}', 'g') m WHERE strpos(d.extracted_json::text, m[1]) > 0))
+            AND COALESCE(CASE WHEN c.data->>'tripYear' <> '' AND c.data->>'tripMonth' <> '' THEN (c.data->>'tripYear') || '-' || lpad(c.data->>'tripMonth', 2, '0') END,
+              left(r.facts->>'startDate', 7), to_char(COALESCE(c.created_at, r.created_at) + INTERVAL '1 year', 'YYYY-MM')) >= to_char(NOW() - INTERVAL '1 month', 'YYYY-MM')))` : "";
   await queryNeon(
     `
-      UPDATE travel_customer_documents
+      UPDATE travel_customer_documents d
       SET retention_hidden_at = NOW(), updated_at = NOW()
-      WHERE retention_hidden_at IS NULL
-        AND category IN ('passport', 'travel_document', 'booking_code')
-        AND COALESCE(received_at,created_at) < NOW() - ($1::text || ' days')::interval
+      WHERE d.retention_hidden_at IS NULL
+        AND d.category IN ('passport', 'travel_document', 'booking_code')
+        AND COALESCE(d.received_at,d.created_at) < NOW() - ($1::text || ' days')::interval${needed}
     `,
     [String(SENSITIVE_RETENTION_DAYS)],
   ).catch(() => {});

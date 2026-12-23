@@ -28,6 +28,8 @@ const KNOWN_EXTRA_KEYS = new Set([
   "excluded_items",
   "room_prices",
   "important_notes",
+  // «Аяллын заавар»: read by travellers on the website, never by the bot.
+  "trip_instructions",
   "brochure_pdf_url",
   "source_file_name",
   "source_file_attachment_id",
@@ -559,6 +561,8 @@ export function normalizeExtra(
     excluded_items: asStringArray(raw.excluded_items),
     room_prices: normalizeRoomPrices(raw.room_prices),
     important_notes: asStringArray(raw.important_notes),
+    // Kept when empty: that is how an emptied box reaches the website.
+    ...("trip_instructions" in raw ? { trip_instructions: asString(raw.trip_instructions).trim().slice(0, 10_000) } : {}),
     brochure_pdf_url: asString(raw.brochure_pdf_url) || null,
     source_file_name: asString(raw.source_file_name),
     source_file_attachment_id: asString(raw.source_file_attachment_id) || null,

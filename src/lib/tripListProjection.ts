@@ -17,6 +17,7 @@ const EDITOR_ONLY_EXTRA_KEYS = [
   "photo_audit",
   "source_provenance",
   "answer_hints",
+  "trip_instructions",
 ] as const;
 
 /** Marks a trip row that is a list projection, so it is never opened or saved as a full trip. */

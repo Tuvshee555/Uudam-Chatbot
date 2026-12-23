@@ -25,7 +25,7 @@ const FIELD_WORDS: Record<string, string> = {
   currency: "Валют", source_description: "Эх сурвалж",
 };
 const EXTRA_WORDS: Record<string, string> = {
-  price_groups: "Огноогоор үнэ", itinerary_days: "Өдрийн хөтөлбөр", age_rules: "Насны ангилал", customer_visible: "Сайт, ботод харагдах",
+  trip_instructions: "Аяллын заавар", price_groups: "Огноогоор үнэ", itinerary_days: "Өдрийн хөтөлбөр", age_rules: "Насны ангилал", customer_visible: "Сайт, ботод харагдах",
   included_items: "Багтсан зүйлс", excluded_items: "Багтаагүй зүйлс", aliases: "Өөр нэрс", photo_credits: "Зургийн эх сурвалж",
 };
 

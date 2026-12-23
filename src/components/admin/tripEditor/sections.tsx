@@ -357,6 +357,9 @@ export function TermsSection(p: SectionProps) {
       <Group title="Чухал тэмдэглэл" hint="Аялагчийн заавал мэдэх зүйл (паспорт, авч явах зүйл…).">
         <ListEditor ariaLabel="Чухал тэмдэглэл" items={p.tripImportantNotes} onChange={p.setTripImportantNotes} placeholder="ж: Паспортын хүчинтэй хугацаа 6 сараас дээш байна" addLabel="Тэмдэглэл нэмэх" />
       </Group>
+      <Group title="Аяллын заавар" hint="Аялагч гарахаас өмнө мэдэх зүйл. Вэбсайтын аяллын хуудсанд харагдана, бот үүнийг уншихгүй. Хөтчийн утас гэх мэт хувийн мэдээлэл бүү бичээрэй.">
+        <TextArea aria-label="Аяллын заавар" rows={6} maxLength={10_000} value={p.tripDraft.trip_instructions || ""} placeholder="ж: Нисэхийн буудалд 3 цагийн өмнө цугларна…" onChange={(e) => p.setTripDraft((d) => ({ ...d, trip_instructions: e.target.value }))} />
+      </Group>
       <Group title="Захиалгын нөхцөл">
         <div className="grid gap-5 lg:grid-cols-2">
           <Field label="Урьдчилгаа"><TextArea rows={2} value={terms.deposit} placeholder="ж: Урьдчилгаа …₮, үлдэгдлийг гарахаас 7 хоногийн өмнө" onChange={(e) => setTerms((t) => ({ ...t, deposit: e.target.value }))} /></Field>

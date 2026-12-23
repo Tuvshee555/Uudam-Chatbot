@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { contractDataFrom } from "../src/lib/contracts/types";
 import { addDays, amountFrom, customerOfContract, dayFrom, factsOfContract, inFilter, inOrder, isDateDoubtful, landPeopleChanged, matches, moneyOf, returnDay, stateText, tonesOf, totalsOf, yuanFrom, yuanText } from "../src/lib/register/money";
+import { monthFrom, monthsOf, type Expense } from "../src/lib/register/months";
 import { awaitsPayment, bookingsForShot, sureBooking } from "../src/lib/register/shots";
 import type { Booking, EntryKind, TransferShot } from "../src/lib/register/types";
 
@@ -12,7 +13,7 @@ type Money = [EntryKind, number, (string | null)?];
 function booking(patch: Partial<Booking["facts"]> = {}, money: Money[] = [], more: Partial<Booking> = {}): Booking {
   const id = `b${(made += 1)}`;
   return {
-    id, contractId: id, contractNumber: "Т-99-1", contractDeleted: false, senderId: null, dateDoubt: false, channel: "", note: "", dueDate: null, confirmed: null, cancelled: false, createdOn: "2027-01-10", merged: [], land: null,
+    id, contractId: id, contractNumber: "Т-99-1", contractDeleted: false, senderId: null, dateDoubt: false, channel: "", note: "", dueDate: null, confirmed: null, cancelled: false, createdOn: "2027-01-10", merged: [], people: [], land: null,
     facts: { customer: "Туршилт Болд", phone: "99001122", trip: "Зенора", startDate: "2027-04-01", adults: 2, children: 1, infants: 0, fares: [], adjustments: [], total: 5_000_000, ...patch },
     entries: money.map(([kind, amount, day = "2027-02-01"], index) => ({ id: `${id}-${index}`, bookingId: id, kind, amount, day, name: "", documentId: null, createdBy: "" })),
     ...more,
@@ -162,4 +163,35 @@ test("a transfer screenshot is offered to the right customer and never guessed b
   assert.deepEqual([awaitsPayment(paid, TODAY), sureBooking(shot({}), [paid], TODAY)], [false, null], "a new deposit does not go to the trip they are back from");
   assert.equal(sureBooking(shot({}), [paid, byChat], TODAY)?.id, byChat.id);
   assert.deepEqual(bookingsForShot(shot({ senderId: "x", senderName: "Saraa Turshilt" }), [booking({ customer: "Өөр Нэр", phone: "" }, [], { note: "FB: Saraa Turshilt" })]).length, 1, "the Facebook name kept in the note");
+});
+
+test("a month: a cancelled trip the company still paid for is a cost, and a land price for fewer people is not final", () => {
+  const land = { company: "", rate: 500, people: 2, lines: [{ unit: 1_000_000, count: 2, currency: "MNT" as const }] };
+  const [january] = monthsOf([
+    booking({ startDate: "2027-01-10" }, [["payment", 3_000_000], ["payment", -3_000_000], ["land", 2_000_000], ["cost", 800_000]], { cancelled: true }),
+    booking({ startDate: "2027-01-11" }, [["payment", 1_000_000], ["cost", 400_000]], { cancelled: true }),
+    booking({ startDate: "2027-01-12", adults: 4, children: 0, infants: 0 }, [], { land }),
+  ], [], "2027-03-01").months;
+  assert.deepEqual([january.cancelledLost, january.cancelledPaid, january.tripCosts, january.landCheck, january.early], [2_800_000, 600_000, 2_800_000, 1, true]);
+  assert.equal(january.sales - january.land - january.tripCosts, january.tripProfit);
+  const noDay = monthsOf([booking({ startDate: null }, [["land", 2_000_000]], { cancelled: true }), booking({ startDate: null }, [], { cancelled: true })], [], "2027-03-01");
+  assert.deepEqual([noDay.months.length, noDay.noDay], [0, 1], "money lost on a trip without a day is at least pointed at");
+  const [old] = monthsOf([booking({ startDate: "2026-12-10", total: 0 }, [], { land })], [], "2027-03-01").months;
+  assert.deepEqual([old.tripProfit, old.noLand], [0, 1], "no fare: not a loss, but missing");
+});
+
+test("a month: its own trips, office costs off the profit, private money shown but not taken off, unknown land left out", () => {
+  const land = (unit: number) => ({ land: { company: "", rate: 500, people: 3, lines: [{ unit, count: 1, currency: "MNT" as const }] } });
+  const expense = (amount: number, patch: Partial<Expense> = {}): Expense => ({ id: `x${(made += 1)}`, amount, name: "x", group: "Түрээс", day: null, month: "2027-04", createdBy: "", ...patch });
+  const { months, undated, noDay } = monthsOf([
+    booking({}, [["cost", 200_000]], land(3_000_000)), booking({ startDate: "2027-04-30" }), booking({ startDate: "2027-02-10" }, [], land(4_000_000)),
+    booking({}, [["payment", 700_000]], { cancelled: true, ...land(1) }), booking({}, [["payment", 1]], { contractDeleted: true }), booking({ startDate: null }),
+  ], [expense(500_000), expense(100_000, { group: "Хувийн" }), expense(-50_000, { group: "Оффис" }), expense(9, { month: null }), expense(300_000, { month: "2026-11" })], TODAY);
+  assert.deepEqual(months.map((row) => row.month), ["2027-04", "2027-02", "2026-11"]);
+  const [april, february] = months;
+  assert.deepEqual([april.bookings, april.people, april.sales, april.land, april.tripCosts, april.tripProfit, april.office, april.personal, april.net], [2, 6, 5_000_000, 3_000_000, 200_000, 1_800_000, 450_000, 100_000, 1_350_000]);
+  assert.equal(april.sales - april.land - april.tripCosts - april.office, april.net, "adds up across");
+  assert.deepEqual([april.noLand, april.noLandSales, april.cancelledPaid, april.early], [1, 5_000_000, 700_000, true]);
+  assert.deepEqual([february.net, february.early, undated.length, noDay], [1_000_000, false, 1, 1]);
+  assert.deepEqual(["2027-04", "2027-13", "2027-4", "", null].map(monthFrom), ["2027-04", null, null, null, null]);
 });

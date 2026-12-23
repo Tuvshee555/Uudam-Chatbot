@@ -216,7 +216,7 @@ export function useTripEditor({ apiFetch, readJsonSafe, onLocked, trips, setBusy
       tripDraft, tripPhotoUrls, tripAliases, tripPriceGroups, tripDiscounts, tripExtraFees, tripDepartureRule, tripIncludedItems,
       tripExcludedItems, tripRoomPrices, tripItineraryDays, tripImportantNotes, tripBookingTerms, tripCustomerVisible,
       tripNeedsHumanReview, tripReviewReasons, tripSourceProvenance, tripAnswerHints,
-    }, editingTrip, draftReturnRef.current ? { hadProfiles: draftHadProfilesRef.current } : {});
+    }, editingTrip, draftReturnRef.current ? { hadProfiles: draftHadProfilesRef.current, hadInstructions: "trip_instructions" in (editorBaselineRef.current?.extra ?? {}) } : {});
     if (!fields.route_name.trim()) {
       toast.error("Аяллын нэр оруулна уу.");
       return;

@@ -2,14 +2,16 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { Button, cx, IconButton, Icons, Input, Spinner, useToast } from "@/components/ui";
 import { formatMoney } from "@/lib/contracts/form";
 import { inFilter, inOrder, landPeopleChanged, listDay, matches, moneyOf, partyText, peopleOf, stateText, tonesOf, totalsOf, type BookingMoney, type RegisterFilter } from "@/lib/register/money";
+import { peopleState, shownUnder } from "@/lib/register/people";
 import { awaitsPayment, bookingsForShot } from "@/lib/register/shots";
-import type { Booking, BookingFacts, RegisterEntry, RegisterPayload } from "@/lib/register/types";
+import type { Booking, BookingFacts, FoundPassport, RegisterEntry, RegisterPayload } from "@/lib/register/types";
 import { BookingDialog, MergeDialog, OwnersDialog, SameEntryDialog, type SameAnswer } from "./RegisterDialogs";
 import { RegisterDetail } from "./RegisterDetail";
+import { RegisterMonths } from "./RegisterMonths";
 import { RegisterShot } from "./RegisterShots";
 import { hasDraft, longDay, shortDay, toneClass, type AddEntry, type Change, type SkipShot } from "./registerUi";
 
-const FILTERS: Array<[RegisterFilter, string]> = [["active", "Явах"], ["debt", "Үлдэгдэлтэй"], ["overdue", "Хугацаа хэтэрсэн"], ["land", "Ланд төлөөгүй"], ["fix", "Засах"], ["gone", "Явсан"], ["cancelled", "Цуцалсан"], ["all", "Бүгд"]];
+const FILTERS: Array<[RegisterFilter, string]> = [["active", "Явах"], ["debt", "Үлдэгдэлтэй"], ["overdue", "Хугацаа хэтэрсэн"], ["people", "Паспорт дутуу"], ["land", "Ланд төлөөгүй"], ["fix", "Засах"], ["gone", "Явсан"], ["cancelled", "Цуцалсан"], ["all", "Бүгд"]];
 type Row = { booking: Booking; money: BookingMoney };
 type Reply = Partial<RegisterPayload> & { error?: string; code?: string; savedId?: string; existing?: RegisterEntry };
 type Ask = { customer: string; existing: RegisterEntry; fromPicture: boolean; answer: (answer: SameAnswer) => void };
@@ -40,6 +42,7 @@ export function RegisterTab({ apiFetch, onOpenContract, onOpenChat }: {
   const [showShots, setShowShots] = useState(false);
   /** The owner's columns can be put away while somebody else looks at the screen. */
   const [showLand, setShowLand] = useState(true);
+  const [showMonths, setShowMonths] = useState(false);
   const [dialog, setDialog] = useState<"new" | "edit" | "merge" | "owners" | null>(null);
   const [downloading, setDownloading] = useState(false);
   const [ask, setAsk] = useState<Ask | null>(null);
@@ -78,8 +81,11 @@ export function RegisterTab({ apiFetch, onOpenContract, onOpenChat }: {
       if (response.ok && json.bookings) { loadedAt.current = Date.now(); setData(json as RegisterPayload); }
       // Somebody else changed it meanwhile: show how it is now.
       else if (response.status === 409 && !json.code?.startsWith("same_")) window.setTimeout(() => void load(), 0);
+      // It may have been saved all the same: show how it is.
+      else if (response.status >= 500) window.setTimeout(() => void load(), 0);
       return { ok: response.ok, json };
     } catch {
+      window.setTimeout(() => void load(), 0);
       return { ok: false, json: { error: "Холболт тасарлаа. Хадгалагдсан эсэхийг шалгаад дахин оролдоно уу." } };
     } finally {
       if (!quiet) setBusy(false);
@@ -122,7 +128,7 @@ export function RegisterTab({ apiFetch, onOpenContract, onOpenChat }: {
   const rows = useMemo<Row[]>(() => (data?.bookings ?? []).map((booking) => ({ booking, money: moneyOf(booking, today) })), [data, today]);
   const money = useMemo(() => new Map(rows.map((row) => [row.booking.id, row.money])), [rows]);
   const found = useMemo(() => rows.filter(({ booking }) => matches(booking, search)), [rows, search]);
-  const shown = useMemo<Row[]>(() => inOrder(found.filter((row) => inFilter(row.money, filter)).map((row) => row.booking), filter === "gone").map((booking) => ({ booking, money: money.get(booking.id)! })), [found, filter, money]);
+  const shown = useMemo<Row[]>(() => inOrder(found.filter((row) => shownUnder(row.booking, row.money, filter)).map((row) => row.booking), filter === "gone").map((booking) => ({ booking, money: money.get(booking.id)! })), [found, filter, money]);
   const totals = useMemo(() => totalsOf(shown), [shown]);
   const shotsOf = useMemo(() => {
     const map = new Map<string, RegisterPayload["shots"]>();
@@ -143,13 +149,43 @@ export function RegisterTab({ apiFetch, onOpenContract, onOpenChat }: {
     return null;
   }
 
-  async function download(land: boolean) {
+  const find = useCallback(async (words: string): Promise<FoundPassport[] | null> => {
+    try {
+      const response = await apiFetch(`/api/admin/register?${new URLSearchParams({ passports: words })}`);
+      const json = (await response.json()) as { found?: FoundPassport[]; error?: string };
+      if (!response.ok || !json.found) throw new Error(json.error);
+      return json.found;
+    } catch (error) {
+      toast.error((error instanceof Error && error.message) || "Хайж чадсангүй.");
+      return null;
+    }
+  }, [apiFetch, toast]);
+
+  /** One paid reading of one photo, once per passport: the limits are the server's (passportReread.ts). */
+  const reread = useCallback(async (documentId: number) => {
+    setBusy(true);
+    try {
+      const response = await apiFetch("/api/admin/customer-documents", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: documentId, reread: true }) });
+      const json = (await response.json().catch(() => ({}))) as { outcome?: string };
+      if (json.outcome === "updated") toast.success("Зургаас дахин уншлаа.");
+      else if (response.ok) toast.info("Шинэ мэдээлэл олдсонгүй. «Засах» дээр гараар бичнэ үү.");
+      else toast.error(json.outcome === "daily_limit" ? "Өнөөдрийн дахин унших тоо дууссан. Маргааш оролдоно уу." : json.outcome === "too_soon" ? "Нэг минутын дараа дахин оролдоно уу." : "Уншиж чадсангүй. «Засах» дээр гараар бичнэ үү.");
+    } catch {
+      toast.error("Холболт тасарлаа. Дахин оролдоно уу.");
+    } finally {
+      setBusy(false);
+      void load();
+    }
+  }, [apiFetch, load, toast]);
+
+  const download = (land: boolean) => save({ excel: land ? "admin" : "company", filter, q: search }, `Бүртгэл ${today}${land ? " (ланд, ашиг)" : ""}.xlsx`);
+  async function save(query: Record<string, string>, name: string) {
     setDownloading(true);
     try {
-      const response = await apiFetch(`/api/admin/register?${new URLSearchParams({ excel: land ? "admin" : "company", filter, q: search })}`);
+      const response = await apiFetch(`/api/admin/register?${new URLSearchParams(query)}`);
       if (!response.ok) throw new Error(((await response.json().catch(() => ({}))) as Reply).error);
       const url = URL.createObjectURL(await response.blob());
-      Object.assign(document.createElement("a"), { href: url, download: `Бүртгэл ${today}${land ? " (ланд, ашиг)" : ""}.xlsx` }).click();
+      Object.assign(document.createElement("a"), { href: url, download: name }).click();
       window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
     } catch (error) {
       toast.error((error instanceof Error && error.message) || "Excel татаж чадсангүй.");
@@ -169,7 +205,7 @@ export function RegisterTab({ apiFetch, onOpenContract, onOpenChat }: {
   const cell = "border-b border-r border-line-strong px-2.5 py-2 align-top";
   const amount = cx(cell, "whitespace-nowrap text-right tabular-nums");
   const head = "sticky top-0 z-10 border-b border-r border-line-strong bg-[#dce9f9] px-2.5 py-2 text-left text-[13px] font-bold";
-  const columns = ownerView ? 15 : 10;
+  const columns = ownerView ? 16 : 11;
   const shotsOpen = showShots && data.shots.length > 0;
 
   return (
@@ -177,19 +213,20 @@ export function RegisterTab({ apiFetch, onOpenContract, onOpenChat }: {
       <section className="flex min-h-0 min-w-0 flex-1 flex-col">
         <div className="space-y-2.5 border-b border-line bg-surface px-4 py-3">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="min-w-56 flex-1"><Input aria-label="Бүртгэл хайх" placeholder="Нэр, утас, аялал, өдрөөр хайх (12/27)…" value={search} onChange={(event) => { setSearch(event.target.value); setShowShots(false); }} /></span>
+            <span className="min-w-56 flex-1"><Input aria-label="Бүртгэл хайх" placeholder="Нэр, утас, аялал, өдрөөр хайх (12/27)…" value={search} onChange={(event) => { setSearch(event.target.value); setShowShots(false); setShowMonths(false); }} /></span>
             <Button size="sm" onClick={() => setDialog("new")}><Icons.plus size={15} /> Гэрээгүй хүн</Button>
             <Button size="sm" variant="secondary" loading={downloading} onClick={() => void download(false)}><Icons.download size={15} /> {ownerView ? "Компанийн Excel" : "Excel"}</Button>
             {ownerView && <Button size="sm" variant="secondary" loading={downloading} onClick={() => void download(true)}><Icons.download size={15} /> Ланд, ашигтай Excel</Button>}
+            {ownerView && <Button size="sm" variant={showMonths ? "primary" : "secondary"} aria-pressed={showMonths} onClick={() => { setShowMonths(!showMonths); setShowShots(false); }}><Icons.chart size={15} /> Сарын дүн</Button>}
             {data.owner && <Button size="sm" variant="secondary" onClick={() => setShowLand(!showLand)}>{showLand ? "Ланд, ашиг нуух" : "Ланд, ашиг харах"}</Button>}
             {data.owner && <IconButton label="Ланд үнэ, ашгийг хэн харах вэ" onClick={() => setDialog("owners")}><Icons.settings size={17} /></IconButton>}
             <IconButton label="Шинэчлэх" onClick={() => void load()}><Icons.refresh size={17} /></IconButton>
           </div>
           <div className="scroll-area flex gap-1.5 overflow-x-auto max-lg:pb-1 lg:flex-wrap">
             {FILTERS.filter(([key]) => (key !== "land" || ownerView) && (key !== "fix" || filter === "fix" || rows.some((row) => row.money.problem))).map(([key, name]) => (
-              <button key={key} type="button" aria-pressed={filter === key} onClick={() => { setFilter(key); setShowShots(false); }}
+              <button key={key} type="button" aria-pressed={filter === key} onClick={() => { setFilter(key); setShowShots(false); setShowMonths(false); }}
                 className={cx("shrink-0 rounded-full border px-3 py-1 text-[13px] font-semibold", filter === key ? "border-brand bg-brand text-white" : key === "fix" ? "border-danger bg-surface text-danger" : "border-line-strong bg-surface text-ink hover:border-brand")}>
-                {name} {found.filter((row) => inFilter(row.money, key)).length}
+                {name} {found.filter((row) => shownUnder(row.booking, row.money, key)).length}
               </button>
             ))}
           </div>
@@ -203,7 +240,7 @@ export function RegisterTab({ apiFetch, onOpenContract, onOpenChat }: {
             {ownerView && filter !== "cancelled" && <span>Ашиг <strong className="tabular-nums">{formatMoney(totals.profit)}₮</strong>{totals.noLand > 0 && ` (${totals.noLand} бүртгэлд ланд үнэ бичээгүй)`}</span>}
           </p>
           {data.shots.length > 0 && (
-            <button type="button" aria-expanded={showShots} onClick={() => setShowShots(!showShots)} className="flex w-full items-center justify-between rounded-lg bg-[#c9e4bc] px-3 py-2 text-left text-sm font-semibold text-ink">
+            <button type="button" aria-expanded={showShots} onClick={() => { setShowShots(!showShots); setShowMonths(false); }} className="flex w-full items-center justify-between rounded-lg bg-[#c9e4bc] px-3 py-2 text-left text-sm font-semibold text-ink">
               <span>Бүртгээгүй шилжүүлгийн зураг: {data.shots.length}</span><span className="underline">{showShots ? "Хаах" : "Харах"}</span>
             </button>
           )}
@@ -215,7 +252,7 @@ export function RegisterTab({ apiFetch, onOpenContract, onOpenChat }: {
           {loadError && <p role="alert" className="text-sm font-medium text-danger">{loadError}</p>}
         </div>
 
-        {shotsOpen ? (
+        {ownerView && showMonths ? <RegisterMonths bookings={data.bookings} expenses={data.expenses} today={today} busy={busy} onChange={change} onOpen={setOpenId} /> : shotsOpen ? (
           <div className="scroll-area grid min-h-0 flex-1 content-start gap-2 overflow-y-auto bg-surface px-4 py-3 xl:grid-cols-2">
             <p className="text-[13px] text-ink xl:col-span-2">Банкны дансаа шалгаад «Дансанд орсон» дарна. Дарах хүртэл юу ч бичигдэхгүй.</p>
             {data.shots.map((shot) => <RegisterShot key={shot.id} shot={shot} bookings={data.bookings} today={today} busy={busy} onAdd={addEntry} onSkip={skip} />)}
@@ -224,7 +261,7 @@ export function RegisterTab({ apiFetch, onOpenContract, onOpenChat }: {
           <table className="w-full border-separate border-spacing-0 text-[13.5px] text-ink">
             <thead>
               <tr>
-                {["Нэр", "Аялал", "Хүн", "Тариф", "Нийт", "Төлсөн", "Үлдэгдэл", "Төлөх өдөр", "Батал\u00ADгаажсан", "Тэмдэглэл", ...(ownerView ? ["Ланд компани", "Ланд үнэ", "Ланд төлсөн", "Бусад зардал", "Ашиг"] : [])].map((name, index) => (
+                {["Нэр", "Аялал", "Хүн", "Паспорт", "Тариф", "Нийт", "Төлсөн", "Үлдэгдэл", "Төлөх өдөр", "Батал\u00ADгаажсан", "Тэмдэглэл", ...(ownerView ? ["Ланд компани", "Ланд үнэ", "Ланд төлсөн", "Бусад зардал", "Ашиг"] : [])].map((name, index) => (
                   <th key={index} scope="col" className={cx(head, index === 0 && "left-0 z-20")}>{name}</th>
                 ))}
               </tr>
@@ -238,6 +275,9 @@ export function RegisterTab({ apiFetch, onOpenContract, onOpenChat }: {
                 const rowTone = toneClass(tones.row);
                 const costs = booking.entries.filter((entry) => entry.kind === "cost");
                 const extras = booking.entries.filter((entry) => entry.kind === "extra");
+                const people = peopleState(booking);
+                const awaited = inFilter(sums, "people");
+                const passportTone = !awaited ? "" : toneClass(people.missing ? "pink" : people.complete ? "green" : "paleYellow");
                 const shots = shotsOf.get(booking.id)?.length ?? 0;
                 // Everybody who leaves that day, whatever the search or filter shows.
                 const leaving = newDay ? rows.filter((row) => listDay(row.booking) === day && !row.booking.cancelled && !row.booking.contractDeleted).map((row) => row.booking) : [];
@@ -248,7 +288,9 @@ export function RegisterTab({ apiFetch, onOpenContract, onOpenChat }: {
                     {newDay && (
                       <tr>
                         <th scope="rowgroup" colSpan={columns} className="border-b border-line-strong bg-surface-sunken px-2.5 py-1.5 text-left text-[13px] font-bold">
-                          <span className="sticky left-2.5">{day ? <>{longDay(day)} · {leaving.reduce((sum, item) => sum + peopleOf(item.facts), 0)} хүн</> : "Явах өдрийг шалгах"}{trips && <span className="font-medium">: {trips}</span>}</span>
+                          <span className="sticky left-2.5">{day ? <>{longDay(day)} · {leaving.reduce((sum, item) => sum + peopleOf(item.facts), 0)} хүн</> : "Явах өдрийг шалгах"}{trips && <span className="font-medium">: {trips}</span>}
+                            {day !== "" && leaving.some((item) => item.people.length) && <button type="button" disabled={downloading} className="ml-3 font-semibold text-brand underline" onClick={() => void save({ people: day }, `Зорчигчид ${day}.xlsx`)}>Зорчигчдын Excel</button>}
+                          </span>
                         </th>
                       </tr>
                     )}
@@ -261,8 +303,9 @@ export function RegisterTab({ apiFetch, onOpenContract, onOpenChat }: {
                       </th>
                       <td className={cx(cell, "w-48 min-w-40 break-words")}>{booking.facts.trip}</td>
                       <td className={cx(cell, "w-20 min-w-20")}>{partyText(booking.facts)}</td>
-                      <td className={cx(cell, "whitespace-nowrap")}>{booking.facts.fares.map((fare) => <span key={fare.label} className="block tabular-nums">{fare.count} × {formatMoney(fare.price)}</span>)}</td>
-                      <td className={amount}><strong>{sums.problem === "no_price" ? "—" : formatMoney(sums.total)}</strong>{booking.facts.adjustments.map((extra) => <span key={extra.name} title="Гэрээнд орсон" className="block max-w-36 whitespace-normal text-[13px]">({extra.amount > 0 ? "+" : "−"}{formatMoney(Math.abs(extra.amount))} {extra.name})</span>)}{extras.map((entry) => <span key={entry.id} className="block max-w-36 whitespace-normal text-[13px]">{entry.amount > 0 ? "+" : "−"}{formatMoney(Math.abs(entry.amount))} {entry.name}</span>)}</td>
+                      <td className={cx(cell, "whitespace-nowrap text-center tabular-nums", passportTone)}>{people.need > 0 && (awaited || booking.people.length > 0) && <strong>{people.passports} / {people.need}</strong>}{awaited && people.grave > 0 && <span className="block text-[12px] font-semibold text-danger">Шалгах {people.grave}</span>}{awaited && (people.ask > 0 || people.extra > 0) && <span className="block text-[12px] font-semibold">{people.ask > 0 ? "Сонгох" : `${people.extra} илүү`}</span>}</td>
+                      <td className={cx(cell, "whitespace-nowrap")}>{booking.facts.fares.map((fare, index) => <span key={index} className="block tabular-nums">{fare.count} × {formatMoney(fare.price)}</span>)}</td>
+                      <td className={amount}><strong>{sums.problem === "no_price" ? "—" : formatMoney(sums.total)}</strong>{booking.facts.adjustments.map((extra, index) => <span key={index} title="Гэрээнд орсон" className="block max-w-36 whitespace-normal text-[13px]">({extra.amount > 0 ? "+" : "−"}{formatMoney(Math.abs(extra.amount))} {extra.name})</span>)}{extras.map((entry) => <span key={entry.id} className="block max-w-36 whitespace-normal text-[13px]">{entry.amount > 0 ? "+" : "−"}{formatMoney(Math.abs(entry.amount))} {entry.name}</span>)}</td>
                       <td className={cx(amount, toneClass(tones.paid))}><strong>{formatMoney(sums.paid)}</strong>{booking.entries.filter((entry) => entry.kind === "payment").map((entry) => <span key={entry.id} className="block text-[13px]">{shortDay(entry.day)}: {formatMoney(entry.amount)}</span>)}</td>
                       <td className={cx(amount, "font-bold", toneClass(tones.balance))}>{sums.problem || sums.phase === "cancelled" || (sums.phase === "history" && sums.balance > 0) ? "—" : sums.balance < 0 ? `Илүү ${formatMoney(-sums.balance)}` : formatMoney(sums.balance)}</td>
                       <td className={cx(cell, "whitespace-nowrap", sums.overdue && "font-bold text-danger")}>{sums.owed > 0 && sums.due ? shortDay(sums.due) : ""}{sums.overdue && " хэтэрсэн"}</td>
@@ -291,7 +334,8 @@ export function RegisterTab({ apiFetch, onOpenContract, onOpenChat }: {
 
       {open && (
         <RegisterDetail key={open.booking.id} booking={open.booking} money={open.money} today={today} shots={shotsOf.get(open.booking.id) ?? []} bookings={data.bookings} ownerView={ownerView} rate={rate} companies={companies} busy={busy}
-          onAdd={addEntry} onChange={change} onSkip={skip} onOpenContract={onOpenContract} onOpenChat={onOpenChat} onEdit={() => setDialog("edit")} onMerge={() => setDialog("merge")} onClose={() => setOpenId(null)} />
+          onAdd={addEntry} onChange={change} onSkip={skip} onOpenContract={onOpenContract} onOpenChat={onOpenChat} onEdit={() => setDialog("edit")} onMerge={() => setDialog("merge")} onFind={find} onReread={reread}
+          onPeopleExcel={() => void save({ booking: open.booking.id }, `Зорчигчид ${open.booking.facts.customer}.xlsx`)} onClose={() => setOpenId(null)} />
       )}
       {(dialog === "new" || (dialog === "edit" && open)) && <BookingDialog booking={dialog === "edit" ? open!.booking : null} busy={busy} onSave={saveFacts} onClose={() => setDialog(null)} />}
       {dialog === "merge" && open && (

@@ -3,22 +3,40 @@ import { readAdminSession, requireAdminAccess } from "../../../lib/adminAccess";
 import { todayParts } from "../../../lib/contracts/form";
 import { customerImagePreviewUrl } from "../../../lib/customerImageAccess";
 import { beginRequestTrace, finishRequestTrace, logError } from "../../../lib/observability";
-import { dayFrom, inFilter, inOrder, matches, MAX_AMOUNT, moneyOf, type RegisterFilter } from "../../../lib/register/money";
+import { dayFrom, inOrder, listDay, matches, MAX_AMOUNT, moneyOf, type RegisterFilter } from "../../../lib/register/money";
+import { readExpenses, saveExpense, setExpenseRemoved } from "../../../lib/register/expenseStore";
+import { shownUnder } from "../../../lib/register/people";
+import { correctPassport, findPassports, notePerson, placePassport, savePerson, setPersonRemoved } from "../../../lib/register/peopleStore";
 import { addEntry, attachShot, factsFrom, landFrom, landMistake, mergeBookings, readBookings, readOwners, readShots, RegisterRefusal, saveDetails, saveFacts, saveLand, saveOwners, setEntryRemoved, skipShot, unmergeBooking, unskipShot, uuidFrom } from "../../../lib/register/store";
 import { ENTRY_KINDS, OWNER_KINDS, type EntryKind, type RegisterPayload } from "../../../lib/register/types";
 
-const FILTERS: readonly RegisterFilter[] = ["active", "debt", "overdue", "land", "fix", "gone", "cancelled", "all"];
+const FILTERS: readonly RegisterFilter[] = ["active", "debt", "overdue", "people", "land", "fix", "gone", "cancelled", "all"];
 const today = () => { const { year, month, day } = todayParts(); return `${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`; };
 const need = (value: unknown): string => {
   const id = uuidFrom(value);
   if (!id) throw new RegisterRefusal("Хүсэлт буруу байна. Хуудсыг шинэчилнэ үү.");
   return id;
 };
+const note = (value: unknown): string => (typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, 200) : "");
 const documentFrom = (value: unknown): number | null => (Number.isSafeInteger(value) && Number(value) > 0 ? Number(value) : null);
+const idsFrom = (value: unknown): string[] => (Array.isArray(value) ? value.slice(0, 50).map(need) : []);
+function documentsFrom(value: unknown): number[] {
+  const ids = (Array.isArray(value) ? value : []).map(documentFrom);
+  if (ids.length > 50 || ids.includes(null)) throw new RegisterRefusal("Хүсэлт буруу байна.");
+  return [...new Set(ids as number[])];
+}
+
+function sendExcel(res: NextApiResponse, file: Buffer, latin: string, name: string) {
+  res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+  res.setHeader("Content-Disposition", `attachment; filename="${latin}.xlsx"; filename*=UTF-8''${encodeURIComponent(`${name}.xlsx`)}`);
+  return res.status(200).send(file);
+}
 
 /**
  * GET                          every booking, with the transfer screenshots nobody has entered yet
  * GET ?excel=company|admin     the same as an Excel file (&q=, &filter=); "admin" only for an owner
+ * GET ?people=YYYY-MM-DD       everybody who leaves that day as an Excel list (&booking= for one booking)
+ * GET ?passports=…             passport photos from any chat, by name or number
  * POST { action, … }           one change; answers with the fresh list, so the screen always shows what is saved
  *
  * What the land costs and what is earned are left out by the server for everybody who is not an owner.
@@ -34,12 +52,13 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const owner = me !== "" && owners.includes(me);
 
     const payload = async (ownerList = owners): Promise<RegisterPayload> => {
-      const [bookings, shots] = await Promise.all([
+      const [bookings, expenses, shots] = await Promise.all([
         readBookings(owner),
+        readExpenses(owner),
         // The register opens also when the pictures cannot be read.
         readShots(customerImagePreviewUrl).catch((error) => { logError("register.shots_failed", { message: error instanceof Error ? error.message : String(error) }); return []; }),
       ]);
-      return { bookings, shots, owner, owners: owner ? ownerList : [], me, today: today() };
+      return { bookings, expenses, shots, owner, owners: owner ? ownerList : [], me, today: today() };
     };
 
     if (req.method === "GET" && req.query.excel) {
@@ -49,14 +68,23 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       const search = typeof req.query.q === "string" ? req.query.q.slice(0, 120) : "";
       const day = today();
       // An owner's company file has the same people as their screen, and nothing about land in it.
-      const listed = inOrder((await readBookings(owner)).filter((booking) => matches(booking, search) && inFilter(moneyOf(booking, day), filter)), filter === "gone");
+      const listed = inOrder((await readBookings(owner)).filter((booking) => matches(booking, search) && shownUnder(booking, moneyOf(booking, day), filter)), filter === "gone");
       const bookings = forOwner ? listed : listed.map((booking) => ({ ...booking, land: null, entries: booking.entries.filter((entry) => !OWNER_KINDS.has(entry.kind)) }));
       const { registerWorkbook } = await import("../../../lib/register/excel");
-      const file = await registerWorkbook(bookings, day, forOwner);
-      res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-      res.setHeader("Content-Disposition", `attachment; filename="Burtgel ${day}${forOwner ? " land ashig" : ""}.xlsx"; filename*=UTF-8''${encodeURIComponent(`Бүртгэл ${day}${forOwner ? " (ланд, ашиг)" : ""}.xlsx`)}`);
-      return res.status(200).send(file);
+      const file = await registerWorkbook(bookings, day, forOwner, forOwner ? { bookings: await readBookings(true), expenses: await readExpenses(true) } : undefined);
+      return sendExcel(res, file, `Burtgel ${day}${forOwner ? " land ashig" : ""}`, `Бүртгэл ${day}${forOwner ? " (ланд, ашиг)" : ""}`);
     }
+    if (req.method === "GET" && (req.query.people || req.query.booking)) {
+      const day = dayFrom(req.query.people);
+      const id = uuidFrom(req.query.booking);
+      if (!day && !id) throw new RegisterRefusal("Явах өдрөө сонгоно уу.");
+      const bookings = inOrder((await readBookings(false)).filter((booking) => (id ? booking.id === id : listDay(booking) === day && !booking.cancelled && !booking.contractDeleted)));
+      const { peopleWorkbook } = await import("../../../lib/register/excel");
+      if (!bookings.length) throw new RegisterRefusal("Энэ өдөр явах бүртгэл алга.", 404);
+      const label = listDay(bookings[0]) || today();
+      return sendExcel(res, await peopleWorkbook(bookings, label, today()), `Zorchigchid ${label}`, `Зорчигчид ${label}`);
+    }
+    if (req.method === "GET" && typeof req.query.passports === "string") return res.status(200).json({ found: await findPassports(req.query.passports.slice(0, 120), customerImagePreviewUrl) });
     if (req.method === "GET") return res.status(200).json(await payload());
     if (req.method !== "POST") return res.status(405).json({ error: "method_not_allowed" });
 
@@ -68,7 +96,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         const day = body.day === null || body.day === "" ? null : dayFrom(body.day);
         if (!kind || !Number.isSafeInteger(amount) || Math.abs(amount) > MAX_AMOUNT) throw new RegisterRefusal("Дүн буруу байна.");
         if (body.day && !day) throw new RegisterRefusal("Өдөр буруу байна.");
-        await addEntry({ id: need(body.id), bookingId: need(body.bookingId), kind, amount, day, name: typeof body.name === "string" ? body.name.replace(/\s+/g, " ").trim().slice(0, 200) : "", documentId: documentFrom(body.documentId), again: body.again === true }, me, owner);
+        await addEntry({ id: need(body.id), bookingId: need(body.bookingId), kind, amount, day, name: note(body.name), documentId: documentFrom(body.documentId), again: body.again === true }, me, owner);
         break;
       }
       case "removeEntry": await setEntryRemoved(need(body.id), true, me, owner); break;
@@ -86,6 +114,27 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         await saveLand(need(body.bookingId), landFrom(body.land), me, owner);
         break;
       }
+      case "passportPlace": {
+        await placePassport(need(body.bookingId), documentsFrom(body.documentIds), idsFrom(body.personIds), body.away === true, me);
+        break;
+      }
+      case "personNote": {
+        const ids = documentsFrom(body.documentIds);
+        await notePerson(need(body.bookingId), ids, idsFrom(body.personIds), note(body.note), me);
+        break;
+      }
+      case "passportFix": {
+        const id = documentFrom(body.documentId);
+        if (!id) throw new RegisterRefusal("Хүсэлт буруу байна.");
+        await correctPassport(id, body.person, me);
+        break;
+      }
+      case "expense": await saveExpense(need(body.id), body.expense, me, owner); break;
+      case "removeExpense": await setExpenseRemoved(need(body.id), true, me, owner); break;
+      case "restoreExpense": await setExpenseRemoved(need(body.id), false, me, owner); break;
+      case "person": await savePerson(need(body.id), need(body.bookingId), body.person, typeof body.note === "string" ? note(body.note) : null, typeof body.away === "boolean" ? body.away : null, me); break;
+      case "removePerson": await setPersonRemoved(idsFrom(body.ids), true, me); break;
+      case "restorePerson": await setPersonRemoved(idsFrom(body.ids), false, me); break;
       case "facts": {
         const id = await saveFacts(body.bookingId ? need(body.bookingId) : null, factsFrom(body.facts), me, body.newId ? need(body.newId) : undefined);
         return res.status(200).json({ ...(await payload()), savedId: id });

@@ -23,7 +23,7 @@ export const BLANK_TRIP_DRAFT: Record<string, string> = {
   category: "Аялал", operator_name: "UUDAM TRAVEL AGENCY", route_name: "", duration_text: "", adult_price: "", child_price: "", infant_price: "",
   child_price_free: "", infant_price_free: "", age_infant: "0-23 сар", age_child: "2-11 нас", age_adult: "12+ нас", currency: "MNT",
   seats_total: "", seats_left: "", seats_percent_left: "", sale_badge_enabled: "false", sale_badge_label: "ХЯМДРАЛ", sale_badge_ends: "",
-  departure_dates: "", status: "active", has_food: "unknown", notes: "", hotel: "", source_description: "", hotelProfiles: "[]",
+  departure_dates: "", status: "active", has_food: "unknown", notes: "", hotel: "", source_description: "", trip_instructions: "", hotelProfiles: "[]",
 };
 
 export type TripEditorState = {
@@ -127,6 +127,7 @@ export function tripToEditorState(trip: Partial<TravelTrip> & { extra?: Row }): 
       notes: trip.notes || "",
       hotel: trip.hotel || "",
       source_description: trip.source_description || "",
+      trip_instructions: typeof extra.trip_instructions === "string" ? extra.trip_instructions : "",
       hotelProfiles: JSON.stringify(list(extra.hotel_profiles)),
     },
     tripPhotoUrls: trip.photo_urls || [],
@@ -198,14 +199,18 @@ export function withoutStrayDatelessGroups(groups: PriceGroup[]): PriceGroup[] {
 /**
  * The fields to save from the editor's state. `editingTrip` is the trip as it
  * was opened, or null for a trip not saved yet. `hadProfiles` says the opened
- * (unsaved) trip had a hotel list, so removing every hotel saves an empty one.
+ * (unsaved) trip had a hotel list, so removing every hotel saves an empty one;
+ * `hadInstructions` the same for the travellers' instructions.
  */
-export function editorStateToFields(state: TripEditorState, editingTrip: TravelTrip | null, options: { hadProfiles?: boolean } = {}) {
+export function editorStateToFields(state: TripEditorState, editingTrip: TravelTrip | null, options: { hadProfiles?: boolean; hadInstructions?: boolean } = {}) {
   const { tripDraft } = state;
   const profiles = parseHotelProfiles(tripDraft.hotelProfiles)
     .map((profile) => ({ ...profile, name: profile.name.trim(), url: profile.url.trim(), media: profile.media.filter((item) => item.url.trim()) }))
     .filter((profile) => profile.name);
   const hadProfiles = options.hadProfiles ?? Array.isArray(editingTrip?.extra?.hotel_profiles);
+  // An emptied box is saved as empty, so the website empties it too; a trip that never had one gains no key.
+  const instructions = (tripDraft.trip_instructions || "").trim();
+  const hadInstructions = options.hadInstructions ?? typeof editingTrip?.extra?.trip_instructions === "string";
   const duration = structuredDuration(tripDraft.duration_text || "");
   const priceGroups = withoutStrayDatelessGroups(state.tripPriceGroups);
   return {
@@ -245,6 +250,7 @@ export function editorStateToFields(state: TripEditorState, editingTrip: TravelT
       room_prices: state.tripRoomPrices,
       itinerary_days: state.tripItineraryDays.map((day, index) => ({ ...day, day: index + 1 })),
       important_notes: state.tripImportantNotes.filter(Boolean),
+      ...(instructions || hadInstructions ? { trip_instructions: instructions } : {}),
       booking_terms: state.tripBookingTerms,
       customer_visible: state.tripCustomerVisible,
       needs_human_review: state.tripNeedsHumanReview,

@@ -54,6 +54,23 @@ test("hotel profiles: blank rows are dropped, a trip that never had any gains no
   assert.deepEqual((editorStateToFields(cleared, saved as never).extra as Row).hotel_profiles, [], "removing the last hotel of a saved trip is saved as removal");
 });
 
+test("the travellers' instructions: saved, emptied as empty, left alone elsewhere, and never told to the bot", async () => {
+  const { tripToEditorState, editorStateToFields } = await import("../src/lib/tripEditorState");
+  const { normalizeExtraPatch } = await import("../src/lib/tripExtraSchema");
+  const { tripKnowledgeModule } = await import("../src/lib/tripKnowledgeText");
+  const { tripListProjection } = await import("../src/lib/tripListProjection");
+  const saved = { id: "t1", ...fileTrip(), extra: { trip_instructions: "Норвелийн буудал дээр 3 цагийн өмнө цугларна.\nДулаан хувцас." } };
+  const state = tripToEditorState(saved as never);
+  assert.equal((editorStateToFields(state, saved as never).extra as Row).trip_instructions, saved.extra.trip_instructions);
+  const emptied = { ...state, tripDraft: { ...state.tripDraft, trip_instructions: "  " } };
+  assert.equal((editorStateToFields(emptied, saved as never).extra as Row).trip_instructions, "");
+  assert.equal((editorStateToFields(emptied, null, { hadInstructions: true }).extra as Row).trip_instructions, "", "a trip still in the file review");
+  assert.equal("trip_instructions" in (editorStateToFields(tripToEditorState(fileTrip() as never), null).extra as Row), false);
+  assert.deepEqual([normalizeExtraPatch({ trip_instructions: " а\nб " }).trip_instructions, normalizeExtraPatch({ trip_instructions: "" }).trip_instructions, "trip_instructions" in normalizeExtraPatch({ aliases: [] })], ["а\nб", "", false]);
+  assert.doesNotMatch(JSON.stringify(tripKnowledgeModule(saved as never, new Date("2098-01-01"))), /цугларна|Дулаан хувцас/);
+  assert.equal("trip_instructions" in (tripListProjection(saved as never).extra as Row), false);
+});
+
 test("website fields typed on a trip that is not saved yet are kept", async () => {
   const { tripToEditorState, editorStateToFields } = await import("../src/lib/tripEditorState");
   const state = tripToEditorState({ route_name: "НОРВЕЛ", extra: {} } as never);

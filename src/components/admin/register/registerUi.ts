@@ -21,6 +21,8 @@ export const longDay = (day: string): string => `${day.slice(0, 4)} оны ${Num
 /** What is typed and not saved yet, by booking: clicking another customer, or another tab, does not lose it. */
 const drafts = new Map<string, unknown>();
 export const hasDraft = (key: string): boolean => drafts.has(key);
+/** As it is now, also for an answer that comes back after the form was closed. */
+export const readDraft = <T,>(key: string): T | null => (drafts.get(key) as T | undefined) ?? null;
 export function useDraft<T>(key: string): [T | null, (next: T | null) => void, () => boolean] {
   const [value, setValue] = useState<T | null>(() => (drafts.get(key) as T | undefined) ?? null);
   const set = (next: T | null) => {

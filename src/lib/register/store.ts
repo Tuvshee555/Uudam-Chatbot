@@ -1,6 +1,6 @@
 /**
- * The register in the shared database. Two tables of its own, created on first use: what staff add to a booking, and
- * its money, one row per amount. A contract is only read. Nothing here deletes a row: a removed amount keeps who
+ * The register in the shared database. Its own tables are created on first use: what staff add to a booking, its money,
+ * one row per amount, and what staff decided about its people (peopleStore.ts). A contract is only read. Nothing here deletes a row: a removed amount keeps who
  * removed it and when, and can be brought back.
  *
  * What the land costs and what is earned leave this file only for an owner (`readRegister(owner)`), and only an owner
@@ -11,8 +11,12 @@ import type { PoolClient } from "pg";
 import { ensureContractSchema } from "../contracts/store";
 import { toNumber } from "../contracts/form";
 import { contractDataFrom } from "../contracts/types";
+import { customerImagePreviewUrl } from "../customerImageAccess";
 import { queryNeon, withNeonClient } from "../neonDb";
 import { dayFrom, factsOfContract, faresTotal, isDateDoubtful, isRate, MAX_AMOUNT } from "./money";
+import { line, record, RegisterRefusal, RegisterStoreError, UB_DAY } from "./base";
+import { travellers, type ContractPeople } from "./people";
+import { readPassportDocs, readPersonRows } from "./peopleRead";
 import { OWNER_KINDS, type Booking, type BookingFacts, type EntryKind, type Land, type LandLine, type RegisterEntry, type TransferShot } from "./types";
 
 export const REGISTER_SCHEMA_SQL = `
@@ -50,6 +54,40 @@ export const REGISTER_SCHEMA_SQL = `
   CREATE INDEX IF NOT EXISTS idx_travel_register_entries_booking ON travel_register_entries (booking_id);
   CREATE UNIQUE INDEX IF NOT EXISTS uq_travel_register_entries_document ON travel_register_entries (document_id) WHERE document_id IS NOT NULL AND removed_at IS NULL;
   CREATE UNIQUE INDEX IF NOT EXISTS uq_travel_register_entries_import ON travel_register_entries (import_ref) WHERE import_ref IS NOT NULL;
+  CREATE TABLE IF NOT EXISTS travel_register_people (
+    id UUID PRIMARY KEY,
+    booking_id UUID NOT NULL,
+    document_id BIGINT NULL,
+    away BOOLEAN NULL,
+    person JSONB NULL,
+    note TEXT NOT NULL DEFAULT '',
+    import_ref TEXT NULL,
+    moved_from UUID NULL,
+    created_by TEXT NOT NULL DEFAULT '',
+    updated_by TEXT NOT NULL DEFAULT '',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    removed_by TEXT NULL,
+    removed_at TIMESTAMPTZ NULL
+  );
+  CREATE UNIQUE INDEX IF NOT EXISTS uq_travel_register_people_document ON travel_register_people (booking_id, document_id) WHERE document_id IS NOT NULL;
+  CREATE UNIQUE INDEX IF NOT EXISTS uq_travel_register_people_import ON travel_register_people (import_ref) WHERE import_ref IS NOT NULL;
+  CREATE TABLE IF NOT EXISTS travel_register_expenses (
+    id UUID PRIMARY KEY,
+    amount BIGINT NOT NULL,
+    name TEXT NOT NULL,
+    grp TEXT NOT NULL,
+    day DATE NULL,
+    month TEXT NULL,
+    import_ref TEXT NULL,
+    created_by TEXT NOT NULL DEFAULT '',
+    updated_by TEXT NOT NULL DEFAULT '',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    removed_by TEXT NULL,
+    removed_at TIMESTAMPTZ NULL
+  );
+  CREATE UNIQUE INDEX IF NOT EXISTS uq_travel_register_expenses_import ON travel_register_expenses (import_ref) WHERE import_ref IS NOT NULL;
   CREATE TABLE IF NOT EXISTS travel_register_skipped (
     document_id BIGINT PRIMARY KEY,
     skipped_by TEXT NOT NULL DEFAULT '',
@@ -62,11 +100,7 @@ export const REGISTER_SCHEMA_SQL = `
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
   );`;
 
-export class RegisterStoreError extends Error {}
-/** Said to staff as it is. */
-export class RegisterRefusal extends Error {
-  constructor(message: string, readonly status = 400, readonly code = "", readonly more: Record<string, unknown> = {}) { super(message); }
-}
+export { RegisterRefusal, RegisterStoreError };
 
 let schemaReady: Promise<void> | null = null;
 export function ensureRegisterSchema(): Promise<void> {
@@ -81,8 +115,6 @@ export function ensureRegisterSchema(): Promise<void> {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const uuidFrom = (value: unknown): string | null => (typeof value === "string" && UUID.test(value) ? value.toLowerCase() : null);
-const record = (value: unknown): Record<string, unknown> => (value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {});
-const line = (value: unknown, max = 200): string => (typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, max) : "");
 const whole = (value: unknown, max: number): number => {
   const number = Math.round(typeof value === "string" ? toNumber(value) : Number(value));
   return Number.isFinite(number) && number > 0 ? Math.min(number, max) : 0;
@@ -102,11 +134,14 @@ export function factsFrom(value: unknown): BookingFacts {
   };
 }
 
-/** A price without a headcount would be left out of the sum without a word. */
+/** Half a land price: what is left blank would be counted as profit without a word. */
 export function landMistake(value: unknown): string | null {
   const lines = record(value).lines;
-  const bad = (Array.isArray(lines) ? lines : []).map(record).some((item) => Number(item.unit) > 0 && whole(item.count, 500) === 0);
-  return bad ? "Ланд үнийн хажууд хүний тоог бичнэ үү." : null;
+  const items = (Array.isArray(lines) ? lines : []).map(record).map((item) => ({ priced: Number(item.unit) > 0, count: whole(item.count, 500), yuan: item.currency !== "MNT" }));
+  if (items.some((item) => item.priced && !item.count)) return "Ланд үнийн хажууд хүний тоог бичнэ үү.";
+  if (!items.some((item) => item.priced)) return null;
+  if (items.some((item) => !item.priced && item.count)) return "Ланд үнэ нь хоосон мөр байна. Үнийг нь бичих, эсвэл ланд төлбөргүй бол мөрийг хасна уу.";
+  return items.some((item) => item.priced && item.yuan) && items.some((item) => item.priced && !item.yuan) && !isRate(Number(record(value).rate)) ? "Юанийн ханшийг бичнэ үү." : null;
 }
 
 export function landFrom(value: unknown): Land {
@@ -138,14 +173,13 @@ const toEntry = (row: EntryRow): RegisterEntry => ({
   documentId: row.document_id === null ? null : Number(row.document_id), createdBy: row.created_by,
 });
 const ENTRY_COLUMNS = "id, booking_id, kind, amount, to_char(day, 'YYYY-MM-DD') AS day, name, document_id, created_by";
-const UB_DAY = (column: string) => `to_char(${column} AT TIME ZONE 'Asia/Ulaanbaatar', 'YYYY-MM-DD')`;
 
 /** Every booking: one per contract, and those typed by hand. The land and other costs are read only for an owner. */
 export async function readBookings(owner: boolean): Promise<Booking[]> {
   // The same words in both queries: that a hidden amount exists is not told either.
   const visible = owner ? "" : "AND kind IN ('payment', 'extra')";
   await ensureRegisterSchema();
-  const [contracts, rows, entries] = await Promise.all([
+  const [contracts, rows, entries, docs, people] = await Promise.all([
     queryNeon<{ id: string; title: string; contract_number: string; sender_id: string | null; data: unknown; written: string; deleted: boolean }>(
       `SELECT id, title, contract_number, sender_id, data, ${UB_DAY("created_at")} AS written, deleted_at IS NOT NULL AS deleted FROM travel_contracts
        WHERE deleted_at IS NULL OR id IN (SELECT booking_id FROM travel_register_entries WHERE removed_at IS NULL ${visible}) OR id IN (SELECT merged_into FROM travel_register WHERE merged_into IS NOT NULL)`),
@@ -154,6 +188,8 @@ export async function readBookings(owner: boolean): Promise<Booking[]> {
        (SELECT title FROM travel_contracts c WHERE c.id = travel_register.contract_id) AS title FROM travel_register`),
     queryNeon<EntryRow>(
       `SELECT ${ENTRY_COLUMNS} FROM travel_register_entries WHERE removed_at IS NULL ${visible} ORDER BY day NULLS FIRST, created_at, id`),
+    readPassportDocs(),
+    readPersonRows(),
   ]);
   if (!contracts || !rows || !entries) throw new RegisterStoreError("no_database");
   const byBooking = new Map<string, RegisterEntry[]>();
@@ -162,12 +198,15 @@ export async function readBookings(owner: boolean): Promise<Booking[]> {
   const extras = (id: string) => {
     const row = own.get(id);
     const merged = rows.rows.filter((item) => item.merged_into === id).map((item) => ({ id: item.id, name: item.title ?? factsFrom(item.facts).customer }));
-    return { ...detailsFrom(row?.details), merged, entries: byBooking.get(id) ?? [], land: owner && row?.land ? landFrom(row.land) : null };
+    return { ...detailsFrom(row?.details), people: [], merged, entries: byBooking.get(id) ?? [], land: owner && row?.land ? landFrom(row.land) : null };
   };
   const out: Booking[] = [];
+  const words = new Map<string, ContractPeople>();
   for (const contract of contracts.rows) {
     if (own.get(contract.id)?.merged_into) continue;
-    const facts = factsOfContract(contract.title, contractDataFrom(contract.data));
+    const data = contractDataFrom(contract.data);
+    const facts = factsOfContract(contract.title, data);
+    words.set(contract.id, { names: data.touristName, notTravelling: data.notTravelling });
     const rest = extras(contract.id);
     // An empty or abandoned contract is nobody's booking.
     if (!facts.startDate && facts.total <= 0 && !rest.entries.length) continue;
@@ -180,10 +219,11 @@ export async function readBookings(owner: boolean): Promise<Booking[]> {
     if (row.contract_id || row.merged_into || !row.facts) continue;
     out.push({ id: row.id, contractId: null, contractNumber: "", contractDeleted: false, senderId: row.sender_id, facts: factsFrom(row.facts), dateDoubt: false, createdOn: row.written, ...extras(row.id) });
   }
-  return out;
+  const who = travellers(out, words, docs, people, customerImagePreviewUrl);
+  return out.map((booking) => ({ ...booking, people: who.get(booking.id) ?? [] }));
 }
 
-async function inTransaction<T>(work: (client: PoolClient) => Promise<T>): Promise<T> {
+export async function inTransaction<T>(work: (client: PoolClient) => Promise<T>): Promise<T> {
   await ensureRegisterSchema();
   const result = await withNeonClient(async (client): Promise<{ value: T }> => {
     await client.query("BEGIN");
@@ -203,7 +243,7 @@ async function inTransaction<T>(work: (client: PoolClient) => Promise<T>): Promi
 }
 
 /** The booking's own row; a contract gets one the first time something is added to it. */
-async function claimBooking(client: PoolClient, id: string, who: string): Promise<{ contract: boolean }> {
+export async function claimBooking(client: PoolClient, id: string, who: string): Promise<{ contract: boolean }> {
   const row = (await client.query<{ contract_id: string | null; merged_into: string | null }>("SELECT contract_id, merged_into FROM travel_register WHERE id = $1", [id])).rows[0];
   if (row?.merged_into) throw new RegisterRefusal("Энэ бүртгэлийг өөр бүртгэлтэй нэгтгэсэн байна. Хуудсыг шинэчилнэ үү.", 409);
   if (row) return { contract: row.contract_id !== null };
@@ -243,7 +283,16 @@ export async function addEntry(input: NewEntry, who: string, owner: boolean): Pr
 
 /** Whose chat the picture came from is this customer's: their next transfer then finds its booking by itself. */
 const learnChat = (client: PoolClient, bookingId: string, documentId: number) => client.query(
-  "UPDATE travel_register SET sender_id = (SELECT sender_id FROM travel_customer_documents WHERE id = $2) WHERE id = $1 AND sender_id IS NULL", [bookingId, documentId]);
+  "UPDATE travel_register SET sender_id = (SELECT sender_id FROM travel_customer_documents WHERE id = $2), details = details || jsonb_build_object('chatFrom', $2::bigint) WHERE id = $1 AND sender_id IS NULL", [bookingId, documentId]);
+/** The picture the chat was learnt from was on the wrong booking: that customer's passports must not stay there. Another picture of the same chat keeps it. */
+async function forgetChat(client: PoolClient, bookingId: string, documentId: number): Promise<void> {
+  const other = (await client.query<{ id: string }>(
+    `SELECT e.document_id AS id FROM travel_register_entries e JOIN travel_customer_documents d ON d.id = e.document_id JOIN travel_register r ON r.id = e.booking_id
+     WHERE e.booking_id = $1 AND e.removed_at IS NULL AND d.sender_id = r.sender_id ORDER BY e.created_at LIMIT 1`, [bookingId])).rows[0];
+  await client.query(
+    `UPDATE travel_register SET ${other ? "details = details || jsonb_build_object('chatFrom', $3::bigint)" : "sender_id = NULL, details = details - 'chatFrom'"} WHERE id = $1 AND details->>'chatFrom' = $2::text`,
+    [bookingId, String(documentId), ...(other ? [Number(other.id)] : [])]);
+}
 
 /** The picture belongs to a payment already typed by hand: joined to it, and its day filled in if nobody knew it. */
 export async function attachShot(entryId: string, documentId: number, day: string | null): Promise<void> {
@@ -258,12 +307,13 @@ export async function attachShot(entryId: string, documentId: number, day: strin
 /** Takes an amount out, or puts it back. */
 export async function setEntryRemoved(id: string, removed: boolean, who: string, owner: boolean): Promise<void> {
   await inTransaction(async (client) => {
-    const entry = (await client.query<{ kind: EntryKind; document_id: string | null }>("SELECT kind, document_id FROM travel_register_entries WHERE id = $1", [id])).rows[0];
+    const entry = (await client.query<{ kind: EntryKind; document_id: string | null; booking_id: string }>("SELECT kind, document_id, booking_id FROM travel_register_entries WHERE id = $1", [id])).rows[0];
     if (!entry || (OWNER_KINDS.has(entry.kind) && !owner)) throw new RegisterRefusal("Энэ бичилт олдсонгүй. Хуудсыг шинэчилнэ үү.", 404);
     if (!removed && entry.document_id !== null && (await client.query("SELECT 1 FROM travel_register_entries WHERE document_id = $1 AND removed_at IS NULL AND id <> $2", [entry.document_id, id])).rows.length) {
       throw new RegisterRefusal("Энэ шилжүүлгийн зургийг дахин бүртгэсэн тул буцаах боломжгүй.", 409);
     }
     await client.query(`UPDATE travel_register_entries SET removed_at = ${removed ? "NOW()" : "NULL"}, removed_by = $2 WHERE id = $1`, [id, removed ? who : null]);
+    if (entry.document_id !== null) await (removed ? forgetChat : learnChat)(client, entry.booking_id, Number(entry.document_id));
   });
 }
 
@@ -326,7 +376,7 @@ export async function mergeBookings(from: string, into: string, who: string, aga
          WHERE a.booking_id = $1 AND a.kind IN ('payment', 'extra') AND a.removed_at IS NULL LIMIT 1`, [from, into])).rows[0];
       if (same) throw new RegisterRefusal(`${Number(same.amount).toLocaleString("en-US")}₮ хоёуланд нь бичигдсэн байна. Нэг төлбөр бол нэгийг нь эхлээд хасна уу.`, 409, "same_money");
     }
-    const rows = (await client.query<{ id: string; details: unknown; land: unknown }>("SELECT id, details, land FROM travel_register WHERE id IN ($1, $2)", [from, into])).rows;
+    const rows = (await client.query<{ id: string; details: unknown; land: unknown; sender_id: string | null }>("SELECT id, details, land, sender_id FROM travel_register WHERE id IN ($1, $2)", [from, into])).rows;
     const [oldRow, keptRow] = [from, into].map((id) => rows.find((row) => row.id === id)!);
     const [old, kept] = [detailsFrom(oldRow.details), detailsFrom(keptRow.details)];
     const note = [kept.note, old.note].filter((text, index, all) => text && all.indexOf(text) === index).join("\n").slice(0, 2000);
@@ -334,18 +384,26 @@ export async function mergeBookings(from: string, into: string, who: string, aga
     // A land price that was never filled in does not push out a real one.
     const [oldLand, keptLand] = [landFrom(oldRow.land), landFrom(keptRow.land)];
     const land = keptLand.lines.length || !oldRow.land ? keptRow.land : { ...oldLand, company: keptLand.company || oldLand.company };
-    const backup = { before: { details: keptRow.details, land: keptRow.land }, after: { details, land } };
     await client.query("UPDATE travel_register SET details = $2::jsonb, land = $3::jsonb, updated_by = $4, updated_at = NOW() WHERE id = $1", [into, JSON.stringify(details), land ? JSON.stringify(land) : null, who]);
-    await client.query("UPDATE travel_register SET sender_id = COALESCE(sender_id, (SELECT COALESCE(c.sender_id, r.sender_id) FROM travel_register r LEFT JOIN travel_contracts c ON c.id = r.contract_id WHERE r.id = $1)) WHERE id = $2", [from, into]);
+    const { sender_id: sender } = (await client.query<{ sender_id: string | null }>("UPDATE travel_register SET sender_id = COALESCE(sender_id, (SELECT COALESCE(c.sender_id, r.sender_id) FROM travel_register r LEFT JOIN travel_contracts c ON c.id = r.contract_id WHERE r.id = $1)) WHERE id = $2 RETURNING sender_id", [from, into])).rows[0];
+    // Both have something about the same photo: the answer and the note of the one that stays, and what only the other one has.
+    const people = (await client.query<{ id: string; was: unknown; now: unknown }>(
+      `UPDATE travel_register_people t SET away = COALESCE(t.away, s.away), note = CASE WHEN s.note = '' OR t.note = s.note THEN t.note WHEN t.note = '' THEN s.note ELSE t.note || '; ' || s.note END, updated_by = $3, updated_at = NOW()
+       FROM travel_register_people s, travel_register_people b WHERE b.id = t.id AND t.booking_id = $2 AND s.booking_id = $1 AND s.document_id = t.document_id AND (t.away IS NULL AND s.away IS NOT NULL OR s.note NOT IN ('', t.note))
+       RETURNING t.id, jsonb_build_object('away', b.away, 'note', b.note) AS was, jsonb_build_object('away', t.away, 'note', t.note) AS now`, [from, into, who])).rows;
+    const backup = { before: { details: keptRow.details, land: keptRow.land, sender: keptRow.sender_id }, after: { details, land, sender }, people };
     await client.query("UPDATE travel_register_entries SET booking_id = $2, moved_from = $1 WHERE booking_id = $1", [from, into]);
+    // Their people come along too, except a photo both of them have.
+    await client.query("UPDATE travel_register_people SET booking_id = $2, moved_from = $1 WHERE booking_id = $1 AND (document_id IS NULL OR document_id NOT IN (SELECT document_id FROM travel_register_people WHERE booking_id = $2 AND document_id IS NOT NULL))", [from, into]);
     await client.query("UPDATE travel_register SET merged_into = $2, merge_backup = $3::jsonb, updated_by = $4, updated_at = NOW() WHERE id = $1", [from, into, JSON.stringify(backup), who]);
   });
 }
 
+type Merged = { details: unknown; land: unknown; sender?: string | null };
 /** Two bookings again: the money goes back, and so do the note and land unless somebody has changed them since. */
 export async function unmergeBooking(from: string, who: string): Promise<void> {
   await inTransaction(async (client) => {
-    const row = (await client.query<{ merged_into: string | null; merge_backup: { before: { details: unknown; land: unknown }; after: { details: unknown; land: unknown } } | null }>("SELECT merged_into, merge_backup FROM travel_register WHERE id = $1", [from])).rows[0];
+    const row = (await client.query<{ merged_into: string | null; merge_backup: { before: Merged; after: Merged; people?: Array<{ id: string; was: { away: boolean | null; note: string }; now: { away: boolean | null; note: string } }> } | null }>("SELECT merged_into, merge_backup FROM travel_register WHERE id = $1", [from])).rows[0];
     if (!row?.merged_into) throw new RegisterRefusal("Энэ бүртгэл нэгтгэгдээгүй байна. Хуудсыг шинэчилнэ үү.", 409);
     if (row.merge_backup) {
       const { before, after } = row.merge_backup;
@@ -353,7 +411,13 @@ export async function unmergeBooking(from: string, who: string): Promise<void> {
       await client.query("UPDATE travel_register SET details = $2::jsonb, updated_by = $4, updated_at = NOW() WHERE id = $1 AND details = $3::jsonb", [row.merged_into, json(before.details) ?? "{}", json(after.details) ?? "{}", who]);
       await client.query("UPDATE travel_register SET land = $2::jsonb, updated_by = $4, updated_at = NOW() WHERE id = $1 AND land IS NOT DISTINCT FROM $3::jsonb", [row.merged_into, json(before.land), json(after.land), who]);
     }
+    for (const { id, was, now } of row.merge_backup?.people ?? []) await client.query(
+      "UPDATE travel_register_people SET away = $2, note = $3, updated_by = $6, updated_at = NOW() WHERE id = $1 AND away IS NOT DISTINCT FROM $4 AND note = $5", [id, was.away, was.note, now.away, now.note, who]);
+    // Their chat goes back with them, or the other customer's passports would stay here. An older merge did not keep it.
+    const [was, set] = [row.merge_backup?.before.sender, row.merge_backup?.after.sender];
+    if (was !== undefined && set !== undefined && was !== set) await client.query("UPDATE travel_register SET sender_id = $2 WHERE id = $1 AND sender_id IS NOT DISTINCT FROM $3", [row.merged_into, was, set]);
     await client.query("UPDATE travel_register_entries SET booking_id = $1, moved_from = NULL WHERE moved_from = $1", [from]);
+    await client.query("UPDATE travel_register_people SET booking_id = $1, moved_from = NULL WHERE moved_from = $1", [from]);
     await client.query("UPDATE travel_register SET merged_into = NULL, merge_backup = NULL, updated_by = $2, updated_at = NOW() WHERE id = $1", [from, who]);
   });
 }

@@ -19,12 +19,12 @@ const TRIP_DAYS = 7;
 
 const ISO = /^(\d{4})-(\d{2})-(\d{2})$/;
 /** A real day as YYYY-MM-DD, or null: «2026-02-31» is not one. */
-export function dayFrom(value: unknown): string | null {
+export function dayFrom(value: unknown, since = 2000): string | null {
   const match = typeof value === "string" ? value.trim().match(ISO) : null;
   if (!match) return null;
   const [year, month, day] = match.slice(1).map(Number);
   const date = new Date(Date.UTC(year, month - 1, day));
-  return year >= 2000 && year < 2100 && date.getUTCMonth() === month - 1 && date.getUTCDate() === day ? match[0] : null;
+  return year >= since && year < 2100 && date.getUTCMonth() === month - 1 && date.getUTCDate() === day ? match[0] : null;
 }
 export const addDays = (day: string, days: number): string => new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 
@@ -138,7 +138,7 @@ export function moneyOf(booking: Booking, today: string): BookingMoney {
     land, landPaid, landLeft: Math.max(0, land - landPaid),
     landState: land <= 0 && landPaid <= 0 ? "none" : landPaid <= 0 ? "unpaid" : land > 0 && landPaid >= land ? "paid" : "part",
     cost,
-    profit: land > 0 && phase !== "cancelled" && !problem ? total - land - cost : null,
+    profit: land > 0 && total >= MIN_AMOUNT && phase !== "cancelled" && !problem ? total - land - cost : null,
   };
 }
 
@@ -164,13 +164,14 @@ export const partyText = (facts: Pick<BookingFacts, "adults" | "children" | "inf
   [facts.adults ? `${facts.adults} том` : "", facts.children ? `${facts.children} хүүхэд` : "", facts.infants ? `${facts.infants} нярай` : ""].filter(Boolean).join(", ");
 export const peopleOf = (facts: Pick<BookingFacts, "adults" | "children" | "infants">): number => facts.adults + facts.children + facts.infants;
 
-/** «land» is the owner's: the land company is still to be paid. «fix»: not counted until staff put something right. */
-export type RegisterFilter = "active" | "debt" | "overdue" | "land" | "fix" | "gone" | "cancelled" | "all";
+/** «people»: passports to be asked for (people.ts settles it). «land» is the owner's: the land company is still to be paid. «fix»: not counted until staff put something right. */
+export type RegisterFilter = "active" | "debt" | "overdue" | "people" | "land" | "fix" | "gone" | "cancelled" | "all";
 export function inFilter(money: BookingMoney, filter: RegisterFilter): boolean {
   if (filter === "all") return true;
   if (filter === "cancelled") return money.phase === "cancelled";
   if (filter === "debt") return money.owed > 0;
   if (filter === "overdue") return money.overdue;
+  if (filter === "people") return money.phase === "coming" && money.problem !== "contract_deleted" && money.problem !== "no_day";
   if (filter === "land") return money.landLeft > 0 && (money.phase === "coming" || money.phase === "gone");
   if (filter === "fix") return money.problem !== null;
   if (filter === "gone") return money.phase === "gone" || money.phase === "history";

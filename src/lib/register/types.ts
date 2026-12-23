@@ -3,6 +3,8 @@
  * and what is earned. Everybody with a contract is in it by themselves: the name, trip, day, people and fare are read
  * from the contract each time, never copied, so correcting the contract corrects the register. No server imports.
  */
+import type { Expense } from "./months";
+
 export type EntryKind = "payment" | "extra" | "land" | "cost";
 export const ENTRY_KINDS: readonly EntryKind[] = ["payment", "extra", "land", "cost"];
 /** What only an owner may see or write. The server leaves these out for everybody else (store.ts). */
@@ -43,6 +45,38 @@ export type BookingFacts = {
   total: number;
 };
 
+/** What a person's passport says, or what staff typed for somebody without a photo. */
+export type PersonFields = { surname: string; givenName: string; register: string; passportNumber: string; birthDate: string; expiryDate: string; sex: string };
+
+/**
+ * One person of a booking. Never copied from anywhere: made each time from the passport photos in the customer's chat,
+ * the register numbers in the contract and what staff typed here (people.ts).
+ */
+export type Traveller = PersonFields & {
+  key: string;
+  /** «ask»: the photo is in this customer's chat, but it may belong to another of their trips. */
+  status: "going" | "away" | "ask";
+  /** The name as one line, as the passport prints it. */
+  name: string;
+  /** The name and register number in Cyrillic, when the contract or staff wrote them. */
+  cyrillicName: string;
+  cyrillicRegister: string;
+  /** Read from the bottom line of the passport or corrected by staff, not only by eye. */
+  expiryVerified: boolean;
+  /** The contract names them: their register number is corrected there, and they are left out with «явахгүй», never deleted. */
+  inContract: boolean;
+  /** Every photo of this person's passport, the one shown first. */
+  documentIds: number[];
+  photoUrl: string;
+  /** Typed here by staff; null when everything comes from a photo or the contract. */
+  rowId: string | null;
+  /** All of those rows: a merge can bring two about one person, and what is decided is decided for both. */
+  rowIds: string[];
+  note: string;
+  /** Something is missing that the photo may still give («Зургаас дахин унших»). */
+  canReread: boolean;
+};
+
 export type Booking = {
   /** The contract's own id when there is one. */
   id: string;
@@ -66,6 +100,7 @@ export type Booking = {
   /** Bookings whose money was moved into this one; each can be taken apart again. */
   merged: Array<{ id: string; name: string }>;
   entries: RegisterEntry[];
+  people: Traveller[];
   /** Null for everybody but an owner. */
   land: Land | null;
 };
@@ -84,4 +119,7 @@ export type TransferShot = {
   previewUrl: string;
 };
 
-export type RegisterPayload = { bookings: Booking[]; shots: TransferShot[]; owner: boolean; owners: string[]; me: string; today: string };
+/** A passport photo from any chat, for adding somebody whose passport another person sent. */
+export type FoundPassport = { documentId: number; senderName: string; receivedOn: string; photoUrl: string } & Pick<Traveller, "name" | "register" | "passportNumber" | "birthDate">;
+
+export type RegisterPayload = { bookings: Booking[]; /** Office costs: empty for everybody but an owner. */ expenses: Expense[]; shots: TransferShot[]; owner: boolean; owners: string[]; me: string; today: string };
