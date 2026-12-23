@@ -585,6 +585,9 @@ export function phoneticTokenMatches(queryToken: string, candidateToken: string)
   );
 }
 
+/** «4-үүлээ», «4уулаа», «4uulee»: so many of us in all, the children among them. */
+export const ALL_OF_US = /(?<![\d.,/-])([2-9])\s*-?\s*(?:үү|уу|vv|uu)л(?:ээ|аа)(?!\p{L})|(?<![\d.,/-])([2-9])\s*-?\s*(?:uu|vv|u|v)l(?:ee|aa)(?!\p{L})/iu;
+
 /**
  * The party words as customers type them in Latin or short ("3tom hun 1 huhd 1 nyrai", "2 hvvhed", "1 nyalh"), read as
  * the Cyrillic words the party readers know (live 12-10: the child and the infant were dropped and the total was the

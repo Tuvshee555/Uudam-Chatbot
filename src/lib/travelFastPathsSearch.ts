@@ -5,7 +5,7 @@
  */
 
 import { readableTripName } from "./tripNameText";
-import { commaMonthDays, filterFutureDepartureDates, requestedDepartureScope, sortDepartureDatesForDisplay, type ResolvedDepartureDate } from "./travelDates";
+import { commaMonthDays, filterFutureDepartureDates, requestedDepartureScope, sortDepartureDatesForDisplay, weeklyScheduleRunsOn, type ResolvedDepartureDate } from "./travelDates";
 import { isAttributeWord } from "./travelModeWords";
 import { withBookableDepartureDates } from "./departureAvailability";
 import { withPricedDepartureDates } from "./pricedDepartureDates";
@@ -1289,7 +1289,7 @@ export function resolveTripFromUserMessage(
     // (replay gate, 2026-11-23). A variant of the same destination shares at least half of the best match's words.
     const credible = Math.ceil(best.matchedWords.length / 2);
     const datedMatches = matches.filter((match) =>
-      match.matchedWords.length >= credible && requestedMonthDays.some((date) => tripHasMonthDay(match.trip, date)),
+      match.matchedWords.length >= credible && requestedMonthDays.some((date) => tripHasMonthDay(match.trip, date) || weeklyScheduleRunsOn(match.trip, date)),
     );
     if (datedMatches.length === 1) {
       return { status: "verified", trip: datedMatches[0].trip, candidates: [] };

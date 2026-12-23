@@ -1,4 +1,5 @@
 import type { TravelTrip } from "./travelOps";
+import { departureAvailability, departureIsClosed } from "./departureAvailability";
 import { holidayPromptLine, resolveHoliday } from "./holidayCalendar";
 
 export const MONGOLIA_TIME_ZONE = "Asia/Ulaanbaatar";
@@ -1019,6 +1020,35 @@ const MN_WEEKDAY_PATTERNS: Array<{ day: number; pattern: RegExp }> = [
   { day: 6, pattern: /бямба/i },
 ];
 
+/** The open departures the website holds for a weekly schedule ("Ням гараг бүр"); null when it holds none of its dates. */
+function weeklyWebsiteDates(trip: TravelTrip, dateText: string, now: Date): string[] | null {
+  const weekdays = /\d/.test(dateText) ? [] : MN_WEEKDAY_PATTERNS.filter((weekday) => weekday.pattern.test(dateText)).map((weekday) => weekday.day);
+  const today = toYmd(getMongoliaDateParts(now));
+  const rows = departureAvailability(trip).filter((row) => row.date >= today && weekdays.includes(new Date(`${row.date}T00:00:00Z`).getUTCDay()));
+  return rows.length ? rows.filter((row) => !departureIsClosed(row)).map((row) => row.date).sort() : null;
+}
+
+/**
+ * A stored date text as the days it can be listed under. A weekly schedule has no calendar date of its own, so the trip was
+ * missing from every list of a day, a range or a month, and a customer who named its place and day was answered about the
+ * only trip with that day written out: one merely passing through the place (live 12-20). The website's dates say when it runs.
+ */
+function listedYmds(trip: TravelTrip, dateText: string, now: Date): string[] {
+  const ymds = tripDateYmds(trip, dateText, now);
+  return ymds.length ? ymds : weeklyWebsiteDates(trip, dateText, now) ?? [];
+}
+
+/** Does a weekly schedule run on this month and day, the next time it comes? False for a trip without one. */
+export function weeklyScheduleRunsOn(trip: TravelTrip, date: { month: number; day: number }, now = new Date()): boolean {
+  const today = toYmd(getMongoliaDateParts(now));
+  const asked = `${String(date.month).padStart(2, "0")}-${String(date.day).padStart(2, "0")}`;
+  const year = Number(today.slice(0, 4));
+  const ymd = `${`${year}-${asked}` >= today ? year : year + 1}-${asked}`;
+  const weekday = new Date(`${ymd}T00:00:00Z`).getUTCDay();
+  return (trip.departure_dates || []).some((text) => !/\d/.test(text) && MN_WEEKDAY_PATTERNS.some((day) => day.day === weekday && day.pattern.test(text))
+    && (weeklyWebsiteDates(trip, text, now)?.includes(ymd) ?? true));
+}
+
 /**
  * Does this trip depart on the requested date? Understands all three shapes a
  * stored departure can take:
@@ -1082,7 +1112,7 @@ function findDepartureMatches(
     for (const dateText of trip.departure_dates || []) {
       // Trip-date semantics: a stored "3 сарын 8" is THIS March. With
       // roll-forward parsing a stale spring trip matched next year's date.
-      const parsedDates = tripDateYmds(trip, dateText, now);
+      const parsedDates = listedYmds(trip, dateText, now);
       if (!parsedDates.includes(requestedYmd)) continue;
       matches.push({ trip, matchedDateText: dateText });
       break;
@@ -1102,7 +1132,7 @@ function findUpcomingDepartures(
   for (const trip of trips) {
     if (trip.status !== "active") continue;
     for (const dateText of trip.departure_dates || []) {
-      for (const ymd of tripDateYmds(trip, dateText, now)) {
+      for (const ymd of listedYmds(trip, dateText, now)) {
         if (ymd < afterYmd) continue;
         const key = `${ymd}:${trip.id}`;
         if (seen.has(key)) continue;
@@ -1128,7 +1158,7 @@ function findMonthDepartures(
   for (const trip of trips) {
     if (trip.status !== "active") continue;
     for (const dateText of trip.departure_dates || []) {
-      for (const ymd of tripDateYmds(trip, dateText, now)) {
+      for (const ymd of listedYmds(trip, dateText, now)) {
         if (!ymd.startsWith(monthPrefix) || ymd < todayYmd) continue;
         const key = `${ymd}:${trip.id}`;
         if (seen.has(key)) continue;
@@ -1321,7 +1351,7 @@ function findRangeDepartures(
   for (const trip of trips) {
     if (trip.status !== "active") continue;
     for (const dateText of trip.departure_dates || []) {
-      for (const ymd of tripDateYmds(trip, dateText, now)) {
+      for (const ymd of listedYmds(trip, dateText, now)) {
         if (ymd < startYmd || ymd > endYmd || ymd < todayYmd) continue;
         const key = `${ymd}:${trip.id}`;
         if (seen.has(key)) continue;

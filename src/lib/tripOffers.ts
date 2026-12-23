@@ -525,6 +525,22 @@ function covers(band: OfferAgeBand, passenger: PassengerSelection): boolean | nu
 }
 
 /**
+ * The fares of a trip that sorts its children by birth year, for a child whose age was said: 13 today was born this year
+ * less 13, or the year before. Both years in one tier is that tier; both before every tier is the adult fare; "unsure"
+ * when the two years fall on different sides of a line.
+ */
+function faresByBirthYear(fares: NormalizedPassengerFare[], passenger: PassengerSelection, now: Date): NormalizedPassengerFare[] | "unsure" | null {
+  const tiers = fares.filter((fare) => fare.ageBand?.unit === "birth_year");
+  if (!tiers.length || passenger.age === undefined || passenger.birthYear !== undefined || passenger.ageUnit === "month") return null;
+  const latest = Number(now.toISOString().slice(0, 4)) - Math.floor(passenger.age);
+  const [older, younger] = [latest - 1, latest].map((birthYear) => tiers.filter((fare) => covers(fare.ageBand!, { count: 1, birthYear })));
+  if (older.length && older.every((fare) => younger.includes(fare)) && younger.length === older.length) return older;
+  const oldest = Math.min(...tiers.map((fare) => fare.ageBand!.min));
+  const adults = latest < oldest ? fares.filter((fare) => fare.kind === "adult" && fare.ageBand?.unit !== "birth_year") : [];
+  return adults.length ? adults : "unsure";
+}
+
+/**
  * Precedence is per passenger: modern groups > legacy groups > base; within a
  * source, scoped date/package/hotel rows win, then passenger bands > summaries.
  * Active unconditional or explicitly confirmed discounts override regular fares.
@@ -645,7 +661,9 @@ function resolve(trip: TravelTrip, selection: TripOfferSelection, now: Date, dis
     if (!Number.isInteger(passenger.count) || passenger.count <= 0 || passenger.age !== undefined && (!Number.isFinite(passenger.age) || passenger.age < 0) || passenger.birthYear !== undefined && (!Number.isInteger(passenger.birthYear) || date !== "" && passenger.birthYear > Number(date.slice(0, 4)))) return { status: "missing", reason: "invalid_passenger_selection" };
     let entries: NormalizedPassengerFare[];
     if (passenger.age !== undefined || passenger.birthYear !== undefined) {
-      const matched = effective.filter((f) => f.ageBand && covers(f.ageBand, passenger) === true);
+      const born = faresByBirthYear(effective, passenger, now);
+      if (born === "unsure") return needs("passengers", "passenger_birth_year_required", unique(effective.flatMap((f) => f.ageBand?.unit === "birth_year" && f.ageRange ? [f.ageRange] : [])));
+      const matched = born ?? effective.filter((f) => f.ageBand && covers(f.ageBand, passenger) === true);
       const classified = KINDS.filter((kind) => {
         const band = ageBand(str(row(trip.extra?.age_rules)[kind]));
         return band && covers(band, passenger) === true;

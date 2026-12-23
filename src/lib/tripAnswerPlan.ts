@@ -177,7 +177,7 @@ function ageQualifiedPartyCoversKind(text: string, result: Extract<TripOfferResu
     // An age-named child may legitimately use the adult fare. Only that
     // customer's age/label phrase authorizes the reclassification; another
     // adult's age cannot answer a separate child-fare question.
-    return new RegExp(`(?<![\\d.,])${age}\\s*${unit}\\s*${label}|${label}\\s*(?:(?:нь|is|aged)\\s*)?${age}\\s*${unit}`, "iu").test(text);
+    return new RegExp(`(?<!\\d|\\d[.,])${age}\\s*${unit}\\s*(?:\\d{1,2}\\s*)?${label}|${label}\\s*(?:(?:нь|is|aged)\\s*)?${age}\\s*${unit}`, "iu").test(text);
   });
 }
 
@@ -388,10 +388,10 @@ export function buildTripAnswerPlan(input: {
   // read as the family's price (live replay 2026-10-30). Their per-person fares are
   // given and the one missing fact, the number of adults, is asked.
   const minorsOnly = request.topics.includes("price") && partyPassengers.length > 0 && !partyPassengers.some((passenger) => passenger.kind === "adult");
-  const pricePassengers = minorsOnly ? [] : partyPassengers;
+  let pricePassengers = minorsOnly ? [] : partyPassengers;
   // "1 настай хүүхэд хэд вэ": the fare shown is the one the stated AGE falls in (нярай), not the
   // one the word "хүүхэд" names — a one-year-old was quoted the child fare (dev evaluation 2026-11-02).
-  const minorKinds: PassengerKind[] | null = minorsOnly ? [...new Set(partyPassengers.map((passenger) => passenger.kind))] : null;
+  let minorKinds: PassengerKind[] | null = minorsOnly ? [...new Set(partyPassengers.map((passenger) => passenger.kind))] : null;
   const requirements: TripRequirement[] = [];
   if (request.days) requirements.push({ kind: "days", days: request.days });
   if (request.transport) requirements.push({ kind: "transport", transport: request.transport });
@@ -477,6 +477,12 @@ export function buildTripAnswerPlan(input: {
     // answered a 50-person group as if it fit (held-out 2026-11-02).
     const seatParty = request.groupSize ? [{ kind: "adult" as const, count: request.groupSize }] : [];
     result = resolveTripOffer(trip, { date: selection.date, hotel: selection.hotel, packageId: selection.package, passengers: request.topics.includes("price") && pricePassengers.length ? pricePassengers : seatParty }, now);
+    // An age the trip's birth-year tiers cannot place: every fare with its birth years, so the family finds its own.
+    if (result.status === "needs_selection" && result.reason === "passenger_birth_year_required" && pricePassengers.some((passenger) => passenger.age !== undefined)) {
+      pricePassengers = [];
+      minorKinds = ["adult", "child"];
+      result = resolveTripOffer(trip, { date: selection.date, hotel: selection.hotel, packageId: selection.package, passengers: [] }, now);
+    }
     if (hasDateScope && !selection.date) {
       if (!scopedDates.length) result = { status: "missing", reason: "requested_schedule_missing" };
       else if (result.status === "needs_selection" && result.fields[0] === "date") result = { ...result, options: result.options.filter((date) => scopedDates.includes(date)) };
@@ -508,7 +514,10 @@ export function buildTripAnswerPlan(input: {
         const tripLevel = !result.offer.hotel && offers.every((offer) => !offer.hotel) && Boolean(trip.hotel);
         const own = tripLevel ? tripHotels(trip, {}, now) : null;
         const baseHotel = !tripLevel ? null : own?.source === "trip" ? own.hotels.map(formatTripHotel).join(", ") : trip.hotel;
-        sections.price = reply ? [baseHotel ? `Буудал: ${baseHotel}` : null, reply].filter(Boolean).join("\n") : undefined;
+        // «13 настай 2 хүүхэд» paid for as adults: said, or the total reads as if the children were not heard.
+        const grown = [...new Set(result.offer.passengerPrices.filter((row) => row.kind === "adult" && row.ageUnit === "year" && row.age !== null && row.age < 18).map((row) => row.age))];
+        const adultFare = reply && grown.length ? `${grown.join(", ")} настай хүүхэд том хүний үнээр явна.` : null;
+        sections.price = reply ? [baseHotel ? `Буудал: ${baseHotel}` : null, reply, adultFare].filter(Boolean).join("\n") : undefined;
       }
       if (request.topics.includes("availability")) {
         if (result.offer.availability.status === "open") sections.availability = `${mnDate(result.offer.date)}: ${openDateWording(result.offer.availability)}.${unknownSeatsNote(result.offer.availability)}`;

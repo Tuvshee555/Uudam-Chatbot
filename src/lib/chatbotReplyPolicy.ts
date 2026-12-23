@@ -1,5 +1,6 @@
 import { sanitizeAssistantReply, stripRepeatedGreeting } from "./reply";
 import type { PassengerKind } from "./tripOffers";
+import { ALL_OF_US } from "./travelTextNorm";
 
 export const CHATBOT_REPLY_RULES = [
   "Answer directly, like a brief human message. Prefer labels and facts over complete sentences. No introduction, sales pitch, repeated question, repeated trip name, or closing offer to help.",
@@ -22,6 +23,8 @@ export function replyPreferences(text: string) {
   if (/том\s*хүн|насанд\s*хүрэгч|adult|tom\s*hun/i.test(text)) fareKinds.push("adult");
   if (/хүүх(?:эд|дийн|дэд|дүүд)|child|huuhed|huuhdiin|huuhded/i.test(text)) fareKinds.push("child");
   if (/нярай|infant|nyarai/i.test(text)) fareKinds.push("infant");
+  // «4үүлээ … 2 хүүхэдтэй»: the adults among the four are asked about too.
+  if (fareKinds.length && !fareKinds.includes("adult") && ALL_OF_US.test(text)) fareKinds.unshift("adult");
   const terms = [
     ["deposit", /урьдчилгаа|deposit|uridchilgaa|urdchilgaa/i],
     ["payment", /(?<!хө)төлбөр|төлөх|үлдэгд|payment|pay\b|tulbur|tuluh|uldegd/i],

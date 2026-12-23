@@ -119,7 +119,10 @@ export function answerFromAd(input: { context: AdContext | null; text: string; t
   // «Хайнан» from the ad of one of the island's trips: that trip is the first row of the list; «энэ …» is that trip.
   if (resolved.status === "ambiguous") {
     const candidate = one && resolved.candidates.some((trip) => trip.id === one.id) ? one : null;
-    if (!candidate || requestedDepartureScope(text, now)) return null;
+    const asked = requestedDepartureScope(text, now);
+    // The place and the day both fit the advertised trip: it is the trip they are asking about, not a list of others.
+    if (candidate && asked?.kind === "dates" && asked.dates.some((date) => upcomingDepartures(candidate, now).includes(date))) return { trip: candidate, pick: false };
+    if (!candidate || asked) return null;
     return refersToThisTrip(text) || THIS_ONE.test(text) ? { trip: candidate, pick: false } : { list: resolved.candidates, first: candidate };
   }
   if (resolved.status === "verified") return null;

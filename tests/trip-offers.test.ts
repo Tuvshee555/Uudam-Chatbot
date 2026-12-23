@@ -117,11 +117,13 @@ test("passenger bands override derived flat fields and stale trip child rules", 
   assert.equal(quotablePrices(value, "2026-10-08", NOW).has(9_000_000), false);
 });
 
-test("birth-year tiers require an exact birth year instead of guessing from age", () => {
+test("birth-year tiers take an age only when both years it can mean are in one tier, and never guess", () => {
   const value = trip({ child_price: null, extra: { price_groups: [{ passenger_prices: [
     { label: "child", age_range: "2015-2022 он", price: 1_500_000 },
   ] }] } });
-  assert.equal(resolveTripOffer(value, { passengers: [{ kind: "child", age: 5, count: 1 }] }, NOW).status, "needs_selection");
+  // NOW is in 2026: five years old is born in 2020 or 2021, both in the tier; eleven in 2014 or 2015 and three in 2022 or 2023, one in and one out.
+  assert.deepEqual(ready(value, { passengers: [{ kind: "child", age: 5, count: 1 }] }).total, { kind: "exact", amount: 1_500_000 });
+  for (const age of [3, 11]) assert.equal(resolveTripOffer(value, { passengers: [{ kind: "child", age, count: 1 }] }, NOW).status, "needs_selection", `${age}`);
   assert.equal(resolveTripOffer(value, { passengers: [{ kind: "child", count: 1 }] }, NOW).status, "needs_selection");
   assert.deepEqual(ready(value, { passengers: [{ kind: "child", birthYear: 2021, count: 1 }] }).total, { kind: "exact", amount: 1_500_000 });
 });

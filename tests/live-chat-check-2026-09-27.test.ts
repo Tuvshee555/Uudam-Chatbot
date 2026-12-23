@@ -257,7 +257,9 @@ test("a thank-you is never read as a trip name, even one a letter away", async (
   assert.equal(resolveTripFromUserMessage("za bayrla huleej baiy", [show, open]).status, "not_found");
 });
 
-test("a date under a list narrows only to trips of the asked kind", async () => {
+test("a date under a list narrows only to trips of the asked kind", async (context) => {
+  // A fixed "today": both invented departures have passed on the real calendar.
+  context.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-12-01T04:00:00Z") });
   const combo = trip({ id: "combo", route_name: "Зэтгор газар нислэг хосолсон аялал", departure_dates: ["12 сарын 20"] });
   const direct = trip({ id: "direct", route_name: "Кардан шууд нислэгтэй аялал", departure_dates: ["12 сарын 22"] });
   const sender = "kind-narrow";

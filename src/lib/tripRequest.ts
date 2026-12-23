@@ -5,7 +5,7 @@ import { requestedDepartureScope, resolveRequestedDate, resolveRequestedMonth, r
 import { hasDurationIntent, hasIncludedInPriceIntent, hasPriceIntent, hasScheduleIntent } from "./travelFastPathsPricing";
 import { queryRequestsDurationDays, queryWantsDirectFlight, queryWantsLandFlightCombo, queryWantsLandOnlyEnhanced } from "./travelFastPathsSearch";
 import { normalizeTripOffers } from "./tripOffers";
-import { GENERIC_ROUTE_WORDS, canonicalPartyWords, normText, phoneticLatinText } from "./travelTextNorm";
+import { ALL_OF_US, GENERIC_ROUTE_WORDS, canonicalPartyWords, normText, phoneticLatinText } from "./travelTextNorm";
 import type { TripTransport } from "./tripFacts";
 import { parseRequestedFacts, requestedFactsFromText, type RequestedFact } from "./requestedFacts";
 import { namesAHotel } from "./tripHotelNames";
@@ -66,8 +66,12 @@ const WORD_THEN_COUNT = `(?:${PARTY_WORD})\\s*[:-]?\\s*\\d{1,2}(?![\\d./:]|\\s*,
 const WORD_THEN_COUNT_CHAIN = new RegExp(`(?<![\\p{L}\\d]|\\d\\s+)${WORD_THEN_COUNT}(?:\\s*[,;]?\\s*${WORD_THEN_COUNT})+`, "giu");
 const WORD_THEN_COUNT_PAIR = new RegExp(`(${PARTY_WORD})\\s*[:-]?\\s*(\\d{1,2})\\s*[,;]?\\s*`, "giu");
 
+/** «13 настай 2 хүүхэд»: one age said for the counted children right after it, so every one of them is that age. */
+const SAME_AGE_CHILDREN = /(?<![\d.,/-]|(?:\d|болон|ба|ba|bolon)\s+)(\d{1,2})\s*(?:настай|насны|nastai|nasnii|nasny)\s+([2-9])\s*(?=хүүх|huuh)/iu;
+
 function parsePassengerText(text: string): { passengers: RequestedPassenger[]; unsupported: boolean } {
-  text = canonicalPartyWords(text)
+  // «явмаар байна..13 настай»: dots typed as a pause are not a decimal point.
+  text = canonicalPartyWords(text.replace(/\.{2,}/gu, " "))
     // «3н том хүн»: the case ending typed on the number, which left the party unread (live 12-17: no total).
     .replace(/(?<![\d.,-])(\d{1,2})\s*-?\s*(?:н|нь)(?=\s+(?:том|tom|хүүх|huuh|хүн))/giu, "$1")
     // «том хүн 3 хүүхэд 2», «tom hun 2, huuhed 1 nyarai 1»: every count stands after its word. Read as written it gave
@@ -140,10 +144,17 @@ function parsePassengerText(text: string): { passengers: RequestedPassenger[]; u
       else ages.push({ age, ageUnit });
     }
   }
+  // «4үүлээ … 13 настай 2 хүүхэдтэй»: four in all, so the two who are not children are the adults. Never beside a count
+  // of adults, which already says it, and never with children who were not counted («хүүхдүүдтэйгээ 4үүлээ»). Asked «how many adults?» the customer had just told us (live 12-20).
+  const inAll = result.some((row) => row.kind === "adult") ? null : ALL_OF_US.exec(text);
+  const minors = result.reduce((sum, row) => sum + row.count, 0);
+  if (inAll && minors > 0 && Number(inAll[1] ?? inAll[2]) > minors) result.unshift({ kind: "adult", count: Number(inAll[1] ?? inAll[2]) - minors });
   // Explicit ages replace an unqualified child count, never silently invent ages.
   if (ages.length) {
     const adults = result.filter((row) => row.kind === "adult");
     const childCount = result.filter((row) => row.kind !== "adult").reduce((sum, row) => sum + row.count, 0);
+    const shared = ages.length === 1 && SAME_AGE_CHILDREN.exec(text);
+    if (shared && Number(shared[2]) === childCount) ages.push(...Array.from({ length: childCount - 1 }, () => ages[0]));
     if (childCount > ages.length) return { passengers: result, unsupported };
     return { passengers: [...adults, ...ages.map(({ age, ageUnit }) => {
       const years = ageUnit === "month" ? age / 12 : age;
