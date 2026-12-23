@@ -4,6 +4,7 @@ import { ADMIN_ISSUE_LABELS, type AnalyticsResponse, type CoverageTopic, type Ov
 import type { TabKey } from "@/lib/adminTypes";
 import { AdSourcesCard } from "./AdSourcesCard";
 import { TabHeader } from "./AdminShared";
+import { DailyCheckCard } from "./DailyCheckCard";
 import { PartnerWatchCard } from "./PartnerWatchCard";
 import { QualityPanel } from "./QualityPanel";
 
@@ -348,6 +349,8 @@ export function AnalyticsTab({
                 detail={`Захиалгын хүсэлт ${number(overview.bookingRequests)}`} />
             </div>
           ) : <EmptyNote>Энэ хугацааны тоог ачаалж чадсангүй. Шинэчилнэ үү.</EmptyNote>}
+
+          <DailyCheckCard apiFetch={apiFetch} refresh={refresh} />
 
           <AdSourcesCard apiFetch={apiFetch} days={periodDays} refresh={refresh} />
 

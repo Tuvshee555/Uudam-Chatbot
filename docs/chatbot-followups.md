@@ -4,6 +4,13 @@ Open customer-experience failures confirmed by conversation replay. Each one sta
 the test suite where possible, until a journey proves it fixed. Evidence: `docs/chatbot-forensic-audit.md`,
 `docs/chatbot-conversation-quality.md`.
 
+## Every day: the «Өдрийн шалгалт» card (2026-12-23)
+
+Admin → «Тойм» lists, for today and each of the six days before, the questions the bot left unanswered and the messages that
+were received but never handled (`dailyCheck.ts`, rules only, no model, read-only). The same question from several people is
+one line, most people first; the admin's own answer is beside it and is the right one (owner: she is always right). Start a
+chat review from this list. Chats a person holds are left out.
+
 ## 2026-12-19 — which ad a customer came from, and the chats of 12-16 .. 12-19 (`tests/review-1219-journeys.test.ts`, `tests/ad-trips.test.ts`)
 
 Meta names the ad on the first event (id, cut-off title, post id, picture); its post text is not readable with our
