@@ -59,11 +59,14 @@ function tripOf(data: ContractData, trips: ContractTripOption[]): TripChoice | n
 }
 const NO_PASSPORTS: ContractPassport[] = [];
 
-export function ContractsTab({ apiFetch, startFrom, onStarted }: {
+export function ContractsTab({ apiFetch, startFrom, onStarted, openId, onOpened }: {
   apiFetch: (url: string, init?: RequestInit) => Promise<Response>;
   /** Opened from a customer's passports («Гэрээ үүсгэх»). */
   startFrom: FillCustomer | null;
   onStarted: () => void;
+  /** Opened from «Бүртгэл». */
+  openId: string | null;
+  onOpened: () => void;
 }) {
   const toast = useToast();
   const [panel, setPanel] = useState<"list" | "form">(kept ? "form" : "list");
@@ -198,6 +201,14 @@ export function ContractsTab({ apiFetch, startFrom, onStarted }: {
     const owner = autoTitleOwner(contract.title, contract.data);
     show({ id: contract.id, title: owner === null ? contract.title : "", senderId: contract.senderId, customerName: owner ?? "", form: { data: contract.data, auto: savedAuto(contract.data) }, trip: null, review: null, autoCounts: false, dirty: false });
   }
+
+  useEffect(() => {
+    if (!openId || !contracts) return;
+    const wanted = contracts.find((contract) => contract.id === openId);
+    onOpened();
+    if (wanted) openContract(wanted); else toast.error("Энэ гэрээ олдсонгүй.");
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- openContract is made again on every render
+  }, [openId, contracts, onOpened, toast]);
 
   const loadFares = useCallback(async (choice: TripChoice): Promise<ContractFares | null> => {
     const request = ++fareRequest.current;

@@ -103,6 +103,8 @@ export function BotTab({
   onPauseAction,
   onSettingsChanged,
   onConversationsChanged,
+  openSender,
+  onOpened,
 }: {
   control: ControlState | null;
   settings: TravelBotSettings | null;
@@ -130,6 +132,9 @@ export function BotTab({
   ) => void;
   onSettingsChanged: () => void;
   onConversationsChanged: () => void;
+  /** A chat opened from «Бүртгэл». */
+  openSender: string | null;
+  onOpened: () => void;
 }) {
   // Pause countdowns ("12 мин") refresh every second here, instead of the whole
   // admin page re-rendering every second for them.
@@ -206,6 +211,14 @@ export function BotTab({
       })(),
     ]);
   }
+
+  const openChatRef = useRef(openChat);
+  useEffect(() => { openChatRef.current = openChat; });
+  useEffect(() => {
+    if (!openSender) return;
+    const timer = window.setTimeout(() => { void openChatRef.current(openSender); onOpened(); }, 0);
+    return () => window.clearTimeout(timer);
+  }, [openSender, onOpened]);
 
   function closeChat() {
     chatRequestRef.current += 1;

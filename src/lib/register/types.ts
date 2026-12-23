@@ -1,0 +1,87 @@
+/**
+ * The register («Бүртгэл»): who is travelling, what they pay and what is left, and for the owner what the land costs
+ * and what is earned. Everybody with a contract is in it by themselves: the name, trip, day, people and fare are read
+ * from the contract each time, never copied, so correcting the contract corrects the register. No server imports.
+ */
+export type EntryKind = "payment" | "extra" | "land" | "cost";
+export const ENTRY_KINDS: readonly EntryKind[] = ["payment", "extra", "land", "cost"];
+/** What only an owner may see or write. The server leaves these out for everybody else (store.ts). */
+export const OWNER_KINDS: ReadonlySet<EntryKind> = new Set<EntryKind>(["land", "cost"]);
+
+/** One amount of money. A refund, or a discount among the extras, is below zero. */
+export type RegisterEntry = {
+  id: string;
+  bookingId: string;
+  kind: EntryKind;
+  amount: number;
+  /** YYYY-MM-DD; null when the day is not known (brought over from the old Excel). */
+  day: string | null;
+  name: string;
+  /** The transfer screenshot it was entered from. */
+  documentId: number | null;
+  createdBy: string;
+};
+
+export type LandLine = { unit: number; count: number; currency: "CNY" | "MNT" };
+export type Land = { company: string; /** Tugrik for one yuan. */ rate: number; lines: LandLine[]; /** How many were travelling when it was written: the land may need changing when that changes. */ people: number };
+
+export type Fare = { label: string; count: number; price: number };
+/** An extra charge or a discount written in the contract itself: already inside the total. */
+export type Adjustment = { name: string; amount: number };
+
+/** Who, where, when and for how much: from the contract, or typed for somebody who has none yet. */
+export type BookingFacts = {
+  customer: string;
+  phone: string;
+  trip: string;
+  startDate: string | null;
+  adults: number;
+  children: number;
+  infants: number;
+  fares: Fare[];
+  adjustments: Adjustment[];
+  total: number;
+};
+
+export type Booking = {
+  /** The contract's own id when there is one. */
+  id: string;
+  contractId: string | null;
+  contractNumber: string;
+  contractDeleted: boolean;
+  /** Their Messenger chat: from the contract, or from a transfer screenshot entered for them. */
+  senderId: string | null;
+  facts: BookingFacts;
+  /** The trip's day cannot be right (before the contract was made), so it is shown instead of hidden among old trips. */
+  dateDoubt: boolean;
+  /** Where the customer came from: Viber, the office, the other brand. */
+  channel: string;
+  note: string;
+  /** Typed by staff; null follows the trip's day. */
+  dueDate: string | null;
+  /** Ticked or unticked by hand; null follows the money. */
+  confirmed: boolean | null;
+  cancelled: boolean;
+  createdOn: string;
+  /** Bookings whose money was moved into this one; each can be taken apart again. */
+  merged: Array<{ id: string; name: string }>;
+  entries: RegisterEntry[];
+  /** Null for everybody but an owner. */
+  land: Land | null;
+};
+
+/** A transfer screenshot nobody has entered yet, and whose it probably is. */
+export type TransferShot = {
+  id: number;
+  receivedAt: string;
+  senderId: string;
+  senderName: string;
+  amount: number;
+  currency: string;
+  day: string | null;
+  description: string;
+  phone: string;
+  previewUrl: string;
+};
+
+export type RegisterPayload = { bookings: Booking[]; shots: TransferShot[]; owner: boolean; owners: string[]; me: string; today: string };

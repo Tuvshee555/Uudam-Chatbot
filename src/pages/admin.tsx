@@ -13,6 +13,7 @@ import { BotTab } from "@/components/admin/BotTab";
 import { CallAssistTab } from "@/components/admin/CallAssistTab";
 import { CustomerDocumentsTab } from "@/components/admin/CustomerDocumentsTab";
 import { ContractsTab } from "@/components/admin/contracts/ContractsTab";
+import { RegisterTab } from "@/components/admin/register/RegisterTab";
 import { FlowBuilderTab } from "@/components/admin/FlowBuilderTab";
 import { GreetingTab } from "@/components/admin/GreetingTab";
 import { LeadsTab } from "@/components/admin/LeadsTab";
@@ -75,6 +76,12 @@ export default function AdminPage() {
   // Set by «Гэрээ үүсгэх» on a customer's passports: the contract tab opens with that customer chosen.
   const [contractCustomer, setContractCustomer] = useState<{ senderId: string; name: string } | null>(null);
   const clearContractCustomer = useCallback(() => setContractCustomer(null), []);
+  /** A contract opened from «Бүртгэл». */
+  const [contractToOpen, setContractToOpen] = useState<string | null>(null);
+  const clearContractToOpen = useCallback(() => setContractToOpen(null), []);
+  /** A chat opened from «Бүртгэл». */
+  const [chatToOpen, setChatToOpen] = useState<string | null>(null);
+  const clearChatToOpen = useCallback(() => setChatToOpen(null), []);
   const [loading, setLoading] = useState(false);
   const [busyKey, setBusyKey] = useState("");
   const [trips, setTrips] = useState<TravelTrip[]>([]);
@@ -866,7 +873,7 @@ export default function AdminPage() {
       window.location.hash = nextTab;
     }
   }
-  const fullBleed = tab === "assistant" || tab === "call" || tab === "contracts";
+  const fullBleed = tab === "assistant" || tab === "call" || tab === "contracts" || tab === "register";
   if (authState !== "signed_in") {
     return (
       <AdminLoginGate
@@ -1099,6 +1106,8 @@ export default function AdminPage() {
               }
               onSettingsChanged={() => void loadSettingsState()}
               onConversationsChanged={() => void loadPauseState()}
+              openSender={chatToOpen}
+              onOpened={clearChatToOpen}
             />
           )}
           {tab === "leads" && (
@@ -1132,7 +1141,8 @@ export default function AdminPage() {
               onCreateContract={(customer) => { setContractCustomer(customer); selectAdminTab("contracts"); }}
             />
           )}
-          {tab === "contracts" && <ContractsTab apiFetch={fetchWithAdmin} startFrom={contractCustomer} onStarted={clearContractCustomer} />}
+          {tab === "contracts" && <ContractsTab apiFetch={fetchWithAdmin} startFrom={contractCustomer} onStarted={clearContractCustomer} openId={contractToOpen} onOpened={clearContractToOpen} />}
+          {tab === "register" && <RegisterTab apiFetch={fetchWithAdmin} onOpenContract={(id) => { setContractToOpen(id); selectAdminTab("contracts"); }} onOpenChat={(id) => { setChatToOpen(id); selectAdminTab("bot"); }} />}
           {tab === "settings" && settingsForm && (
             <SettingsTab
               form={settingsForm}

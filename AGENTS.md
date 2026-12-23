@@ -110,6 +110,8 @@ evidence that the chatbot works.
   Cloudinary links, which `mediaUrl` maps to the new host. Never add a Cloudinary dependency.
 - **After a merge run `npm ci`** (merges bring new dependencies), then `npm run typecheck`, `npm test`, `npm run qa:conversations` (all mocked).
 - `gh` is not installed on the home PC; use plain git, and `npx vercel ls uudam-chatbot --prod` to see deployments.
+- «Бүртгэл» (`docs/register.md`): names, days and fares come from the contract and are never copied; land prices
+  and profit must be left out by the server for everybody but the owners list, not hidden on the screen.
 
 <!-- BEGIN:nextjs-agent-rules -->
 
