@@ -476,6 +476,25 @@ export function DocumentCard({
     </div>
   );
 
+  // A voice message has nothing to read or copy: the player, when it came, and the bin, in one row.
+  if (documentKind(doc) === "audio") {
+    return (
+      <Card className="px-2 py-1.5">
+        <div className="flex items-center gap-2">
+          <div className="min-w-0 flex-1"><DocumentPreview doc={doc} onZoom={onZoom} /></div>
+          <span className="shrink-0 text-xs text-ink">{formatTime(doc.received_at || doc.created_at)}</span>
+          <div className="flex shrink-0 items-center">
+            {busy || showDeleted ? actions : <CardAction danger label="Устгах (сэргээх боломжтой)" onClick={() => onDelete(doc)}><Icons.trash size={15} /></CardAction>}
+          </div>
+        </div>
+        {showSender && (
+          <button type="button" onClick={() => onOpenPerson?.(doc.sender_id)} className="rounded pl-1.5 text-xs font-medium text-brand hover:text-brand-hover">
+            🎤 {senderLabel || "Нэргүй хэрэглэгч"} — бүх зураг →
+          </button>
+        )}
+      </Card>
+    );
+  }
   if (side) {
     return (
       <Card className="flex flex-col overflow-hidden p-0 sm:flex-row">

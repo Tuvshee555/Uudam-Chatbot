@@ -17,6 +17,8 @@ const text = (value: unknown) => (typeof value === "string" ? value.trim() : "")
 
 export function documentKind(doc: CustomerDocument): Kind {
   const mime = (doc.mime_type || "").toLowerCase();
+  // Messenger sends a voice message as an mp4 with no picture in it.
+  if (text(record(doc.extracted_json?.file).attachment_type) === "audio" && !mime.startsWith("image/")) return "audio";
   if (mime.startsWith("image/")) return "image";
   if (mime.startsWith("video/")) return "video";
   if (mime.startsWith("audio/")) return "audio";
@@ -133,13 +135,7 @@ export function DocumentPreview({ doc, onZoom, side = false }: { doc: CustomerDo
 
   if (kind === "audio") {
     return (
-      <div className="flex flex-col gap-2 bg-surface-sunken px-4 py-5">
-        <span className="flex items-center gap-2 text-sm font-semibold text-ink">
-          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-soft text-brand">🎤</span>
-          Дуут мессеж
-        </span>
-        <audio src={info.url} controls preload="metadata" className="w-full" />
-      </div>
+      <audio src={info.url} controls controlsList="nodownload noplaybackrate" preload="metadata" aria-label="Дуут мессеж" className="h-9 w-full min-w-0" />
     );
   }
 

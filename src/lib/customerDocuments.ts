@@ -794,7 +794,9 @@ async function extractFileData(
     });
   }
 
-  if (!extracted) {
+  // Nothing to read in a sound or a film: its bytes went to the model as text, and the answer was always «no text».
+  const media = /^(audio|video)\//.test(file.mimeType);
+  if (!extracted && !media) {
     const parsedText = await extractTextFromFile(file);
     if (parsedText) {
       const result = await askOpenAIParts(
@@ -819,7 +821,7 @@ async function extractFileData(
     extracted = {
       category: "other",
       confidence: 0.2,
-      summary: "Хэрэглэгч файл илгээсэн, автоматаар уншиж чадсангүй.",
+      summary: media ? "Хэрэглэгч дуут эсвэл видео файл илгээсэн." : "Хэрэглэгч файл илгээсэн, автоматаар уншиж чадсангүй.",
       passport: {},
       trip: {},
       payment: {},

@@ -22,7 +22,7 @@ import type {
 import { formatTime } from "@/lib/adminUtils";
 import { passportCopyLines, passportFields, passportNeedsReread, passportSheetLine } from "@/lib/passportFields";
 import { onePerPassport } from "@/lib/photoFiles";
-import { PhotoLightbox } from "./CustomerDocumentPreview";
+import { documentKind, PhotoLightbox } from "./CustomerDocumentPreview";
 import { PhotoCopy } from "./PhotoCopy";
 import {
   DOCUMENT_CATEGORY_ICONS,
@@ -225,6 +225,9 @@ const DATE_PRESETS: Array<{ label: string; days: number | null }> = [
   { label: "Бүгд", days: null },
 ];
 
+type Section = CustomerDocumentCategory | "voice";
+const SECTIONS: Section[] = [...DOCUMENT_CATEGORY_ORDER.filter((key) => key !== "other"), "voice", "other"];
+
 export function CustomerDocumentsTab({
   apiFetch,
   onChanged,
@@ -256,6 +259,8 @@ export function CustomerDocumentsTab({
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [showDeleted, setShowDeleted] = useState(false);
+  /** «Бүх зураг»: voice messages fold away above the photos. */
+  const [showVoices, setShowVoices] = useState(false);
   const [editing, setEditing] = useState<CustomerDocument | null>(null);
   const [zoomUrl, setZoomUrl] = useState<string | null>(null);
   const [editFields, setEditFields] = useState<EditFields>(() => editFieldsFromDocument({ extracted_json: {} } as CustomerDocument));
@@ -354,16 +359,22 @@ export function CustomerDocumentsTab({
     [category, documents],
   );
 
+  /** Voice messages are a section of their own: small rows among tall cards leave holes. */
   const documentsByCategory = useMemo(() => {
-    const groups = new Map<CustomerDocumentCategory, CustomerDocument[]>();
+    const groups = new Map<Section, CustomerDocument[]>();
     for (const doc of visibleDocuments) {
-      const docCategory = documentCategory(doc.category);
+      const docCategory = documentKind(doc) === "audio" ? "voice" : documentCategory(doc.category);
       const list = groups.get(docCategory) || [];
       list.push(doc);
       groups.set(docCategory, list);
     }
     return groups;
   }, [visibleDocuments]);
+
+  const [voices, photos] = useMemo(() => [
+    visibleDocuments.filter((doc) => documentKind(doc) === "audio"),
+    visibleDocuments.filter((doc) => documentKind(doc) !== "audio"),
+  ], [visibleDocuments]);
 
   const selectedSenderSummary = useMemo(
     () => senders.find((sender) => sender.sender_id === selectedSender) || null,
@@ -886,14 +897,14 @@ export function CustomerDocumentsTab({
               />
             </Card>
           ) : (
-            DOCUMENT_CATEGORY_ORDER.map((key) => {
+            SECTIONS.map((key) => {
               const docs = documentsByCategory.get(key);
               if (!docs || docs.length === 0) return null;
               return (
                 <div key={key} className="space-y-2">
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="mr-auto text-sm font-semibold text-ink">
-                      {DOCUMENT_CATEGORY_ICONS[key]} {DOCUMENT_CATEGORY_LABELS[key]}{" "}
+                      {key === "voice" ? "🎤 Дуут мессеж" : `${DOCUMENT_CATEGORY_ICONS[key]} ${DOCUMENT_CATEGORY_LABELS[key]}`}{" "}
                       <span className="font-normal text-ink-muted">({docs.length})</span>
                     </p>
                     {key === "passport" && copyAllLinesButton(docs)}
@@ -910,7 +921,7 @@ export function CustomerDocumentsTab({
                       </button>
                     )}
                   </div>
-                  <div className={cx("grid gap-3", isPaperKind(key) ? "lg:grid-cols-2 2xl:grid-cols-3" : "sm:grid-cols-2 xl:grid-cols-3")}>
+                  <div className={cx("grid gap-3", key === "voice" || isPaperKind(key) ? "lg:grid-cols-2 2xl:grid-cols-3" : "sm:grid-cols-2 xl:grid-cols-3")}>
                     {docs.map((doc) => (
                       <DocumentCard
                         key={doc.id}
@@ -946,8 +957,15 @@ export function CustomerDocumentsTab({
               />
             </Card>
           ) : (
-            <div className="grid items-start gap-3 lg:grid-cols-2 2xl:grid-cols-3">
-              {visibleDocuments.map((doc) => (
+            <>
+            {voices.length > 0 && photos.length > 0 && (
+              <button type="button" aria-expanded={showVoices} onClick={() => setShowVoices(!showVoices)} className="flex items-center gap-1.5 rounded text-sm font-semibold text-ink hover:text-brand">
+                <span aria-hidden="true" className={cx("transition-transform", showVoices && "rotate-90")}><Icons.chevronRight size={16} /></span> 🎤 Дуут мессеж ({voices.length})
+              </button>
+            )}
+            {[...(showVoices || !photos.length ? [voices] : []), photos].filter((list) => list.length > 0).map((list) => (
+            <div key={list === voices ? "voices" : "photos"} className="grid items-start gap-3 lg:grid-cols-2 2xl:grid-cols-3">
+              {list.map((doc) => (
                 <DocumentCard
                   key={doc.id}
                   doc={doc}
@@ -966,6 +984,8 @@ export function CustomerDocumentsTab({
                 />
               ))}
             </div>
+            ))}
+            </>
           )}
           {loading && visibleDocuments.length === 0 && (
             <div className="flex justify-center py-8">

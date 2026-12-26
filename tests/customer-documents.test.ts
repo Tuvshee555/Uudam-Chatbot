@@ -194,3 +194,22 @@ test("matched trip screenshot summary names the catalog trip for the bot", () =>
   );
   assert.match(summary, /matched our trip: Мирвэн - Нарвэл аялал/);
 });
+
+test("a voice message is never sent to the model: Messenger's mp4 has nothing to read", async () => {
+  const { processCustomerFileAttachment } = await import("../src/lib/customerDocuments");
+  const real = globalThis.fetch;
+  const hosts: string[] = [];
+  globalThis.fetch = (async (input: RequestInfo | URL) => {
+    const { hostname } = new URL(input instanceof Request ? input.url : String(input));
+    hosts.push(hostname);
+    if (hostname === "cdn.fbsbx.com") return new Response(new Uint8Array(4000).fill(65), { headers: { "content-type": "video/mp4" } });
+    return new Response("{}", { status: 500 });
+  }) as typeof fetch;
+  try {
+    await processCustomerFileAttachment({ platform: "facebook", senderId: "voice-1", pageId: "p-1", url: "https://cdn.fbsbx.com/v/audioclip-1.mp4", attachmentType: "audio", trips: [] });
+  } finally {
+    globalThis.fetch = real;
+  }
+  assert.ok(hosts.includes("cdn.fbsbx.com"));
+  assert.deepEqual(hosts.filter((host) => /openai|anthropic|googleapis/.test(host)), []);
+});
