@@ -1,7 +1,7 @@
 @echo off
-rem Uudam: copies the passport photos the admin page downloads, as files, so that Ctrl+V pastes them all.
-rem It only looks at files named "Passport 1of4 ..." in Downloads and sends nothing anywhere.
-rem To remove it: delete "Uudam zurag" from the Startup folder (Win+R, shell:startup).
+rem Uudam: lets the admin page copy several passport photos at once, as files, so that Ctrl+V pastes them all.
+rem It answers only this computer and only the Uudam and Magnai admin pages, and sends nothing anywhere.
+rem To remove it: delete "Uudam zurag" from the Startup folder (Win+R, shell:startup) and restart.
 set "UUDAM_SELF=%~f0"
 powershell -NoProfile -ExecutionPolicy Bypass -Command "$t=[IO.File]::ReadAllText($env:UUDAM_SELF,[Text.Encoding]::UTF8); & ([ScriptBlock]::Create($t.Substring($t.LastIndexOf('#INSTALL#')+9)))"
 exit /b
@@ -9,41 +9,59 @@ exit /b
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms
 $watch = @'
-$ErrorActionPreference = 'SilentlyContinue'
-$mutex = New-Object Threading.Mutex($false, 'UudamPhotoCopy')
-if (-not $mutex.WaitOne(0)) { exit }
+$ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms
-$pattern = '^Passport (\d+)of(\d+) ([a-z0-9]+) (.+)\.(jpg|png|webp|gif|heic|pdf)$'
-$downloads = if ($env:UUDAM_DOWNLOADS) { $env:UUDAM_DOWNLOADS } else { (New-Object -ComObject Shell.Application).NameSpace('shell:Downloads').Self.Path }
+$origins = @('https://uudam-chatbot.vercel.app', 'https://magnai-chatbot.vercel.app') + @($env:UUDAM_ORIGIN | Where-Object { $_ })
+$root = Join-Path $env:LOCALAPPDATA 'UudamZurag\photos'
+$listener = New-Object Net.HttpListener
+$listener.Prefixes.Add('http://localhost:47631/')
+# Already running: one is enough.
+try { $listener.Start() } catch { exit }
+function Read-Field($url, $name) { $found = [regex]::Match($url, '[?&]' + $name + '=([^&]*)'); if ($found.Success) { [Uri]::UnescapeDataString($found.Groups[1].Value) } else { '' } }
 while ($true) {
-  Start-Sleep -Milliseconds 300
-  $files = @([IO.Directory]::GetFiles($downloads, 'Passport *of* *') | ForEach-Object {
-    $match = [regex]::Match([IO.Path]::GetFileName($_), $pattern)
-    # An older download is left where it is: only a press of the button may change the clipboard.
-    if ($match.Success -and [IO.File]::GetLastWriteTime($_) -gt (Get-Date).AddMinutes(-3)) {
-      [pscustomobject]@{ Path = $_; Index = [int]$match.Groups[1].Value; Total = [int]$match.Groups[2].Value; Batch = $match.Groups[3].Value; Name = $match.Groups[4].Value + '.' + $match.Groups[5].Value }
+  $context = $listener.GetContext()
+  $request = $context.Request; $response = $context.Response
+  $response.StatusCode = 403
+  try {
+    $origin = $request.Headers['Origin']
+    if ($origins -ccontains $origin) {
+      $response.Headers['Access-Control-Allow-Origin'] = $origin
+      $response.Headers['Access-Control-Allow-Private-Network'] = 'true'
+      $response.Headers['Access-Control-Allow-Headers'] = 'content-type'
+      $path = $request.Url.AbsolutePath; $batch = Read-Field $request.RawUrl 'batch'
+      $response.StatusCode = 400
+      if ($request.HttpMethod -eq 'OPTIONS' -or $path -eq '/hello') { $response.StatusCode = 200 }
+      elseif ($request.HttpMethod -eq 'POST' -and $batch -cmatch '^[a-z0-9]{1,20}$') {
+        $folder = Join-Path $root $batch
+        if ($path -eq '/photo' -and $request.ContentLength64 -gt 0 -and $request.ContentLength64 -le 60MB) {
+          $name = (Read-Field $request.RawUrl 'name') -replace '[\\/:*?"<>|\x00-\x1f]', ' '
+          if ($name -match '^\d+\. .+\.(jpg|png|webp|gif|heic|pdf)$') {
+            [void][IO.Directory]::CreateDirectory($folder)
+            $file = [IO.File]::Create((Join-Path $folder $name))
+            try { $request.InputStream.CopyTo($file) } finally { $file.Close() }
+            $response.StatusCode = 200
+          }
+        } elseif ($path -eq '/copy' -and [IO.Directory]::Exists($folder)) {
+          $files = @([IO.Directory]::GetFiles($folder) | Sort-Object { [int][regex]::Match([IO.Path]::GetFileName($_), '^\d+').Value })
+          if ([string]$files.Count -eq (Read-Field $request.RawUrl 'total')) {
+            $list = New-Object Collections.Specialized.StringCollection
+            $list.AddRange([string[]]$files)
+            # Another program may hold the clipboard for a moment.
+            for ($try = 0; $try -lt 30; $try++) { try { [Windows.Forms.Clipboard]::SetFileDropList($list); $response.StatusCode = 200; break } catch { Start-Sleep -Milliseconds 100 } }
+          }
+          # Passports do not stay on the computer: only what was copied within a day.
+          Get-ChildItem $root -Directory | Where-Object { $_.CreationTime -lt (Get-Date).AddDays(-1) } | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+        }
+      }
     }
-  })
-  foreach ($group in @($files | Group-Object Batch)) {
-    $set = @($group.Group | Sort-Object Index)
-    if ($set.Count -lt $set[0].Total) { continue }
-    $folder = Join-Path $downloads ('Паспорт зураг\' + (Get-Date -Format 'yyyy-MM-dd HH.mm.ss') + ' ' + [IO.Path]::GetFileNameWithoutExtension($set[0].Name))
-    [void][IO.Directory]::CreateDirectory($folder)
-    $list = New-Object Collections.Specialized.StringCollection
-    foreach ($file in $set) {
-      $target = Join-Path $folder ([string]$file.Index + '. ' + $file.Name)
-      # Still being written or scanned: tried again a little later.
-      for ($try = 0; $try -lt 20; $try++) { try { [IO.File]::Move($file.Path, $target); break } catch { Start-Sleep -Milliseconds 100 } }
-      if ([IO.File]::Exists($target)) { [void]$list.Add($target) }
-    }
-    if ($list.Count) { for ($try = 0; $try -lt 20; $try++) { try { [Windows.Forms.Clipboard]::SetFileDropList($list); break } catch { Start-Sleep -Milliseconds 100 } } }
-  }
+  } catch { $response.StatusCode = 500 }
+  try { $response.Close() } catch { }
 }
 '@
 try {
-  $home2 = Join-Path $env:LOCALAPPDATA 'UudamZurag'
-  [void][IO.Directory]::CreateDirectory($home2)
-  $script = Join-Path $home2 'watch.ps1'
+  $place = Join-Path $env:LOCALAPPDATA 'UudamZurag'
+  [void][IO.Directory]::CreateDirectory($place)
+  $script = Join-Path $place 'watch.ps1'
   # The older one stops first, so that installing again is also how it is updated.
   Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.CommandLine -like '*UudamZurag\watch.ps1*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
   [IO.File]::WriteAllText($script, $watch, (New-Object Text.UTF8Encoding($true)))
@@ -54,7 +72,7 @@ try {
   $link.WindowStyle = 7
   $link.Save()
   Start-Process -FilePath $link.TargetPath -ArgumentList $run -WindowStyle Hidden
-  if (-not $env:UUDAM_QUIET) { [void][Windows.Forms.MessageBox]::Show('Бэлэн боллоо. Одоо «Зургуудыг хуулах» дараад Ctrl+V дарна.', 'Уудам зураг') }
+  if (-not $env:UUDAM_QUIET) { [void][Windows.Forms.MessageBox]::Show('Бэлэн боллоо. Chrome руу буцна уу.', 'Уудам зураг') }
 } catch {
   if ($env:UUDAM_QUIET) { throw }
   [void][Windows.Forms.MessageBox]::Show("Суулгаж чадсангүй: $($_.Exception.Message)", 'Уудам зураг')

@@ -2,20 +2,23 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { onePerPassport, photoFileName } from "../src/lib/photoFiles";
+import { HELPER_URL, onePerPassport, photoFileName } from "../src/lib/photoFiles";
 
 const helper = readFileSync(new URL("../public/zurag-huulagch.cmd", import.meta.url), "utf8");
 
-test("the helper understands every name the page gives a file", () => {
-  const pattern = new RegExp(/\$pattern = '([^']+)'/.exec(helper)![1]);
-  const names: Array<[string, string]> = [["TEST PERSON", "image/jpeg"], ["", "image/png"], ["Нэр/Овог: \"Х\"?", "image/webp"], ["A".repeat(200), "application/pdf"], ["Dot. ", "image/jpeg; charset=binary"], ["2of3 name", "application/octet-stream"]];
+test("the helper accepts every name the page gives a file, and nothing that leaves its folder", () => {
+  const pattern = new RegExp(/\$name -match '([^']+)'/.exec(helper)![1]);
+  const names: Array<[string, string]> = [["TEST PERSON", "image/jpeg"], ["", "image/png"], ["Нэр/Овог: \"Х\"?", "image/webp"], ["A".repeat(200), "application/pdf"], ["Dot. ", "image/jpeg; charset=binary"], ["..\\..\\x", "application/octet-stream"]];
   names.forEach(([name, type], index) => {
-    const file = photoFileName(index, names.length, "k3f9a1b2", name, type), found = pattern.exec(file);
-    assert.ok(found, file);
-    assert.deepEqual([found[1], found[2], found[3]], [String(index + 1), "6", "k3f9a1b2"], file);
-    assert.ok(!/[\\/:*?"<>|]/.test(file) && file.length < 110, file);
+    const file = photoFileName(index, name, type);
+    assert.ok(pattern.test(file) && !/[\\/:*?"<>|]/.test(file) && file.length < 80, file);
   });
-  assert.equal(photoFileName(1, 4, "abc", "Нэр/Овог: \"Х\"?", "image/webp"), "Passport 2of4 abc Нэр Овог Х.webp");
+  assert.equal(photoFileName(1, "Нэр/Овог: \"Х\"?", "image/webp"), "2. Нэр Овог Х.webp");
+});
+
+test("the page and the helper speak on one address, and only our own pages are answered", () => {
+  assert.ok(helper.includes(`Prefixes.Add('${HELPER_URL}/')`));
+  assert.deepEqual([.../\$origins = @\(([^)]*)\)/.exec(helper)![1].matchAll(/'([^']+)'/g)].map((found) => found[1]), ["https://uudam-chatbot.vercel.app", "https://magnai-chatbot.vercel.app"]);
 });
 
 test("the same passport once; a photo that could not be read stays", () => {
