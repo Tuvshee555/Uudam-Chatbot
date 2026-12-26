@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { copyText } from "@/components/admin/CustomerDocumentCard";
+import { PhotoCopy } from "@/components/admin/PhotoCopy";
 import { Button, cx, Icons, Modal, useToast } from "@/components/ui";
 import type { TripLength } from "@/lib/contracts/fares";
 import { daysBetween, droppedOf, insuranceOf, insuranceText, insuredOn, linesOf, returnOffers, type InsuranceLine, type InsuranceState } from "@/lib/register/insurance";
@@ -118,6 +119,7 @@ export function RegisterInsurance({ day, only, bookings, today, busy, downloadin
           <span className="min-w-0 flex-1 basis-56">{taken ? <strong>Viber-ээр илгээсний дараа «Илгээсэн» дарна уу.</strong> : <>Сонгосон <strong className="tabular-nums">{chosen.length}</strong> хүн</>}</span>
           <Button size="xs" variant="secondary" disabled={!chosen.length} onClick={() => void copyText(insuranceText(chosen)).then((done) => { if (done) { setTaken(true); toast.success(`${chosen.length} хүнийг хууллаа. Viber дээр буулгана уу.`); } else toast.error("Хуулж чадсангүй. Excel-ээр татна уу."); })}><Icons.copy size={14} /> Хуулах</Button>
           <Button size="xs" variant="secondary" disabled={!chosen.length} loading={downloading} onClick={() => void onExcel(chosen.map((line) => ({ bookingId: line.booking.id, key: line.person.key }))).then((done) => { if (done) setTaken(true); })}><Icons.download size={14} /> Excel</Button>
+          <PhotoCopy photos={chosen.filter((line) => line.person.photoUrl).map((line) => ({ url: line.person.photoUrl, name: nameOf(line) }))} />
           <Button size="xs" variant={toSend.length ? "primary" : "secondary"} disabled={busy || !toSend.length} title="Даатгалд илгээсний дараа дарна" onClick={() => void mark(toSend, false)}>Илгээсэн{toSend.length > 0 && ` (${toSend.length})`}</Button>
           <Button size="xs" variant={!toSend.length && toFinish.length ? "primary" : "secondary"} disabled={busy || !toFinish.length} title="Даатгал нь гарсан, эсвэл өөрөөр даатгуулсан" onClick={() => void mark(toFinish, true)}>Даатгуулсан{toFinish.length > 0 && ` (${toFinish.length})`}</Button>
         </div>

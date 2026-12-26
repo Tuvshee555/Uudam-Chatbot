@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { Button, cx, IconButton, Icons, Input, Modal } from "@/components/ui";
 import { CopyRow, copyText } from "@/components/admin/CustomerDocumentCard";
+import { PhotoCopy } from "@/components/admin/PhotoCopy";
 import { linesOf } from "@/lib/register/insurance";
 import { ageOf, issuesOf, peopleState, sheetLines } from "@/lib/register/people";
 import type { Booking, FoundPassport, PersonFields, Traveller } from "@/lib/register/types";
@@ -133,6 +134,7 @@ export function RegisterPeople({ booking, left, busy, onChange, onFind, onDownlo
         <Button size="xs" variant="secondary" onClick={() => setEditing("new")}><Icons.plus size={14} /> Хүн нэмэх</Button>
         {going.length > 0 && <Button size="xs" variant="secondary" title="Овог, нэр, регистр, паспорт, төрсөн, дуусах: Excel-д шууд буулгана" onClick={() => void copyText(sheetLines(booking.people)).then((done) => { if (done) { setCopied(true); window.setTimeout(() => setCopied(false), 1500); } })}>{copied ? <Icons.check size={14} /> : <Icons.copy size={14} />} {copied ? "Хуулагдлаа" : "Бүгдийг хуулах"}</Button>}
         {going.length > 0 && <Button size="xs" variant="secondary" onClick={onDownload}><Icons.download size={14} /> Excel</Button>}
+        <PhotoCopy photos={going.filter((person) => person.photoUrl).map((person) => ({ url: person.photoUrl, name: nameOf(person) }))} />
         {!left && going.length > 0 && <Button size="xs" variant="secondary" onClick={onInsure}>Даатгал</Button>}
       </div>
       {away.length > 0 && (

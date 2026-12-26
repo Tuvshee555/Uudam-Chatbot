@@ -47,6 +47,7 @@ A transfer screenshot is only a suggestion. Nothing is counted until staff check
 - «Даатгуулсан» works without «Илгээсэн», also for somebody incomplete: insured some other way.
 - Somebody sent who is not going any more, or whose trip was cancelled, stays in red until staff press «Хэлсэн». A deleted contract stays in the register for that long too.
 - «Даатгал дутуу» counts those who leave within `INSURE_DAYS`.
+- «Зураг хуулах» (`PhotoCopy.tsx`, `src/lib/photoSheet.ts`; also on a booking's people and in «Ирсэн зургууд») puts the passport photos on the clipboard as one picture, because a browser copies only one. Six at a time; the same passport number once; a file that is not a picture is named, never left out silently. It is drawn in the browser: nothing is uploaded.
 - The file and the message hold no phone, price or customer name.
 
 ## Months

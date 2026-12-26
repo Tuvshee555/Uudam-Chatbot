@@ -21,7 +21,9 @@ import type {
 } from "@/lib/adminTypes";
 import { formatTime } from "@/lib/adminUtils";
 import { passportCopyLines, passportFields, passportNeedsReread, passportSheetLine } from "@/lib/passportFields";
+import { onePerPassport } from "@/lib/photoSheet";
 import { PhotoLightbox } from "./CustomerDocumentPreview";
+import { PhotoCopy } from "./PhotoCopy";
 import {
   DOCUMENT_CATEGORY_ICONS,
   DOCUMENT_CATEGORY_LABELS,
@@ -399,6 +401,13 @@ export function CustomerDocumentsTab({
         <Icons.copy size={14} /> {lines.count} хүнийг нэг дор хуулах
       </button>
     );
+  }
+
+  /** The photo of every passport on screen, the newest where one was sent twice. */
+  function passportPhotos(docs: CustomerDocument[]) {
+    const photos = docs.filter((doc) => doc.stored_url).map((doc) => ({ url: doc.stored_url, fields: passportFields(doc.extracted_json) }));
+    const kept = onePerPassport(photos, (photo) => photo.fields.passportNumber);
+    return { photos: kept.map((photo) => ({ url: photo.url, name: photo.fields.fullName })), repeated: photos.length - kept.length };
   }
 
   /** Every passport of the open customer as spreadsheet lines: surname, name, register, passport, birth, expiry. */
@@ -888,6 +897,7 @@ export function CustomerDocumentsTab({
                       <span className="font-normal text-ink-muted">({docs.length})</span>
                     </p>
                     {key === "passport" && copyAllLinesButton(docs)}
+                    {key === "passport" && !showDeleted && <PhotoCopy {...passportPhotos(docs)} />}
                     {key === "passport" && rereadMissingButton(docs)}
                     {key === "passport" && !showDeleted && (
                       <button
