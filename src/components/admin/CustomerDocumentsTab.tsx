@@ -21,7 +21,7 @@ import type {
 } from "@/lib/adminTypes";
 import { formatTime } from "@/lib/adminUtils";
 import { passportCopyLines, passportFields, passportNeedsReread, passportSheetLine } from "@/lib/passportFields";
-import { onePerPassport } from "@/lib/photoSheet";
+import { onePerPassport } from "@/lib/photoFiles";
 import { PhotoLightbox } from "./CustomerDocumentPreview";
 import { PhotoCopy } from "./PhotoCopy";
 import {
