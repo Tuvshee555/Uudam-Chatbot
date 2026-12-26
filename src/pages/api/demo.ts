@@ -65,6 +65,11 @@ import {
 const env = getEnv();
 const DEMO_MAX_TEXT_CHARS = env.demoMaxTextChars;
 const DEMO_GLOBAL_LIMIT = env.demoGlobalRateLimit;
+// The demo is public and every answer can call a paid model, so a day has a hard ceiling shared by
+// all instances (Redis), and one visitor cannot use it all up.
+const DAY_MS = 24 * 60 * 60 * 1000;
+const DEMO_DAILY_LIMIT = 80;
+const DEMO_DAILY_LIMIT_PER_VISITOR = 25;
 const DEMO_CONVERSATION_ID_PATTERN = /^[a-zA-Z0-9_-]{16,80}$/;
 
 // English-demo counterpart of CONTACT_OPERATOR_LABEL — the label the English
@@ -208,6 +213,17 @@ export default async function handler(
           error: "server_busy",
           reset: globalLimit.reset,
         });
+      }
+
+      for (const [scope, dayKey, dayLimit] of [
+        ["client_day", `demo:day:${clientKey}`, DEMO_DAILY_LIMIT_PER_VISITOR],
+        ["global_day", "demo:day:all", DEMO_DAILY_LIMIT],
+      ] as const) {
+        const day = await rateLimitAsync(dayKey, dayLimit, DAY_MS);
+        if (!day.allowed) {
+          recordCounter("abuse.rate_limited_total", 1, { route: "api.demo", scope });
+          return res.status(429).json({ error: "daily_limit", reset: day.reset });
+        }
       }
     }
 
