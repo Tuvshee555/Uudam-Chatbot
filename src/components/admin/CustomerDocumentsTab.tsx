@@ -394,12 +394,13 @@ export function CustomerDocumentsTab({
     const copy = async () => {
       if (!(await copyText(lines.text))) { toast.error("Хуулж чадсангүй."); return; }
       const notes = [
+        lines.doubtful.length && `зургаас нь шалгах: ${lines.doubtful.join("; ")}`,
         lines.incomplete && `${lines.incomplete} мөрөнд мэдээлэл дутуу`,
         lines.unread && `${lines.unread} зураг уншигдаагүй тул ороогүй`,
         lines.repeated && `давхардсан ${lines.repeated} зургийг нэг удаа авсан`,
       ].filter(Boolean);
       const message = `${lines.count} хүний мөр хуулагдлаа.${notes.length ? ` Анхаар: ${notes.join(", ")}.` : ""}`;
-      if (lines.incomplete || lines.unread) toast.info(message);
+      if (lines.doubtful.length || lines.incomplete || lines.unread) toast.info(message);
       else toast.success(message);
     };
     return (
@@ -423,8 +424,13 @@ export function CustomerDocumentsTab({
 
   /** Every passport of the open customer as spreadsheet lines: surname, name, register, passport, birth, expiry. */
   async function copyPassportSheet(docs: CustomerDocument[]) {
-    const lines = docs.map((doc) => passportSheetLine(passportFields(doc.extracted_json)));
-    if (await copyText(lines.join("\n"))) toast.success(`${docs.length} паспортын мэдээлэл хуулагдлаа. Excel дээр Ctrl+V дарна.`);
+    const read = docs.map((doc) => passportFields(doc.extracted_json));
+    const doubtful = read.filter((fields) => fields.doubts.length).map((fields) => fields.fullName || fields.passportNumber);
+    const copied = `${docs.length} паспортын мэдээлэл хуулагдлаа. Excel дээр Ctrl+V дарна.`;
+    if (await copyText(read.map(passportSheetLine).join("\n"))) {
+      if (doubtful.length) toast.info(`${copied} Анхаар, зургаас нь шалгах: ${doubtful.join("; ")}.`);
+      else toast.success(copied);
+    }
     else toast.error("Хуулж чадсангүй.");
   }
 

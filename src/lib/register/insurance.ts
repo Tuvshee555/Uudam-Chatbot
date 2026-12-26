@@ -47,7 +47,7 @@ function lacking(person: Traveller, booking: Booking): string[] {
 
 /** Not a reason to wait, and staff should look before it is sent. */
 const doubts = (person: Traveller, booking: Booking): string[] => [
-  ...(/^[A-Z]{1,2}\d{7}$/i.test(person.passportNumber) ? [] : ["Паспортын дугаарыг зургаар нь шалгана уу"]),
+  ...(/^[A-Z]{1,2}\d{7}$/i.test(person.passportNumber) || person.unsure?.includes("number") ? [] : ["Паспортын дугаарыг зургаар нь шалгана уу"]),
   ...issuesOf(person, booking).filter((issue) => !issue.grave && !issue.later).map((issue) => issue.text),
 ];
 

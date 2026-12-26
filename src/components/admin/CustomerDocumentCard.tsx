@@ -11,7 +11,7 @@ import { useState, type ReactNode } from "react";
 import { Badge, Button, Card, Icons, Spinner, cx } from "@/components/ui";
 import type { CustomerDocument, CustomerDocumentCategory } from "@/lib/adminTypes";
 import { formatTime } from "@/lib/adminUtils";
-import { passportCopyLine, passportExpiry, passportFields, passportNeedsReread, type PassportFields } from "@/lib/passportFields";
+import { DOUBT_TEXT, passportCopyLine, passportExpiry, passportFields, passportNeedsReread, type PassportFields } from "@/lib/passportFields";
 import { DocumentPreview, documentKind } from "./CustomerDocumentPreview";
 
 export const DOCUMENT_CATEGORY_LABELS: Record<CustomerDocumentCategory, string> = {
@@ -411,8 +411,7 @@ export function DocumentCard({
           )}
           {matchedTrip && <Badge tone="success">✈️ {matchedTrip}</Badge>}
           {expiry && <Badge tone={expiry.tone}>{expiry.text}</Badge>}
-          {passport?.doubts.includes("register") && <Badge tone="warning">Регистрийг зургаас шалгах</Badge>}
-          {passport?.doubts.includes("number") && <Badge tone="warning">Паспорт №-ыг зургаас шалгах</Badge>}
+          {passport?.doubts.map((doubt) => <Badge key={doubt} tone="warning">{DOUBT_TEXT[doubt]}</Badge>)}
         </div>
       )}
 

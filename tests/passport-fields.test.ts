@@ -185,6 +185,18 @@ test("a bottom line that lost a digit never replaces the passport number, even w
   assert.deepEqual(seen({ passport_number: "E000006" }).doubts, ["number"], "a digit is missing");
 });
 
+test("a name that differs from the bottom line is marked for a check; a name the line cut short is not", () => {
+  const line = mrzLine("E0000006", "900101", "310203");
+  assert.deepEqual(seen({ mrz: line }).doubts, []);
+  assert.deepEqual(seen({ surname: "OVUGTEST", mrz: line }).doubts, ["name"], "one letter differs");
+  assert.deepEqual(seen({ surname: "OVUGTEST", staff_edited: true, mrz: line }).doubts, []);
+  const [family, own] = ["OVOGTESTOVOGTESTOVOGTEST", "NERTESTNERTESTNERTEST"];
+  const cut = `P<MNG${`${family}<<${own}`.slice(0, 39)}${line.slice(line.indexOf(" "))}`;
+  assert.deepEqual(seen({ surname: family, given_name: own, mrz: cut }).doubts, []);
+  const copied = passportCopyLines([seen({ mrz: line }), seen({ surname: "OVUGTEST", passport_number: "E0000007", register_number: "YU90010112" })]);
+  assert.deepEqual(copied.doubtful, ["OVUGTEST NERTEST"], "copying many at once names the ones to check");
+});
+
 test("what staff typed is final, even against the bottom line", () => {
   const fields = passportFields({ passport: { staff_edited: true, passport_number: "E0000007", expiry_date: "2030-01-01", mrz: mrzLine("E0000006", "900101", "310203") } });
   assert.deepEqual([fields.passportNumber, fields.expiryDate, fields.expiryVerified], ["E0000007", "2030-01-01", true]);
@@ -312,5 +324,5 @@ test("many passports copy together: a line each, in order, the same passport onc
   ]);
   assert.equal(copied.text, "OVOGA NERA UB90010112 E0000001\nOVOGB NERB UB91020213 e0000002\nOVOGC NERC E0000003");
   assert.deepEqual([copied.count, copied.repeated, copied.unread, copied.incomplete], [3, 1, 1, 1]);
-  assert.deepEqual(passportCopyLines([]), { text: "", count: 0, repeated: 0, unread: 0, incomplete: 0 });
+  assert.deepEqual(passportCopyLines([]), { text: "", count: 0, repeated: 0, unread: 0, incomplete: 0, doubtful: [] });
 });

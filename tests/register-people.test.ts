@@ -49,6 +49,14 @@ test("the contract's people without a passport are named as missing, and join th
   assert.equal(people([booking("a")], [doc(1, BOLD), doc(2, passport("TURSHILT", "TUYA", "", "E2222222"))], [], contracts)("a").length, 2);
 });
 
+test("a register number that lost its first letter is said in the booking until something settles it", () => {
+  const short = passport("TURSHILT", "BOLD", "YU90010112", "E1111111");
+  const said = (docs: PassportDoc[], contracts = {}) => { const list = people([booking("a")], docs, [], contracts)("a"); return issuesOf(list[0], booking("a", { people: list })).map((issue) => issue.text); };
+  assert.deepEqual(said([doc(1, short)]), ["Регистрийг зургаас шалгах"]);
+  assert.deepEqual(said([doc(1, BOLD)]), []);
+  assert.deepEqual(said([doc(1, short)], { a: { names: "Туршилт Болд Рю90010112" } }), [], "the contract has it in Cyrillic");
+});
+
 test("a photo from somebody else's phone finds the contract that names the person", () => {
   const found = people([booking("a", { senderId: null }), booking("b", { senderId: "other" })], [doc(1, BOLD, { senderId: "other" })], [], { a: { names: "Туршилт Болд Аб90010112" } });
   assert.deepEqual(names(found("a")), ["TURSHILT BOLD"]);
@@ -169,10 +177,10 @@ test("two people with one name are two people; a new passport of the same person
 test("what is wrong with a passport: over during the trip, short of six months, misread, or not read at all", () => {
   const texts = (read: Record<string, unknown>) => { const [person] = people([booking("a")], [doc(1, read)])("a"); return issuesOf(person, booking("a")).map((issue) => `${issue.grave ? "!" : ""}${issue.text}`); };
   assert.deepEqual(texts(BOLD), []);
-  assert.deepEqual(texts(passport("TURSHILT", "BOLD", "AB90010112", "E1", { expiry_date: "2027-04-05" })), ["!Паспорт 2027-04-05-нд дуусна (зургаар нь шалгана уу)"]);
-  assert.deepEqual(texts(passport("TURSHILT", "BOLD", "AB90010112", "E1", { expiry_date: "2027-10-05", staff_edited: true })), ["!Паспорт буцсанаас хойш 6 сар хүрэхгүй: 2027-10-05"]);
-  assert.deepEqual(texts(passport("TURSHILT", "BOLD", "AB90010112", "E1", { expiry_date: "2027-10-06" })), []);
-  assert.deepEqual(texts(passport("TURSHILT", "BOLD", "AB90010112", "E1", { date_of_birth: "1991-01-01" })), ["!Регистр, төрсөн өдөр зөрж байна"]);
+  assert.deepEqual(texts(passport("TURSHILT", "BOLD", "AB90010112", "E1111111", { expiry_date: "2027-04-05" })), ["!Паспорт 2027-04-05-нд дуусна (зургаар нь шалгана уу)"]);
+  assert.deepEqual(texts(passport("TURSHILT", "BOLD", "AB90010112", "E1111111", { expiry_date: "2027-10-05", staff_edited: true })), ["!Паспорт буцсанаас хойш 6 сар хүрэхгүй: 2027-10-05"]);
+  assert.deepEqual(texts(passport("TURSHILT", "BOLD", "AB90010112", "E1111111", { expiry_date: "2027-10-06" })), []);
+  assert.deepEqual(texts(passport("TURSHILT", "BOLD", "AB90010112", "E1111111", { date_of_birth: "1991-01-01" })), ["!Регистр, төрсөн өдөр зөрж байна"]);
   assert.deepEqual(texts({ passport: {} }), ["!Паспортын дугаар уншигдаагүй", "!Нэр уншигдаагүй", "Дуусах өдөр уншигдаагүй", "Регистр уншигдаагүй"]);
 });
 

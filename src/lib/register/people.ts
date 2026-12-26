@@ -8,7 +8,7 @@
 import { ageInMonths } from "../contracts/fares";
 import { ageText } from "../contracts/ages";
 import { birthFromRegister, latinKey, registerFitsBirth, registerOptions } from "../contracts/names";
-import type { PassportFields } from "../passportFields";
+import { DOUBT_TEXT, type PassportDoubt, type PassportFields } from "../passportFields";
 import { dayFrom, listDay, peopleOf, returnOf } from "./money";
 import type { Booking, PersonFields, Traveller } from "./types";
 
@@ -81,13 +81,13 @@ function placesOf(doc: Seen, bookings: Placed[], decided: Decided): Map<string, 
   return out;
 }
 
-type Piece = PersonFields & Pick<Traveller, "status" | "name" | "cyrillicName" | "cyrillicRegister" | "expiryVerified" | "note" | "canReread"> & { documentId: number | null; rowId: string | null; said: boolean; edited: boolean; received: string };
+type Piece = PersonFields & Pick<Traveller, "status" | "name" | "cyrillicName" | "cyrillicRegister" | "expiryVerified" | "unsure" | "note" | "canReread"> & { documentId: number | null; rowId: string | null; said: boolean; edited: boolean; received: string };
 const CYRILLIC = /[А-ЯЁӨҮа-яёөү]/u;
 
 const fromDoc = (doc: PassportDoc, status: Traveller["status"], said: boolean, note: string): Piece => ({
   status, said, edited: doc.edited, documentId: doc.id, rowId: null, received: doc.receivedOn, note, canReread: doc.canReread,
   surname: doc.fields.surname, givenName: doc.fields.givenName, name: doc.fields.fullName, register: doc.fields.registerNumber, passportNumber: doc.fields.passportNumber,
-  birthDate: dayFrom(doc.fields.birthDate, 1900) ?? (birthFromRegister(doc.fields.registerNumber) || doc.fields.birthDate), expiryDate: doc.fields.expiryDate, sex: doc.fields.sex, expiryVerified: doc.fields.expiryVerified, cyrillicName: "", cyrillicRegister: "",
+  birthDate: dayFrom(doc.fields.birthDate, 1900) ?? (birthFromRegister(doc.fields.registerNumber) || doc.fields.birthDate), expiryDate: doc.fields.expiryDate, sex: doc.fields.sex, expiryVerified: doc.fields.expiryVerified, unsure: doc.fields.doubts, cyrillicName: "", cyrillicRegister: "",
 });
 function fromTyped(person: PersonFields, more: Partial<Piece>): Piece {
   const name = [person.surname, person.givenName].filter(Boolean).join(" ");
@@ -125,6 +125,9 @@ function joined(pieces: Piece[], preview: (id: number) => string): Traveller {
   // The two halves of a name come from one source: a surname from the photo and a given name typed by hand would be two spellings.
   const named = latin.find((piece) => piece.surname && piece.givenName) ?? latin[0];
   const dated = order.find((piece) => piece.expiryDate);
+  // A doubt counts only for the reading that is shown: a second photo or a number typed by staff settles it.
+  const from: Array<[PassportDoubt, Piece | undefined]> = [["name", named], ["register", latin.find((piece) => piece.register)], ["number", order.find((piece) => piece.passportNumber)]];
+  const unsure = from.flatMap(([doubt, piece]) => (piece?.unsure?.includes(doubt) && !(doubt === "register" && first("cyrillicRegister")) ? [doubt] : []));
   const said = pieces.filter((piece) => piece.said);
   const inContract = pieces.some((piece) => piece.documentId === null && piece.rowId === null);
   // Nobody pressed anything here: «not travelling» chosen in the contract counts unless the contract still names them.
@@ -136,7 +139,7 @@ function joined(pieces: Piece[], preview: (id: number) => string): Traveller {
     // The same for as long as they are on the booking, also when a note or a photo is added.
     key: inContract ? `r${digitsOf(pieces.find((piece) => piece.documentId === null && piece.rowId === null)!.register)}` : rowId ?? `d${Math.min(...documentIds)}`, status, rowId, rowIds, inContract, documentIds,
     surname: named.surname, givenName: named.givenName, name: first("name", latin), register: first("register", latin), passportNumber: first("passportNumber"), birthDate: first("birthDate"),
-    expiryDate: dated?.expiryDate ?? "", expiryVerified: dated?.expiryVerified ?? false, sex: first("sex"), cyrillicName: first("cyrillicName"), cyrillicRegister: first("cyrillicRegister"),
+    expiryDate: dated?.expiryDate ?? "", expiryVerified: dated?.expiryVerified ?? false, unsure, sex: first("sex"), cyrillicName: first("cyrillicName"), cyrillicRegister: first("cyrillicRegister"),
     note: [...new Set(pieces.map((piece) => piece.note).filter(Boolean))].join("; "), photoUrl: documentIds.length ? preview(documentIds[0]) : "", canReread: documentIds.length > 0 && order.find((piece) => piece.documentId !== null)!.canReread,
   };
 }
@@ -214,6 +217,7 @@ export function issuesOf(person: Traveller, booking: Booking): PersonIssue[] {
     else if (expires < until.toISOString().slice(0, 10)) add(`Паспорт буцсанаас хойш ${VALID_MONTHS} сар хүрэхгүй: ${expires}${doubt}`, true, true);
   } else if (person.documentIds.length && !expires) add("Дуусах өдөр уншигдаагүй", false);
   if (person.documentIds.length && !person.register) add("Регистр уншигдаагүй", false);
+  for (const doubt of person.unsure ?? []) add(DOUBT_TEXT[doubt], false);
   if (registerFitsBirth(person.register, person.birthDate) === false) add("Регистр, төрсөн өдөр зөрж байна");
   return out;
 }

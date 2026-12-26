@@ -15,7 +15,7 @@
  * in the database (store.ts claimFillCall).
  */
 import { storedWebsiteTripSlug, websiteTripSlugFromUrl } from "../bookingWebsite";
-import type { PassportFields } from "../passportFields";
+import { DOUBT_TEXT, type PassportFields } from "../passportFields";
 import type { ConversationRow } from "../travelSessionDb";
 import type { TravelTrip } from "../travelTypes";
 import { ageText, type ContractPassport } from "./ages";
@@ -354,6 +354,7 @@ function passportTraveller({ documentId, photoUrl, fields, index }: FillPassport
     if (!orderKnown) warnings.push("Овог, нэрийн дарааллыг шалгаарай");
   }
 
+  for (const doubt of fields.doubts) warnings.push(DOUBT_TEXT[doubt]);
   const options = registerOptions(fields.registerNumber);
   if (!options.length) warnings.push("Регистр уншигдаагүй");
   else if (options.length > 1) warnings.push(`Регистрийн үсэг паспортад «${fields.registerNumber.replace(/\d+$/, "")}»: ${options.map((option) => option.slice(0, 2)).join(" / ")}`);

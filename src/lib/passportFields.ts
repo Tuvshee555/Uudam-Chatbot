@@ -28,7 +28,14 @@ export type PassportFields = {
   /** The register number's letters and digits are proven by their own check digit, or staff typed them. */
   registerVerified: boolean;
   /** What must be compared with the photo before it is used: nothing proves it and it does not look right. */
-  doubts: Array<"register" | "number">;
+  doubts: PassportDoubt[];
+};
+export type PassportDoubt = "name" | "register" | "number";
+/** Said wherever the value is used: the card, the copied lines, the booking, the insurance list and the contract. */
+export const DOUBT_TEXT: Record<PassportDoubt, string> = {
+  name: "Нэрийг зургаас шалгах",
+  register: "Регистрийг зургаас шалгах",
+  number: "Паспортын дугаарыг зургаас шалгах",
 };
 
 const text = (value: unknown): string =>
@@ -157,6 +164,18 @@ const REGISTER_LABELLED = new RegExp(
 );
 const REGISTER_BARE = new RegExp(`(?<![${LETTER}\\d])((?:[${LETTER}]{1,3}\\s?){1,2}?)\\s?(\\d{8})(?!\\d)`, "giu");
 
+/**
+ * The name printed above and the same name in the bottom line are two readings of it: a wrong letter in one shows as a
+ * difference. A long name is cut short in the line, so there only its beginning is compared. Latin letters only.
+ */
+function namesDiffer(surname: string, givenName: string, mrz: string): boolean {
+  const line = mrz.toUpperCase().replace(/[\s\u200B-\u200D\uFEFF]+/g, "")
+    .replace(/[A-Z0-9<]{9}[\dO]MNG\d{6}.*$/, "").match(/P[A-Z<]MNG([A-Z<]+)/)?.[1].replace(/</g, "") ?? "";
+  const printed = `${surname}${givenName}`.toUpperCase().replace(/[\s'’.-]/g, "");
+  if (!line || !surname || !givenName || /[^A-Z]/.test(printed)) return false;
+  return line.length >= 36 ? !printed.startsWith(line) : printed !== line;
+}
+
 /** The reader marked a letter it could not see («R?YU 02322311»): what is left is not the register number. */
 const UNCLEAR = /[?*_\uFFFD]\s*$/;
 
@@ -218,6 +237,7 @@ export function passportFields(extracted: Record<string, unknown> | null | undef
   const registerVerified = staffTyped || Boolean(mrz?.registerProven);
   const passportNumber = mrz?.passportNumber || text(passport.passport_number).replace(/\s+/g, "");
   const doubts: PassportFields["doubts"] = [];
+  if (!staffTyped && namesDiffer(surname, givenName, text(passport.mrz))) doubts.push("name");
   if (registerNumber && !registerVerified && (!registerLooksRight(registerNumber) || Boolean(mrz?.register && mrz.register !== registerNumber))) doubts.push("register");
   if (passportNumber && !staffTyped && !mrz?.passportNumber && !PASSPORT_NUMBER.test(passportNumber.toUpperCase())) doubts.push("number");
   const readBirth = fullYearDate(passportDate(birthDate), "birth", registerNumber);
@@ -291,7 +311,7 @@ export function passportCopyLine(fields: PassportFields): string {
  * The copy line of every passport, one under another, in the order given. A passport photographed twice gives one line
  * (the fuller reading); a photo with nothing read gives none. `incomplete` counts lines with a name or number missing.
  */
-export function passportCopyLines(list: PassportFields[]): { text: string; count: number; repeated: number; unread: number; incomplete: number } {
+export function passportCopyLines(list: PassportFields[]): { text: string; count: number; repeated: number; unread: number; incomplete: number; /** Names whose line must be compared with the photo. */ doubtful: string[] } {
   const filled = (fields: PassportFields) => [fields.fullName, fields.registerNumber, fields.passportNumber].filter(Boolean).length;
   const surer = (fields: PassportFields, before: PassportFields) => filled(fields) > filled(before)
     || (filled(fields) === filled(before) && (Number(fields.registerVerified) - Number(before.registerVerified) || before.doubts.length - fields.doubts.length) > 0);
@@ -307,7 +327,8 @@ export function passportCopyLines(list: PassportFields[]): { text: string; count
     if (!before || surer(fields, before)) kept.set(key, fields);
   }
   const rows = [...kept.values()];
-  return { text: rows.map(passportCopyLine).join("\n"), count: rows.length, repeated, unread, incomplete: rows.filter((fields) => filled(fields) < 3).length };
+  return { text: rows.map(passportCopyLine).join("\n"), count: rows.length, repeated, unread, incomplete: rows.filter((fields) => filled(fields) < 3).length,
+    doubtful: rows.filter((fields) => fields.doubts.length).map((fields) => fields.fullName || fields.passportNumber) };
 }
 
 /** One spreadsheet line: surname, given name, register, passport number, birth date, expiry date. */

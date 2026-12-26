@@ -3,6 +3,7 @@
  * and what is earned. Everybody with a contract is in it by themselves: the name, trip, day, people and fare are read
  * from the contract each time, never copied, so correcting the contract corrects the register. No server imports.
  */
+import type { PassportDoubt } from "../passportFields";
 import type { Expense } from "./months";
 
 export type EntryKind = "payment" | "extra" | "land" | "cost";
@@ -63,6 +64,8 @@ export type Traveller = PersonFields & {
   cyrillicRegister: string;
   /** Read from the bottom line of the passport or corrected by staff, not only by eye. */
   expiryVerified: boolean;
+  /** What of the photo's reading must be compared with the photo (passportFields.ts). */
+  unsure?: PassportDoubt[];
   /** The contract names them: their register number is corrected there, and they are left out with «явахгүй», never deleted. */
   inContract: boolean;
   /** Every photo of this person's passport, the one shown first. */
