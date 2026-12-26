@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { contractDataFrom } from "../src/lib/contracts/types";
-import { addDays, amountFrom, customerOfContract, dayFrom, factsOfContract, inFilter, inOrder, isDateDoubtful, landPeopleChanged, matches, moneyOf, returnDay, stateText, tonesOf, totalsOf, yuanFrom, yuanText } from "../src/lib/register/money";
+import { addDays, amountFrom, customerOfContract, dayFrom, factsOfContract, inFilter, inOrder, isDateDoubtful, landPeopleChanged, matches, moneyOf, returnOf, returnTyped, stateText, tonesOf, totalsOf, yuanFrom, yuanText } from "../src/lib/register/money";
 import { monthFrom, monthsOf, type Expense } from "../src/lib/register/months";
 import { awaitsPayment, bookingsForShot, sureBooking } from "../src/lib/register/shots";
 import type { Booking, EntryKind, TransferShot } from "../src/lib/register/types";
@@ -13,7 +13,7 @@ type Money = [EntryKind, number, (string | null)?];
 function booking(patch: Partial<Booking["facts"]> = {}, money: Money[] = [], more: Partial<Booking> = {}): Booking {
   const id = `b${(made += 1)}`;
   return {
-    id, contractId: id, contractNumber: "Т-99-1", contractDeleted: false, senderId: null, dateDoubt: false, channel: "", note: "", dueDate: null, confirmed: null, cancelled: false, createdOn: "2027-01-10", merged: [], people: [], land: null,
+    id, contractId: id, contractNumber: "Т-99-1", contractDeleted: false, senderId: null, dateDoubt: false, channel: "", note: "", dueDate: null, confirmed: null, cancelled: false, createdOn: "2027-01-10", merged: [], chatName: "", returnDate: null, returnFor: null, insurance: [], people: [], land: null,
     facts: { customer: "Туршилт Болд", phone: "99001122", trip: "Зенора", startDate: "2027-04-01", adults: 2, children: 1, infants: 0, fares: [], adjustments: [], total: 5_000_000, ...patch },
     entries: money.map(([kind, amount, day = "2027-02-01"], index) => ({ id: `${id}-${index}`, bookingId: id, kind, amount, day, name: "", documentId: null, createdBy: "" })),
     ...more,
@@ -97,7 +97,17 @@ test("her colours: green came in, pink is owed, yellow is land paid, a finished 
   assert.equal(tones(booking(back, [["payment", 5_000_000], ["land", 1_000_000]], { land }))[0], "green");
   const away = moneyOf(booking({ startDate: "2027-02-26" }, [["payment", 5_000_000]]), TODAY);
   assert.deepEqual([away.away, tonesOf(away).row, inFilter(away, "active"), stateText(away)], [true, null, true, "Аялж байна"], "left, not back yet");
-  assert.deepEqual([returnDay("2027-02-01", "Зенора 8 өдөр 7 шөнө"), returnDay("2027-02-01", "Зенора 5ө4ш"), returnDay("2027-02-01", "Зенора")], ["2027-02-08", "2027-02-05", "2027-02-07"]);
+});
+
+test("the day they are back: typed for this departure, the length in the name, or not known", () => {
+  const back = (trip: string, more: Partial<Booking> = {}) => { const day = returnOf(booking({ startDate: "2027-02-01", trip }, [], more)); return day && [day.day, day.known]; };
+  assert.deepEqual([back("Зенора 8 өдөр 7 шөнө"), back("Зенора 5ө4ш"), back("Зенора 9 өдрийн аялал"), back("Зенора")], [["2027-02-08", true], ["2027-02-05", true], ["2027-02-09", true], ["2027-02-07", false]]);
+  assert.deepEqual(back("Зенорад 2 хоногтой амралт"), ["2027-02-07", false], "two nights somewhere is not the length of the trip");
+  assert.deepEqual(back("Зенора 8 өдөр", { returnDate: "2027-02-10", returnFor: "2027-02-01" }), ["2027-02-10", true], "what staff typed wins");
+  assert.deepEqual(back("Зенора", { returnDate: "2027-02-10", returnFor: "2027-01-31" }), ["2027-02-07", false], "typed for another departure");
+  assert.deepEqual(back("Зенора", { returnDate: "2027-01-10", returnFor: "2027-02-01" }), ["2027-02-07", false], "back before they left");
+  assert.equal(back("Зенора 8 өдөр", { dateDoubt: true }), null);
+  assert.deepEqual([returnTyped("1/3", "2026-12-27"), returnTyped("12/27", "2026-12-27"), returnTyped("12/26", "2026-12-27"), returnTyped("2/31", "2027-02-20"), returnTyped("2027.1.3", "2026-12-27")], ["2027-01-03", "2026-12-27", null, null, "2027-01-03"]);
 });
 
 test("found by name in both alphabets, phone, trip and day, and never by half a day", () => {

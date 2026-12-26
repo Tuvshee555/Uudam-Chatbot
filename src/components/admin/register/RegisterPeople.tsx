@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { Button, cx, IconButton, Icons, Input, Modal } from "@/components/ui";
 import { CopyRow, copyText } from "@/components/admin/CustomerDocumentCard";
+import { linesOf } from "@/lib/register/insurance";
 import { ageOf, issuesOf, peopleState, sheetLines } from "@/lib/register/people";
 import type { Booking, FoundPassport, PersonFields, Traveller } from "@/lib/register/types";
 import { Section } from "./RegisterParts";
@@ -26,6 +27,8 @@ function Person({ person, newId, booking, number, left, busy, onChange, onEdit, 
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const issues = left ? [] : issuesOf(person, booking);
+  const line = linesOf(booking).find((item) => item.person.key === person.key);
+  const insured = line?.state === "done" ? "Даатгуулсан" : line?.state === "sent" ? "Даатгалд илгээсэн" : "";
   const missing = !left && !person.documentIds.length && !person.passportNumber;
   const typed: PersonFields = { surname: person.surname, givenName: person.givenName, register: person.cyrillicRegister || person.register, passportNumber: person.passportNumber, birthDate: person.birthDate, expiryDate: person.expiryDate, sex: person.sex };
   async function saveNote() {
@@ -48,7 +51,7 @@ function Person({ person, newId, booking, number, left, busy, onChange, onEdit, 
         <span className="w-5 shrink-0 text-[13px] tabular-nums">{number}.</span>
         <span className="min-w-0 flex-1">
           <span className="break-words text-[13px] font-semibold">{nameOf(person)}</span>
-          <span className="block text-[12.5px] empty:hidden">{[ageOf(person, booking), person.note].filter(Boolean).join(" · ")}</span>
+          <span className="block text-[12.5px] empty:hidden">{[ageOf(person, booking), insured, person.note].filter(Boolean).join(" · ")}</span>
           {issues.map((issue) => <span key={issue.text} className={cx("block text-[12.5px] font-semibold", issue.grave && !missing && "text-danger")}>{issue.text}</span>)}
         </span>
         <span aria-hidden="true" className={cx("mt-0.5 shrink-0", open && "rotate-90")}><Icons.chevronRight size={16} /></span>
@@ -84,13 +87,14 @@ function Person({ person, newId, booking, number, left, busy, onChange, onEdit, 
 }
 
 /** «Зорчигчид»: whose passport is here, whose is missing, and what to copy into the land company's list. */
-export function RegisterPeople({ booking, left, busy, onChange, onFind, onDownload, onReread }: {
+export function RegisterPeople({ booking, left, busy, onChange, onFind, onDownload, onInsure, onReread }: {
   booking: Booking;
   left: boolean;
   busy: boolean;
   onChange: Change;
   onFind: (search: string) => Promise<FoundPassport[] | null>;
   onDownload: () => void;
+  onInsure: () => void;
   onReread: (documentId: number) => Promise<void>;
 }) {
   const [editing, setEditing] = useState<Traveller | "new" | null>(null);
@@ -129,6 +133,7 @@ export function RegisterPeople({ booking, left, busy, onChange, onFind, onDownlo
         <Button size="xs" variant="secondary" onClick={() => setEditing("new")}><Icons.plus size={14} /> Хүн нэмэх</Button>
         {going.length > 0 && <Button size="xs" variant="secondary" title="Овог, нэр, регистр, паспорт, төрсөн, дуусах: Excel-д шууд буулгана" onClick={() => void copyText(sheetLines(booking.people)).then((done) => { if (done) { setCopied(true); window.setTimeout(() => setCopied(false), 1500); } })}>{copied ? <Icons.check size={14} /> : <Icons.copy size={14} />} {copied ? "Хуулагдлаа" : "Бүгдийг хуулах"}</Button>}
         {going.length > 0 && <Button size="xs" variant="secondary" onClick={onDownload}><Icons.download size={14} /> Excel</Button>}
+        {!left && going.length > 0 && <Button size="xs" variant="secondary" onClick={onInsure}>Даатгал</Button>}
       </div>
       {away.length > 0 && (
         <div className="text-[13px] text-ink">

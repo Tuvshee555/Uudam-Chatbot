@@ -7,7 +7,7 @@ import type { Booking, PersonFields } from "../src/lib/register/types";
 
 function booking(id: string, patch: Partial<Booking> = {}, facts: Partial<Booking["facts"]> = {}): Booking {
   return {
-    id, contractId: id, contractNumber: "", contractDeleted: false, senderId: "chat", dateDoubt: false, channel: "", note: "", dueDate: null, confirmed: null, cancelled: false, createdOn: "2027-01-10", merged: [], land: null, entries: [], people: [],
+    id, contractId: id, contractNumber: "", contractDeleted: false, senderId: "chat", dateDoubt: false, channel: "", note: "", dueDate: null, confirmed: null, cancelled: false, createdOn: "2027-01-10", merged: [], chatName: "", returnDate: null, returnFor: null, insurance: [], land: null, entries: [], people: [],
     facts: { customer: id, phone: "", trip: "Зенора 6 өдөр 5 шөнө", startDate: "2027-04-01", adults: 2, children: 0, infants: 0, fares: [], adjustments: [], total: 1_000_000, ...facts }, ...patch,
   };
 }

@@ -33,7 +33,7 @@ async function setup() {
   const [store, contracts, types, schema, session, route] = await Promise.all([import("../src/lib/register/store"), import("../src/lib/contracts/store"), import("../src/lib/contracts/types"), import("../src/lib/travelSchema"), import("../src/lib/adminSession"), import("../src/pages/api/admin/register")]);
   await schema.ensureTravelSchema();
   await store.ensureRegisterSchema();
-  for (const table of ["travel_register_expenses", "travel_register_people", "travel_register_entries", "travel_register", "travel_register_skipped", "travel_register_settings", "travel_contracts", "travel_customer_documents", "travel_senders"]) await db.query(`DELETE FROM ${table}`);
+  for (const table of ["travel_register_insurance", "travel_register_expenses", "travel_register_people", "travel_register_entries", "travel_register", "travel_register_skipped", "travel_register_settings", "travel_contracts", "travel_customer_documents", "travel_senders"]) await db.query(`DELETE FROM ${table}`);
   await db.query("INSERT INTO travel_register_settings (key, value) VALUES ('owners', $1::jsonb)", [JSON.stringify([OWNER])]);
   const contract = async (suffix: string, patch = {}, title = `Туршилт ${suffix} - Зенора`) => {
     const saved = await contracts.saveContract({ title, data: types.contractDataFrom({ contractNumberPrefix: "Т-99-1-", contractNumberSuffix: suffix, touristName: "Туршилт Болд", tripDestination: "Зенора", tripYear: "2098", tripMonth: "4", tripDay: "1", adultCount: "2", adultPrice: "1,000,000", totalPrice: "2,000,000", ...patch }) });
@@ -427,4 +427,60 @@ test("a bad request changes nothing", async () => {
   assert.equal((await api(OWNER, entry(randomUUID(), "payment", 1000))).status, 404);
   assert.equal((await api(OWNER, { method: "DELETE" })).status, 405);
   assert.deepEqual((await db.query("SELECT 1 FROM travel_register_entries UNION ALL SELECT 1 FROM travel_register")).rows, []);
+});
+
+test("insurance: sent as it was on the screen, once, undone, insured, and it follows a merge", async () => {
+  const { contract, api, setContractDeleted } = await setup();
+  const [id, other] = [await contract("1", { tripDestination: "Зенора" }), await contract("2", { tripDestination: "Зенора" })];
+  const post = (body: Record<string, unknown>) => api(STAFF, { body });
+  const find = (reply: Reply, bookingId = id) => reply.json.bookings.find((item) => item.id === bookingId)!;
+  assert.deepEqual([(await post({ action: "returnDay", bookingIds: [id], start: "2098-04-01", day: "2098-03-30" })).status, (await post({ action: "returnDay", bookingIds: [id], start: "2098-04-01", day: "2098-02-31" })).status, (await post({ action: "returnDay", bookingIds: [], start: "2098-04-01", day: "2098-04-06" })).status], [400, 400, 400]);
+  let reply = await post({ action: "returnDay", bookingIds: [id, other], start: "2098-04-01", day: "2098-04-06" });
+  assert.deepEqual([id, other].map((item) => [find(reply, item).returnDate, find(reply, item).returnFor]), [["2098-04-06", "2098-04-01"], ["2098-04-06", "2098-04-01"]]);
+  await post({ action: "details", bookingId: id, patch: { note: "тэмдэглэл" } });
+
+  const person = randomUUID();
+  await post({ action: "person", id: person, bookingId: id, person: { surname: "TURSHILT", givenName: "BOLD", register: "AB90010112", passportNumber: "E1111111", birthDate: "1990-01-01", expiryDate: "2099-12-01", sex: "M" } });
+  const sent = { id: randomUUID(), bookingId: id, key: person, name: "TURSHILT BOLD", passport: "e1111111", birthDate: "1990-01-01", start: "2098-04-01", back: "2098-04-06" };
+  await post({ action: "insuranceSent", people: [sent] });
+  reply = await post({ action: "insuranceSent", people: [sent] });
+  assert.deepEqual([find(reply).insurance.map((mark) => [mark.passport, mark.start, mark.back, mark.done, mark.sentBy]), find(reply).returnDate, find(reply).note], [[["E1111111", "2098-04-01", "2098-04-06", false, STAFF]], "2098-04-06", "тэмдэглэл"], "a resend is one mark");
+  reply = await post({ action: "insuranceSent", people: [{ ...sent, id: randomUUID(), back: "2098-04-08" }] });
+  assert.deepEqual(find(reply).insurance.map((mark) => mark.back), ["2098-04-08"], "sent again: the new days stand");
+  const mark = find(reply).insurance[0].id;
+  assert.equal(find(await post({ action: "insuranceDone", ids: [mark], done: true })).insurance[0].done, true);
+  assert.equal(find(await post({ action: "insuranceDone", ids: [mark], done: false })).insurance[0].done, false);
+
+  const file = await post({ action: "insuranceExcel", people: [{ bookingId: id, key: person }] });
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load(file.file as never);
+  assert.deepEqual((workbook.worksheets[0].getRow(2).values as unknown[]).slice(1), [1, "TURSHILT", "BOLD", "AB90010112", "E1111111", "1990-01-01", "M", "Зенора", "2098-04-01", "2098-04-06", 6]);
+  assert.equal((await post({ action: "insuranceExcel", people: [{ bookingId: id, key: person }, { bookingId: id, key: "nobody" }] })).status, 409, "a file with fewer people than were ticked is refused");
+  assert.equal((await post({ action: "insuranceSent", people: [{ ...sent, id: "x" }] })).status, 400);
+  assert.equal((await api(null, { body: { action: "insuranceSent", people: [sent] } })).status, 401);
+
+  reply = await post({ action: "merge", from: other, into: id });
+  reply = await post({ action: "unmerge", from: other });
+  assert.deepEqual([find(reply).insurance.length, find(reply, other).insurance.length], [1, 0]);
+  await post({ action: "merge", from: id, into: other });
+  reply = await api(STAFF);
+  assert.equal(find(reply, other).insurance.length, 1);
+  reply = await post({ action: "unmerge", from: id });
+  assert.deepEqual([find(reply).insurance.length, find(reply, other).insurance.length], [1, 0]);
+
+  await setContractDeleted(id, true);
+  assert.equal(find(await api(STAFF)).insurance.length, 1, "the insurer has to be told, so it does not vanish with its contract");
+  await post({ action: "insuranceUndo", ids: [mark] });
+  assert.equal((await api(STAFF)).json.bookings.some((item) => item.id === id), false);
+  assert.equal((await db.query("SELECT 1 FROM travel_register_insurance WHERE removed_at IS NOT NULL")).rows.length, 2, "nothing is deleted");
+});
+
+test("the Facebook name comes with the booking, and finds it", async () => {
+  const { contract, api } = await setup();
+  const id = await contract("1");
+  await db.query("INSERT INTO travel_senders (sender_id, display_name) VALUES ('fb-1', 'Zul Turshilt')");
+  await db.query("UPDATE travel_contracts SET sender_id = 'fb-1' WHERE id = $1", [id]);
+  const { json } = await api(STAFF);
+  const { matches } = await import("../src/lib/register/money");
+  assert.deepEqual([json.bookings[0].chatName, json.bookings[0].facts.customer, matches(json.bookings[0], "zul"), matches(json.bookings[0], "nobody")], ["Zul Turshilt", "Туршилт 1", true, false]);
 });

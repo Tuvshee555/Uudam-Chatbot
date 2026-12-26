@@ -9,7 +9,7 @@ import { ageInMonths } from "../contracts/fares";
 import { ageText } from "../contracts/ages";
 import { birthFromRegister, latinKey, registerFitsBirth, registerOptions } from "../contracts/names";
 import type { PassportFields } from "../passportFields";
-import { dayFrom, inFilter, listDay, peopleOf, returnDay, type BookingMoney, type RegisterFilter } from "./money";
+import { dayFrom, listDay, peopleOf, returnOf } from "./money";
 import type { Booking, PersonFields, Traveller } from "./types";
 
 export type PassportDoc = { id: number; senderId: string; receivedOn: string; fields: PassportFields; canReread: boolean; /** Staff corrected what was read from it. */ edited: boolean };
@@ -194,24 +194,24 @@ export function travellers(bookings: Booking[], contracts: Map<string, ContractP
   }));
 }
 
-/** Something wrong with one person's passport. `grave`: they cannot travel, or a paper would be wrong. */
-export type PersonIssue = { text: string; grave: boolean };
+/** Something wrong with one person's passport. `grave`: they cannot travel, or a paper would be wrong. `later`: only the border minds. */
+export type PersonIssue = { text: string; grave: boolean; later?: boolean };
 /** Six months from the day they are back is what a border asks for. */
 const VALID_MONTHS = 6;
 export function issuesOf(person: Traveller, booking: Booking): PersonIssue[] {
   const out: PersonIssue[] = [];
-  const add = (text: string, grave = true) => out.push({ text, grave });
+  const add = (text: string, grave = true, later = false) => out.push({ text, grave, ...(later && { later }) });
   if (!person.passportNumber) add(person.documentIds.length ? "Паспортын дугаар уншигдаагүй" : "Паспорт ирээгүй");
   if (!person.name) add("Нэр уншигдаагүй");
   const start = listDay(booking);
   const expires = dayFrom(person.expiryDate);
   if (start && expires) {
-    const back = returnDay(start, booking.facts.trip);
+    const back = returnOf(booking)!.day;
     const until = new Date(`${back}T00:00:00Z`);
     until.setUTCMonth(until.getUTCMonth() + VALID_MONTHS);
     const doubt = person.expiryVerified ? "" : " (зургаар нь шалгана уу)";
     if (expires <= back) add(`Паспорт ${expires}-нд дуусна${doubt}`);
-    else if (expires < until.toISOString().slice(0, 10)) add(`Паспорт буцсанаас хойш ${VALID_MONTHS} сар хүрэхгүй: ${expires}${doubt}`);
+    else if (expires < until.toISOString().slice(0, 10)) add(`Паспорт буцсанаас хойш ${VALID_MONTHS} сар хүрэхгүй: ${expires}${doubt}`, true, true);
   } else if (person.documentIds.length && !expires) add("Дуусах өдөр уншигдаагүй", false);
   if (person.documentIds.length && !person.register) add("Регистр уншигдаагүй", false);
   if (registerFitsBirth(person.register, person.birthDate) === false) add("Регистр, төрсөн өдөр зөрж байна");
@@ -246,6 +246,3 @@ export function peopleState(booking: Booking): PeopleState {
 /** One line per person for her own sheet: surname, name, register, passport, birth, expiry. */
 export const sheetLines = (people: Traveller[]): string => people.filter((person) => person.status === "going").map((person) =>
   [...(person.surname && person.givenName ? [person.surname, person.givenName] : ["", person.name]), person.cyrillicRegister || person.register, person.passportNumber, person.birthDate, person.expiryDate].map((cell) => cell.replace(/[\t\r\n]+/g, " ")).join("\t")).join("\n");
-
-/** Whether a booking is listed under a filter; «people» are those who leave next and whose passports are not settled. */
-export const shownUnder = (booking: Booking, money: BookingMoney, filter: RegisterFilter): boolean => inFilter(money, filter) && (filter !== "people" || !peopleState(booking).complete);

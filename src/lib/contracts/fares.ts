@@ -47,6 +47,11 @@ export function contractTripOptions(trips: TravelTrip[], now = new Date()): Cont
     .sort((a, b) => a.name.localeCompare(b.name, "mn"));
 }
 
+/** How long each of the company's trips is, also one without a dated departure («Ням гараг бүр»): what a return day is offered from. */
+export type TripLength = { name: string; duration: string; dates: string[] };
+export const tripLengths = (trips: TravelTrip[], now = new Date()): TripLength[] =>
+  trips.map((trip) => ({ name: trip.route_name.trim(), duration: (trip.duration_text || "").trim(), dates: upcomingDepartures(trip, now) })).filter((trip) => trip.name && trip.duration);
+
 const amountOf = (fare: NormalizedPassengerFare): number | null =>
   fare.fare.kind === "exact" ? fare.fare.amount : fare.fare.kind === "free" ? 0 : null;
 

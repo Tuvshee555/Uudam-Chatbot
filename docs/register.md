@@ -10,6 +10,8 @@ The admin tab that replaces the boss's Excel. `src/lib/register/` (rules, databa
 | Payments, extra charges, land payments, other costs | One row per amount in `travel_register_entries`. Removing one keeps the row, who removed it and when. |
 | Note, channel, due day, confirmed, cancelled, land price | `travel_register`, one row per booking, made the first time something is added. |
 | Who travels, their passports | Worked out each time (`people.ts`) from the passport photos in the linked chat, the register numbers in the contract and what staff decided or typed (`travel_register_people`). A correction to a passport is saved on the photo itself. |
+| Insurance | `travel_register_insurance`: one row per person sent, with the name, passport and days as they were sent. The return day is typed on the booking (`details.returnDate`, with the departure it was typed for). |
+| Facebook name | `travel_senders`, by the linked chat (`chatName`). Shown in the side panel, and the search finds it. The booking's own name stays the contract's. |
 | Office expenses | `travel_register_expenses`, one row per amount, with the month it belongs to. |
 | Their Messenger chat | The contract's `sender_id`, or learnt from the first transfer screenshot entered for them. |
 
@@ -32,6 +34,20 @@ A transfer screenshot is only a suggestion. Nothing is counted until staff check
 - The contract's Cyrillic name is shown beside the passport's Latin one and never replaces it.
 - A passport is missing only for a trip still ahead. History never asks for one.
 - Passport photos are hidden after 180 days, but not while their customer has a trip ahead or one that ended within a month (`customerDocuments.ts`).
+
+## Insurance
+
+«Даатгал» on a departure lists everybody who leaves that day (`insurance.ts`, `RegisterInsurance.tsx`). Staff copy the list or download the Excel and send it to the insurer themselves. Nothing is sent from here.
+
+- The insured days must be the real ones. A contract has no return day, so it comes from the length in the trip's name or from staff. The week that «Аялж байна» assumes is never used: without a return day nobody can be sent. When the departure moves, it is asked for again.
+- A return day is offered from the company's own trips to the same places (`returnOffers`, `/api/admin/contract-trips?lengths=1`) and is saved only when somebody presses it. No offer is better than one of another trip.
+- «Дутуу»: no passport, no birth date, no Latin name, no return day, a passport that runs out on the way. They cannot be ticked. A number that looks misread, or a missing register number, is only pointed out.
+- More passports than the contract has people: nobody of that booking is ticked by itself, or somebody who is not going would be insured.
+- «Илгээсэн» keeps what was on the screen. If the passport, name, birth date or days change afterwards, the person is on the list again with what changed. Whoever joins later is simply not sent yet.
+- «Даатгуулсан» works without «Илгээсэн», also for somebody incomplete: insured some other way.
+- Somebody sent who is not going any more, or whose trip was cancelled, stays in red until staff press «Хэлсэн». A deleted contract stays in the register for that long too.
+- «Даатгал дутуу» counts those who leave within `INSURE_DAYS`.
+- The file and the message hold no phone, price or customer name.
 
 ## Months
 
@@ -85,4 +101,4 @@ The first screen until somebody chooses another (`admin.register.view`). `overvi
 
 - Anything new about land or money that only an owner may see must be left out in `readBookings(owner)`, not hidden on the screen. `tests/register-store.test.ts` checks the raw answer.
 - Writes go through `inTransaction`, one at a time, so two people cannot enter the same transfer twice.
-- `node --import tsx --test tests/register-money.test.ts tests/register-overview.test.ts tests/register-people.test.ts tests/register-store.test.ts`
+- `node --import tsx --test tests/register-money.test.ts tests/register-insurance.test.ts tests/register-overview.test.ts tests/register-people.test.ts tests/register-store.test.ts`

@@ -3,7 +3,7 @@ import { cx, Icons } from "@/components/ui";
 import { formatMoney } from "@/lib/contracts/form";
 import { totalsOf, type RegisterFilter } from "@/lib/register/money";
 import { departuresOf, dueWeeks, landDebts, monthsLeaving, splitOf, tasksOf, type OverviewRow, type Pick, type Task } from "@/lib/register/overview";
-import { shownUnder } from "@/lib/register/people";
+import { INSURE_DAYS, shownUnder } from "@/lib/register/insurance";
 import { Bars, SplitBar } from "./RegisterCharts";
 import { Meter } from "./RegisterParts";
 import { bandDay, moneyShort, shortDay, toneClass } from "./registerUi";
@@ -11,7 +11,7 @@ import { bandDay, moneyShort, shortDay, toneClass } from "./registerUi";
 /** The customers a bar stands for, and what the list calls them. */
 export type Shown = Pick & { name: string };
 const TASKS: Record<Task["key"], string> = {
-  overdue: "Үлдэгдлийн хугацаа хэтэрсэн", soon: "7 хоногт үлдэгдлээ төлөх", shots: "Бүртгээгүй шилжүүлгийн зураг", people: "Паспорт дутуу", noland: "Ланд үнэ бичээгүй", land: "Ландад төлөх",
+  overdue: "Үлдэгдлийн хугацаа хэтэрсэн", soon: "7 хоногт үлдэгдлээ төлөх", shots: "Бүртгээгүй шилжүүлгийн зураг", people: "Паспорт дутуу", insure: "7 хоногт явна, даатгал дутуу", noland: "Ланд үнэ бичээгүй", land: "Ландад төлөх",
   fix: "Засах шаардлагатай", active: "Явах", debt: "Үлдэгдэлтэй", gone: "Явсан", cancelled: "Цуцалсан",
 };
 const LINK = "text-[13px] font-semibold text-brand hover:underline";
@@ -26,7 +26,7 @@ function Panel({ title, aside, children, className }: { title: string; aside?: R
 }
 
 /** «Самбар»: what needs somebody today and how the trips ahead stand. Every number opens the customers behind it, and is the same as in the list. */
-export function RegisterHome({ rows, shots, today, ownerView, onFilter, onPick, onShots, onMonths }: {
+export function RegisterHome({ rows, shots, today, ownerView, onFilter, onPick, onShots, onMonths, onInsure }: {
   rows: OverviewRow[];
   shots: number;
   today: string;
@@ -35,6 +35,7 @@ export function RegisterHome({ rows, shots, today, ownerView, onFilter, onPick, 
   onPick: (filter: RegisterFilter, shown: Shown) => void;
   onShots: () => void;
   onMonths: () => void;
+  onInsure: (day: string) => void;
 }) {
   const [measure, setMeasure] = useState<"people" | "sales">("people");
   const active = useMemo(() => totalsOf(rows.filter((row) => shownUnder(row.booking, row.money, "active"))), [rows]);
@@ -98,7 +99,7 @@ export function RegisterHome({ rows, shots, today, ownerView, onFilter, onPick, 
           {leaving.length === 0 ? <p className="text-[13px]">Явах аялал алга.</p> : (
             <div className="-mx-2 overflow-x-auto">
               <table className="w-full min-w-[34rem] text-[13px]">
-                <thead><tr className="text-left [&>th]:px-2 [&>th]:pb-1.5 [&>th]:font-semibold"><th scope="col">Явах өдөр</th><th scope="col">Аялал</th><th scope="col" className="text-right">Хүн</th><th scope="col" className="w-[34%]">Төлбөр</th><th scope="col" className="text-right">Паспорт</th></tr></thead>
+                <thead><tr className="text-left [&>th]:px-2 [&>th]:pb-1.5 [&>th]:font-semibold"><th scope="col">Явах өдөр</th><th scope="col">Аялал</th><th scope="col" className="text-right">Хүн</th><th scope="col" className="w-[34%]">Төлбөр</th><th scope="col" className="text-right">Паспорт</th><th scope="col" className="text-right">Даатгал</th></tr></thead>
                 <tbody className="divide-y divide-line border-t border-line">
                   {leaving.map((day) => (
                     <tr key={day.day} className="cursor-pointer hover:bg-surface-sunken [&>*]:px-2 [&>*]:py-1.5" onClick={() => onPick("active", { by: "leave", from: day.day, to: day.day, name: `Явах өдөр: ${bandDay(day.day, today)}` })}>
@@ -107,6 +108,8 @@ export function RegisterHome({ rows, shots, today, ownerView, onFilter, onPick, 
                       <td className="text-right font-semibold tabular-nums">{day.people}</td>
                       <td><Meter part={day.unpriced > 0 && day.owed <= 0 ? 0 : day.paid} whole={day.total} label={`${formatMoney(day.total)}₮-өөс ${formatMoney(day.paid)}₮ төлсөн`} /><span className="mt-1 block whitespace-nowrap tabular-nums">{day.owed > 0 && <>үлдэгдэл <strong>{formatMoney(day.owed)}₮</strong></>}{day.unpriced > 0 ? <strong className="block text-danger">{day.unpriced} бүртгэлийг засах</strong> : day.owed <= 0 && "бүгд төлсөн"}</span></td>
                       <td className="text-right"><span className={cx("inline-block rounded px-1.5 font-semibold tabular-nums", toneClass(day.passports < day.passportsNeeded ? "pink" : day.passportsReady ? "green" : "paleYellow"))} title={day.passportsReady || day.passports < day.passportsNeeded ? undefined : "Шалгах паспорт байна"}>{day.passports}/{day.passportsNeeded}{!day.passportsReady && day.passports >= day.passportsNeeded && " !"}</span></td>
+                      <td className="text-right"><button type="button" aria-label={`Даатгал ${bandDay(day.day, today)}: ${day.insured}/${day.insuranceNeeded}`} title={day.insuranceReady ? "Бүгд даатгуулсан" : day.insured >= day.insuranceNeeded ? "Бүгдийг илгээсэн, даатгуулсныг нь тэмдэглээгүй" : "Даатгалын жагсаалт нээх"} onClick={(event) => { event.stopPropagation(); onInsure(day.day); }}
+                        className={cx("inline-block rounded px-1.5 font-semibold tabular-nums underline underline-offset-2", toneClass(day.insuranceReady ? "green" : day.insured >= day.insuranceNeeded ? "paleYellow" : day.daysLeft <= INSURE_DAYS ? "pink" : null))}>{day.insured}/{day.insuranceNeeded}</button></td>
                     </tr>
                   ))}
                 </tbody>

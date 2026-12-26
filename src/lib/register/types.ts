@@ -77,6 +77,22 @@ export type Traveller = PersonFields & {
   canReread: boolean;
 };
 
+/** Somebody staff sent to the insurer, with what was sent; nothing here follows a later correction. */
+export type InsuranceMark = {
+  id: string;
+  personKey: string;
+  name: string;
+  passport: string;
+  birthDate: string;
+  /** The days it was sent for; empty when they were insured without this list. */
+  start: string;
+  back: string;
+  /** The insurance is made, not only asked for. */
+  done: boolean;
+  sentOn: string;
+  sentBy: string;
+};
+
 export type Booking = {
   /** The contract's own id when there is one. */
   id: string;
@@ -85,7 +101,12 @@ export type Booking = {
   contractDeleted: boolean;
   /** Their Messenger chat: from the contract, or from a transfer screenshot entered for them. */
   senderId: string | null;
+  /** Their name on Facebook, when the chat is known. The booking's own name comes from the contract. */
+  chatName: string;
   facts: BookingFacts;
+  /** The day they are back, typed by staff, and the departure it was typed for: when that moves, it is asked for again. */
+  returnDate: string | null;
+  returnFor: string | null;
   /** The trip's day cannot be right (before the contract was made), so it is shown instead of hidden among old trips. */
   dateDoubt: boolean;
   /** Where the customer came from: Viber, the office, the other brand. */
@@ -101,6 +122,7 @@ export type Booking = {
   merged: Array<{ id: string; name: string }>;
   entries: RegisterEntry[];
   people: Traveller[];
+  insurance: InsuranceMark[];
   /** Null for everybody but an owner. */
   land: Land | null;
 };

@@ -3,6 +3,7 @@ import { copyText } from "@/components/admin/CustomerDocumentCard";
 import { cx, Icons } from "@/components/ui";
 import { formatMoney } from "@/lib/contracts/form";
 import { inFilter, landPeopleChanged, listDay, partyText, peopleOf, stateText, tonesOf, totalsOf, type BookingMoney } from "@/lib/register/money";
+import { insuranceOf } from "@/lib/register/insurance";
 import { peopleState } from "@/lib/register/people";
 import type { Booking } from "@/lib/register/types";
 import { draftKeys, isEditable, RegisterCell, startCell, type ColumnKey } from "./RegisterCell";
@@ -125,12 +126,13 @@ function tripsOf(bookings: Booking[]): Array<{ name: string; people: number }> {
 }
 
 /** One departure day: how many of those listed leave and their sums; beside it everybody who leaves that day, whatever is searched for. */
-function Band({ day, today, rows, leaving, ownerView, busy, onPeople }: { day: string; today: string; rows: Row[]; leaving: Booking[]; ownerView: boolean; busy: boolean; onPeople: (day: string) => void }) {
+function Band({ day, today, rows, leaving, ownerView, busy, onPeople, onInsure }: { day: string; today: string; rows: Row[]; leaving: Booking[]; ownerView: boolean; busy: boolean; onPeople: (day: string) => void; onInsure: (day: string) => void }) {
   const totals = totalsOf(rows);
   const trips = day ? tripsOf(leaving) : [];
   // More names than this would leave a letter or two of each.
   const few = trips.length > 3 ? 2 : 3;
   const people = leaving.reduce((sum, booking) => sum + peopleOf(booking.facts), 0);
+  const insurance = day >= today ? (leaving.length ? leaving : rows.map((row) => row.booking)).map(insuranceOf) : [];
   const live = rows.filter(({ booking, money }) => money.phase !== "cancelled" && !booking.contractDeleted);
   const band = "h-[26px] truncate border-b border-line-strong bg-[#eaf1fb] px-1.5 text-[12px] font-bold";
   const sum = (amount: number) => <td className={cx(band, "text-right tabular-nums")}>{amount ? formatMoney(amount) : ""}</td>;
@@ -140,6 +142,7 @@ function Band({ day, today, rows, leaving, ownerView, busy, onPeople }: { day: s
       <td colSpan={5} title={trips.map((trip) => `${trip.name}: ${trip.people} хүн`).join("\n")} className={cx(band, "font-medium")}>
         <span className="flex items-center gap-3">
           {day !== "" && leaving.some((booking) => booking.people.length) && <button type="button" disabled={busy} title="Зорчигчдын жагсаалтыг Excel-ээр татах" className="shrink-0 font-semibold text-brand underline-offset-2 hover:underline" onClick={() => onPeople(day)}>Зорчигчдын Excel</button>}
+          {insurance.length > 0 && <button type="button" title="Даатгалд илгээх жагсаалт. Тоо: илгээсэн, даатгуулсан хүн / нийт" className="shrink-0 font-semibold text-brand underline-offset-2 hover:underline" onClick={() => onInsure(day)}>Даатгал <span className="tabular-nums">{insurance.reduce((sum, item) => sum + item.sent + item.done, 0)}/{insurance.reduce((sum, item) => sum + item.need, 0)}</span></button>}
           {day !== "" && people !== totals.people && people > 0 && <span className="shrink-0">Тэр өдөр нийт {people} хүн</span>}
           {trips.slice(0, few).map((trip) => <span key={trip.name} className="flex min-w-0"><span className="truncate">{trip.name}</span><strong className="ml-1 shrink-0 tabular-nums">{trip.people}</strong></span>)}
           {trips.length > few && <span className="shrink-0">бусад {trips.length - few} аялал <strong className="tabular-nums">{trips.slice(few).reduce((sum, trip) => sum + trip.people, 0)}</strong></span>}
@@ -175,7 +178,7 @@ export function ZoomArea({ area, onStep, children }: { area: RefObject<HTMLDivEl
 }
 
 /** Every customer on one line, by departure day, as in the boss's Excel. */
-export function RegisterSheet({ rows, all, today, openId, ownerView, zoom, downloading, busy, rate, companies, shotsOf, onOpen, onClose, onPeople, onAdd, onChange, onLocked, onEditing }: {
+export function RegisterSheet({ rows, all, today, openId, ownerView, zoom, downloading, busy, rate, companies, shotsOf, onOpen, onClose, onPeople, onInsure, onAdd, onChange, onLocked, onEditing }: {
   rows: Row[];
   /** The whole register, for how many leave on a day. */
   all: Row[];
@@ -191,6 +194,7 @@ export function RegisterSheet({ rows, all, today, openId, ownerView, zoom, downl
   onOpen: (id: string) => void;
   onClose: () => void;
   onPeople: (day: string) => void;
+  onInsure: (day: string) => void;
   onAdd: AddEntry;
   onChange: Change;
   /** Somebody typed on what the contract says. */
@@ -332,7 +336,7 @@ export function RegisterSheet({ rows, all, today, openId, ownerView, zoom, downl
       <tbody>
         {groups.map((group) => (
           <Fragment key={group.day}>
-            <Band day={group.day} today={today} rows={group.rows} leaving={leavingOn.get(group.day) ?? []} ownerView={ownerView} busy={downloading} onPeople={onPeople} />
+            <Band day={group.day} today={today} rows={group.rows} leaving={leavingOn.get(group.day) ?? []} ownerView={ownerView} busy={downloading} onPeople={onPeople} onInsure={onInsure} />
             {group.rows.map(({ booking, money }, index) => <SheetRow key={booking.id} booking={booking} sums={money} number={group.from + index + 1} selected={openId === booking.id} tabbable={tabStop === booking.id} unsaved={unsavedOf(booking.id)} editing={edit?.id === booking.id ? edit.col : null} ownerView={ownerView} shots={shotsOf.get(booking.id)?.length ?? 0} />)}
           </Fragment>
         ))}

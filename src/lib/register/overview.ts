@@ -5,7 +5,8 @@
  * in is left out on purpose: such a chart would show an empty year that was not empty.
  */
 import { addDays, inFilter, listDay, peopleOf, type BookingMoney, type RegisterFilter } from "./money";
-import { peopleState, shownUnder } from "./people";
+import { insuranceOf, shownUnder } from "./insurance";
+import { peopleState } from "./people";
 import type { Booking } from "./types";
 
 export type OverviewRow = { booking: Booking; money: BookingMoney };
@@ -34,6 +35,7 @@ export function tasksOf(rows: OverviewRow[], shots: number, ownerView: boolean):
     task("overdue", true, (money) => money.owed),
     task("soon", false, (money) => money.owed),
     { key: "shots" as const, count: shots, amount: null, urgent: false },
+    task("insure", true),
     task("people", false),
     ...(ownerView ? [task("noland", false), task("land", false, (money) => money.landLeft)] : []),
     task("fix", true),
@@ -61,7 +63,7 @@ export function dueWeeks(rows: OverviewRow[], today: string): DueWeek[] {
 }
 
 /** The next days somebody leaves: how much of their money and how many of their passports are here. */
-export type Departure = { day: string; daysLeft: number; trips: string[]; bookings: number; people: number; total: number; paid: number; owed: number; /** Bookings with no price yet: what they owe is not known. */ unpriced: number; passports: number; passportsNeeded: number; /** Every passport is here, readable and valid for the trip. */ passportsReady: boolean };
+export type Departure = { day: string; daysLeft: number; trips: string[]; bookings: number; people: number; total: number; paid: number; owed: number; /** Bookings with no price yet: what they owe is not known. */ unpriced: number; passports: number; passportsNeeded: number; /** Every passport is here, readable and valid for the trip. */ passportsReady: boolean; /** Sent to the insurer or insured already, of `insuranceNeeded`. */ insured: number; insuranceNeeded: number; /** Everybody is insured, not only sent. */ insuranceReady: boolean };
 export function departuresOf(rows: OverviewRow[], today: string, most = 8): Departure[] {
   const days = new Map<string, OverviewRow[]>();
   for (const row of rows) {
@@ -69,7 +71,7 @@ export function departuresOf(rows: OverviewRow[], today: string, most = 8): Depa
     if (row.money.phase === "coming" && row.money.problem !== "contract_deleted" && day) days.set(day, [...(days.get(day) ?? []), row]);
   }
   return [...days].sort(([a], [b]) => a.localeCompare(b)).slice(0, most).map(([day, list]) => {
-    const passports = list.map((row) => peopleState(row.booking));
+    const passports = list.map((row) => peopleState(row.booking)), insurance = list.map((row) => insuranceOf(row.booking));
     const add = (pick: (row: OverviewRow) => number) => list.reduce((sum, row) => sum + pick(row), 0);
     return {
       day, daysLeft: Math.round((Date.parse(day) - Date.parse(today)) / 86_400_000), bookings: list.length,
@@ -79,6 +81,7 @@ export function departuresOf(rows: OverviewRow[], today: string, most = 8): Depa
       paid: add((row) => Math.max(0, Math.min(row.money.paid, row.money.total))),
       unpriced: list.filter((row) => row.money.problem !== null).length, passportsReady: passports.every((state) => state.complete),
       passports: passports.reduce((sum, state) => sum + Math.min(state.passports, state.need), 0), passportsNeeded: passports.reduce((sum, state) => sum + state.need, 0),
+      insured: insurance.reduce((sum, state) => sum + state.sent + state.done, 0), insuranceNeeded: insurance.reduce((sum, state) => sum + state.need, 0), insuranceReady: insurance.every((state) => state.done === state.need && state.complete),
     };
   });
 }

@@ -1,7 +1,8 @@
 /** The register as an Excel file in the boss's own colours. The owner's columns are only made for the owner's file. */
 import ExcelJS from "exceljs";
-import { inFilter, landTotal, listDay, moneyOf, partyText, returnDay, stateText, tonesOf, type Tone } from "./money";
+import { inFilter, landTotal, listDay, moneyOf, partyText, returnOf, stateText, tonesOf, type Tone } from "./money";
 import { monthName, monthsOf, isCompanyCost, type Expense } from "./months";
+import { daysBetween, type InsuranceLine } from "./insurance";
 import { ageGroup, ageOf, issuesOf, peopleState } from "./people";
 import type { Booking, RegisterEntry, Traveller } from "./types";
 
@@ -103,7 +104,7 @@ const PEOPLE: Array<{ header: string; width: number; value: (person: Traveller, 
   { header: "Насны ангилал", width: 12, value: (person, booking) => ageGroup(person, booking) },
   { header: "Аялал", width: 32, value: (_, booking) => booking.facts.trip },
   { header: "Явах", width: 12, value: (_, booking) => listDay(booking) },
-  { header: "Ирэх", width: 12, value: (_, booking) => (listDay(booking) ? returnDay(listDay(booking), booking.facts.trip) : "") },
+  { header: "Ирэх", width: 12, value: (_, booking) => { const back = returnOf(booking); return back?.known ? back.day : back ? "бичээгүй" : ""; } },
   { header: "Утас", width: 14, value: (_, booking) => booking.facts.phone },
   { header: "Тэмдэглэл", width: 28, value: (person) => person.note },
   { header: "Анхаарах", width: 36, value: (person, booking) => issuesOf(person, booking).map((issue) => issue.text).join("\n") },
@@ -133,5 +134,28 @@ export async function peopleWorkbook(bookings: Booking[], name: string, today: s
     if (words) sheet.addRow(["", booking.facts.customer, words]).eachCell((cell) => { cell.fill = pink; });
   }
   sheet.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: PEOPLE.length } };
+  return Buffer.from(await workbook.xlsx.writeBuffer());
+}
+
+const INSURED: Array<{ header: string; width: number; value: (line: InsuranceLine, number: number) => string | number }> = [
+  { header: "№", width: 5, value: (_, number) => number },
+  { header: "Овог", width: 20, value: ({ person }) => (person.givenName ? person.surname : "") },
+  { header: "Нэр", width: 22, value: ({ person }) => (person.surname && person.givenName ? person.givenName : person.name) },
+  { header: "Регистр", width: 14, value: ({ person }) => person.cyrillicRegister || person.register },
+  { header: "Паспорт №", width: 13, value: ({ person }) => person.passportNumber },
+  { header: "Төрсөн", width: 12, value: ({ person }) => person.birthDate },
+  { header: "Хүйс", width: 7, value: ({ person }) => person.sex },
+  { header: "Аялал", width: 40, value: ({ booking }) => booking.facts.trip },
+  { header: "Явах", width: 12, value: ({ start }) => start },
+  { header: "Ирэх", width: 12, value: ({ back }) => back },
+  { header: "Хоног", width: 8, value: ({ start, back }) => daysBetween(start, back) },
+];
+/** The list for the insurer: only what an insurance needs, no phone, price or customer name. */
+export async function insuranceWorkbook(lines: InsuranceLine[]): Promise<Buffer> {
+  const workbook = new ExcelJS.Workbook();
+  const sheet = workbook.addWorksheet("Даатгал", { views: [{ state: "frozen", ySplit: 1 }] });
+  sheet.columns = INSURED.map(({ header, width }) => ({ header, width }));
+  sheet.getRow(1).eachCell((cell) => { cell.font = { bold: true }; });
+  lines.forEach((line, index) => sheet.addRow(INSURED.map((column) => column.value(line, index + 1))));
   return Buffer.from(await workbook.xlsx.writeBuffer());
 }

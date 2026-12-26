@@ -3,21 +3,22 @@ import { Menu } from "@/components/admin/Menu";
 import { useStored } from "@/components/admin/useStored";
 import { Button, cx, IconButton, Icons, Spinner, useToast } from "@/components/ui";
 import { formatMoney } from "@/lib/contracts/form";
-import { inOrder, matches, moneyOf, totalsOf, type RegisterFilter } from "@/lib/register/money";
+import { inOrder, listDay, matches, moneyOf, totalsOf, type RegisterFilter } from "@/lib/register/money";
 import { inPick } from "@/lib/register/overview";
-import { shownUnder } from "@/lib/register/people";
+import { shownUnder } from "@/lib/register/insurance";
 import { awaitsPayment, bookingsForShot } from "@/lib/register/shots";
 import type { Booking, BookingFacts, FoundPassport, RegisterEntry, RegisterPayload } from "@/lib/register/types";
 import { BookingDialog, MergeDialog, OwnersDialog, SameEntryDialog, type SameAnswer } from "./RegisterDialogs";
 import { RegisterDetail } from "./RegisterDetail";
 import { RegisterHome, type Shown } from "./RegisterHome";
+import { RegisterInsurance } from "./RegisterInsurance";
 import { RegisterMonths } from "./RegisterMonths";
 import { RegisterSheet, sheetWidth, ZoomArea, type Row } from "./RegisterSheet";
 import { RegisterShot } from "./RegisterShots";
 import { DEFAULT_ZOOM, RegisterStatus, zoomFrom, zoomStep } from "./RegisterStatus";
-import { draftBookings, useDraftMarks, type AddEntry, type Change, type SkipShot } from "./registerUi";
+import { bandDay, draftBookings, useDraftMarks, type AddEntry, type Change, type SkipShot } from "./registerUi";
 
-const FILTERS: Array<[RegisterFilter, string]> = [["active", "Явах"], ["debt", "Үлдэгдэлтэй"], ["overdue", "Хугацаа хэтэрсэн"], ["soon", "7 хоногт төлөх"], ["people", "Паспорт дутуу"], ["noland", "Ланд үнэ бичээгүй"], ["land", "Ланд төлөөгүй"], ["fix", "Засах"], ["gone", "Явсан"], ["cancelled", "Цуцалсан"], ["all", "Бүгд"]];
+const FILTERS: Array<[RegisterFilter, string]> = [["active", "Явах"], ["debt", "Үлдэгдэлтэй"], ["overdue", "Хугацаа хэтэрсэн"], ["soon", "7 хоногт төлөх"], ["people", "Паспорт дутуу"], ["insure", "Даатгал дутуу"], ["noland", "Ланд үнэ бичээгүй"], ["land", "Ланд төлөөгүй"], ["fix", "Засах"], ["gone", "Явсан"], ["cancelled", "Цуцалсан"], ["all", "Бүгд"]];
 type View = "home" | "list" | "shots" | "months";
 type Reply = Partial<RegisterPayload> & { error?: string; code?: string; savedId?: string; existing?: RegisterEntry };
 type Ask = { customer: string; existing: RegisterEntry; fromPicture: boolean; answer: (answer: SameAnswer) => void };
@@ -52,6 +53,8 @@ export function RegisterTab({ apiFetch, onOpenContract, onOpenChat }: {
   const setZoom = (next: number) => setZoomChoice(String(next));
   const sheet = useRef<HTMLDivElement>(null);
   const [dialog, setDialog] = useState<"new" | "edit" | "merge" | "owners" | null>(null);
+  /** The departure whose insurance list is open, and the one booking it was opened from. */
+  const [insuring, setInsuring] = useState<{ day: string; only: string | null } | null>(null);
   const [downloading, setDownloading] = useState(false);
   const [ask, setAsk] = useState<Ask | null>(null);
   /** Two amounts typed quickly can both be asked about: one question after another. */
@@ -213,16 +216,18 @@ export function RegisterTab({ apiFetch, onOpenContract, onOpenChat }: {
   /** The file holds what the list shows; from the other pages, everybody. Its name says which. */
   const part = !listed ? "бүгд" : [picked?.name ?? FILTERS.find(([key]) => key === filter)![1], search].filter(Boolean).join(", ");
   const download = (land: boolean) => save({ excel: land ? "admin" : "company", ...(listed ? { filter, q: search, ...(picked && { by: picked.by, from: picked.from ?? "", to: picked.to ?? "" }) } : { filter: "all" }) }, `Бүртгэл ${today} (${part.replace(/[\\/:*?"<>|]+/g, "-")}${land ? "; ланд, ашиг" : ""}).xlsx`);
-  async function save(query: Record<string, string>, name: string) {
+  async function save(query: Record<string, string>, name: string, body?: Record<string, unknown>) {
     setDownloading(true);
     try {
-      const response = await apiFetch(`/api/admin/register?${new URLSearchParams(query)}`);
+      const response = await apiFetch(`/api/admin/register?${new URLSearchParams(query)}`, body && { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       if (!response.ok) throw new Error(((await response.json().catch(() => ({}))) as Reply).error);
       const url = URL.createObjectURL(await response.blob());
       Object.assign(document.createElement("a"), { href: url, download: name }).click();
       window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      return true;
     } catch (error) {
       toast.error((error instanceof Error && error.message) || "Excel татаж чадсангүй.");
+      return false;
     } finally {
       setDownloading(false);
     }
@@ -305,7 +310,7 @@ export function RegisterTab({ apiFetch, onOpenContract, onOpenChat }: {
           {loadError && <p role="alert" className="px-3 py-1.5 text-[13px] font-medium text-danger">{loadError}</p>}
         </div>
 
-        {shownView === "home" ? <RegisterHome rows={rows} shots={data.shots.length} today={today} ownerView={ownerView} onFilter={show} onPick={show} onShots={() => go("shots")} onMonths={() => go("months")} /> : <ZoomArea area={sheet} key={`${shownView}:${filter}`} onStep={(direction) => setZoom(zoomStep(zoom, direction))}>
+        {shownView === "home" ? <RegisterHome rows={rows} shots={data.shots.length} today={today} ownerView={ownerView} onFilter={show} onPick={show} onShots={() => go("shots")} onMonths={() => go("months")} onInsure={(day) => setInsuring({ day, only: null })} /> : <ZoomArea area={sheet} key={`${shownView}:${filter}`} onStep={(direction) => setZoom(zoomStep(zoom, direction))}>
           {shownView === "months" ? <RegisterMonths bookings={data.bookings} expenses={data.expenses} today={today} zoom={zoom} busy={busy} onChange={change} onOpen={setOpenId} /> : shownView === "shots" ? (
             <div className="grid content-start gap-2 px-3 py-3 xl:grid-cols-2">
               <p className="text-[13px] text-ink xl:col-span-2">Банкны дансаа шалгаад «Дансанд орсон» дарна. Дарах хүртэл юу ч бичигдэхгүй.</p>
@@ -313,7 +318,7 @@ export function RegisterTab({ apiFetch, onOpenContract, onOpenChat }: {
             </div>
           ) : (
             <>
-              <RegisterSheet rows={shown} all={rows} today={today} openId={openId} ownerView={ownerView} zoom={zoom} downloading={downloading} busy={busy} rate={rate} companies={companies} onAdd={addEntry} onChange={change} onLocked={locked} onEditing={setEditing} shotsOf={shotsOf} onOpen={setOpenId} onClose={() => setOpenId(null)} onPeople={(day) => void save({ people: day }, `Зорчигчид ${day}.xlsx`)} />
+              <RegisterSheet rows={shown} all={rows} today={today} openId={openId} ownerView={ownerView} zoom={zoom} downloading={downloading} busy={busy} rate={rate} companies={companies} onAdd={addEntry} onChange={change} onLocked={locked} onEditing={setEditing} shotsOf={shotsOf} onOpen={setOpenId} onClose={() => setOpenId(null)} onPeople={(day) => void save({ people: day }, `Зорчигчид ${day}.xlsx`)} onInsure={(day) => setInsuring({ day, only: null })} />
               {!shown.length && <p className="sticky left-0 py-12 text-center text-sm text-ink">
                 {search && found.length > 0 ? <>Энэ хэсэгт алга. <button type="button" className="font-semibold text-brand underline" onClick={() => setFilter("all")}>Бусад хэсэгт {found.length} байна: харах</button></> : search ? "Олдсонгүй." : "Энд бүртгэл алга."}
               </p>}
@@ -327,7 +332,7 @@ export function RegisterTab({ apiFetch, onOpenContract, onOpenChat }: {
       {open && (
         <RegisterDetail key={open.booking.id} booking={open.booking} money={open.money} today={today} shots={shotsOf.get(open.booking.id) ?? []} bookings={data.bookings} ownerView={ownerView} rate={rate} companies={companies} busy={busy}
           onAdd={addEntry} onChange={change} onSkip={skip} onOpenContract={onOpenContract} onOpenChat={onOpenChat} onEdit={() => setDialog("edit")} onMerge={() => setDialog("merge")} onFind={find} onReread={reread}
-          onPeopleExcel={() => void save({ booking: open.booking.id }, `Зорчигчид ${open.booking.facts.customer}.xlsx`)} onClose={() => { document.querySelector<HTMLElement>(`[data-row="${open.booking.id}"]`)?.focus({ preventScroll: true }); setOpenId(null); }} />
+          onInsure={() => setInsuring({ day: listDay(open.booking), only: open.booking.id })} onPeopleExcel={() => void save({ booking: open.booking.id }, `Зорчигчид ${open.booking.facts.customer}.xlsx`)} onClose={() => { document.querySelector<HTMLElement>(`[data-row="${open.booking.id}"]`)?.focus({ preventScroll: true }); setOpenId(null); }} />
       )}
       {(dialog === "new" || (dialog === "edit" && open)) && <BookingDialog booking={dialog === "edit" ? open!.booking : null} busy={busy} onSave={saveFacts} onClose={() => setDialog(null)} />}
       {dialog === "merge" && open && (
@@ -340,6 +345,11 @@ export function RegisterTab({ apiFetch, onOpenContract, onOpenChat }: {
             setOpenId(into.id);
             return null;
           }} />
+      )}
+      {insuring && (
+        <RegisterInsurance key={insuring.day} day={insuring.day} only={insuring.only} bookings={data.bookings} today={today} busy={busy} downloading={downloading} apiFetch={apiFetch} onChange={change} onClose={() => setInsuring(null)}
+          onOpen={(id) => { setInsuring(null); if (!listed) show("all", { by: "leave", from: insuring.day, to: insuring.day, name: `Явах өдөр: ${bandDay(insuring.day, today)}` }); setOpenId(id); }}
+          onExcel={(people) => save({}, `Даатгал ${insuring.day}.xlsx`, { action: "insuranceExcel", people })} />
       )}
       {dialog === "owners" && <OwnersDialog owners={data.owners} me={data.me} busy={busy} onClose={() => setDialog(null)} onSave={(owners, was) => void change({ action: "owners", owners, was }, "Хадгалагдлаа.").then((ok) => { if (ok) setDialog(null); })} />}
       {/* Waits while an amount is being typed on another line: it would take the keyboard in the middle of it. */}

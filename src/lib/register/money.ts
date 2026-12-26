@@ -36,6 +36,8 @@ export function dueTyped(text: string, today: string, startDate: string | null):
   const days = daysTyped(text, today), since = addDays(today, -60), recent = days.filter((day) => day >= since);
   return (startDate ? recent.findLast((day) => day <= startDate) : undefined) ?? recent[0] ?? days.at(-1) ?? null;
 }
+/** The day they are back: the first such day from the departure on, so «1/3» of a trip in December is next January. */
+export const returnTyped = (text: string, start: string): string | null => daysTyped(text, start).find((day) => isReturn(start, day)) ?? null;
 /** What was typed as a whole day, or the same day in the years around this one, the earliest first. */
 function daysTyped(text: string, today: string): string[] {
   const whole = text.trim().replace(/[./]/g, "-");
@@ -94,10 +96,21 @@ export function landTotal(land: Land | null): number {
 /** The land price was written for another number of people than are travelling now, so the profit is out. */
 export const landPeopleChanged = (booking: Booking): boolean => Boolean(booking.land?.lines.length && booking.land.people && booking.land.people !== peopleOf(booking.facts));
 
-/** The day they are back: «8 өдөр 7 шөнө» in the trip's name, otherwise a week. */
-export function returnDay(startDate: string, trip: string): string {
-  const days = Number(trip.match(/(?<!\d)(\d{1,2})\s*(?:өдөр|өд|ө)(?!\p{L})/iu)?.[1] ?? TRIP_DAYS);
-  return addDays(startDate, (days > 0 && days <= 40 ? days : TRIP_DAYS) - 1);
+const MAX_DAYS = 60;
+/** «8 өдөр 7 шөнө», «5ө4ш», «9 өдрийн аялал»: how many days, or null. «2 хоногтой амралт» is not the length of the trip. */
+export function tripDays(text: string): number | null {
+  const days = Number(text.match(/(?<!\d)(\d{1,2})\s*(?:өдөр|өдрийн|өд|ө)(?!\p{L})/iu)?.[1] ?? 0);
+  return days > 0 && days <= MAX_DAYS ? days : null;
+}
+/** A return day that can be right: not before they leave, nor months later. */
+export const isReturn = (startDate: string, day: string): boolean => day >= startDate && day < addDays(startDate, MAX_DAYS);
+/** The day they are back: typed by staff, or the length in the trip's name. Not `known`: a week is assumed, good enough for «Аялж байна» and never for a paper. */
+export function returnOf(booking: Booking): { day: string; known: boolean } | null {
+  const start = listDay(booking);
+  if (!start) return null;
+  if (booking.returnDate && booking.returnFor === start && isReturn(start, booking.returnDate)) return { day: booking.returnDate, known: true };
+  const days = tripDays(booking.facts.trip);
+  return { day: addDays(start, (days ?? TRIP_DAYS) - 1), known: days !== null };
 }
 
 /** «coming» and «gone» are followed up; «history» left before the register began. */
@@ -111,6 +124,8 @@ export type BookingMoney = {
   problem: Problem;
   /** Left, but not back yet. */
   away: boolean;
+  /** Until they leave, below zero afterwards; null when the day is not certain. */
+  daysLeft: number | null;
   /** What the customer pays altogether, extras in it. */
   total: number;
   extra: number;
@@ -152,7 +167,7 @@ export function moneyOf(booking: Booking, today: string): BookingMoney {
   const landPaid = sum(booking, "land");
   const cost = sum(booking, "cost");
   return {
-    phase, problem, away: phase === "gone" && today <= returnDay(startDate!, booking.facts.trip), total, extra, paid, balance, owed, due,
+    phase, problem, away: phase === "gone" && today <= returnOf(booking)!.day, daysLeft: doubtful ? null : Math.round((Date.parse(startDate) - Date.parse(today)) / 86_400_000), total, extra, paid, balance, owed, due,
     overdue: owed > 0 && due !== null && due < today,
     soon: owed > 0 && due !== null && due >= today && due < addDays(today, 7),
     confirmed: booking.confirmed ?? paid > 0,
@@ -185,8 +200,8 @@ export const partyText = (facts: Pick<BookingFacts, "adults" | "children" | "inf
   [facts.adults ? `${facts.adults} том` : "", facts.children ? `${facts.children} хүүхэд` : "", facts.infants ? `${facts.infants} нярай` : ""].filter(Boolean).join(", ");
 export const peopleOf = (facts: Pick<BookingFacts, "adults" | "children" | "infants">): number => facts.adults + facts.children + facts.infants;
 
-/** «people»: passports to be asked for (people.ts settles it). «land» and «noland» are the owner's: the land company is still to be paid, or its price is not written, so there is no profit. «fix»: not counted until staff put something right. */
-export type RegisterFilter = "active" | "debt" | "overdue" | "soon" | "people" | "noland" | "land" | "fix" | "gone" | "cancelled" | "all";
+/** «people»: passports to be asked for (people.ts settles it). «insure»: they leave soon and are not insured (insurance.ts settles it). «land» and «noland» are the owner's: the land company is still to be paid, or its price is not written, so there is no profit. «fix»: not counted until staff put something right. */
+export type RegisterFilter = "active" | "debt" | "overdue" | "soon" | "people" | "insure" | "noland" | "land" | "fix" | "gone" | "cancelled" | "all";
 export function inFilter(money: BookingMoney, filter: RegisterFilter): boolean {
   if (filter === "all") return true;
   if (filter === "cancelled") return money.phase === "cancelled";
@@ -195,6 +210,7 @@ export function inFilter(money: BookingMoney, filter: RegisterFilter): boolean {
   if (filter === "soon") return money.soon;
   // An old contract without a day and without money is not a trip to be priced (see «active» below).
   if (filter === "noland") return money.land <= 0 && money.problem !== "contract_deleted" && (money.problem !== "no_day" || money.paid > 0) && (money.phase === "coming" || money.phase === "gone");
+  if (filter === "insure") return money.daysLeft !== null && money.daysLeft >= 0;
   if (filter === "people") return money.phase === "coming" && money.problem !== "contract_deleted" && money.problem !== "no_day";
   if (filter === "land") return money.landLeft > 0 && money.problem !== "contract_deleted" && (money.phase === "coming" || money.phase === "gone");
   if (filter === "fix") return money.problem !== null;
@@ -211,12 +227,12 @@ function dayWords(day: string | null): string {
   const [year, month, date] = [day.slice(0, 4), String(Number(day.slice(5, 7))), String(Number(day.slice(8)))];
   return `${day} ${year}.${month}.${date} ${month}/${date} ${month}.${date} ${month} сарын ${date} ${month}сар`;
 }
-/** Found by any part of the name, phone, trip, contract number, day or note, in Cyrillic or in Latin letters. */
+/** Found by any part of the name, the Facebook name, phone, trip, contract number, day or note, in Cyrillic or in Latin letters. */
 export function matches(booking: Booking, search: string): boolean {
   const query = plain(search);
   if (!query) return true;
   const { customer, phone, trip, startDate } = booking.facts;
-  const words = plain([customer, phone, trip, booking.contractNumber, booking.channel, booking.note, booking.land?.company ?? ""].join(" "));
+  const words = plain([customer, booking.chatName, phone, trip, booking.contractNumber, booking.channel, booking.note, booking.land?.company ?? ""].join(" "));
   const day = plain(dayWords(startDate));
   const digits = phone.replace(/\D/g, "");
   if (/^\d{1,2}[./]\d{1,2}$/.test(query)) return ` ${day} `.includes(` ${query.split(/[./]/).map(Number).join("/")} `);

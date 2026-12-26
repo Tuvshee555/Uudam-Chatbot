@@ -11,7 +11,7 @@ const land = (unit: number, people = 2): Land => ({ company: "Туршилт л�
 function row(patch: Partial<Booking["facts"]> = {}, money: Array<[EntryKind, number]> = [], more: Partial<Booking> = {}): OverviewRow {
   const id = `o${(made += 1)}`;
   const booking: Booking = {
-    id, contractId: id, contractNumber: "Т-99-1", contractDeleted: false, senderId: null, dateDoubt: false, channel: "", note: "", dueDate: null, confirmed: null, cancelled: false, createdOn: "2027-01-10", merged: [], people: [], land: null,
+    id, contractId: id, contractNumber: "Т-99-1", contractDeleted: false, senderId: null, dateDoubt: false, channel: "", note: "", dueDate: null, confirmed: null, cancelled: false, createdOn: "2027-01-10", merged: [], chatName: "", returnDate: null, returnFor: null, insurance: [], people: [], land: null,
     facts: { customer: "Туршилт Болд", phone: "", trip: "Зенора", startDate: "2027-04-01", adults: 2, children: 0, infants: 0, fares: [], adjustments: [], total: 4_000_000, ...patch },
     entries: money.map(([kind, amount], index) => ({ id: `${id}-${index}`, bookingId: id, kind, amount, day: null, name: "", documentId: null, createdBy: "" })),
     ...more,

@@ -6,12 +6,13 @@ import { beginRequestTrace, finishRequestTrace, logError } from "../../../lib/ob
 import { dayFrom, inOrder, listDay, matches, MAX_AMOUNT, moneyOf, type RegisterFilter } from "../../../lib/register/money";
 import { readExpenses, saveExpense, setExpenseRemoved } from "../../../lib/register/expenseStore";
 import { inPick, type Pick } from "../../../lib/register/overview";
-import { shownUnder } from "../../../lib/register/people";
+import { linesOf, shownUnder } from "../../../lib/register/insurance";
+import { markInsurance, removeMarks, saveReturnDay, setInsured } from "../../../lib/register/insuranceStore";
 import { correctPassport, findPassports, notePerson, placePassport, savePerson, setPersonRemoved } from "../../../lib/register/peopleStore";
 import { addEntry, attachShot, factsFrom, landFrom, landMistake, mergeBookings, readBookings, readOwners, readShots, RegisterRefusal, saveDetails, saveFacts, saveLand, saveOwners, setEntryDay, setEntryRemoved, skipShot, unmergeBooking, unskipShot, uuidFrom } from "../../../lib/register/store";
 import { ENTRY_KINDS, OWNER_KINDS, type EntryKind, type RegisterPayload } from "../../../lib/register/types";
 
-const FILTERS: readonly RegisterFilter[] = ["active", "debt", "overdue", "soon", "people", "noland", "land", "fix", "gone", "cancelled", "all"];
+const FILTERS: readonly RegisterFilter[] = ["active", "debt", "overdue", "soon", "people", "insure", "noland", "land", "fix", "gone", "cancelled", "all"];
 const today = () => { const { year, month, day } = todayParts(); return `${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`; };
 const need = (value: unknown): string => {
   const id = uuidFrom(value);
@@ -137,6 +138,22 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         if (!id) throw new RegisterRefusal("Хүсэлт буруу байна.");
         await correctPassport(id, body.person, me);
         break;
+      }
+      case "returnDay": await saveReturnDay(body.bookingIds, body.start, body.day, me); break;
+      case "insuranceSent": await markInsurance(body.people, body.done === true, me); break;
+      case "insuranceDone": await setInsured(body.ids, body.done === true, me); break;
+      case "insuranceUndo": await removeMarks(body.ids, me); break;
+      case "insuranceExcel": {
+        // Changes nothing: a list of people is too long for an address.
+        const wanted = (Array.isArray(body.people) ? body.people.slice(0, 400) : []).map((item: unknown) => { const { bookingId, key } = (item ?? {}) as Record<string, unknown>; return `${bookingId} ${key}`; });
+        const lines = new Map((await readBookings(false)).filter((booking) => !booking.cancelled && !booking.contractDeleted).flatMap(linesOf).map((line) => [`${line.booking.id} ${line.person.key}`, line]));
+        const picked = wanted.map((key) => lines.get(key));
+        if (!picked.length) throw new RegisterRefusal("Хүнээ сонгоно уу.");
+        // Fewer people than were ticked would go unnoticed.
+        const ready = picked.filter((line) => line !== undefined && line.state !== "lack");
+        if (ready.length !== picked.length) throw new RegisterRefusal("Жагсаалт өөрчлөгдсөн байна. Хуудсыг шинэчлээд дахин татна уу.", 409);
+        const { insuranceWorkbook } = await import("../../../lib/register/excel");
+        return sendExcel(res, await insuranceWorkbook(ready as Array<NonNullable<(typeof ready)[number]>>), `Daatgal ${ready[0]!.start}`, `Даатгал ${ready[0]!.start}`);
       }
       case "expense": await saveExpense(need(body.id), body.expense, me, owner); break;
       case "removeExpense": await setExpenseRemoved(need(body.id), true, me, owner); break;

@@ -5,12 +5,12 @@ import type { Booking } from "@/lib/register/types";
 import { leftBox, longDay, readDraft, useDraft, type Change } from "./registerUi";
 
 /** A day typed as «12/27» or picked from the calendar, with the whole day it was understood as: the year is never a guess nobody sees. */
-export function DayField({ label, field, text, read, error, autoFocus, onText }: { label: string; field: string; text: string; read: (text: string) => string | null; error?: string; autoFocus?: boolean; onText: (text: string) => void }) {
+export function DayField({ label, field, text, read, error, autoFocus, example = "12/27", onText }: { label: string; field: string; text: string; read: (text: string) => string | null; error?: string; autoFocus?: boolean; example?: string; onText: (text: string) => void }) {
   const day = read(text);
   return (
     <span className="block min-w-0 flex-1">
       <span className="flex gap-1.5">
-        <span className="min-w-0 flex-1"><Input dense autoFocus={autoFocus} data-field={field} aria-label={label} autoComplete="off" placeholder="12/27" className="tabular-nums" value={text} onChange={(event) => onText(event.target.value)} /></span>
+        <span className="min-w-0 flex-1"><Input dense autoFocus={autoFocus} data-field={field} aria-label={label} autoComplete="off" placeholder={example} className="tabular-nums" value={text} onChange={(event) => onText(event.target.value)} /></span>
         <span className="w-9 shrink-0 overflow-hidden"><Input dense aria-label="Хуанлиас сонгох" type="date" className="!px-1.5" value={day ?? ""} onChange={(event) => { if (event.target.value) onText(event.target.value.replaceAll("-", "/")); }} /></span>
       </span>
       {(day || error) && <span role={error ? "alert" : undefined} className={cx("mt-1 block text-[12px]", error ? "font-medium text-danger" : "text-ink")}>{error || longDay(day!)}</span>}

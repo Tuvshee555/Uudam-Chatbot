@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Menu } from "@/components/admin/Menu";
 import { Button, cx, IconButton, Icons, Input } from "@/components/ui";
 import { formatMoney } from "@/lib/contracts/form";
-import { inFilter, partyText, stateText, tonesOf, type BookingMoney } from "@/lib/register/money";
+import { inFilter, partyText, returnOf, stateText, tonesOf, type BookingMoney } from "@/lib/register/money";
 import type { Booking, FoundPassport, TransferShot } from "@/lib/register/types";
 import { DueDay } from "./RegisterDay";
 import { RegisterEntries } from "./RegisterEntries";
@@ -14,7 +14,7 @@ import { RegisterShot } from "./RegisterShots";
 import { longDay, shortDay, toneClass, type AddEntry, type Change, type SkipShot } from "./registerUi";
 
 /** Everything about one booking. Remounted for each booking (key), so nothing typed for one can be saved to another. */
-export function RegisterDetail({ booking, money, today, shots, bookings, ownerView, rate, companies, busy, onAdd, onChange, onSkip, onOpenContract, onOpenChat, onEdit, onMerge, onFind, onPeopleExcel, onReread, onClose }: {
+export function RegisterDetail({ booking, money, today, shots, bookings, ownerView, rate, companies, busy, onAdd, onChange, onSkip, onOpenContract, onOpenChat, onEdit, onMerge, onFind, onPeopleExcel, onInsure, onReread, onClose }: {
   booking: Booking;
   money: BookingMoney;
   today: string;
@@ -33,12 +33,14 @@ export function RegisterDetail({ booking, money, today, shots, bookings, ownerVi
   onMerge: () => void;
   onFind: (search: string) => Promise<FoundPassport[] | null>;
   onPeopleExcel: () => void;
+  onInsure: () => void;
   onReread: (documentId: number) => Promise<void>;
   onClose: () => void;
 }) {
   const { facts } = booking;
   const [channel, setChannel] = useState<string | null>(null);
   const tones = tonesOf(money);
+  const back = returnOf(booking);
   const details = (patch: Record<string, unknown>, done?: string) => onChange({ action: "details", bookingId: booking.id, patch }, done);
   const quietly = (patch: Record<string, unknown>) => onChange({ action: "details", bookingId: booking.id, patch }, undefined, true);
   async function saveChannel() {
@@ -54,7 +56,7 @@ export function RegisterDetail({ booking, money, today, shots, bookings, ownerVi
   const extras = booking.entries.filter((entry) => entry.kind === "extra");
   const warnings = [
     booking.dateDoubt && "Гэрээн дээрх явах өдөр буруу бололтой. Гэрээг нээж засна уу.",
-    booking.contractDeleted && "Гэрээг нь устгасан байна. Төлбөр бичигдсэн тул энд үлдсэн, үлдэгдэлд тооцохгүй. Шинэ гэрээ рүү нь нэгтгэх, эсвэл аяллыг цуцална уу.",
+    booking.contractDeleted && "Гэрээг нь устгасан байна. Төлбөр эсвэл даатгал бичигдсэн тул энд үлдсэн, үлдэгдэлд тооцохгүй. Шинэ гэрээ рүү нь нэгтгэх, эсвэл аяллыг цуцална уу.",
     money.problem === "no_price" && "Аялагчийн үнэ бичигдээгүй тул үлдэгдлийг тооцохгүй байна.",
     money.problem === "no_day" && !booking.dateDoubt && "Явах өдөр бичигдээгүй тул үлдэгдлийг тооцохгүй байна. Гэрээг нээж өдрийг нь бичнэ үү.",
   ].filter((text): text is string => typeof text === "string");
@@ -84,7 +86,8 @@ export function RegisterDetail({ booking, money, today, shots, bookings, ownerVi
 
       <div className="space-y-2 px-4 py-3 text-[13px] text-ink">
         <p className="break-words text-[14px] font-semibold leading-snug">{facts.trip || "Аяллын нэр бичигдээгүй"}</p>
-        <p className="leading-snug">{facts.startDate ? longDay(facts.startDate) : "Явах өдөр бичигдээгүй"}{partyText(facts) && `, ${partyText(facts)}`}{booking.contractNumber && <span className="block">Гэрээ <span className="font-semibold">{booking.contractNumber}</span></span>}</p>
+        <p className="leading-snug">{facts.startDate ? longDay(facts.startDate) : "Явах өдөр бичигдээгүй"}{partyText(facts) && `, ${partyText(facts)}`}{back?.known && <span className="block">Ирэх: {longDay(back.day)}</span>}{booking.contractNumber && <span className="block">Гэрээ <span className="font-semibold">{booking.contractNumber}</span></span>}</p>
+        {booking.chatName && booking.chatName !== facts.customer && <p className="leading-snug">Facebook нэр: <span className="font-semibold">{booking.chatName}</span></p>}
         {state && <p><span className={cx("inline-block rounded px-1.5 py-0.5 font-semibold", money.problem ? "bg-danger-soft text-danger" : money.phase === "cancelled" ? "bg-surface-sunken" : money.phase === "coming" ? "bg-brand-soft" : toneClass("green"))}>{state}</span></p>}
         {warnings.map((text) => <p key={text} className="rounded-sm bg-warning-soft px-2.5 py-1.5 font-medium">{text}</p>)}
         {booking.merged.map((item) => (
@@ -123,7 +126,7 @@ export function RegisterDetail({ booking, money, today, shots, bookings, ownerVi
         {extras.length > 0 && facts.adjustments.length > 0 && <p className="text-[12px] text-ink">«Гэрээнд орсон» дүн нийт үнэд аль хэдийн багтсан.</p>}
       </Section>
 
-      <RegisterPeople booking={booking} left={!inFilter(money, "people")} busy={busy} onChange={onChange} onFind={onFind} onDownload={onPeopleExcel} onReread={onReread} />
+      <RegisterPeople booking={booking} left={!inFilter(money, "people")} busy={busy} onChange={onChange} onFind={onFind} onDownload={onPeopleExcel} onInsure={onInsure} onReread={onReread} />
 
       <Section title="Тэмдэглэл, хугацаа">
         <RegisterNote booking={booking} onChange={onChange} />
