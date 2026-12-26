@@ -401,7 +401,7 @@ export function DocumentCard({
         </div>
       )}
 
-      {(doc.matched_payment_status || matchedTrip || expiry) && (
+      {(doc.matched_payment_status || matchedTrip || expiry || Boolean(passport?.doubts.length)) && (
         <div className="mt-2 flex flex-wrap items-center gap-1.5 pl-1.5">
           {doc.matched_payment_status && (
             <Badge tone={PAYMENT_STATUS_TONE[doc.matched_payment_status]}>
@@ -411,6 +411,8 @@ export function DocumentCard({
           )}
           {matchedTrip && <Badge tone="success">✈️ {matchedTrip}</Badge>}
           {expiry && <Badge tone={expiry.tone}>{expiry.text}</Badge>}
+          {passport?.doubts.includes("register") && <Badge tone="warning">Регистрийг зургаас шалгах</Badge>}
+          {passport?.doubts.includes("number") && <Badge tone="warning">Паспорт №-ыг зургаас шалгах</Badge>}
         </div>
       )}
 

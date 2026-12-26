@@ -35,7 +35,7 @@ let clock = Date.parse("2098-11-19T02:00:00Z");
 const says = (role: ConversationRow["role"], text: string): ConversationRow => ({ id: clock, role, text, attachments: [], created_at: new Date((clock += 60_000)).toISOString() });
 const passport = (documentId: number, surname: string, givenName: string, registerNumber: string, birthDate: string) => ({
   documentId, photoUrl: `/photo/${documentId}`,
-  fields: { surname, givenName, fullName: `${surname} ${givenName}`, registerNumber, passportNumber: `E000000${documentId}`, birthDate, expiryDate: "", sex: "", expiryVerified: false } satisfies PassportFields,
+  fields: { surname, givenName, fullName: `${surname} ${givenName}`, registerNumber, passportNumber: `E000000${documentId}`, birthDate, expiryDate: "", sex: "", expiryVerified: false, registerVerified: false, doubts: [] } satisfies PassportFields,
 });
 
 const CHAT = [

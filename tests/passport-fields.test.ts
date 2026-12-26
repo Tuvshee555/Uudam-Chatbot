@@ -118,8 +118,8 @@ test("the photo reader is asked for surname, given name and register number as t
 // The check digit, written out again here so the tests do not trust the code they check.
 const digit = (field: string) => [...field].reduce((sum, char, i) =>
   sum + (char === "<" ? 0 : /\d/.test(char) ? Number(char) : char.charCodeAt(0) - 55) * [7, 3, 1][i % 3], 0) % 10;
-const mrzLine = (number: string, birth: string, expiry: string, register = "UB<<90010112<<") =>
-  `P<MNGOVOGTEST<<NERTEST<<<<< ${number.padEnd(9, "<")}${digit(number.padEnd(9, "<"))}MNG${birth}${digit(birth)}F${expiry}${digit(expiry)}${register}<9`;
+const mrzLine = (number: string, birth: string, expiry: string, register = "UB<<90010112<<", registerDigit = String(digit(register))) =>
+  `P<MNGOVOGTEST<<NERTEST<<<<< ${number.padEnd(9, "<")}${digit(number.padEnd(9, "<"))}MNG${birth}${digit(birth)}F${expiry}${digit(expiry)}${register}${registerDigit}9`;
 
 test("the check digit follows the published ICAO example", () => {
   assert.deepEqual([digit("L898902C3"), digit("740812"), digit("120415")], [6, 2, 9]);
@@ -142,6 +142,47 @@ test("a bottom line with a misread character proves nothing for that field", () 
   assert.equal(fields.expiryDate, "2031-02-03");
   assert.equal(fields.expiryVerified, false);
   assert.equal(fields.passportNumber, "E0000006", "the other fields keep their own proof");
+});
+
+const lineOf = (register: string, digitOf = String(digit(register))) => mrzLine("E0000006", "900101", "310203", register, digitOf);
+const seen = (passport: Record<string, unknown>, visible_text = "") =>
+  passportFields({ visible_text, passport: { surname: "OVOGTEST", given_name: "NERTEST", passport_number: "E0000006", date_of_birth: "1990-01-01", ...passport } });
+
+test("a first letter under the hologram is never dropped in silence: the bottom line gives it, or the field is empty", () => {
+  for (const page of ["Personal No. R?YU 90010112 Issue", "Personal No. ?YU 90010112 Issue"]) {
+    const proven = seen({ mrz: lineOf("R<YU<90010112<") }, page);
+    assert.deepEqual([proven.registerNumber, proven.registerVerified, proven.doubts], ["RYU90010112", true, []], page);
+    assert.equal(seen({}, page).registerNumber, "", "without the bottom line nothing is guessed");
+  }
+  assert.equal(seen({ register_number: "?YU90010112" }).registerNumber, "");
+});
+
+test("register letters the bottom line proves beat the ones read by eye, in either alphabet", () => {
+  assert.equal(seen({ register_number: "RO90010112", mrz: lineOf("R<U<<90010112<") }).registerNumber, "RU90010112");
+  assert.equal(seen({ register_number: "РКХ90010112", mrz: lineOf("R<KH<90010112<") }).registerNumber, "RKH90010112");
+  const zero = "N<O<<90010112<";
+  assert.deepEqual([seen({ mrz: lineOf(zero.replace("O", "0"), String(digit(zero))) })].map((f) => [f.registerNumber, f.registerVerified])[0], ["NO90010112", true], "a zero for the letter O");
+  const staff = seen({ staff_edited: true, register_number: "RO90010112", mrz: lineOf("R<U<<90010112<") });
+  assert.deepEqual([staff.registerNumber, staff.registerVerified, staff.doubts], ["RO90010112", true, []], "what staff typed stays");
+});
+
+test("a register number that is not proven and does not look right is marked for a check and offered for another reading", () => {
+  const short = { register_number: "YU90010112", expiry_date: "2099-01-01" };
+  assert.deepEqual(seen(short).doubts, ["register"]);
+  assert.equal(passportNeedsReread({ passport: { surname: "OVOGTEST", given_name: "NERTEST", passport_number: "E0000006", ...short } }), true);
+  const wrongDigit = String((digit("R<U<<90010112<") + 1) % 10);
+  assert.deepEqual(seen({ register_number: "RO90010112", mrz: lineOf("R<U<<90010112<", wrongDigit) }).doubts, ["register"], "two readings differ and neither is proven");
+  for (const ok of ["RYU", "UKH", "TKh", "CHYE", "TSJ", "YEI", "UO", "GV"]) assert.deepEqual(seen({ register_number: `${ok}90010112` }).doubts, [], ok);
+});
+
+test("a bottom line that lost a digit never replaces the passport number, even when its check digit agrees by luck", () => {
+  // Every seven-digit number whose shortened form «<E<dddddd» happens to pass.
+  const lucky = Array.from({ length: 60 }, (_, i) => `E${3000000 + i * 7}`).find((n) => String(digit(`<E<${n.slice(1, 7)}`)) === n.slice(7));
+  assert.ok(lucky);
+  const line = `P<MNGOVOGTEST<<NERTEST<<<<< E<${lucky.slice(1, 7)}${lucky.slice(7)}MNG900101${digit("900101")}F310203${digit("310203")}UB<<90010112<<<9`;
+  const fields = seen({ passport_number: lucky, mrz: line });
+  assert.deepEqual([fields.passportNumber, fields.expiryVerified, fields.doubts], [lucky, true, []]);
+  assert.deepEqual(seen({ passport_number: "E000006" }).doubts, ["number"], "a digit is missing");
 });
 
 test("what staff typed is final, even against the bottom line", () => {

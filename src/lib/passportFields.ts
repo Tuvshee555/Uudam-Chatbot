@@ -25,6 +25,10 @@ export type PassportFields = {
   sex: string;
   /** The expiry date is proven by the check digit of the passport's bottom lines, not only read by eye. */
   expiryVerified: boolean;
+  /** The register number's letters and digits are proven by their own check digit, or staff typed them. */
+  registerVerified: boolean;
+  /** What must be compared with the photo before it is used: nothing proves it and it does not look right. */
+  doubts: Array<"register" | "number">;
 };
 
 const text = (value: unknown): string =>
@@ -63,24 +67,38 @@ function checkDigitOk(field: string, digit: string): boolean {
   return sum % 10 === Number(digit);
 }
 
+/** Two Cyrillic letters as a passport prints them («R YU», «U KH»). No register number starts with Y alone: «YU…» lost its first letter. */
+const REGISTER_LETTERS = /^(?:KH|TS|CH|SH|ZH|Y[UAOE]|[A-GI-VZ])(?:KH|TS|CH|SH|ZH|Y[UAOE]|[A-GI-VYZ])$/;
+const registerLooksRight = (register: string) => /^[^\d]+\d{8}$/.test(register) && REGISTER_LETTERS.test(register.slice(0, -8));
+/** One or two letters and seven digits: a line that lost a digit can agree with its check digit by luck. */
+const PASSPORT_NUMBER = /^[A-Z]{1,2}\d{7}$/;
+/** Digits an eye takes for a letter in the letters of the register number. */
+const LETTER_OF: Record<string, string> = { "0": "O", "1": "I", "2": "Z", "5": "S", "8": "B" };
+
 /**
  * The second line at the bottom of the page (passport number, birth date, expiry date, register number).
- * A value is returned only when its own check digit agrees, so a misread character rarely gets through.
+ * A value is returned only when its own check digit agrees, so a misread character rarely gets through. The register
+ * number is returned when its digits carry the birth date; `registerProven` says its check digit agrees as well.
  */
-export function readMrz(value: string): { passportNumber: string; birth: string; expiry: string; register: string } | null {
-  const line = value.toUpperCase().replace(/\s+/g, "")
-    .match(/([A-Z0-9<]{9})(\d)MNG(\d{6})(\d)[MF<X](\d{6})(\d)([A-Z0-9<]*)/);
+export function readMrz(value: string): { passportNumber: string; birth: string; expiry: string; register: string; registerProven: boolean } | null {
+  const line = value.toUpperCase().replace(/[\s\u200B-\u200D\uFEFF]+/g, "")
+    .match(/([A-Z0-9<]{9})([\dO])MNG(\d{6})(\d)[MF<X](\d{6})(\d)([A-Z0-9<]*)/);
   if (!line) return null;
   const birth = checkDigitOk(line[3], line[4]) ? line[3] : "";
-  const register = line[7].replace(/</g, "").match(/^([A-Z]{2,4})(\d{8})/);
+  const personal = line[7].match(/^([A-Z0-9<]*?)(\d{8})(?:<*(\d))?/);
+  const spelled = personal ? personal[1].replace(/\d/g, (digit) => LETTER_OF[digit] ?? digit) : "";
+  const register = personal && /^[A-Z]{2,5}$/.test(spelled.replace(/</g, "")) ? ["", spelled.replace(/</g, ""), personal[2]] : null;
   const month = register ? Number(register[2].slice(2, 4)) : 0;
   const registerAgrees = Boolean(register && birth && register[2].slice(0, 2) === birth.slice(0, 2)
     && [Number(birth.slice(2, 4)), Number(birth.slice(2, 4)) + 20].includes(month) && register[2].slice(4, 6) === birth.slice(4));
+  const number = line[1].replace(/</g, "");
   return {
-    passportNumber: checkDigitOk(line[1], line[2]) ? line[1].replace(/</g, "") : "",
+    passportNumber: /^[A-Z]/.test(line[1]) && PASSPORT_NUMBER.test(number) && checkDigitOk(line[1], line[2].replace("O", "0")) ? number : "",
     birth,
     expiry: checkDigitOk(line[5], line[6]) ? line[5] : "",
     register: register && registerAgrees ? `${register[1]}${register[2]}` : "",
+    registerProven: Boolean(personal?.[3] && register && registerAgrees && REGISTER_LETTERS.test(register[1])
+      && checkDigitOk(`${spelled}${personal[2]}`, personal[3])),
   };
 }
 
@@ -139,12 +157,16 @@ const REGISTER_LABELLED = new RegExp(
 );
 const REGISTER_BARE = new RegExp(`(?<![${LETTER}\\d])((?:[${LETTER}]{1,3}\\s?){1,2}?)\\s?(\\d{8})(?!\\d)`, "giu");
 
+/** The reader marked a letter it could not see («R?YU 02322311»): what is left is not the register number. */
+const UNCLEAR = /[?*_\uFFFD]\s*$/;
+
 const registerOf = (letters: string, digits: string) => `${letters.replace(/\s+/g, "").toUpperCase()}${digits}`;
 
 function registerFromText(pageText: string, birthDate: string): string {
   const labelled = pageText.match(REGISTER_LABELLED);
   if (labelled) return registerOf(labelled[1], labelled[2]);
   for (const match of pageText.matchAll(REGISTER_BARE)) {
+    if (UNCLEAR.test(pageText.slice(0, match.index))) continue;
     if (digitsCarryBirth(match[2], birthDate)) return registerOf(match[1], match[2]);
   }
   return "";
@@ -187,8 +209,17 @@ export function passportFields(extracted: Record<string, unknown> | null | undef
   const givenName = names?.givenName || "";
   // What staff typed in «Засах» is final; otherwise a value the check digits prove beats the one read by eye.
   const mrz = passport.staff_edited === true ? null : readMrz(text(passport.mrz) || pageText);
-  const registerNumber = text(passport.register_number).replace(/\s+/g, "").toUpperCase()
-    || registerFromText(pageText, birthDate) || mrz?.register || "";
+  const staffTyped = passport.staff_edited === true;
+  const typed = text(passport.register_number).replace(/\s+/g, "").toUpperCase();
+  const seen = (staffTyped || !/[?*_\uFFFD]/.test(typed) ? typed : "") || registerFromText(pageText, birthDate);
+  // The bottom line has the same letters in Latin: it also settles a number written in Cyrillic or short of a letter.
+  const useLine = mrz?.register && (mrz.registerProven || !seen || (!registerLooksRight(seen) && registerLooksRight(mrz.register)));
+  const registerNumber = useLine && mrz ? mrz.register : seen;
+  const registerVerified = staffTyped || Boolean(mrz?.registerProven);
+  const passportNumber = mrz?.passportNumber || text(passport.passport_number).replace(/\s+/g, "");
+  const doubts: PassportFields["doubts"] = [];
+  if (registerNumber && !registerVerified && (!registerLooksRight(registerNumber) || Boolean(mrz?.register && mrz.register !== registerNumber))) doubts.push("register");
+  if (passportNumber && !staffTyped && !mrz?.passportNumber && !PASSPORT_NUMBER.test(passportNumber.toUpperCase())) doubts.push("number");
   const readBirth = fullYearDate(passportDate(birthDate), "birth", registerNumber);
 
   return {
@@ -196,11 +227,13 @@ export function passportFields(extracted: Record<string, unknown> | null | undef
     givenName,
     fullName: surname && givenName ? `${surname} ${givenName}` : readName || surname || givenName,
     registerNumber,
-    passportNumber: mrz?.passportNumber || text(passport.passport_number).replace(/\s+/g, ""),
+    passportNumber,
     birthDate: (mrz?.birth && mrzBirth(mrz.birth, registerNumber, readBirth)) || readBirth,
     expiryDate: mrz?.expiry ? mrzDate("20", mrz.expiry) : fullYearDate(passportDate(passport.expiry_date), "expiry", registerNumber),
     sex: text(passport.sex),
-    expiryVerified: Boolean(mrz?.expiry) || passport.staff_edited === true,
+    expiryVerified: Boolean(mrz?.expiry) || staffTyped,
+    registerVerified,
+    doubts,
   };
 }
 
@@ -225,7 +258,7 @@ const letters = (value: string) => value.toUpperCase().replace(/[^A-Z]/g, "");
 export function passportReadingProven(read: Record<string, unknown>, stored: Record<string, unknown> = {}): boolean {
   const code = text(read.mrz);
   const line = readMrz(code);
-  if (!line || !line.passportNumber || !line.birth || !line.expiry || !line.register) return false;
+  if (!line || !line.passportNumber || !line.birth || !line.expiry || !line.registerProven) return false;
   const name = code.toUpperCase().replace(/\s+/g, "").match(/P[A-Z<]MNG([A-Z<]+)/)?.[1].split("<<") || [];
   const [surname, given] = [text(read.surname), text(read.given_name)];
   if (!letters(surname) || !letters(given) || letters(surname) !== letters(name[0] || "") || letters(given) !== letters(name[1] || "")) return false;
@@ -239,12 +272,12 @@ export function passportReadingProven(read: Record<string, unknown>, stored: Rec
 
 export const REREAD_MAX_TRIES = 3;
 
-/** A copy field is empty, or an alarming expiry date was only read by eye: worth reading the photo again. */
+/** A copy field is empty or does not look right, or an alarming expiry date was only read by eye: worth reading the photo again. */
 export function passportNeedsReread(extracted: Record<string, unknown> | null | undefined): boolean {
   const passport = record(record(extracted).passport);
   if (text(passport.reread_at) || passport.staff_edited === true || Number(passport.reread_tries || 0) >= REREAD_MAX_TRIES) return false;
   const fields = passportFields(extracted);
-  return !fields.surname || !fields.givenName || !fields.registerNumber || !fields.passportNumber
+  return !fields.surname || !fields.givenName || !fields.registerNumber || !fields.passportNumber || fields.doubts.length > 0
     || (passportExpiry(fields) !== null && !fields.expiryVerified);
 }
 
@@ -260,6 +293,8 @@ export function passportCopyLine(fields: PassportFields): string {
  */
 export function passportCopyLines(list: PassportFields[]): { text: string; count: number; repeated: number; unread: number; incomplete: number } {
   const filled = (fields: PassportFields) => [fields.fullName, fields.registerNumber, fields.passportNumber].filter(Boolean).length;
+  const surer = (fields: PassportFields, before: PassportFields) => filled(fields) > filled(before)
+    || (filled(fields) === filled(before) && (Number(fields.registerVerified) - Number(before.registerVerified) || before.doubts.length - fields.doubts.length) > 0);
   const kept = new Map<string, PassportFields>();
   let repeated = 0;
   let unread = 0;
@@ -269,7 +304,7 @@ export function passportCopyLines(list: PassportFields[]): { text: string; count
     const key = fields.passportNumber.toUpperCase() || line.toUpperCase();
     const before = kept.get(key);
     if (before) repeated += 1;
-    if (!before || filled(fields) > filled(before)) kept.set(key, fields);
+    if (!before || surer(fields, before)) kept.set(key, fields);
   }
   const rows = [...kept.values()];
   return { text: rows.map(passportCopyLine).join("\n"), count: rows.length, repeated, unread, incomplete: rows.filter((fields) => filled(fields) < 3).length };
