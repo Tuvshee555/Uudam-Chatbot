@@ -304,16 +304,19 @@ test("office expenses: only an owner sees, writes or takes them out, and a resen
 
 test("«Ээжтэйгээ яваа» is said on the passport, comes back off it, and changes nothing else", async () => {
   const { contract, api } = await setup();
-  const read = { passport: { surname: "BOLD", given_name: "ORNO", full_name: "BOLD ORNO", passport_number: "E3333333", date_of_birth: "2086-05-01" } };
+  const read = { passport: { surname: "BOLD", given_name: "ORNO", full_name: "BOLD ORNO", passport_number: "E3333333", date_of_birth: "2015-05-01" } };
   const photo = Number((await db.query<{ id: string }>("INSERT INTO travel_customer_documents (sender_id, category, status, extracted_json) VALUES ('buyer-9', 'passport', 'needs_review', $1::jsonb) RETURNING id", [JSON.stringify(read)])).rows[0].id);
   await contract("1");
   const stored = async () => (await db.query<{ extracted_json: { passport: Record<string, unknown> } }>("SELECT extracted_json FROM travel_customer_documents WHERE id = $1", [photo])).rows[0].extracted_json.passport;
   assert.equal((await api(STAFF, { body: { action: "withMother", documentIds: [photo], on: true } })).status, 200);
+  const { childrenToAskAbout } = await import("../src/lib/passportWithMother");
+  assert.deepEqual([...await childrenToAskAbout(["buyer-9", "nobody"])], [], "settled: no pink on the customer's card");
   const { with_mother_on: day, ...rest } = await stored();
   assert.match(String(day), /^\d{4}-\d{2}-\d{2}$/);
   assert.deepEqual(rest, read.passport);
   await api(STAFF, { body: { action: "withMother", documentIds: [photo], on: false } });
   assert.deepEqual(await stored(), read.passport);
+  assert.deepEqual([...await childrenToAskAbout(["buyer-9"])], [["buyer-9", ["BOLD ORNO"]]]);
   assert.equal((await api(STAFF, { body: { action: "withMother", documentIds: [999_999], on: true } })).status, 404);
 });
 

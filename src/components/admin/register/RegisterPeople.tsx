@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { Button, cx, IconButton, Icons, Input, Modal } from "@/components/ui";
 import { CopyRow, copyText } from "@/components/admin/CustomerDocumentCard";
+import { ConsentAlarm } from "@/components/admin/ConsentAlarm";
 import { PhotoCopy } from "@/components/admin/PhotoCopy";
 import { linesOf } from "@/lib/register/insurance";
 import { ageOf, consentOf, issuesOf, peopleState, sheetLines } from "@/lib/register/people";
@@ -27,8 +28,8 @@ function Person({ person, newId, booking, number, left, busy, onChange, onEdit, 
 }) {
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState<string | null>(null);
-  const issues = left ? [] : issuesOf(person, booking);
   const consent = left ? null : consentOf(person, booking);
+  const issues = left ? [] : issuesOf(person, booking).filter((issue) => issue.text !== consent?.text);
   /** Said on the passport, for every screen; without a photo it is written in the note. */
   const withMother = (on: boolean) => {
     if (person.documentIds.length) return onChange({ action: "withMother", documentIds: person.documentIds, on }, on ? `${nameOf(person)}: ээжтэйгээ яваа.` : undefined);
@@ -64,7 +65,7 @@ function Person({ person, newId, booking, number, left, busy, onChange, onEdit, 
         </span>
         <span aria-hidden="true" className={cx("mt-0.5 shrink-0", open && "rotate-90")}><Icons.chevronRight size={16} /></span>
       </button>
-      {consent && !consent.settled && <button type="button" className={cx(link, "mb-1.5 ml-8")} disabled={busy} onClick={() => void withMother(true)}>Ээжтэйгээ яваа</button>}
+      {consent && !consent.settled && <div className="mb-1.5 ml-8 mr-1.5"><ConsentAlarm text={consent.text} busy={busy} onSettle={() => void withMother(true)} /></div>}
       {open && (
         <div className="space-y-2 bg-surface-sunken px-2.5 py-2">
           <div className="flex gap-3">

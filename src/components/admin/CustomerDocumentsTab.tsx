@@ -14,13 +14,14 @@ import {
   useToast,
 } from "@/components/ui";
 import { TabHeader } from "./AdminShared";
+import { ConsentAlarm, ConsentBadge } from "./ConsentAlarm";
 import type {
   CustomerDocument,
   CustomerDocumentCategory,
   DocumentSenderSummary,
 } from "@/lib/adminTypes";
 import { formatTime } from "@/lib/adminUtils";
-import { consentNotes } from "@/lib/guardianConsent";
+import { childrenWithoutFather } from "@/lib/guardianConsent";
 import { passportCopyLines, passportFields, passportNeedsReread, passportSheetLine } from "@/lib/passportFields";
 import { onePerPassport } from "@/lib/photoFiles";
 import { documentKind, PhotoLightbox } from "./CustomerDocumentPreview";
@@ -434,26 +435,17 @@ export function CustomerDocumentsTab({
 
   /** Children under 18 whose father's passport is not among this customer's: a reminder about «итгэмжлэл», until staff settle it. */
   function consentReminder(docs: CustomerDocument[]) {
-    const read = docs.map((doc) => ({ id: doc.id, fields: passportFields(doc.extracted_json) })).map(({ id, fields }) => ({ ...fields, id, name: fields.fullName, register: fields.registerNumber }));
     const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Ulaanbaatar" });
-    const children = new Map<string, { ids: number[]; name: string; text: string; settled: boolean }>();
-    for (const [child, note] of consentNotes(read, today)) {
-      const key = child.passportNumber || child.name;
-      const before = children.get(key);
-      children.set(key, { ids: [...(before?.ids ?? []), child.id], name: child.name || child.passportNumber, text: note.text, settled: note.settled || Boolean(before?.settled) });
-    }
-    if (showDeleted || !children.size) return null;
-    const list = [...children.values()];
-    const [open, settled] = [list.filter((child) => !child.settled), list.filter((child) => child.settled)];
-    const button = "ml-2 whitespace-nowrap font-semibold text-brand underline disabled:opacity-60";
+    const list = showDeleted ? [] : childrenWithoutFather(docs, today);
+    if (!list.length) return null;
     return (
-      <div className="space-y-1 text-[13px] text-ink">
-        {open.length > 0 && (
-          <ul className="space-y-1 rounded-md bg-warning-soft px-3 py-2">
-            {open.map((child) => <li key={child.ids[0]}><strong>{child.name}</strong>: {child.text}<button type="button" className={button} disabled={busyId !== null} onClick={() => void settleWithMother(child.ids, true)}>Ээжтэйгээ яваа</button></li>)}
-          </ul>
-        )}
-        {settled.map((child) => <p key={child.ids[0]} className="px-3">{child.name}: ээжтэйгээ яваа<button type="button" className={button} disabled={busyId !== null} onClick={() => void settleWithMother(child.ids, false)}>Буцаах</button></p>)}
+      <div className="space-y-1.5">
+        {list.filter((child) => !child.settled).map((child) => <ConsentAlarm key={child.ids[0]} name={child.name} text={child.text} busy={busyId !== null} onSettle={() => void settleWithMother(child.ids, true)} />)}
+        {list.filter((child) => child.settled).map((child) => (
+          <div key={child.ids[0]} className="flex flex-wrap items-center gap-2 px-3 text-[13px] text-ink">
+            {child.name}: ээжтэйгээ яваа <Button size="xs" variant="secondary" disabled={busyId !== null} onClick={() => void settleWithMother(child.ids, false)}>Буцаах</Button>
+          </div>
+        ))}
       </div>
     );
   }
@@ -876,6 +868,7 @@ export function CustomerDocumentsTab({
                       )}
                     </div>
                     <div className="mt-2.5 flex flex-wrap gap-1.5">
+                      {sender.consent?.length ? <ConsentBadge names={sender.consent} /> : null}
                       {DOCUMENT_CATEGORY_ORDER.map((key) => {
                         const count = sender.by_category[key] || 0;
                         return count ? (

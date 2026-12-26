@@ -579,6 +579,8 @@ export type DocumentSenderSummary = {
   last_at: string;
   by_category: Record<CustomerDocumentCategory, number>;
   phones: string[];
+  /** Children under 18 without the father among this customer's passports, not settled yet (guardianConsent.ts). */
+  consent?: string[];
 };
 
 export type DriveSyncRecentFile = {

@@ -66,7 +66,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         const senders = await listDocumentSenders({ dateFrom, dateTo, deleted,
           search: typeof req.query.q === "string" ? req.query.q : undefined,
           limit: limit + 1, offset });
-        return res.status(200).json({ ok: true, senders: senders.slice(0, limit), hasMore: senders.length > limit });
+        const { childrenToAskAbout } = await import("../../../lib/passportWithMother");
+        // The list opens also when this cannot be worked out.
+        const children = deleted ? new Map<string, string[]>() : await childrenToAskAbout(senders.slice(0, limit).map((sender) => sender.sender_id)).catch(() => new Map<string, string[]>());
+        return res.status(200).json({ ok: true, senders: senders.slice(0, limit).map((sender) => ({ ...sender, consent: children.get(sender.sender_id) })), hasMore: senders.length > limit });
       }
       const senderId =
         typeof req.query.sender_id === "string" ? req.query.sender_id : undefined;

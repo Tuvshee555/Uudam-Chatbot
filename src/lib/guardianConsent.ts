@@ -7,7 +7,7 @@
 import { ageText } from "./contracts/ages";
 import { ageInMonths } from "./contracts/fares";
 import { birthFromRegister, latinKey } from "./contracts/names";
-import { passportDate } from "./passportFields";
+import { passportDate, passportFields } from "./passportFields";
 
 export type FamilyMember = {
   surname: string;
@@ -73,4 +73,17 @@ export function consentNotes<T extends FamilyMember>(group: T[], day: string): M
       : `${age}. Аав нь${father} энд алга: хамт явахгүй бол итгэмжлэл хэрэгтэй.` });
   }
   return notes;
+}
+
+export type ChildAlone = { /** Every photo of this child's passport. */ ids: number[]; name: string } & ConsentNote;
+/** The same for the passport photos of one customer: each child once, however many photos were sent. */
+export function childrenWithoutFather(docs: Array<{ id: number; extracted_json: Record<string, unknown> | null }>, day: string): ChildAlone[] {
+  const read = docs.map((doc) => ({ id: doc.id, fields: passportFields(doc.extracted_json) })).map(({ id, fields }) => ({ ...fields, id, name: fields.fullName, register: fields.registerNumber }));
+  const children = new Map<string, ChildAlone>();
+  for (const [child, note] of consentNotes(read, day)) {
+    const key = child.passportNumber || child.name;
+    const before = children.get(key);
+    children.set(key, { ids: [...(before?.ids ?? []), child.id], name: child.name || child.passportNumber, text: note.text, settled: note.settled || Boolean(before?.settled) });
+  }
+  return [...children.values()];
 }
