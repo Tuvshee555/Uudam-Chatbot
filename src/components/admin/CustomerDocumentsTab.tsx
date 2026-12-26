@@ -20,6 +20,7 @@ import type {
   DocumentSenderSummary,
 } from "@/lib/adminTypes";
 import { formatTime } from "@/lib/adminUtils";
+import { consentNotes } from "@/lib/guardianConsent";
 import { passportCopyLines, passportFields, passportNeedsReread, passportSheetLine } from "@/lib/passportFields";
 import { onePerPassport } from "@/lib/photoFiles";
 import { documentKind, PhotoLightbox } from "./CustomerDocumentPreview";
@@ -412,6 +413,48 @@ export function CustomerDocumentsTab({
       >
         <Icons.copy size={14} /> {lines.count} хүнийг нэг дор хуулах
       </button>
+    );
+  }
+
+  /** «Ээжтэйгээ яваа», or taken back, on every photo of one child's passport. */
+  async function settleWithMother(ids: number[], on: boolean) {
+    setBusyId(ids[0]);
+    try {
+      const response = await apiFetch("/api/admin/customer-documents", {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: ids[0], ids, with_mother: on }),
+      });
+      const json = (await response.json().catch(() => ({}))) as { documents?: CustomerDocument[] };
+      if (!response.ok || !json.documents) throw new Error("not_saved");
+      const saved = new Map(json.documents.map((doc) => [String(doc.id), doc]));
+      setDocuments((previous) => previous.map((item) => saved.get(String(item.id)) ?? item));
+    } catch { toast.error("Хадгалж чадсангүй. Дахин оролдоно уу."); }
+    finally { setBusyId(null); }
+  }
+
+  /** Children under 18 whose father's passport is not among this customer's: a reminder about «итгэмжлэл», until staff settle it. */
+  function consentReminder(docs: CustomerDocument[]) {
+    const read = docs.map((doc) => ({ id: doc.id, fields: passportFields(doc.extracted_json) })).map(({ id, fields }) => ({ ...fields, id, name: fields.fullName, register: fields.registerNumber }));
+    const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Ulaanbaatar" });
+    const children = new Map<string, { ids: number[]; name: string; text: string; settled: boolean }>();
+    for (const [child, note] of consentNotes(read, today)) {
+      const key = child.passportNumber || child.name;
+      const before = children.get(key);
+      children.set(key, { ids: [...(before?.ids ?? []), child.id], name: child.name || child.passportNumber, text: note.text, settled: note.settled || Boolean(before?.settled) });
+    }
+    if (showDeleted || !children.size) return null;
+    const list = [...children.values()];
+    const [open, settled] = [list.filter((child) => !child.settled), list.filter((child) => child.settled)];
+    const button = "ml-2 whitespace-nowrap font-semibold text-brand underline disabled:opacity-60";
+    return (
+      <div className="space-y-1 text-[13px] text-ink">
+        {open.length > 0 && (
+          <ul className="space-y-1 rounded-md bg-warning-soft px-3 py-2">
+            {open.map((child) => <li key={child.ids[0]}><strong>{child.name}</strong>: {child.text}<button type="button" className={button} disabled={busyId !== null} onClick={() => void settleWithMother(child.ids, true)}>Ээжтэйгээ яваа</button></li>)}
+          </ul>
+        )}
+        {settled.map((child) => <p key={child.ids[0]} className="px-3">{child.name}: ээжтэйгээ яваа<button type="button" className={button} disabled={busyId !== null} onClick={() => void settleWithMother(child.ids, false)}>Буцаах</button></p>)}
+      </div>
     );
   }
 
@@ -927,6 +970,7 @@ export function CustomerDocumentsTab({
                       </button>
                     )}
                   </div>
+                  {key === "passport" && consentReminder(docs)}
                   <div className={cx("grid gap-3", key === "voice" || isPaperKind(key) ? "lg:grid-cols-2 2xl:grid-cols-3" : "sm:grid-cols-2 xl:grid-cols-3")}>
                     {docs.map((doc) => (
                       <DocumentCard

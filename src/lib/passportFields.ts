@@ -29,6 +29,8 @@ export type PassportFields = {
   registerVerified: boolean;
   /** What must be compared with the photo before it is used: nothing proves it and it does not look right. */
   doubts: PassportDoubt[];
+  /** The day staff said «Ээжтэйгээ яваа» about this child (guardianConsent.ts). */
+  withMotherOn?: string;
 };
 export type PassportDoubt = "name" | "register" | "number";
 /** Said wherever the value is used: the card, the copied lines, the booking, the insurance list and the contract. */
@@ -254,6 +256,7 @@ export function passportFields(extracted: Record<string, unknown> | null | undef
     expiryVerified: Boolean(mrz?.expiry) || staffTyped,
     registerVerified,
     doubts,
+    ...(text(passport.with_mother_on) && { withMotherOn: text(passport.with_mother_on) }),
   };
 }
 

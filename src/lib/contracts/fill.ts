@@ -15,6 +15,7 @@
  * in the database (store.ts claimFillCall).
  */
 import { storedWebsiteTripSlug, websiteTripSlugFromUrl } from "../bookingWebsite";
+import { consentNotes } from "../guardianConsent";
 import { DOUBT_TEXT, type PassportFields } from "../passportFields";
 import type { ConversationRow } from "../travelSessionDb";
 import type { TravelTrip } from "../travelTypes";
@@ -527,6 +528,12 @@ export function assembleDraft(answer: FillAnswer, prompt: FillPrompt, input: Fil
   patch.touristName = touristLine(travellers);
   if (!travellers.length) flag("problem", "touristName", "Паспорт ирээгүй, нэр чатад алга. Нэр, регистрийг гараар бичнэ үү.");
   else if (travellers.some((traveller) => traveller.warnings.length)) flag("check", "touristName", "Нэр, регистрийг паспортын зурагтай тулгана уу.");
+
+  const family = travellers.map((traveller) => {
+    const fields = input.passports.find((passport) => passport.documentId === traveller.documentId)?.fields;
+    return { surname: fields?.surname ?? "", givenName: fields?.givenName ?? "", name: traveller.latin || traveller.name, otherName: traveller.name, birthDate: traveller.birthDate, register: traveller.register, withMotherOn: fields?.withMotherOn };
+  });
+  for (const [child, note] of consentNotes(family, tripDay)) if (!note.settled) flag("check", "touristName", `${child.otherName || child.name}: ${note.text}`);
 
   const counts = countsOf(answer, travellers, fares, flag);
   // A child without a passport photo: the age the chat gives is kept for the age check.

@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { passportFields } from "../src/lib/passportFields";
-import { ageGroup, ageOf, issuesOf, namedInContract, peopleState, sheetLines, travellers, type ContractPeople, type PassportDoc, type PersonRow } from "../src/lib/register/people";
+import { consentOf, ageGroup, ageOf, issuesOf, namedInContract, peopleState, sheetLines, travellers, type ContractPeople, type PassportDoc, type PersonRow } from "../src/lib/register/people";
 import type { Booking, PersonFields } from "../src/lib/register/types";
 
 function booking(id: string, patch: Partial<Booking> = {}, facts: Partial<Booking["facts"]> = {}): Booking {
@@ -55,6 +55,24 @@ test("a register number that lost its first letter is said in the booking until 
   assert.deepEqual(said([doc(1, short)]), ["Регистрийг зургаас шалгах"]);
   assert.deepEqual(said([doc(1, BOLD)]), []);
   assert.deepEqual(said([doc(1, short)], { a: { names: "Туршилт Болд Рю90010112" } }), [], "the contract has it in Cyrillic");
+});
+
+test("a child without the father on the booking: a calm reminder that «Ээжтэйгээ яваа» or a note settles", () => {
+  const child = (more = {}) => passport("BOLD", "ORNO", "", "E3333333", { date_of_birth: "2012-05-01", ...more });
+  const about = (docs: PassportDoc[], rows: PersonRow[] = []) => {
+    const list = people([booking("a")], docs, rows)("a");
+    const orno = list.find((person) => person.givenName === "ORNO")!;
+    const trip = booking("a", { people: list });
+    const issue = issuesOf(orno, trip).find((item) => /итгэмжлэл/.test(item.text));
+    return { issue, settled: consentOf(orno, trip)?.settled, grave: peopleState(trip).grave };
+  };
+  const alone = about([doc(2, TUYA), doc(3, child())]);
+  assert.deepEqual([alone.issue?.text, alone.issue?.grave, alone.issue?.later, alone.grave], ["14 настай. Аав нь (BOLD) энд алга: хамт явахгүй бол итгэмжлэл хэрэгтэй.", false, true, 0]);
+  assert.equal(about([doc(1, BOLD), doc(3, child())]).issue, undefined, "the father is on the booking");
+  assert.match(about([doc(1, BOLD), doc(3, child())], [row({ documentId: 1, away: true })]).issue?.text ?? "", /итгэмжлэл/, "he is not travelling after all");
+  const pressed = about([doc(2, TUYA), doc(3, child({ with_mother_on: "2027-02-01" }))]);
+  assert.deepEqual([pressed.issue, pressed.settled], [undefined, true]);
+  assert.equal(about([doc(2, TUYA), doc(3, child())], [row({ documentId: 3, away: null, note: "итгэмжлэл ирсэн" })]).issue, undefined);
 });
 
 test("a photo from somebody else's phone finds the contract that names the person", () => {

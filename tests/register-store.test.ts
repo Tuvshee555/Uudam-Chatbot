@@ -302,6 +302,21 @@ test("office expenses: only an owner sees, writes or takes them out, and a resen
   assert.equal(company.worksheets.length, 1);
 });
 
+test("«Ээжтэйгээ яваа» is said on the passport, comes back off it, and changes nothing else", async () => {
+  const { contract, api } = await setup();
+  const read = { passport: { surname: "BOLD", given_name: "ORNO", full_name: "BOLD ORNO", passport_number: "E3333333", date_of_birth: "2086-05-01" } };
+  const photo = Number((await db.query<{ id: string }>("INSERT INTO travel_customer_documents (sender_id, category, status, extracted_json) VALUES ('buyer-9', 'passport', 'needs_review', $1::jsonb) RETURNING id", [JSON.stringify(read)])).rows[0].id);
+  await contract("1");
+  const stored = async () => (await db.query<{ extracted_json: { passport: Record<string, unknown> } }>("SELECT extracted_json FROM travel_customer_documents WHERE id = $1", [photo])).rows[0].extracted_json.passport;
+  assert.equal((await api(STAFF, { body: { action: "withMother", documentIds: [photo], on: true } })).status, 200);
+  const { with_mother_on: day, ...rest } = await stored();
+  assert.match(String(day), /^\d{4}-\d{2}-\d{2}$/);
+  assert.deepEqual(rest, read.passport);
+  await api(STAFF, { body: { action: "withMother", documentIds: [photo], on: false } });
+  assert.deepEqual(await stored(), read.passport);
+  assert.equal((await api(STAFF, { body: { action: "withMother", documentIds: [999_999], on: true } })).status, 404);
+});
+
 test("passports: placed, noted, corrected and typed by staff; they move with a merge and come back", async () => {
   const { contract, api, ...store } = await setup();
   await db.query("INSERT INTO travel_senders (sender_id, platform, display_name) VALUES ('buyer-1', 'facebook', 'Туршилт Ахлагч') ON CONFLICT DO NOTHING");

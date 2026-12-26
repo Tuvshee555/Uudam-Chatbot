@@ -211,7 +211,7 @@ function parseAmount(value: unknown): number {
   return Number.isFinite(num) ? Math.max(0, Math.trunc(num)) : 0;
 }
 
-async function writeDocumentAudit(input: {
+export async function writeDocumentAudit(input: {
   documentId: number;
   action: string;
   actor?: string;

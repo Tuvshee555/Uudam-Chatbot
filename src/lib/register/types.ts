@@ -66,6 +66,8 @@ export type Traveller = PersonFields & {
   expiryVerified: boolean;
   /** What of the photo's reading must be compared with the photo (passportFields.ts). */
   unsure?: PassportDoubt[];
+  /** The day staff said «Ээжтэйгээ яваа» about this child's passport. */
+  withMotherOn?: string;
   /** The contract names them: their register number is corrected there, and they are left out with «явахгүй», never deleted. */
   inContract: boolean;
   /** Every photo of this person's passport, the one shown first. */

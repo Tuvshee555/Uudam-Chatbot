@@ -8,7 +8,7 @@ import { readExpenses, saveExpense, setExpenseRemoved } from "../../../lib/regis
 import { inPick, type Pick } from "../../../lib/register/overview";
 import { linesOf, shownUnder } from "../../../lib/register/insurance";
 import { markInsurance, removeMarks, saveReturnDay, setInsured } from "../../../lib/register/insuranceStore";
-import { correctPassport, findPassports, notePerson, placePassport, savePerson, setPersonRemoved } from "../../../lib/register/peopleStore";
+import { correctPassport, findPassports, notePerson, placePassport, savePerson, setPersonRemoved, settleWithMother } from "../../../lib/register/peopleStore";
 import { addEntry, attachShot, factsFrom, landFrom, landMistake, mergeBookings, readBookings, readOwners, readShots, RegisterRefusal, saveDetails, saveFacts, saveLand, saveOwners, setEntryDay, setEntryRemoved, skipShot, unmergeBooking, unskipShot, uuidFrom } from "../../../lib/register/store";
 import { ENTRY_KINDS, OWNER_KINDS, type EntryKind, type RegisterPayload } from "../../../lib/register/types";
 
@@ -133,6 +133,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         await notePerson(need(body.bookingId), ids, idsFrom(body.personIds), note(body.note), me);
         break;
       }
+      case "withMother": await settleWithMother(documentsFrom(body.documentIds), body.on === true, me); break;
       case "passportFix": {
         const id = documentFrom(body.documentId);
         if (!id) throw new RegisterRefusal("Хүсэлт буруу байна.");

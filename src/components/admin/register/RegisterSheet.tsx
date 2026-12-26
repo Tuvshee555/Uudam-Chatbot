@@ -4,7 +4,7 @@ import { cx, Icons } from "@/components/ui";
 import { formatMoney } from "@/lib/contracts/form";
 import { inFilter, landPeopleChanged, listDay, partyText, peopleOf, stateText, tonesOf, totalsOf, type BookingMoney } from "@/lib/register/money";
 import { insuranceOf } from "@/lib/register/insurance";
-import { peopleState } from "@/lib/register/people";
+import { consentOf, peopleState } from "@/lib/register/people";
 import type { Booking } from "@/lib/register/types";
 import { draftKeys, isEditable, RegisterCell, startCell, type ColumnKey } from "./RegisterCell";
 import { bandDay, hasDraft, shortDay, toneClass, useDraftMarks, type AddEntry, type Change } from "./registerUi";
@@ -65,7 +65,8 @@ const SheetRow = memo(function SheetRow({ booking, sums, number, selected, tabba
   const costs = entries.filter((entry) => entry.kind === "cost");
   const people = peopleState(booking);
   const awaited = inFilter(sums, "people");
-  const passportNotes = awaited ? [people.missing > 0 && `${people.missing} хүний паспорт дутуу`, people.grave > 0 && `Шалгах ${people.grave}`, people.ask > 0 && "Энэ аялалд хамаарах эсэхийг сонгох паспорт байна", people.extra > 0 && `Гэрээнээс ${people.extra} хүн илүү`].filter(Boolean).join("\n") : "";
+  const unaccompanied = awaited ? booking.people.filter((person) => consentOf(person, booking)?.settled === false).length : 0;
+  const passportNotes = awaited ? [people.missing > 0 && `${people.missing} хүний паспорт дутуу`, people.grave > 0 && `Шалгах ${people.grave}`, people.ask > 0 && "Энэ аялалд хамаарах эсэхийг сонгох паспорт байна", people.extra > 0 && `Гэрээнээс ${people.extra} хүн илүү`, unaccompanied > 0 && `Итгэмжлэл шалгах ${unaccompanied} хүүхэд`].filter(Boolean).join("\n") : "";
   const state = SHORT[sums.problem ?? ""] || stateText(sums);
   const waits = (col: ColumnKey) => unsaved.split(" ").includes(col) && typed;
   const at = { id: booking.id, editing };

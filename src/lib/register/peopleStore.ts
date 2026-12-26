@@ -5,6 +5,7 @@
  */
 import { updateCustomerDocument } from "../customerDocuments";
 import { queryNeon } from "../neonDb";
+import { setWithMother } from "../passportWithMother";
 import { line, record, RegisterRefusal, RegisterStoreError } from "./base";
 import { DOCUMENTS, personFrom, readPassportDocs } from "./peopleRead";
 import { claimBooking, ensureRegisterSchema, inTransaction } from "./store";
@@ -71,6 +72,13 @@ export async function setPersonRemoved(ids: string[], removed: boolean, who: str
     const done = await client.query(`UPDATE travel_register_people SET removed_at = ${removed ? "NOW()" : "NULL"}, removed_by = $2 WHERE id = ANY($1::uuid[]) AND document_id IS NULL RETURNING id`, [ids, removed ? who : null]);
     if (!done.rows.length) throw new RegisterRefusal("Энэ хүн олдсонгүй. Хуудсыг шинэчилнэ үү.", 404);
   });
+}
+
+/** «Ээжтэйгээ яваа» on a child, or taken back: said on the passport, so «Ирсэн зургууд» goes quiet too. */
+export async function settleWithMother(documentIds: number[], on: boolean, who: string): Promise<void> {
+  const saved = await setWithMother(documentIds, on, who || "admin");
+  if (!saved) throw new RegisterStoreError("no_database");
+  if (!saved.length) throw new RegisterRefusal("Паспортын зураг олдсонгүй. Хуудсыг шинэчилнэ үү.", 404);
 }
 
 /** A misread passport put right against its photo: the same correction as «Засах» in «Ирсэн зургууд». */

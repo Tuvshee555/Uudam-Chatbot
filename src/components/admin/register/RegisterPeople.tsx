@@ -3,7 +3,7 @@ import { Button, cx, IconButton, Icons, Input, Modal } from "@/components/ui";
 import { CopyRow, copyText } from "@/components/admin/CustomerDocumentCard";
 import { PhotoCopy } from "@/components/admin/PhotoCopy";
 import { linesOf } from "@/lib/register/insurance";
-import { ageOf, issuesOf, peopleState, sheetLines } from "@/lib/register/people";
+import { ageOf, consentOf, issuesOf, peopleState, sheetLines } from "@/lib/register/people";
 import type { Booking, FoundPassport, PersonFields, Traveller } from "@/lib/register/types";
 import { Section } from "./RegisterParts";
 import { toneClass, type Change } from "./registerUi";
@@ -28,6 +28,13 @@ function Person({ person, newId, booking, number, left, busy, onChange, onEdit, 
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const issues = left ? [] : issuesOf(person, booking);
+  const consent = left ? null : consentOf(person, booking);
+  /** Said on the passport, for every screen; without a photo it is written in the note. */
+  const withMother = (on: boolean) => {
+    if (person.documentIds.length) return onChange({ action: "withMother", documentIds: person.documentIds, on }, on ? `${nameOf(person)}: ээжтэйгээ яваа.` : undefined);
+    const words = [person.note, "Ээжтэйгээ яваа"].filter(Boolean).join("; ");
+    return onChange(person.rowId ? { action: "personNote", bookingId: booking.id, documentIds: [], personIds: person.rowIds, note: words } : { action: "person", id: newId(), bookingId: booking.id, person: typed, note: words }, `${nameOf(person)}: ээжтэйгээ яваа.`);
+  };
   const line = linesOf(booking).find((item) => item.person.key === person.key);
   const insured = line?.state === "done" ? "Даатгуулсан" : line?.state === "sent" ? "Даатгалд илгээсэн" : "";
   const missing = !left && !person.documentIds.length && !person.passportNumber;
@@ -52,11 +59,12 @@ function Person({ person, newId, booking, number, left, busy, onChange, onEdit, 
         <span className="w-5 shrink-0 text-[13px] tabular-nums">{number}.</span>
         <span className="min-w-0 flex-1">
           <span className="break-words text-[13px] font-semibold">{nameOf(person)}</span>
-          <span className="block text-[12.5px] empty:hidden">{[ageOf(person, booking), insured, person.note].filter(Boolean).join(" · ")}</span>
+          <span className="block text-[12.5px] empty:hidden">{[ageOf(person, booking), consent?.settled && "Ээжтэйгээ яваа", insured, person.note].filter(Boolean).join(" · ")}</span>
           {issues.map((issue) => <span key={issue.text} className={cx("block text-[12.5px] font-semibold", issue.grave && !missing && "text-danger")}>{issue.text}</span>)}
         </span>
         <span aria-hidden="true" className={cx("mt-0.5 shrink-0", open && "rotate-90")}><Icons.chevronRight size={16} /></span>
       </button>
+      {consent && !consent.settled && <button type="button" className={cx(link, "mb-1.5 ml-8")} disabled={busy} onClick={() => void withMother(true)}>Ээжтэйгээ яваа</button>}
       {open && (
         <div className="space-y-2 bg-surface-sunken px-2.5 py-2">
           <div className="flex gap-3">
@@ -76,6 +84,7 @@ function Person({ person, newId, booking, number, left, busy, onChange, onEdit, 
           <Input dense label="Өрөө, вагон, тэмдэглэл" value={note ?? person.note} placeholder="2 ортой өрөө, купе…" onChange={(event) => setNote(event.target.value)} onBlur={() => void saveNote()} />
           <div className="flex flex-wrap gap-x-4 gap-y-1">
             <button type="button" className={link} disabled={busy} onClick={onEdit}>Засах</button>
+            {consent?.settled && <button type="button" className={link} disabled={busy} onClick={() => void withMother(false)}>«Ээжтэйгээ яваа» буцаах</button>}
             {person.canReread && <button type="button" className={link} disabled={busy} title="AI зургийг нэг удаа дахин уншина" onClick={() => void onReread(person.documentIds[0])}>Зургаас дахин унших</button>}
             {!person.documentIds.length && person.rowId && !person.inContract
               ? <button type="button" className={link} disabled={busy} onClick={() => void onChange({ action: "removePerson", ids: person.rowIds }, `${nameOf(person)}: хаслаа.`)}>Хасах</button>

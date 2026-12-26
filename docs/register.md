@@ -32,6 +32,7 @@ A transfer screenshot is only a suggestion. Nothing is counted until staff check
 - A chat with several trips: photos sent before the first trip left belong to it. A later trip only asks «does this person come too?». A passport that is certainly on one booking is not guessed onto another.
 - «Явахгүй» and «явна» are decisions about the person and hold for every photo of them, also one sent later. A note decides nothing (`away` is null): if the contract stops naming somebody, a note alone does not keep them on the trip.
 - The contract's Cyrillic name is shown beside the passport's Latin one and never replaces it.
+- «Итгэмжлэл» (`src/lib/guardianConsent.ts`): somebody under 18 on the departure day, and no adult on the booking whose given name is the child's surname (the father). A calm reminder in «Бүртгэл», «Ирсэн зургууд» and the contract filled from a chat; it blocks nothing. «Ээжтэйгээ яваа» settles it: saved on the passport as `with_mother_on`, for 180 days. A note with «итгэмжлэл», «аавтай» or «ээжтэй» settles it for that booking.
 - A passport is missing only for a trip still ahead. History never asks for one.
 - Passport photos are hidden after 180 days, but not while their customer has a trip ahead or one that ended within a month (`customerDocuments.ts`).
 

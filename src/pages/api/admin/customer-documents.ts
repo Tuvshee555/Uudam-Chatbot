@@ -123,6 +123,15 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         const status = result.outcome === "not_found" ? 404 : result.outcome === "daily_limit" || result.outcome === "too_soon" ? 429 : result.outcome === "read_failed" || result.outcome === "image_unavailable" ? 502 : 409;
         return res.status(status).json({ error: result.outcome, outcome: result.outcome });
       }
+      // «Ээжтэйгээ яваа»: one press for every photo of the child's passport.
+      if (typeof req.body?.with_mother === "boolean") {
+        const ids = [...new Set([id, ...(Array.isArray(req.body.ids) ? req.body.ids.map(Number) : [])])];
+        if (ids.length > 50 || ids.some((item) => !Number.isSafeInteger(item) || item <= 0)) return res.status(400).json({ error: "valid ids are required" });
+        const { setWithMother } = await import("../../../lib/passportWithMother");
+        const rows = await setWithMother(ids, req.body.with_mother, "admin");
+        if (!rows?.length) return res.status(rows ? 404 : 503).json({ error: rows ? "document_not_found" : "no_database" });
+        return res.status(200).json({ ok: true, documents: rows.map(adminCustomerDocument) });
+      }
       if (req.body?.retry === true) {
         const row = await requeueCustomerImage(id);
         if (!row) return res.status(404).json({ error: "image_not_retryable" });

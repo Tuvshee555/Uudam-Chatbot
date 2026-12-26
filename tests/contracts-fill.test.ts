@@ -66,6 +66,13 @@ async function draftOf(answers: string[], patch: Partial<FillInput> = {}) {
   return { draft: outcome.draft, asked, text: outcome.draft.flags.map((flag) => flag.text).join("\n") };
 }
 
+test("a child whose father is not among the passports: the draft reminds of the consent, once", async () => {
+  assert.doesNotMatch((await draftOf([answer()])).text, /итгэмжлэл/, "BOLD is ANU's father");
+  const names = [{ passport: 1, surname: "Туршилт", given: "Мөнх" }, { passport: 2, surname: "Болд", given: "Ану" }];
+  const without = await draftOf([answer({ adults: 1, names })], { passports: [PEOPLE[1], { ...PEOPLE[2], fields: { ...PEOPLE[2].fields, birthDate: "2093-05-11" } }] });
+  assert.equal(without.draft.flags.filter((flag) => /итгэмжлэл/.test(flag.text)).length, 1);
+});
+
 test("the trips the model chooses from are numbered by name; register numbers are not sent", async () => {
   const { fillPrompt } = await lib();
   const prompt = fillPrompt(input());
