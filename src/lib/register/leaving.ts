@@ -38,12 +38,16 @@ export type LeavingPayload = { today: string; rows: LeavingRow[]; loose: LooseCh
 const LOOSE_DAYS = 30;
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
+/** Their Messenger chat. Typed by hand without one: when every passport on it came from one chat, that chat is theirs. */
+export function chatOfBooking(booking: Booking, chatOf: Map<number, string>): string | null {
+  const chats = new Set(booking.people.filter((person) => person.status === "going").flatMap((person) => person.documentIds).map((id) => chatOf.get(id)).filter(Boolean));
+  return booking.senderId ?? (chats.size === 1 ? [...chats][0]! : null);
+}
+
 function rowOf(booking: Booking, today: string, chatOf: Map<number, string>): LeavingRow {
   const [money, state] = [moneyOf(booking, today), peopleState(booking)];
-  // Typed by hand without a chat: when every passport on it came from one chat, that chat is theirs.
-  const chats = new Set(booking.people.filter((person) => person.status === "going").flatMap((person) => person.documentIds).map((id) => chatOf.get(id)).filter(Boolean));
   return {
-    id: booking.id, senderId: booking.senderId ?? (chats.size === 1 ? [...chats][0]! : null),
+    id: booking.id, senderId: chatOfBooking(booking, chatOf),
     name: booking.facts.customer, chatName: same(booking.chatName, booking.facts.customer) ? "" : booking.chatName,
     trip: booking.facts.trip, day: listDay(booking), daysLeft: money.daysLeft, party: partyText(booking.facts), people: state.need,
     passports: state.passports, missing: state.missing, check: state.grave + state.ask,

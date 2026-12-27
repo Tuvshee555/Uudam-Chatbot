@@ -58,7 +58,7 @@ const finish = (id: string, status: ContractSendStatus, reason = "") =>
     .catch((error) => { logWarn("contract_send.record_failed", { message: error instanceof Error ? error.name : "unknown" }); });
 
 /** The token of the page this customer writes to. With one page there is nothing to look up. */
-async function tokenFor(senderId: string): Promise<string | null> {
+export async function tokenFor(senderId: string): Promise<string | null> {
   const env = getEnv();
   const pages = env.facebookPages.length ? env.facebookPages : env.tokenPage ? [{ pageId: env.facebookPageId, token: env.tokenPage }] : [];
   const tokens = pages.map((page) => pageTokenForRecipient(page.pageId, senderId) ?? page.token);
@@ -71,7 +71,7 @@ async function tokenFor(senderId: string): Promise<string | null> {
 }
 
 /** In the chat's history as our side's message: the next reader and the bot know the contract went out. */
-async function remember(senderId: string, mid: string | null, text: string): Promise<void> {
+export async function remember(senderId: string, mid: string | null, text: string): Promise<void> {
   if (!mid) return;
   await Promise.all([recordOutboundMessage(mid, senderId), dbAppendStaffMessages(senderId, [{ mid, text, at: new Date() }])])
     .catch((error) => logWarn("contract_send.history_failed", { message: error instanceof Error ? error.name : "unknown" }));

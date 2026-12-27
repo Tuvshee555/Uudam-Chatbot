@@ -533,20 +533,28 @@ export function classifyFbFailure(detail: FbCallDetail): FbFailureClass {
 }
 
 /** Upload PDF bytes as a reusable attachment. `ok` with an `attachmentId` is the only success. */
-export async function uploadPdfBufferDetailed(buffer: Buffer, filename: string, pageToken: string): Promise<FbUploadDetail> {
+export function uploadPdfBufferDetailed(buffer: Buffer, filename: string, pageToken: string): Promise<FbUploadDetail> {
+  return uploadDetailed(buffer, { kind: "file", mime: "application/pdf", name: filename.toLowerCase().endsWith(".pdf") ? filename : `${filename}.pdf` }, pageToken);
+}
+
+/** The same for one JPEG picture. */
+export function uploadImageDetailed(jpeg: Buffer, pageToken: string): Promise<FbUploadDetail> {
+  return uploadDetailed(jpeg, { kind: "image", mime: "image/jpeg", name: "picture.jpg" }, pageToken);
+}
+
+async function uploadDetailed(buffer: Buffer, file: { kind: "file" | "image"; mime: string; name: string }, pageToken: string): Promise<FbUploadDetail> {
   const none = { status: null, errorCode: null, errorSubcode: null, errorMessage: null };
   if (isMetaOutboundDisabled()) {
     logMetaOutboundSuppressed("fbAttachmentUpload.uploadPdfBufferDetailed");
     return { ok: false, attachmentId: null, suppressed: true, ...none };
   }
   try {
-    const pdfFilename = filename.toLowerCase().endsWith(".pdf") ? filename : `${filename}.pdf`;
     const formData = new FormData();
-    formData.append("message", JSON.stringify({ attachment: { type: "file", payload: { is_reusable: true } } }));
+    formData.append("message", JSON.stringify({ attachment: { type: file.kind, payload: { is_reusable: true } } }));
     const arrayBuf: ArrayBuffer = buffer.buffer instanceof ArrayBuffer
       ? buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength) as ArrayBuffer
       : new Uint8Array(buffer).buffer;
-    formData.append("filedata", new Blob([arrayBuf], { type: "application/pdf" }), pdfFilename);
+    formData.append("filedata", new Blob([arrayBuf], { type: file.mime }), file.name);
     const resp = await fetch(graphUrl("/me/message_attachments", pageToken), { method: "POST", body: formData });
     if (!resp.ok) {
       const error = await readFbError(resp);
@@ -577,6 +585,11 @@ export function buildFbFileMessageBody(recipientId: string, source: { attachment
 /** Send an uploaded attachment; returns Meta's message id so the send can be logged and recognised as the bot's own. */
 export function sendFbFileAttachmentDetailed(recipientId: string, attachmentId: string, pageToken: string): Promise<FbSendDetail> {
   return sendFbBodyDetailed(buildFbFileMessageBody(recipientId, { attachmentId }), pageToken);
+}
+
+/** Send an uploaded picture that a person pressed a button to send. */
+export function sendFbImageAttachmentDetailed(recipientId: string, attachmentId: string, pageToken: string): Promise<FbSendDetail> {
+  return sendFbBodyDetailed({ recipient: { id: recipientId }, messaging_type: "RESPONSE", message: { attachment: { type: "image", payload: { attachment_id: attachmentId } }, metadata: BOT_MESSAGE_METADATA } }, pageToken);
 }
 
 /**

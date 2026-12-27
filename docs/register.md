@@ -38,7 +38,11 @@ A transfer screenshot is only a suggestion. Nothing is counted until staff check
 
 ## The China arrival card
 
-«Хятадын карт» on a booking's people (`arrivalPack.ts`, `ArrivalPack.tsx`) opens the side panel of the company's Chrome extension at that booking. The panel reads `GET /api/admin/arrival-cards` with the staff member's own sign-in: everybody who still has to enter (from two days ago to three months ahead; no cancelled booking or doubtful day), the photos, our reading of each passport when nothing in it is in doubt, and the days of the trip when exactly one trip fits. From those days it works out the border days and the city, compares our reading with the Chinese site's own, and stops at the visa question when no number is known, otherwise at the traveller's declaration and signature. Nothing is sent from here.
+«Хятадын карт» on a booking's people (`arrivalPack.ts`, `ArrivalPack.tsx`) opens the side panel of the company's Chrome extension at that booking. The panel reads `GET /api/admin/arrival-cards` with the staff member's own sign-in: everybody who still has to enter (from two days ago to three months ahead; no cancelled booking or doubtful day), the photos, our reading of each passport when nothing in it is in doubt, and the days of the trip when exactly one trip fits. From those days it works out the border days and the city, compares our reading with the Chinese site's own, and stops at the declaration and signature. A Mongolian passport without a visa enters visa-free for up to 30 days; a longer trip needs the visa number.
+
+- The two readings differ, or ours is in doubt: `POST {action:"read"}` lets the strong model read the enlarged photo (`arrivalRead.ts`). Two equal readings of three win; what is still open is asked. The answer is kept with the photo, at most two tries a photo and `DAILY_READS` a day. A reading proven by the passport's own check digits (`proven`) needs no third one.
+- A person checks every card and presses once for each: only then does the panel put in their own saved signature and submit.
+- `POST {action:"send"}` puts one QR picture into the family's Messenger chat (`arrivalSend.ts`), only after staff press the button. The chat is looked up from the booking, never taken from the browser. `travel_arrival_sends` keeps what was sent, so a second press sends nothing twice. Facebook refuses whoever has not written for 24 hours; staff send those by hand from Downloads.
 
 ## Insurance
 

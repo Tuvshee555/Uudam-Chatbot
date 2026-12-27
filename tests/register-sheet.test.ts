@@ -207,7 +207,7 @@ test("only an owner or the script's key may send the file, and an old key stops 
 });
 
 test("the arrival-card panel: who goes, grown-ups first, and our reading only when nothing in it is in doubt", () => {
-  const person = (patch: Partial<Traveller>) => ({ status: "going", surname: "Zenora", givenName: "Orven", passportNumber: "PE 0000001", birthDate: "2060-01-02", sex: "M", photoUrl: "/p", ...patch }) as Traveller;
+  const person = (patch: Partial<Traveller>) => ({ status: "going", surname: "Zenora", givenName: "Orven", passportNumber: "PE 0000001", birthDate: "2060-01-02", sex: "M", photoUrl: "/p", documentIds: [7], ...patch }) as Traveller;
   assert.deepEqual(expectOf(person({})), { ywx: "ZENORA", ywm: "ORVEN", idNumber: "PE0000001", birthDate: "2060-01-02", sex: "1", nation: "MNG" });
   for (const patch of [{ surname: "Зенора" }, { passportNumber: "PEO000001" }, { birthDate: "" }, { sex: "" }, { unsure: ["register"] as unknown as Traveller["unsure"] }]) assert.equal(expectOf(person(patch)), null);
   const booking = { facts: { customer: "Орвен", phone: "утас 99000001, 88000001", startDate: "2098-12-27" }, createdOn: "2098-12-01", people: [person({ givenName: "Kid", birthDate: "2090-01-01" }), person({ status: "away" }), person({ photoUrl: "" }), person({ givenName: "Mother", sex: "F" })] } as unknown as Booking;
@@ -217,7 +217,7 @@ test("the arrival-card panel: who goes, grown-ups first, and our reading only wh
   const program = (name: string, title: string) => ({ name, duration: "7 өдөр", dates: [], days: [{ title, hotel: "", text: "" }] });
   const cards = arrivalCards([facts({}, { id: "later" }), facts({ startDate: "2098-12-21" }, { id: "soon", returnDate: "2098-12-27", returnFor: "2098-12-21" }), facts({ startDate: "2098-12-17" }), facts({}, { cancelled: true }), facts({}, { dateDoubt: true }), facts({ startDate: null })], [program("Зенора", "a"), program("Кастия", "b")], TODAY);
   assert.deepEqual(cards.families.map((item) => [item.id, item.back, item.program, item.missing]), [["soon", "2098-12-27", "Зенора", 1], ["later", "", "Зенора", 1]], "who left, was cancelled or has no sure day is not listed");
-  assert.deepEqual(cards.families[0].people.map((item) => [item.photo, item.expect?.sex]), [["/p", "2"], ["/p", "1"]]);
+  assert.deepEqual(cards.families[0].people.map((item) => [item.photo, item.expect?.sex, item.document]), [["/p", "2", 7], ["/p", "1", 7]]);
   assert.deepEqual([cards.families[0].booked, Object.keys(cards.programs)], [4, ["Зенора"]]);
   assert.equal(arrivalCards([facts({})], [program("Зенора", "a"), program("Зенора", "b")], TODAY).families[0].program, "", "two trips that fit alike: neither is taken");
 });

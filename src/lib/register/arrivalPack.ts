@@ -8,14 +8,14 @@ import { tripsLike } from "./insurance";
 import { addDays } from "./money";
 import type { Booking, Traveller } from "./types";
 
-type Expect = { ywx: string; ywm: string; idNumber: string; birthDate: string; sex: "1" | "2"; nation: "MNG" };
+export type Expect = { ywx: string; ywm: string; idNumber: string; birthDate: string; sex: "1" | "2"; nation: "MNG" };
 export type ArrivalFamily = {
   id: string; name: string; trip: string;
   /** The day they set out, and the day back when staff typed one. */
   start: string; back: string;
   /** Whose days in `programs` these are; empty when no trip is surely this one. */
   program: string;
-  people: Array<{ photo: string; expect: Expect | null }>;
+  people: Array<{ photo: string; expect: Expect | null; /** The photo, for a third reading. */ document: number | null }>;
   /** Going, but with no passport photo yet. Nobody at all is known when `people` is empty and this is 0. */
   missing: number;
   /** How many the booking is for. More than are listed: one photo may hold two passports. */
@@ -24,7 +24,7 @@ export type ArrivalFamily = {
 export type ArrivalCards = { families: ArrivalFamily[]; programs: Record<string, ProgramDay[]> };
 
 /** Our reading, only when it is whole and nothing in it is in doubt: a wrong one to compare with is worse than none. */
-export function expectOf(person: Traveller): Expect | null {
+export function expectOf(person: Pick<Traveller, "surname" | "givenName" | "passportNumber" | "sex" | "birthDate" | "unsure">): Expect | null {
   const [ywx, ywm, number] = [person.surname, person.givenName, person.passportNumber].map((text) => text.trim().toUpperCase());
   const idNumber = number.replace(/\s+/g, "");
   const sex = /^(m|male|эр)/i.test(person.sex.trim()) ? "1" : /^(f|female|эм)/i.test(person.sex.trim()) ? "2" : null;
@@ -58,7 +58,7 @@ export function arrivalCards(bookings: Booking[], programs: TripProgram[], today
     out.families.push({
       id: booking.id, name: booking.facts.customer, trip: booking.facts.trip,
       start, back: booking.returnFor === start ? booking.returnDate ?? "" : "", program: program?.name ?? "",
-      people: people.map((person) => ({ photo: person.photoUrl, expect: expectOf(person) })), missing,
+      people: people.map((person) => ({ photo: person.photoUrl, expect: expectOf(person), document: person.documentIds[0] ?? null })), missing,
       booked: booking.facts.adults + booking.facts.children + booking.facts.infants,
     });
   }
