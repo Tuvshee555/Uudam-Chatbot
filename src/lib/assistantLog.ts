@@ -28,6 +28,8 @@ function ensureLogTable(): Promise<boolean> {
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
       )`);
     if (!created) return false;
+    // Who was signed in (owner, 2026-12-27: "which trips did she add herself?" could not be answered from this log).
+    if (!(await queryNeon(`ALTER TABLE travel_assistant_log ADD COLUMN IF NOT EXISTS actor TEXT NULL`))) return false;
     await queryNeon(`CREATE INDEX IF NOT EXISTS idx_travel_assistant_log_session ON travel_assistant_log (session_id, created_at DESC)`);
     return true;
   })().catch(() => {
@@ -44,14 +46,16 @@ export async function logAssistantEvent(event: {
   role: "admin" | "assistant";
   kind: AssistantLogKind;
   text: string;
+  /** The signed-in admin's email. A server outside Vercel (Claude Code testing on a computer) is marked «(local)». */
+  actor?: string | null;
 }): Promise<void> {
   try {
     const text = String(event.text || "").trim().slice(0, MAX_TEXT_CHARS);
     if (!text || !(await ensureLogTable())) return;
     const session = typeof event.sessionId === "string" && /^[\w-]{8,64}$/.test(event.sessionId) ? event.sessionId : null;
     await queryNeon(
-      `INSERT INTO travel_assistant_log (session_id, request_id, role, kind, text) VALUES ($1, $2, $3, $4, $5)`,
-      [session, event.requestId ?? null, event.role, event.kind, text],
+      `INSERT INTO travel_assistant_log (session_id, request_id, role, kind, text, actor) VALUES ($1, $2, $3, $4, $5, $6)`,
+      [session, event.requestId ?? null, event.role, event.kind, text, event.actor ? `${event.actor}${process.env.VERCEL ? "" : " (local)"}` : null],
     );
   } catch (error) {
     logWarn("assistant_log.write_failed", { message: error instanceof Error ? error.message : String(error) });

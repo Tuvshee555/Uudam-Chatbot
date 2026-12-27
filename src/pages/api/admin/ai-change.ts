@@ -1,5 +1,5 @@
 import type { NextApiRequest, NextApiResponse } from "next";
-import { requireAdminAccess } from "../../../lib/adminAccess";
+import { readAdminSession, requireAdminAccess } from "../../../lib/adminAccess";
 import { getClientKey, rateLimitAsync } from "../../../lib/rateLimit";
 import {
   applyAIProposalDirect,
@@ -91,6 +91,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     if (!allowed) return;
 
     if (req.method !== "POST") return res.status(405).end();
+    const actor = readAdminSession(req)?.email.toLowerCase() ?? null;
 
     const clientKey = getClientKey(req);
     const limit = await rateLimitAsync(
@@ -126,7 +127,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         });
       }
       const rolledBack = await rollbackAIRequest(request_id);
-      await logAssistantEvent({ sessionId: session_id, requestId: request_id, role: "assistant", kind: "rolled_back", text: resultText(rolledBack) || "Буцаасан." });
+      await logAssistantEvent({ actor, sessionId: session_id, requestId: request_id, role: "assistant", kind: "rolled_back", text: resultText(rolledBack) || "Буцаасан." });
       return res.status(rolledBack.ok ? 200 : 409).json(rolledBack);
     }
 
@@ -139,7 +140,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         });
       }
       const applied = await applyAIProposalDirect(proposal_direct, instruction.trim());
-      await logAssistantEvent({ sessionId: session_id, role: "assistant", kind: "applied", text: resultText(applied) || "Хэрэгжүүлсэн." });
+      await logAssistantEvent({ actor, sessionId: session_id, role: "assistant", kind: "applied", text: resultText(applied) || "Хэрэгжүүлсэн." });
       return res.status(applied.ok ? 200 : 409).json(applied);
     }
 
@@ -158,7 +159,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       // The proposal as the admin left it on the review page: that, not the stored first reading, is saved.
       const reviewed = proposal_edit && typeof proposal_edit === "object" && Array.isArray(proposal_edit.actions) ? proposal_edit : undefined;
       const applied = await applyAIRequest(request_id, reviewed);
-      await logAssistantEvent({ sessionId: session_id, requestId: request_id, role: "assistant", kind: "applied", text: resultText(applied) || "Хэрэгжүүлсэн." });
+      await logAssistantEvent({ actor, sessionId: session_id, requestId: request_id, role: "assistant", kind: "applied", text: resultText(applied) || "Хэрэгжүүлсэн." });
       return res.status(applied.ok ? 200 : 409).json(applied);
     }
 
@@ -175,10 +176,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         });
       }
       const turns = await recentAssistantTurns(session_id);
-      await logAssistantEvent({ sessionId: session_id, requestId: request_id, role: "admin", kind: "clarification", text: trimmedClarification });
+      await logAssistantEvent({ actor, sessionId: session_id, requestId: request_id, role: "admin", kind: "clarification", text: trimmedClarification });
       const revised = await reviseStoredProposal(request_id, trimmedClarification, { turns });
       if (revised.ok) {
-        await logAssistantEvent({ sessionId: session_id, requestId: request_id, role: "assistant", kind: revised.note ? "note" : "proposal",
+        await logAssistantEvent({ actor, sessionId: session_id, requestId: request_id, role: "assistant", kind: revised.note ? "note" : "proposal",
           text: revised.note || [revised.proposal.summary, ...proposalLines(revised.proposal)].join(" — ") });
       }
       return res.status(revised.ok ? 200 : 409).json(revised);
@@ -187,7 +188,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     if (quick && typeof quick === "object") {
       const created = await createQuickProposal(quick as QuickActionRequest);
       if (!created.ok) return res.status(400).json({ ok: false, error: "quick_action_invalid", message: created.message });
-      await logAssistantEvent({ sessionId: session_id, requestId: created.request_id, role: "admin", kind: "quick_action", text: created.proposal.summary });
+      await logAssistantEvent({ actor, sessionId: session_id, requestId: created.request_id, role: "admin", kind: "quick_action", text: created.proposal.summary });
       return res.status(200).json({ ok: true, proposal: created.proposal, request_id: created.request_id, requires_confirmation: true });
     }
 
@@ -205,7 +206,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     void expireStaleProposals();
     const turns = await recentAssistantTurns(session_id);
-    await logAssistantEvent({ sessionId: session_id, role: "admin", kind: answerTo ? "clarification" : "instruction",
+    await logAssistantEvent({ actor, sessionId: session_id, role: "admin", kind: answerTo ? "clarification" : "instruction",
       text: [answerTo ? `(хариулт: ${answerTo.question.slice(0, 200)})` : "", trimmedInstruction, attachments.length ? `[${attachments.length} зураг]` : "",
         documents.length ? `[файл: ${documents.map((document) => document.name).join(", ").slice(0, 300)}]` : ""].filter(Boolean).join(" ") });
     const openProposals = parseOpenProposals(req.body?.open_proposals);
@@ -214,16 +215,17 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       // One question with real choices (which trip, which day, which amount); nothing is saved yet.
       // answer_to is what the page sends back with a TYPED answer, so it is read as the answer.
       const ask = { ...reply.ask, answer_to: { id: reply.ask.id, question: reply.ask.text, instruction: answeredInstruction(trimmedInstruction, answerTo).slice(0, 6_000), ...(reply.ask.memo ? { memo: reply.ask.memo } : {}), ...(reply.ask.intake ? { intake: reply.ask.intake } : {}) } };
-      await logAssistantEvent({ sessionId: session_id, role: "assistant", kind: "ask",
+      await logAssistantEvent({ actor, sessionId: session_id, role: "assistant", kind: "ask",
         text: [reply.ask.text, ...reply.ask.options.slice(0, 8).map((option) => `• ${option.label}`)].join("\n") });
       return res.status(200).json({ ok: true, ask, source: reply.source || "brain", steps: reply.steps });
     }
     if (reply.kind === "note") {
-      await logAssistantEvent({ sessionId: session_id, role: "assistant", kind: "note", text: reply.text });
+      await logAssistantEvent({ actor, sessionId: session_id, role: "assistant", kind: "note", text: reply.text });
       return res.status(200).json({ ok: true, note: reply.text, steps: reply.steps, ...(reply.handoffs?.length ? { handoffs: reply.handoffs } : {}) });
     }
     const proposal = { proposal: reply.proposal, request_id: reply.request_id, source: reply.source, steps: reply.steps, ...(reply.handoffs?.length ? { handoffs: reply.handoffs } : {}) };
     await logAssistantEvent({
+      actor,
       sessionId: session_id,
       requestId: proposal.request_id,
       role: "assistant",

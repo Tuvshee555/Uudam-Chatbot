@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { NextApiRequest, NextApiResponse } from "next";
 import pg from "pg";
-import { applyTestEnv } from "./helpers/env";
+import { applyTestEnv, TEST_ADMIN_EMAILS } from "./helpers/env";
 import { adminCookieHeaders } from "./helpers/adminAuth";
 
 /**
@@ -69,6 +69,7 @@ async function harness(context: import("node:test").TestContext, options: Harnes
   applyTestEnv({ NEON_DATABASE_URL: "postgres://fixture:fixture@127.0.0.1:1/assistant", BOOKING_DATABASE_URL: undefined, AI_USAGE_ENVIRONMENT: options.environment || "test" });
   const inserted: Array<{ instruction: string; proposal: Record<string, unknown> }> = [];
   const updates: Array<{ id: number; proposal: Record<string, unknown> }> = [];
+  const logged: Array<{ role: string; actor: string }> = [];
   const modelCalls: Array<{ guide: string; user: string; all: string }> = [];
   const agentCalls: Array<{ model: string; temperature: number; tools: string[]; messages: Array<{ role: string; content: unknown }> }> = [];
   const steps = [...(options.agent || [])];
@@ -78,6 +79,7 @@ async function harness(context: import("node:test").TestContext, options: Harnes
       if (/WHERE id\s*=\s*\$1/i.test(sql)) { const found = ROWS.filter((r) => r.id === params[0]); return { rows: found, rowCount: found.length }; }
       return { rows: ROWS, rowCount: ROWS.length };
     }
+    if (/INSERT INTO travel_assistant_log/i.test(sql)) logged.push({ role: String(params[2]), actor: String(params[5]) });
     if (/INSERT INTO travel_ai_change_requests/i.test(sql)) {
       inserted.push({ instruction: String(params[0]), proposal: JSON.parse(String(params[1])) });
       // The real driver returns the BIGSERIAL id as a string.
@@ -138,13 +140,13 @@ async function harness(context: import("node:test").TestContext, options: Harnes
   resetResilienceStateForTests();
   const { default: handler } = await import("../src/pages/api/admin/ai-change");
   const post = async (body: Record<string, unknown>) => { const res = createResponse(); await handler(request(body), res); return res; };
-  return { post, inserted, updates, modelCalls, agentCalls };
+  return { post, inserted, updates, modelCalls, agentCalls, logged };
 }
 
 const VERSION = "2098-10-01T00:00:00Z";
 
 test("a typed instruction goes to the agent; its proposal is saved as a change request, every action version-stamped", async (context) => {
-  const { post, inserted, agentCalls, modelCalls } = await harness(context, { agent: [
+  const { post, inserted, agentCalls, modelCalls, logged } = await harness(context, { agent: [
     () => [{ name: "search_trips", args: { query: "норвел хотын" } }],
     () => [{ name: "get_trip", args: { trip_id: "t-norvel" } }],
     () => [{ name: "propose_changes", args: { reply_text: "Хоол багтаагүй болгоно.", actions: [{ action: "patch", trip_id: "t-norvel", fields: { has_food: false }, summary: "Хоол багтаагүй" }] } }],
@@ -154,6 +156,8 @@ test("a typed instruction goes to the agent; its proposal is saved as a change r
   const proposal = res.body.proposal as { actions: unknown[]; needs_confirmation: boolean };
   assert.deepEqual(proposal.actions, [{ action: "patch", trip_id: "t-norvel", expected_updated_at: VERSION, summary: "«ТУРШИЛТ – НОРВЕЛ ХОТЫН АЯЛАЛ» — Хоол багтаагүй", fields: { has_food: false } }]);
   assert.equal(proposal.needs_confirmation, true);
+  assert.deepEqual(logged.map((line) => [line.role, line.actor]), ["admin", "assistant"].map((role) => [role, `${TEST_ADMIN_EMAILS[0].toLowerCase()} (local)`]),
+    "every line says who was signed in, and that it was not the live site");
   assert.equal(res.body.request_id, 71, "the proposal is saved as a change request and its id reaches the page as a number");
   assert.equal(res.body.source, "agent");
   assert.equal(inserted.length, 1);
