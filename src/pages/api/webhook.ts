@@ -7,7 +7,7 @@ import { askOpenAIChatParts } from "../../lib/openaiFallback";
 import { matchFlow, findTriggeredFlow, getFlowState, setFlowState, clearFlowState, newRuntimeState, runFlowFrom, resumeFlowWithInput, type FlowRule, type FlowDoc, type FlowEffects, type FlowRuntimeState, type RunOutcome, } from "../../lib/flowEngine";
 import { BOT_MESSAGE_METADATA, IMAGES_MESSAGE_TIMEOUT_MS, replyToComment, sendImageMessage, sendQuickReplies } from "../../lib/messenger";
 import { recordOutboundMessage } from "../../lib/outboundMessages";
-import { fromDayWrittenOut } from "../../lib/fromDay";
+import { shortWordsWrittenOut } from "../../lib/fromDay";
 import { finishHubDelivery, verifyInstagramEcho } from "../../lib/instagramHub";
 import { withInfantAskButton } from "../../lib/infantFareAsk";
 import { sendQuickReplies as sendIgQuickReplies } from "../../lib/instagram";
@@ -456,7 +456,7 @@ async function handleMessageTurn(
     && Number(text.trim().replace(/\D/gu, "")) <= (groundingPending?.candidateTripIds.length ?? 0)
     && Boolean(picksOnScreen(groundingPending, history.findLast((message) => message.role === "assistant")?.text));
   const listedDepartures = !rowAfterPicks && mayNameADay(text) ? departuresByTripName(withoutHiddenTrips(await listTrips({ limit: 5000 }))) : undefined;
-  if (!rowAfterPicks) text = programOfferAccepted(history, text) ?? otherPlacesOfferAccepted(history, text) ?? adultCountAnswer(history, text) ?? childAgeAnswer(history, text) ?? optionChosenByNumber(history, text) ?? dayOfOfferedDate(history, text, listedDepartures) ?? partyCountAnswer(history, text) ?? fromDayWrittenOut(text);
+  if (!rowAfterPicks) text = programOfferAccepted(history, text) ?? otherPlacesOfferAccepted(history, text) ?? adultCountAnswer(history, text) ?? childAgeAnswer(history, text) ?? optionChosenByNumber(history, text) ?? dayOfOfferedDate(history, text, listedDepartures) ?? partyCountAnswer(history, text) ?? shortWordsWrittenOut(text);
   // "<place> биш / хэрэггүй / орохгүй / -гүй / -аас бусад" rules that place out: only the rest is matched,
   // and the trips it names are left out of this turn's catalogue (negatedTrip.ts).
   const excludedTripIds = new Set<string>();

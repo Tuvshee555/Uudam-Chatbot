@@ -192,3 +192,21 @@ test("only a day with a short «from» is written out", async () => {
   assert.equal(fromDayWrittenOut("1 сарын 5с хойш"), "1 сарын 5-аас хойш");
   for (const text of ["1/5 suudal bga yu", "1/5 сул уу", "2+1/5 say", "1/45-s", "3-s deesh nas", "1/5-nd"]) assert.equal(fromDayWrittenOut(text), text);
 });
+
+// 2026-12-27, 15:45: «1.4 bn uu» got silence, «1.4 bnu» lists that day.
+test("the chats of 12-27: «bn uu» in two words is «bnu»", async (context) => {
+  const { harness, said } = await start(context);
+  try {
+    for (const [index, text] of ["2.27 bn uu", "2/27 bn uu", "2.27nd bn uu", "2.27 suudal bn uu", "2.27 бн уу"].entries()) {
+      await context.test(`«${text}» lists that day's trips`, async () => {
+        const reply = await said(`two${index}`, text);
+        assert.match(reply, /КОРВАНИ/u, reply);
+        assert.match(reply, /СЭЛВОРА/u, reply);
+        assert.doesNotMatch(reply, /НАРВИК/u, reply);
+      });
+    }
+  } finally { await harness.close(); }
+  const { shortWordsWrittenOut } = await import("../src/lib/fromDay");
+  assert.equal(shortWordsWrittenOut("sain bn uu, aylal bn u"), "sain bnu, aylal bnu");
+  for (const text of ["bi yavj bn", "bn uuraa medne", "abn uu", "бн уулын аялал"]) assert.equal(shortWordsWrittenOut(text), text);
+});

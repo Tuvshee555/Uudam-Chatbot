@@ -243,9 +243,11 @@ test("a delivery that failed is tried again by the bot itself, and answered once
   assert.match(String((sends[0].body.message as { text?: string })?.text), /ХАЙРХАН 7 АЯЛАЛ/i);
 });
 
-test("a delivery that keeps failing becomes a lead for staff", async (context) => {
+test("a delivery that keeps failing stays in the chat's history and becomes a lead for staff", async (context) => {
   const leads: unknown[][] = [];
+  const kept: unknown[][] = [];
   const { sends, webhook } = await setup(context, { sql: (sql, params) => {
+    if (/INSERT INTO travel_conversations/i.test(sql)) { kept.push(params); return [{ id: kept.length }]; }
     if (!/INSERT INTO travel_leads/i.test(sql)) return undefined;
     leads.push(params);
     return [{ id: 1, platform: "instagram", sender_id: "ig-customer-down", kind: "handoff" }];
@@ -257,6 +259,7 @@ test("a delivery that keeps failing becomes a lead for staff", async (context) =
   assert.deepEqual(sends, []);
   assert.equal(leads.length, 1);
   assert.ok(leads[0].includes("ig-customer-down") && leads[0].includes("instagram") && leads[0].includes(TRIP_QUESTION));
+  assert.deepEqual(kept.map((row) => row.slice(0, 3)), [["ig-customer-down", "user", TRIP_QUESTION]], "a chat nobody could answer is still in our list, once");
 });
 
 test("a consultant's Instagram reply stops the bot; Meta's greeting and the bot's own message do not", async (context) => {

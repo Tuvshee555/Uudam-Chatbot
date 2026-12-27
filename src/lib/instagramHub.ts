@@ -3,7 +3,7 @@
  *
  * - Nobody redelivers. The hub is answered before the work starts, so a message that fails once is gone. On 2026-12-27
  *   a slow Redis answer cost both of that day's customers their reply. The delivery is therefore tried again here, and
- *   staff get a lead when it still fails.
+ *   it is kept in the chat's history and staff get a lead when it still fails.
  * - A consultant's reply carries no app id and no bot metadata, and the thread check reads Messenger only, so the bot
  *   could answer over staff. The echo is judged with the thread check's own rules (staffTakeover.ts).
  */
@@ -17,7 +17,7 @@ export const INSTAGRAM_ECHO_SETTLE_MS = 2_500;
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-type HubPayload = { entry?: Array<{ messaging?: Array<{ sender?: { id?: unknown }; message?: { text?: unknown; is_echo?: unknown } }> }> };
+type HubPayload = { entry?: Array<{ messaging?: Array<{ sender?: { id?: unknown }; message?: { text?: unknown; is_echo?: unknown; attachments?: unknown } }> }> };
 
 /** Runs the delivery up to three times: each message's claim (webhookDedup.ts) keeps an answered one from being answered again. */
 export async function finishHubDelivery(process: () => Promise<void>, payload: HubPayload, trace: { requestId: string; correlationId: string }): Promise<void> {
@@ -42,11 +42,18 @@ export async function finishHubDelivery(process: () => Promise<void>, payload: H
 }
 
 async function leaveForStaff(payload: HubPayload, reason: string): Promise<void> {
-  const { ensureDurableLead } = await import("./durableLead");
+  const [{ ensureDurableLead }, { appendMessage }, { queryNeon }] = await Promise.all([import("./durableLead"), import("./conversation"), import("./neonDb")]);
   for (const event of (payload.entry ?? []).flatMap((entry) => entry.messaging ?? [])) {
     const senderId = String(event.sender?.id ?? "").trim();
-    const text = typeof event.message?.text === "string" ? event.message.text.trim() : "";
+    const attached = Array.isArray(event.message?.attachments) && event.message.attachments.length > 0;
+    const text = (typeof event.message?.text === "string" ? event.message.text.trim() : "") || (attached ? "[Хэрэглэгч файл илгээсэн]" : "");
     if (!senderId || !text || event.message?.is_echo) continue;
+    // A message is written to the history only after the checks that failed: on 2026-12-27 a whole chat was in no list of ours.
+    try {
+      const kept = await queryNeon<{ id: number }>(
+        "/* hub_failed:kept */ SELECT id FROM travel_conversations WHERE sender_id = $1 AND role = 'user' AND text = $2 AND created_at > NOW() - INTERVAL '2 minutes' LIMIT 1", [senderId, text]);
+      if (!kept?.rows.length) await appendMessage(senderId, "user", text);
+    } catch (error) { logError("webhook.hub_history_failed", { senderHash: hashIdentifier(senderId), message: error instanceof Error ? error.message : String(error) }); }
     await ensureDurableLead({ platform: "instagram", senderId, customerMessage: text, kind: "handoff",
       context: `Бот Instagram-ын энэ мессежийг боловсруулж чадсангүй (${reason.split(":")[0]}); хэрэглэгчид хариу очоогүй байж магадгүй.` })
       .catch((error) => logError("webhook.hub_lead_failed", { senderHash: hashIdentifier(senderId), message: error instanceof Error ? error.message : String(error) }));

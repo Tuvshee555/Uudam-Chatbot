@@ -19,7 +19,7 @@ Messenger does not change: it stays on `FACEBOOK_PAGES` and the UUDAM app.
 | `appsecret_proof` | The hub sends its own proof with the token, since this deployment never holds the Ursgal app's secret. Every Graph call takes its proof from `appsecretProofFor` (`env.ts`). |
 | Replies | Through the same paths as before (`deliverFastPathReply`, the model path), sent as the Instagram account (`POST /{ig-id}/messages`). |
 | Echoes | Recorded in `travel_echo_events` with `delivered_by = 'hub'`. Instagram gives no app id, so the message itself is judged (`instagramHub.ts` `verifyInstagramEcho`): the bot's own recorded ids, Meta's greeting within 20 seconds of the customer, otherwise a consultant, who then owns the chat until «Ботод буцаах», as on Messenger. |
-| Failures | Nobody redelivers after the 200, so the bot tries a failed delivery twice more itself (1.5 s, 5 s) and leaves staff a lead if it still fails (`finishHubDelivery`). |
+| Failures | Nobody redelivers after the 200, so the bot tries a failed delivery twice more itself (1.5 s, 5 s) and, if it still fails, keeps the message in the chat history and leaves staff a lead (`finishHubDelivery`). |
 
 ## Settings (Vercel → uudam-chatbot → Production only)
 

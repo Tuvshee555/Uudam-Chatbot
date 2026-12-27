@@ -4,4 +4,10 @@
  */
 const SHORT_FROM_DAY = /(?<![\d./-])((?:\d{1,2}\s*\/\s*|\d{1,2}\s*(?:-?\s*[рr])?\s*(?:сарын|sari{1,2}n)\s*)(?:3[01]|[12]\d|0?[1-9]))\s?-?\s?[сs](?![\p{L}\p{N}/-])/giu;
 
+/** «bn uu», «бн уу», «bn u»: «bnu» in two words. The rules know the one word; «1.4 bn uu» got silence where «1.4 bnu» lists that day. */
+const LATIN_IS_THERE = /(?<![\p{L}\p{N}])bn\s+u{1,2}(?![\p{L}\p{N}])/giu;
+const CYRILLIC_IS_THERE = /(?<![\p{L}\p{N}])бн\s+у{1,2}(?![\p{L}\p{N}])/giu;
+
 export const fromDayWrittenOut = (text: string): string => text.replace(SHORT_FROM_DAY, "$1-аас");
+/** The customer's short spellings, written the way the rules read them. */
+export const shortWordsWrittenOut = (text: string): string => fromDayWrittenOut(text).replace(LATIN_IS_THERE, "bnu").replace(CYRILLIC_IS_THERE, "бну");
