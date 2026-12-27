@@ -335,7 +335,8 @@ export function guardUnverifiedPrices(
   if (candidateTrips.length === 0) return reply;
   const lines = reply.split(/\r?\n/);
   // A trip's day of coming back («… гараад 12 сарын 26-нд ирнэ») is not a departure to price; guardUnverifiedDates checks it.
-  const departureDatesIn = (text: string) => parseDepartureDateText(withoutOwnTripWords(withoutVerifiedReturnDays(text, candidateTrips, now) ?? text, candidateTrips), now);
+  const leavesOn = (trip: TravelTrip, ymd: string) => tripSupportsDate(trip, ymd, now) === "match";
+  const departureDatesIn = (text: string) => parseDepartureDateText(withoutOwnTripWords(withoutVerifiedReturnDays(text, candidateTrips, now, leavesOn) ?? text, candidateTrips), now);
   const allReplyDates = departureDatesIn(reply);
   let activeDates = allReplyDates.length === 1 ? allReplyDates : [];
   let activeTrips = candidateTrips;
@@ -405,7 +406,7 @@ export function guardUnverifiedDates(
     const named = replySectionTrips(line, candidateTrips);
     if (named.length) activeTrips = named;
     // «2 сарын 10 гараад 2 сарын 15-нд ирнэ»: the day of coming back is checked by the trip's length, not as a departure.
-    const checked = withoutVerifiedReturnDays(line, activeTrips, now);
+    const checked = withoutVerifiedReturnDays(line, activeTrips, now, (trip, ymd) => tripSupportsDate(trip, ymd, now) === "match");
     if (checked === null) return "REFER";
     const dates = parseDepartureDateText(withoutOwnTripWords(checked, candidateTrips), now);
     if (dates.length === 0) continue;

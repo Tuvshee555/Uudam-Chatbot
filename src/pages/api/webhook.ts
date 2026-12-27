@@ -78,6 +78,7 @@ import { autoHandoffSender, markGetStarted, pauseBookedCustomer, pauseBot, pause
 import { BOOKED_STATUS_HEADING, bookedFollowupReply, bookedStatusTurn, followupLeadLine, isBookingStatusQuestion } from "../../lib/bookedFollowup";
 import { inboundStatus, newInboundOutcome, noteInbound, traceInbound, type InboundOutcome } from "../../lib/inboundTrace";
 import { latestCustomerLead, recordLeadFollowup } from "../../lib/travelLeadsDb";
+import { waitingCustomerAsks } from "../../lib/waitingCustomer";
 import { buildScopedNotScheduledReply } from "../../lib/dateNotScheduled";
 import { conversationLeadContext } from "../../lib/leadContext";
 import { commercialFactsText } from "../../lib/commercialFacts";
@@ -361,7 +362,9 @@ async function handleMessageTurn(
   // Facebook: a customer waiting for a consultant keeps getting help, and the thread check below
   // stops the bot as soon as a consultant replies. Instagram has no thread check, so there the
   // marker still hands the conversation to staff (status reply below).
-  const waitingForConsultant = activePause === "booked_customer" && platform === "facebook" && Boolean(token);
+  // So does a customer who asked for a person and still asks about a trip (waitingCustomer.ts).
+  const waitingForConsultant = platform === "facebook" && Boolean(token) && (activePause === "booked_customer"
+    || (activePause === "handoff" && !attachmentReply && await waitingCustomerAsks({ senderId, text })));
   // A human's pause (a consultant took over, a manual pause, the customer asked for a person):
   // the bot stays out.
   if (activePause && !waitingForConsultant && (activePause !== "booked_customer" || attachmentReply)) {

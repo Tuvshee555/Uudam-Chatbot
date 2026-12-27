@@ -1873,7 +1873,7 @@ export function tripIsLandFlightCombo(trip: TravelTrip): boolean {
   );
 }
 
-function tripMatchesLandFlightComboIntent(trip: TravelTrip): boolean {
+export function tripMatchesLandFlightComboIntent(trip: TravelTrip): boolean {
   if (tripIsLandFlightCombo(trip)) return true;
   const haystack = normText(
     [

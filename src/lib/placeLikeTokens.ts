@@ -136,6 +136,8 @@ export function isVerbOrFunctionWord(word: string): boolean {
   if (LIGHT_VERB.test(word)) return true;
   // "аялал" in any case ("аяллыг", "аялалд") and its Latin spellings: the word for a trip is never a place.
   if (/^(?:аял|ayal|ayl)/u.test(word)) return true;
+  // «талаар», «талаарх», «тухай», "talaar" ("about …") in any ending.
+  if (/^(?:талаар|talaar|тухай|tuhai|tuxai)/u.test(word)) return true;
   if (BARE_VERB_ENDING.test(word) && word.length >= 5) return true;
   if (REFLEXIVE_ENDING.test(word)) return true;
   // "хөтөлбөртэй", "хүүхэдтэй", "нислэгтэй": a thing the trip HAS, not a place.
@@ -258,7 +260,7 @@ export function slippedPlaces(text: string, trips: TravelTrip[]): string | null 
 }
 
 /** «4 хотын аялал», «4hotiin aylal»: the trips named by how many cities they visit (12-23: silence). */
-export const CITY_COUNT = /(?<![\d.,/-])([2-9])\s*-?\s*(?:хотын|хоттой|[hx]ot(?:iin|in|oin|toi|tei))(?!\p{L})/iu;
+export const CITY_COUNT = /(?<![\d.,/-])([2-9])\s*-?\s*(?:н\s+|n\s+)?(?:хотын|хоттой|[hx]ot(?:iin|in|oin|toi|tei))(?!\p{L})/iu;
 export const tripsOfCityCount = (text: string, trips: TravelTrip[]): TravelTrip[] => {
   const count = CITY_COUNT.exec(text)?.[1];
   return count ? trips.filter((trip) => trip.status === "active" && CITY_COUNT.exec(trip.route_name)?.[1] === count) : [];

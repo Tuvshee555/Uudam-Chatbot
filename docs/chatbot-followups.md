@@ -11,6 +11,20 @@ were received but never handled (`dailyCheck.ts`, rules only, no model, read-onl
 one line, most people first; the admin's own answer is beside it and is the right one (owner: she is always right). Start a
 chat review from this list. Chats a person holds are left out.
 
+## 2026-12-27 — the chats of 12-24 .. 12-27 (`tests/review-1227-journeys.test.ts`)
+
+Fixed, each with a journey:
+- «… аяллын талаарх мэдээлэл» got silence: «талаар» ("about") was found in the middle of an ended trip's city and read as a
+  place we do not have. An ended trip's word now has to BEGIN with the typed word (`placeCoverage.ts`).
+- Short days («27 ni», «2 sar 4-nii», «30d») and a day beside programme / price / timetable words; «оны өмнө» / «оны дараа».
+- «Хэзээ ирэх вэ» with a typed day, with no day, or with no trip in hand; weekly trips' days of return were refused by the
+  final checker (`withoutVerifiedReturnDays`).
+- A place trips only change planes in, and a place nothing flies to: said before the list (`placeOffer.ts`).
+- «4-н хотын», «Хэд хонох вэ» under a list, ages typed after the party.
+- After «Хүнтэй холбогдох» trip questions are answered until staff write their first reply (`waitingCustomer.ts`, Facebook).
+
+Open: a fare statement typed in Latin («Tom xvn … xvvxed … yu») stays with staff.
+
 ## 2026-12-19 — which ad a customer came from, and the chats of 12-16 .. 12-19 (`tests/review-1219-journeys.test.ts`, `tests/ad-trips.test.ts`)
 
 Meta names the ad on the first event (id, cut-off title, post id, picture); its post text is not readable with our

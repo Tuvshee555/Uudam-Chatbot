@@ -127,7 +127,7 @@ function parsePassengerText(text: string): { passengers: RequestedPassenger[]; u
   // 2026-11-12: the ages were dropped and the bot asked how many adults, with no child fare). It is read as
   // ages only when its length equals the stated number of children, the one reading that cannot be wrong;
   // otherwise only the last number is the age, as before.
-  for (const match of text.matchAll(/(?<![\d.,/-])(-?\d+(?:\.\d+)?(?:(?:\s*(?:[,/]|болон|ба|bolon|ba|and)\s*|\s+)\d+(?:\.\d+)?)*)\s*(настай|насны|нас(?!\p{L})|nas(?:tai|nii|ny)?(?!\p{L})|years?\s*old|сартай|months?\s*old)/giu)) {
+  for (const match of text.matchAll(/(?<![\d.,/-])(-?\d+(?:\.\d+)?(?:(?:\s*(?:[,/]|болон|ба|bolon|ba|and)\s*|\s+)\d+(?:\.\d+)?)*)\s*(настай|насны|наст?(?!\p{L})|nas(?:tai|nii|ny|t)?(?!\p{L})|years?\s*old|сартай|months?\s*old)/giu)) {
     let parts = match[1].split(/\s*(?:[,/]|болон|ба|bolon|ba|and)\s*|\s+/iu);
     // An unspaced comma may mean a decimal age. Do not guess without a count.
     const childCount = result.filter((row) => row.kind !== "adult").reduce((sum, row) => sum + row.count, 0);
@@ -425,7 +425,11 @@ export function mergeTripSelection(tripId: string, request: TripRequest, previou
     || (request.passengers.length === 1 && (Boolean(request.passengersUpdate) || !previousHasAdults)));
   // Routing and the answer plan both merge the same turn: a selection that already holds
   // this single update is that merge, not an earlier party to restate.
-  const alreadyMerged = request.passengers.length === 1 && !request.passengersExclusive && Boolean(party?.passengers.some((passenger) =>
+  // The same holds for ages just added to the children («15, 12, 8 настай» after «1 том 3 хүүхэд», live 12-26: read a
+  // second time, the 15- and 12-year-olds, who pay the adult fare, replaced the adult and the bot asked how many adults go).
+  const agesMerged = Boolean(same && request.passengerAgeFollowup && request.passengers.length > 1 && same.passengers.length > request.passengers.length
+    && request.passengers.every((passenger) => same.passengers.some((row) => row.kind === passenger.kind && row.age === passenger.age)));
+  const alreadyMerged = agesMerged || request.passengers.length === 1 && !request.passengersExclusive && Boolean(party?.passengers.some((passenger) =>
     passenger.kind === request.passengers[0].kind && passenger.count === request.passengers[0].count && passenger.age === request.passengers[0].age));
   let passengers = request.passengers.length
     ? alreadyMerged ? party!.passengers

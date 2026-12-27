@@ -214,6 +214,8 @@ function typedDateShapes(text: string): string {
   return text
     // «2 sar.n 3» is «2 сарын 3» (live 12-17: the dates were listed again to a customer who had just named one).
     .replace(/(?<!\d)(\d{1,2})\s*(?:сар|sar)\s*\.\s*(?:iin|yn|n|ын|н)(?!\p{L})\s*(?=\d)/giu, "$1 сарын ")
+    // «12-r 28 <place>»: the month with its «-р», the word «сар» left out (live 12-25). «2-р 3 хүн» is a row and a head count.
+    .replace(/(?<![\d./-])(1[0-2]|0?[1-9])\s*-\s*(?:р|r)\s+(3[01]|[12]\d|0?[1-9])(?![\d./]|\s*(?:хүн|hun|том|tom|хүүх|huuh|нас|nas|сая|хоног|honog|өдөр|udur))/giu, "$1 сарын $2")
     .replace(PARTY_AGE_RANGE_RE, " ")
     .replace(HYPHENED_MONTH_RE, "$1 ")
     .replace(AGE_MONTHS_RE, "$1")
@@ -379,7 +381,8 @@ export function resolveRequestedMonth(
   }
 
   // «Он гараад аялал бна уу?»: after New Year, so January.
-  if (/(?:^|\s)(?:он\s+(?:гараад|гарсны\s+дараа)|on\s+(?:garaad|garsnii\s+daraa))(?![\p{L}])/u.test(normalized)) {
+  // «оны дараа» is the same (live 12-24: answered with the departures before New Year).
+  if (/(?:^|\s)(?:он\s+(?:гараад|гарсны\s+дараа)|on\s+(?:garaad|garsnii\s+daraa))(?![\p{L}])/u.test(normalized) || (today.month >= 10 && AFTER_NEW_YEAR_RE.test(normalized))) {
     return buildMonth(1, today.month === 1 ? today.year : today.year + 1);
   }
 
@@ -431,6 +434,11 @@ export type RequestedDepartureScope =
   | { kind: "month"; year: number; month: number }
   | { kind: "unsupported" };
 
+const BEFORE_NEW_YEAR_RE = /(?<!\d\s*|\p{L})(?:шинэ\s+)?(?:оны?|жилийн|онии)\s+(?:өмнө|урд)\p{L}*|(?<!\d\s*|\p{L})(?:shine\s+)?(?:onii?|jiliin)\s+(?:[uo]mn[uo]|urd)\p{L}*/iu;
+const AFTER_NEW_YEAR_RE = /(?<!\d\s*|\p{L})оны\s+дараа(?!\p{L})|(?<!\d\s*|\p{L})onii\s+daraa(?!\p{L})/iu;
+/** «30d <place> aylald», «27 ni aylal bnu» (live 12-26, 12-27: silence): a short ending is read as a day only from 13 up, where no row number or head count is meant. */
+const SHORT_BARE_DAY_RE = /(?<![\d.,/:-]|\p{L})(1[3-9]|2\d|3[01])\s*-?\s*(?:ni|d|д)(?![\p{L}\d])/iu;
+
 const BARE_DAY_LIST_RE = /(?<![\d./:-])((?:[12]\d|3[01]|0?[1-9])(?:\s*(?:[,，]|-|ба|болон|эсвэл|\s)\s*(?:[12]\d|3[01]|0?[1-9]))*)\s*-?\s*(?:нд|ны|нийх|ний|ндээ|nd|niih|nii|nih)(?![\p{L}\d])/iu;
 
 /**
@@ -441,7 +449,7 @@ const BARE_DAY_LIST_RE = /(?<![\d./:-])((?:[12]\d|3[01]|0?[1-9])(?:\s*(?:[,，]|
 function bareDaysOfMonth(text: string, now: Date): string[] | null {
   const normalized = text.normalize("NFKC");
   if (/(?<!\p{L})(?:сар|sar)\p{L}*/iu.test(normalized)) return null;
-  const match = BARE_DAY_LIST_RE.exec(normalized);
+  const match = BARE_DAY_LIST_RE.exec(normalized) ?? SHORT_BARE_DAY_RE.exec(normalized);
   if (!match) return null;
   const today = getMongoliaDateParts(now);
   const resolve = (day: number): string | null => {
@@ -566,8 +574,10 @@ const RETURN_DAY_PHRASE_RE = /(\d{1,2}\s*сарын\s*\d{1,2})\s*-?\s*(?:нд|д
 /**
  * «… 2 сарын 10 гараад 2 сарын 15-нд ирнэ»: a trip's computed day of coming back is not a departure. The line
  * without it, or null when that day is not a real departure on the same line plus the length of one of `trips`.
+ * `leavesOn` knows weekly trips too («Ням гараг бүр»): judged by typed dates alone their true day of return was refused
+ * and the customer got silence (live 12-26).
  */
-export function withoutVerifiedReturnDays(line: string, trips: TravelTrip[], now = new Date()): string | null {
+export function withoutVerifiedReturnDays(line: string, trips: TravelTrip[], now: Date, leavesOn: (trip: TravelTrip, ymd: string) => boolean): string | null {
   const phrases = [...line.matchAll(RETURN_DAY_PHRASE_RE)];
   if (!phrases.length) return line;
   const rest = line.replace(RETURN_DAY_PHRASE_RE, " ");
@@ -575,8 +585,7 @@ export function withoutVerifiedReturnDays(line: string, trips: TravelTrip[], now
   for (const phrase of phrases) {
     const ret = parseDepartureDateText(phrase[1], now)[0];
     if (!ret) return null;
-    const verified = trips.some((trip) => deps.some((dep) => tripReturnYmd(trip, dep) === ret
-      && (trip.departure_dates || []).some((dateText) => tripDateYmds(trip, dateText, now).includes(dep))));
+    const verified = trips.some((trip) => deps.some((dep) => tripReturnYmd(trip, dep) === ret && leavesOn(trip, dep)));
     if (!verified) return null;
   }
   return rest;
@@ -889,12 +898,19 @@ function isBareDateOrMonthMessage(text: string): boolean {
 }
 
 /** Words around a day that only ask whether something leaves then: seats, tickets, "from", "is there" in any spelling. */
-const DAY_ASK_WORD = /^(?:суудал\p{L}*|suudal\p{L}*|тасалбар\p{L}*|tasalbar\p{L}*|аял\p{L}*|a[iy]a?l\p{L}*|сул|sul|д|d|b|a|аас|ээс|оос|өөс|наас|нээс|ноос|нөөс|эхл\p{L}*|ehl\p{L}*|өдрүүд\p{L}*|өдөр\p{L}*|udruud\p{L}*|udur|наар|орчим|хавьд|хавьцаа|бай?нн?у+|bai?nn?u+|бн[ау]+|bn[au]+|бга+|bga+|байгаа|baigaa|бий|bii|bhgui|бхгүй|байхгүй|байгаа[юу]+|bgayu|u|y|мэдээлэл|medeelel|авъ?[яь]а?|авий|авии|avii|avya|awii|сонгох|сонгоё|сонголоо|songoh)$/u;
+const DAY_ASK_WORD = /^(?:суудал\p{L}*|suudal\p{L}*|тасалбар\p{L}*|tasalbar\p{L}*|аял\p{L}*|a[iy]a?l\p{L}*|сул|sul|д|d|b|a|аас|ээс|оос|өөс|наас|нээс|ноос|нөөс|эхл\p{L}*|ehl\p{L}*|өдрүүд\p{L}*|өдөр\p{L}*|udruud\p{L}*|udur|наар|орчим|хавьд|хавьцаа|бай?нн?у+|bai?nn?u+|бн[ау]+|bn[au]+|бга+|bga+|байгаа|baigaa|бий|bii|bhgui|бхгүй|байхгүй|байгаа[юу]+|bgayu|u|y|мэдээлэл|medeelel|авъ?[яь]а?|авий|авии|avii|avya|awii|сонгох|сонгоё|сонголоо|songoh|yal+a?l\p{L}*)$/u;
+/** What is asked about the trips of that day: their programme, timetable or fare, and the verbs of showing it. */
+const DAY_LIST_WORD = /^(?:хөтөлб\p{L}*|h[uo]t[uo]lb\p{L}*|хуваар\p{L}*|huvaar\p{L}*|ямар|yamar|ve|be|гарах|garah|хар[ъь]?[яй]\p{L}*|харуул\p{L}*|har[iy]\p{L}*|haruul\p{L}*|үз\p{L}*|uz\p{L}*|явуул\p{L}*|yavuul\p{L}*|илгээ\p{L}*|ilgee\p{L}*|өгөөч|ugooch)$/u;
+/** The fare, asked beside «аялал» only: a bare «10sar хэд вэ» is the price of the trip in hand, not a search for a day. */
+const DAY_PRICE_WORD = /^(?:үнэ\p{L}*|үнийн|une\p{L}*|vne\p{L}*|хэд|hed)$/u;
+const TRIP_WORD = /^(?:аял|a[iy]a?l|yal+a?l)/u;
 /** «12/23d suudal bga u», «12.25-наас эхлэх үү», «12 sar 28,29,30 udruud 1sar1,2»: a day and nothing else but the question (silent, live 12-16..18). */
 function asksOnlyAboutDays(text: string): boolean {
   const words = text.normalize("NFKC").toLowerCase()
     .replace(/\d{1,2}\s*-?\s*(?:р\s*)?(?:сарын|сард|сар|sard|sar(?:iin|in|yn|un)?)(?!\p{L})/gu, " ").replace(/\d+/g, " ").replace(/[^\p{L}\s]+/gu, " ").split(/\s+/).filter(Boolean);
-  return words.length > 0 && words.every((word) => BARE_DATE_FILLER.has(word) || DAY_ASK_WORD.test(word));
+  const ofTrips = words.some((word) => TRIP_WORD.test(word));
+  return words.length > 0 && words.every((word) => BARE_DATE_FILLER.has(word) || DAY_ASK_WORD.test(word) || DAY_LIST_WORD.test(word)
+    || (ofTrips && DAY_PRICE_WORD.test(word)));
 }
 
 export function hasDepartureDateAvailabilityIntent(text: string, now = new Date()): boolean {
@@ -1225,6 +1241,10 @@ export function resolveRequestedRange(text: string, now: Date): RequestedRange |
   // upcoming date, or invent a month on the customer's behalf.
   if (/(?:оны|жилийн|onii|jiliin)\s*(?:сүүл\p{L}*|suul\p{L}*)|(?:end\s+of\s+(?:the\s+)?year|year[ -]?end)/iu.test(normalized)) return "unsupported";
   if (sharedMonthDayList(normalized, now)) return null;
+  // «Оны өмнө аялал бнуу», «onii umnuh aylal» (live 12-25, twice): from today to the last day of the year. Only near
+  // its end; «5 оны өмнө» is five years ago.
+  const today = getMongoliaDateParts(now);
+  if (today.month >= 10 && BEFORE_NEW_YEAR_RE.test(normalized)) return buildRange(toYmd(today), `${today.year}-12-31`);
   const weekPattern = new RegExp(MONTH_WEEK_RE.source, `${MONTH_WEEK_RE.flags}g`);
   const weeks = Array.from(normalized.matchAll(weekPattern));
   const week = weeks[0];

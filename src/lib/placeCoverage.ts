@@ -37,6 +37,18 @@ function tripHasWord(trip: TravelTrip, word: string): boolean {
 }
 
 /**
+ * Does one of the trip's own words BEGIN with `word`? Asked of ended trips, where a match makes the word a place the bot
+ * does not have. Live 2026-12-26: «… аяллын талаарх мэдээлэл» ("about") was found in the middle of an ended trip's city,
+ * so a question every open trip answered got silence.
+ */
+function tripWordBegins(trip: TravelTrip, word: string): boolean {
+  const words = getTripNameHaystack(trip).split(/[^\p{L}\d]+/u);
+  if (words.some((own) => own.startsWith(stemOf(word)))) return true;
+  const latin = phoneticLatinText(word);
+  return latin.length >= MIN_PLACE_WORD && words.some((own) => phoneticLatinText(own).startsWith(stemOf(latin)));
+}
+
+/**
  * Is `word` in the trip's own description (its website summary or source text), with the same spelling tolerance?
  * Weaker than a name word: used only to choose among trips that each miss a place («<country> <city>»: the city's trips
  * say «… <country>ын …» in their summary, the country's other trip never names the city).
@@ -79,7 +91,7 @@ export async function placesMissingFromTrip(text: string, trip: TravelTrip, trip
   const unexplained = words.filter((word) => !missing.includes(word) && !trips.some((other) => tripHasWord(other, word)));
   if (unexplained.length && endedTrips) {
     const ended = await endedTrips().catch(() => [] as TravelTrip[]);
-    for (const word of unexplained) if (ended.some((other) => other.id !== trip.id && tripHasWord(other, word))) missing.push(word);
+    for (const word of unexplained) if (ended.some((other) => other.id !== trip.id && tripWordBegins(other, word))) missing.push(word);
   }
   return missing;
 }

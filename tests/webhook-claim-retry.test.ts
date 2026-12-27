@@ -55,3 +55,25 @@ test("a claim stored but answered late is still ours, and a lost one leaves the 
     resetRedisStateForTests();
   }
 });
+
+test("the last reply cannot be read or kept: the customer's message still goes on", async (t) => {
+  const { getEnv } = await import("../src/lib/env");
+  const { resetRedisStateForTests } = await import("../src/lib/redisState");
+  const webhook = await import("../src/lib/webhookDedup");
+  resetRedisStateForTests();
+  Object.assign(getEnv(), { redisStateEnabled: true, redisReplayEnabled: true, redisConversationEnabled: true, redisUrl: "redis://127.0.0.1:6379" });
+  webhook.resetWebhookStateForTests();
+  const slow = async () => { throw new Error("Command timed out"); };
+  t.mock.method(Redis.prototype, "connect", async function (this: Redis) { this.status = "ready"; });
+  t.mock.method(Redis.prototype, "disconnect", () => {});
+  t.mock.method(Redis.prototype, "get", slow);
+  t.mock.method(Redis.prototype, "set", slow);
+  try {
+    assert.equal(await webhook.getLastReplyConsistent("a"), null);
+    await webhook.setLastReplyConsistent("a", "Сайн байна уу");
+    assert.equal((await webhook.getLastReplyConsistent("a"))?.text, "Сайн байна уу");
+  } finally {
+    Object.assign(getEnv(), { redisStateEnabled: false, redisReplayEnabled: false, redisConversationEnabled: false });
+    resetRedisStateForTests();
+  }
+});

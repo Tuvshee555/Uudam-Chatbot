@@ -793,7 +793,8 @@ export async function getLastReplyConsistent(sessionId: string) {
       operation: "last_reply_get",
     });
     recordConsistencyDegraded("conversation", "last_reply_get");
-    throw new RetryableWebhookError("redis_conversation_unavailable:last_reply_get");
+    // The last reply only stops the bot repeating itself: a slow Redis answer here must not cost the customer's
+    // message (live 2026-12-27: received, never stored, never answered). This instance's own memory is used instead.
   }
   return recentReplies.get(sessionId) || null;
 }
@@ -814,7 +815,7 @@ export async function setLastReplyConsistent(sessionId: string, text: string) {
       operation: "last_reply_set",
     });
     recordConsistencyDegraded("conversation", "last_reply_set");
-    throw new RetryableWebhookError("redis_conversation_unavailable:last_reply_set");
+    // The reply is already sent: failing the message now would only send it twice.
   }
   recentReplies.set(sessionId, payload);
 }

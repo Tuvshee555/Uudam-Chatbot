@@ -2,7 +2,7 @@ import type { TravelTrip } from "./travelTypes";
 import type { TripSelection } from "./tripRequest";
 import { guardInventedBookingTerms, guardUnverifiedDates, guardUnverifiedPrices, isReferReply, replySectionTrips, withoutOwnTripWords } from "./reply";
 import { tripDurationDays, tripTitleWithMaskedNote } from "./travelFastPathsSearch";
-import { tripTransport, isTripOfferPrice } from "./tripFacts";
+import { tripTransport, isTripOfferPrice, tripSupportsDate } from "./tripFacts";
 import { normalizeTripOffers, resolveTripOffer, resolveTripOfferFareCard, type PassengerKind } from "./tripOffers";
 import { parseDepartureDateText, withoutVerifiedReturnDays } from "./travelDates";
 import { withoutHolidaySpans } from "./holidayCalendar";
@@ -181,7 +181,7 @@ export function verifyTripReply(input: {
     }
     if (isReferReply(guardInventedBookingTerms(line, "", active))) return "REFER";
     // A trip's day of coming back («… 2 сарын 15-нд ирнэ») must be its departure on this line plus its length.
-    const dateLine = withoutVerifiedReturnDays(numbersLine, active, now);
+    const dateLine = withoutVerifiedReturnDays(numbersLine, active, now, (trip, ymd) => tripSupportsDate(trip, ymd, now) === "match");
     if (dateLine === null) return "REFER";
     const dates = parseDepartureDateText(withoutOwnTripWords(dateLine, trips), now);
     if (dates.length === 1) { date = dates[0]; dateSet = []; } else if (dates.length > 1) { date = null; dateSet = dates; }
@@ -266,7 +266,8 @@ export function verifyTripReply(input: {
     if (!/байхгүй|биш|гарахгүй|таарахгүй|хүссэн|хүсэлт|асууж|хуваарьгүй/i.test(line)) {
       const duration = /(?:хугацаа\s*:|үргэлжлэх(?:\s+хугацаа)?\s*:?)\s*(\d{1,2})\s*(?:өдөр|хоног)/i.exec(line);
       if (duration && !active.some((trip) => tripDurationDays(trip) === Number(duration[1]))) return "REFER";
-      if (/шууд\s+нислэгтэй/i.test(line) && !active.some((trip) => tripTransport(trip) === "direct_flight")) return "REFER";
+      // «… шууд нислэгтэй аялал одоогоор алга» says there is none (placeOffer.ts): no claim to check.
+      if (/шууд\s+нислэгтэй(?!\s+аялал\s+одоогоор\s+алга)/i.test(line) && !active.some((trip) => tripTransport(trip) === "direct_flight")) return "REFER";
       if (date && /захиалга\s+нээлттэй|суудал\s+байгаа|суудал\s+байна/i.test(line)) {
         const supported = active.some((trip) => {
           const row = departureAvailability(trip).find((entry) => entry.date === date);
