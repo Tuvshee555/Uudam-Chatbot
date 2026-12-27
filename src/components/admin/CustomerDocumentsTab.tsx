@@ -26,6 +26,7 @@ import { passportCopyLines, passportFields, passportNeedsReread, passportSheetLi
 import { onePerPassport } from "@/lib/photoFiles";
 import { documentKind, PhotoLightbox } from "./CustomerDocumentPreview";
 import { LeavingList } from "./LeavingList";
+import { PersonDelete, type PersonToDelete } from "./PersonDelete";
 import { PhotoCopy } from "./PhotoCopy";
 import { useStored } from "./useStored";
 import {
@@ -271,6 +272,7 @@ export function CustomerDocumentsTab({
   /** «Бүх зураг»: voice messages fold away above the photos. */
   const [showVoices, setShowVoices] = useState(false);
   const [editing, setEditing] = useState<CustomerDocument | null>(null);
+  const [deleting, setDeleting] = useState<PersonToDelete | null>(null);
   const [zoomUrl, setZoomUrl] = useState<string | null>(null);
   const [editFields, setEditFields] = useState<EditFields>(() => editFieldsFromDocument({ extracted_json: {} } as CustomerDocument));
 
@@ -703,7 +705,7 @@ export function CustomerDocumentsTab({
       <TabHeader
         icon={<Icons.file size={20} />}
         title="Ирсэн зургууд"
-        description="Хэрэглэгчээс ирсэн бүх зураг автоматаар хадгалагдана. Устгасныг дараа нь сэргээж болно."
+        description="Хэрэглэгчээс ирсэн бүх зураг автоматаар хадгалагдана. Нэг зургийг устгавал сэргээж болно, чатыг устгавал болохгүй."
       />
       <Card className="space-y-2.5 p-3.5">
         <div className="flex flex-wrap items-center gap-2">
@@ -872,11 +874,11 @@ export function CustomerDocumentsTab({
           ) : (
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {filteredSenders.map((sender) => (
+                <div key={sender.sender_id} className="relative">
                 <button
-                  key={sender.sender_id}
                   type="button"
                   onClick={() => { setSearch(""); setSelectedSender(sender.sender_id); }}
-                  className="rounded-xl text-left"
+                  className="h-full w-full rounded-xl text-left"
                 >
                   <Card className="h-full p-3.5 transition-colors hover:border-brand">
                     <div className="flex min-w-0 items-center gap-2.5">
@@ -896,7 +898,7 @@ export function CustomerDocumentsTab({
                         </span>
                       )}
                     </div>
-                    <div className="mt-2.5 flex flex-wrap gap-1.5">
+                    <div className="mt-2.5 flex min-h-6 flex-wrap items-center gap-1.5 pr-10">
                       {sender.consent?.length ? <ConsentBadge names={sender.consent} /> : null}
                       {DOCUMENT_CATEGORY_ORDER.map((key) => {
                         const count = sender.by_category[key] || 0;
@@ -913,6 +915,16 @@ export function CustomerDocumentsTab({
                     </div>
                   </Card>
                 </button>
+                <button
+                  type="button"
+                  aria-label={`${senderTitle(sender)}: чатыг бүр мөсөн устгах`}
+                  title="Чатыг бүр мөсөн устгах"
+                  onClick={() => setDeleting({ senderId: sender.sender_id, name: sender.display_name })}
+                  className="absolute bottom-2.5 right-2.5 flex h-8 w-8 items-center justify-center rounded-md border border-line-strong bg-surface text-danger transition-colors hover:border-danger hover:bg-danger hover:text-white active:scale-95"
+                >
+                  <Icons.trash size={15} />
+                </button>
+                </div>
               ))}
             </div>
           )}
@@ -951,6 +963,11 @@ export function CustomerDocumentsTab({
               {onCreateContract && selectedSender && !showDeleted && (
                 <Button size="sm" onClick={() => onCreateContract({ senderId: selectedSender, name: selectedSenderSummary?.display_name || (view === "leaving" ? openedName : "") })}>
                   <Icons.edit size={14} /> Гэрээ үүсгэх
+                </Button>
+              )}
+              {selectedSender && (
+                <Button size="sm" variant="danger" onClick={() => setDeleting({ senderId: selectedSender, name: selectedSenderSummary?.display_name || (view === "leaving" ? openedName : "") })}>
+                  <Icons.trash size={14} /> Чатыг устгах
                 </Button>
               )}
             </div>
@@ -1071,6 +1088,17 @@ export function CustomerDocumentsTab({
           onClick={() => void loadDocuments(documents.length)}>Цааш харах</Button></div>
       )}
 
+      {deleting && (
+        <PersonDelete key={deleting.senderId} apiFetch={apiFetch} person={deleting} onClose={() => setDeleting(null)}
+          onDeleted={(senderId) => {
+            setDeleting(null);
+            setSelectedSender(null);
+            setDocuments((previous) => previous.filter((doc) => doc.sender_id !== senderId));
+            setSenders((previous) => previous.filter((sender) => sender.sender_id !== senderId));
+            if (showPeopleList) void loadSenders({ quiet: true });
+            onChanged?.();
+          }} />
+      )}
       <PhotoLightbox url={zoomUrl} onClose={() => setZoomUrl(null)} />
 
       <Modal
