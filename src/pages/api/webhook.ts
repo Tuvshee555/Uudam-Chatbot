@@ -7,6 +7,8 @@ import { askOpenAIChatParts } from "../../lib/openaiFallback";
 import { matchFlow, findTriggeredFlow, getFlowState, setFlowState, clearFlowState, newRuntimeState, runFlowFrom, resumeFlowWithInput, type FlowRule, type FlowDoc, type FlowEffects, type FlowRuntimeState, type RunOutcome, } from "../../lib/flowEngine";
 import { BOT_MESSAGE_METADATA, IMAGES_MESSAGE_TIMEOUT_MS, replyToComment, sendImageMessage, sendQuickReplies } from "../../lib/messenger";
 import { recordOutboundMessage } from "../../lib/outboundMessages";
+import { fromDayWrittenOut } from "../../lib/fromDay";
+import { finishHubDelivery, verifyInstagramEcho } from "../../lib/instagramHub";
 import { withInfantAskButton } from "../../lib/infantFareAsk";
 import { sendQuickReplies as sendIgQuickReplies } from "../../lib/instagram";
 import { rateLimitAsync } from "../../lib/rateLimit";
@@ -454,7 +456,7 @@ async function handleMessageTurn(
     && Number(text.trim().replace(/\D/gu, "")) <= (groundingPending?.candidateTripIds.length ?? 0)
     && Boolean(picksOnScreen(groundingPending, history.findLast((message) => message.role === "assistant")?.text));
   const listedDepartures = !rowAfterPicks && mayNameADay(text) ? departuresByTripName(withoutHiddenTrips(await listTrips({ limit: 5000 }))) : undefined;
-  if (!rowAfterPicks) text = programOfferAccepted(history, text) ?? otherPlacesOfferAccepted(history, text) ?? adultCountAnswer(history, text) ?? childAgeAnswer(history, text) ?? optionChosenByNumber(history, text) ?? dayOfOfferedDate(history, text, listedDepartures) ?? partyCountAnswer(history, text) ?? text;
+  if (!rowAfterPicks) text = programOfferAccepted(history, text) ?? otherPlacesOfferAccepted(history, text) ?? adultCountAnswer(history, text) ?? childAgeAnswer(history, text) ?? optionChosenByNumber(history, text) ?? dayOfOfferedDate(history, text, listedDepartures) ?? partyCountAnswer(history, text) ?? fromDayWrittenOut(text);
   // "<place> биш / хэрэггүй / орохгүй / -гүй / -аас бусад" rules that place out: only the rest is matched,
   // and the trips it names are left out of this turn's catalogue (negatedTrip.ts).
   const excludedTripIds = new Set<string>();
@@ -3116,7 +3118,9 @@ export default async function handler(
                     ? event.message.attachments.map((a) => a?.type || "unknown")
                     : [],
                 };
-                const echoClass = classifyEcho(echo);
+                // Instagram gives no app id, so the message itself is judged (instagramHub.ts).
+                const onInstagram = payload.object === "instagram";
+                const echoClass = onInstagram && classifyEcho(echo) === "unknown" ? "human" : classifyEcho(echo);
                 if (echoClass !== "human" || !echoEnforcementEnabled()) {
                   // Fire-and-forget: the observation row must never delay the webhook.
                   void recordEchoEvent(echo, echoClass).catch(() => {});
@@ -3137,7 +3141,8 @@ export default async function handler(
                 let verdict: EchoVerdict | null = null;
                 await runEventWithClaim(`facebook:echo:${echo.mid || `${customerId}:${event.timestamp ?? ""}`}`,
                   { platform: "facebook", eventType: "dm" }, async () => {
-                    verdict = await verifyHumanEcho({ pageId, customerId, mid: echo.mid, token: pageTokenFor(pageId, customerId) || "" })
+                    verdict = await (onInstagram ? verifyInstagramEcho({ pageId, customerId, mid: echo.mid, text: echoText })
+                      : verifyHumanEcho({ pageId, customerId, mid: echo.mid, token: pageTokenFor(pageId, customerId) || "" }))
                       .catch((): EchoVerdict => ({ verdict: "unverified", reason: "api_error" }));
                   });
                 const proven = verdict as EchoVerdict | null;
@@ -3424,16 +3429,9 @@ export default async function handler(
         };
         if (deliveredBy === "hub") {
           // The hub waits 8 seconds for an answer, then tells Meta to retry. Answer at once and
-          // finish the replies in the background (waitUntil, within maxDuration). Retries are
-          // absorbed by the mid memory as for Meta's own redeliveries.
-          waitUntil(processPayload().catch((error) => {
-            logError("webhook.hub_processing_failed", {
-              requestId: trace.requestId,
-              correlationId: trace.correlationId,
-              classification: classifyError(error),
-              message: error instanceof Error ? error.message : String(error),
-            });
-          }));
+          // finish the replies in the background (waitUntil, within maxDuration), trying again when
+          // a step fails: after this answer nobody redelivers (instagramHub.ts).
+          waitUntil(finishHubDelivery(processPayload, payload, { requestId: trace.requestId, correlationId: trace.correlationId }));
           return res.status(200).json({ ok: true });
         }
         await processPayload();

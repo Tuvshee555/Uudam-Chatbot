@@ -162,3 +162,33 @@ test("the chats of 12-24..27: a customer who asked for a person still gets trip 
     });
   } finally { await harness.close(); }
 });
+
+// Instagram, 2026-12-27: «1/5-s bga yu» under an ad got silence. The short «from the 5th» was not read as a day.
+test("the chats of 12-24..27: «from that day» typed short, under an ad", async (context) => {
+  const { harness, said } = await start(context);
+  const { rememberAdReferral } = await import("../src/lib/adReferral");
+  try {
+    for (const [index, [text, platform]] of ([["2/12-s bga yu", "instagram"], ["2/12-с байгаа юу", "facebook"], ["2 сарын 12-с байгаа юу", "facebook"]] as const).entries()) {
+      await context.test(`«${text}» on ${platform}: the ad's trip and its days from then on`, async () => {
+        const sender = `short${index}`;
+        await rememberAdReferral({ senderId: sender, platform, trips: catalogue() as never, pageToken: null,
+          referral: { source: "ADS", type: "OPEN_THREAD", ad_id: `fixture-short-${index}`, ads_context_data: { ad_title: "Post: \"ДОРВИК – МЕЛДОР – 4 ХОТЫН АЯЛАЛ\"" } } });
+        const reply = textOf((await harness.turn(sender, text, {}, undefined, { platform })).sends);
+        assert.match(reply, /2 сарын 16/u, reply);
+        assert.doesNotMatch(reply, /2 сарын 9(?!\d)|КОРВАНИ|НАРВИК/u, reply);
+      });
+    }
+    await context.test("with no ad: every trip from that day on", async () => {
+      const reply = await said("short-any", "2/26-s ayalal bga yu");
+      assert.match(reply, /КОРВАНИ/u, reply);
+      assert.match(reply, /НАРВИК УУЛЫН/u, reply);
+    });
+  } finally { await harness.close(); }
+});
+
+test("only a day with a short «from» is written out", async () => {
+  const { fromDayWrittenOut } = await import("../src/lib/fromDay");
+  assert.equal(fromDayWrittenOut("1/5-s bga yu"), "1/5-аас bga yu");
+  assert.equal(fromDayWrittenOut("1 сарын 5с хойш"), "1 сарын 5-аас хойш");
+  for (const text of ["1/5 suudal bga yu", "1/5 сул уу", "2+1/5 say", "1/45-s", "3-s deesh nas", "1/5-nd"]) assert.equal(fromDayWrittenOut(text), text);
+});

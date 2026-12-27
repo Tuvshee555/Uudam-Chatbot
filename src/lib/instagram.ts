@@ -1,11 +1,13 @@
 import { tracedSend } from "./inboundTrace";
 import { appsecretProofFor, getEnv } from "./env";
 import { isMetaOutboundDisabled, logMetaOutboundSuppressed } from "./metaOutboundKillSwitch";
-import { logInfo } from "./observability";
+import { logInfo, logWarn } from "./observability";
 import { fetchWithRetry } from "./resilience";
 import { BOT_MESSAGE_METADATA, quickReplyTitle, type UpstreamTraceOptions } from "./messenger";
 import { offerHumanButton } from "./humanButton";
 import { GRAPH_API_BASE } from "./metaGraph";
+import { recordOutboundMessage } from "./outboundMessages";
+import { assertBotMaySend } from "./takeoverGuard";
 
 const env = getEnv();
 
@@ -18,20 +20,16 @@ function graphMessagesEndpoint(igUserId: string, token: string) {
   return `${GRAPH_API_BASE}/${igUserId}/messages?${params.toString()}`;
 }
 
-export async function sendTextMessage(
-  igUserId: string,
-  recipientId: string,
-  text: string,
-  token: string,
-  trace?: UpstreamTraceOptions,
-) {
+async function postToInstagram(igUserId: string, recipientId: string, message: Record<string, unknown>, token: string, trace?: UpstreamTraceOptions) {
   if (isMetaOutboundDisabled()) {
     logMetaOutboundSuppressed(trace?.source || "meta.instagram", trace);
     return;
   }
+  // A consultant answered while the reply was being composed (takeoverGuard.ts), as in messenger.ts.
+  await assertBotMaySend(recipientId, trace);
 
   const startedAt = Date.now();
-  const { attempts } = await tracedSend(fetchWithRetry(
+  const { response, attempts } = await tracedSend(fetchWithRetry(
     graphMessagesEndpoint(igUserId, token),
     {
       method: "POST",
@@ -39,7 +37,7 @@ export async function sendTextMessage(
       body: JSON.stringify({
         messaging_type: "RESPONSE",
         recipient: { id: recipientId },
-        message: offerHumanButton({ text, metadata: BOT_MESSAGE_METADATA }),
+        message: offerHumanButton({ ...message, metadata: BOT_MESSAGE_METADATA }),
       }),
     },
     {
@@ -60,6 +58,23 @@ export async function sendTextMessage(
     attempts,
     durationMs: Date.now() - startedAt,
   });
+  // Instagram's echo comes back without our metadata: this id is what tells the bot's own message from a consultant's.
+  const sent = await response.json().catch(() => null) as { message_id?: string } | null;
+  if (sent?.message_id) {
+    await recordOutboundMessage(String(sent.message_id), recipientId).catch((error) => {
+      logWarn("meta.instagram.outbound_record_failed", { requestId: trace?.requestId, message: error instanceof Error ? error.name : "unknown" });
+    });
+  }
+}
+
+export async function sendTextMessage(
+  igUserId: string,
+  recipientId: string,
+  text: string,
+  token: string,
+  trace?: UpstreamTraceOptions,
+) {
+  await postToInstagram(igUserId, recipientId, { text }, token, trace);
 }
 
 /**
@@ -75,45 +90,10 @@ export async function sendQuickReplies(
   token: string,
   trace?: UpstreamTraceOptions,
 ) {
-  if (isMetaOutboundDisabled()) {
-    logMetaOutboundSuppressed(trace?.source || "meta.instagram", trace);
-    return;
-  }
-
   const quickReplies = labels.slice(0, 11).map((label) => ({
     content_type: "text",
     title: quickReplyTitle(label),
     payload: label.slice(0, 1000),
   }));
-
-  const startedAt = Date.now();
-  const { attempts } = await tracedSend(fetchWithRetry(
-    graphMessagesEndpoint(igUserId, token),
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        messaging_type: "RESPONSE",
-        recipient: { id: recipientId },
-        message: offerHumanButton({ text, quick_replies: quickReplies, metadata: BOT_MESSAGE_METADATA }),
-      }),
-    },
-    {
-      upstream: "meta.instagram",
-      timeoutMs: env.metaApiTimeoutMs,
-      maxRetries: 0,
-      retryBaseDelayMs: env.metaRetryBaseDelayMs,
-      requestId: trace?.requestId,
-      correlationId: trace?.correlationId,
-      metricPrefix: "meta_api",
-    },
-  ));
-
-  logInfo("meta.instagram.request_success", {
-    requestId: trace?.requestId,
-    correlationId: trace?.correlationId,
-    source: trace?.source || "unknown",
-    attempts,
-    durationMs: Date.now() - startedAt,
-  });
+  await postToInstagram(igUserId, recipientId, { text, quick_replies: quickReplies }, token, trace);
 }

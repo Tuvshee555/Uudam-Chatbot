@@ -18,7 +18,9 @@ const TRIP_QUESTION = "3 сарын эхний 7 хоногт гарах аял�
 
 type Captured = { url: string; body: Record<string, unknown> };
 
-async function setup(context: TestContext, options: { env?: Record<string, string>; tokenStatus?: number; instagramId?: string } = {}) {
+async function setup(context: TestContext, options: { env?: Record<string, string>; tokenStatus?: number; instagramId?: string;
+  /** Answers a query itself (rows), or undefined for the fixture's own answer. */
+  sql?: (sql: string, params: unknown[]) => unknown[] | undefined } = {}) {
   applyTestEnv({ NEON_DATABASE_URL: "postgres://test:test@127.0.0.1:1/ursgal-hub-fixture", TRIP_UNDERSTANDING: "off", ...(options.env ?? HUB_ENV) });
   context.mock.timers.enable({ apis: ["Date"], now: new Date("2098-02-01T04:00:00.000Z") });
   const { Pool } = await import("pg");
@@ -26,7 +28,9 @@ async function setup(context: TestContext, options: { env?: Record<string, strin
     id: `hub-week-${day}`, route_name: `ХАЙРХАН ${day} АЯЛАЛ`, currency: "MNT", status: "active", duration_text: "8 өдөр",
     departure_dates: [`2098-03-${String(day).padStart(2, "0")}`], photo_urls: [], extra: {},
   }));
-  const query = async (sql: string) => {
+  const query = async (sql: string, params: unknown[] = []) => {
+    const own = options.sql?.(sql, params);
+    if (own) return { rows: own, rowCount: own.length };
     if (/SELECT[\s\S]*FROM travel_trip_entries/i.test(sql)) return { rows, rowCount: rows.length };
     return { rows: [], rowCount: 0 };
   };
@@ -172,4 +176,113 @@ test("half a hub setting stops the build preflight; none, or a complete one, pas
   assert.match(ursgalHubSettingsIssues({ ...HUB_ENV, URSGAL_HUB_SECRET: "short" }).join(), /whole secret/);
   assert.match(ursgalHubSettingsIssues({ ...HUB_ENV, URSGAL_HUB_URL: "http://hub.example.test" }).join(), /https origin/);
   assert.match(ursgalHubSettingsIssues({ ...HUB_ENV, URSGAL_HUB_PAGE_ID: "uudam" }).join(), /numeric/);
+});
+
+/** Redis in memory; `fail` says which commands time out. */
+async function slowRedis(context: TestContext, fail: (command: string) => boolean) {
+  const { default: Redis } = await import("ioredis");
+  const { getEnv } = await import("../src/lib/env");
+  const { resetRedisStateForTests } = await import("../src/lib/redisState");
+  const dedup = await import("../src/lib/webhookDedup");
+  const values = new Map<string, string>();
+  const run = <T>(command: string, value: () => T): T => {
+    if (fail(command)) throw new Error("Command timed out");
+    return value();
+  };
+  context.mock.method(Redis.prototype, "connect", async function (this: InstanceType<typeof Redis>) { this.status = "ready"; });
+  context.mock.method(Redis.prototype, "disconnect", () => {});
+  context.mock.method(Redis.prototype, "exists", async (key: string) => run("exists", () => values.has(key) ? 1 : 0));
+  context.mock.method(Redis.prototype, "get", async (key: string) => run("get", () => values.get(key) ?? null));
+  context.mock.method(Redis.prototype, "set", async (key: string, value: string, ...rest: unknown[]) => run("set", () => {
+    if (rest.includes("NX") && values.has(key)) return null;
+    values.set(key, value);
+    return "OK";
+  }));
+  context.mock.method(Redis.prototype, "lindex", async () => run("lindex", () => null));
+  context.mock.method(Redis.prototype, "eval", async (_script: string, _count: number, key: string, token: string, ttl?: string) => run("eval", () => {
+    if (values.get(key) !== token) return 0;
+    if (ttl === undefined) values.delete(key);
+    return 1;
+  }));
+  context.mock.method(Redis.prototype, "pipeline", () => {
+    const steps: Array<() => void> = [];
+    const pipe = {
+      set(key: string, value: string) { steps.push(() => values.set(key, value)); return pipe; },
+      eval(_script: string, _count: number, key: string, token: string) { steps.push(() => { if (values.get(key) === token) values.delete(key); }); return pipe; },
+      async exec() { return steps.map((step) => { step(); return [null, 1]; }); },
+    };
+    return pipe;
+  });
+  for (const env of new Set([getEnv(), dedup.webhookEnvForTests()])) Object.assign(env, { redisStateEnabled: true, redisReplayEnabled: true, redisConversationEnabled: true, redisUrl: "redis://127.0.0.1:6379" });
+  resetRedisStateForTests();
+  context.after(() => {
+    for (const env of new Set([getEnv(), dedup.webhookEnvForTests()])) Object.assign(env, { redisStateEnabled: false, redisReplayEnabled: false, redisConversationEnabled: false });
+    resetRedisStateForTests();
+  });
+}
+
+test("one slow Redis answer costs an Instagram customer nothing", async (context) => {
+  const { webhook, sends } = await setup(context);
+  let left = 1;
+  await slowRedis(context, (command) => command === "lindex" && left-- > 0);
+  const raw = instagramMessage("slow-once");
+  assert.equal(await post(webhook, raw, await hubHeaders(raw)), 200);
+  await settle(() => sends.length > 0, 1200);
+  assert.equal(sends.length, 1, "answered on the first try, without waiting for a retry");
+});
+
+test("a delivery that failed is tried again by the bot itself, and answered once: the hub was already told yes", async (context) => {
+  const { webhook, sends } = await setup(context);
+  let left = 2;
+  await slowRedis(context, (command) => command === "lindex" && left-- > 0);
+  const raw = instagramMessage("slow-twice");
+  assert.equal(await post(webhook, raw, await hubHeaders(raw)), 200);
+  await settle(() => sends.length > 0, 6000);
+  await settle(() => false, 300);
+  assert.equal(sends.length, 1);
+  assert.match(String((sends[0].body.message as { text?: string })?.text), /ХАЙРХАН 7 АЯЛАЛ/i);
+});
+
+test("a delivery that keeps failing becomes a lead for staff", async (context) => {
+  const leads: unknown[][] = [];
+  const { sends, webhook } = await setup(context, { sql: (sql, params) => {
+    if (!/INSERT INTO travel_leads/i.test(sql)) return undefined;
+    leads.push(params);
+    return [{ id: 1, platform: "instagram", sender_id: "ig-customer-down", kind: "handoff" }];
+  } });
+  await slowRedis(context, (command) => command === "lindex");
+  const raw = instagramMessage("down");
+  assert.equal(await post(webhook, raw, await hubHeaders(raw)), 200);
+  await settle(() => leads.length > 0, 12_000);
+  assert.deepEqual(sends, []);
+  assert.equal(leads.length, 1);
+  assert.ok(leads[0].includes("ig-customer-down") && leads[0].includes("instagram") && leads[0].includes(TRIP_QUESTION));
+});
+
+test("a consultant's Instagram reply stops the bot; Meta's greeting and the bot's own message do not", async (context) => {
+  for (const [name, customerAgo, mid, pauses] of [
+    ["a consultant, ten minutes later", 600_000, "staff", true],
+    ["Meta's greeting, two seconds after the customer", 2_000, "greeting", false],
+    ["the bot's own message", 600_000, "bot-own", false],
+    ["a customer whose message was never seen", null, "unknown", false],
+  ] as const) {
+    await context.test(name, async (inner) => {
+      const paused: string[] = [];
+      let recorded = false;
+      const { webhook } = await setup(inner, { env: { ...HUB_ENV, ECHO_TAKEOVER_MODE: "enforce" }, sql: (sql, params) => {
+        if (/instagram_echo:last_customer/.test(sql)) return [{ at: customerAgo === null ? null : new Date(Date.now() - customerAgo).toISOString() }];
+        if (/SELECT mid FROM travel_outbound_messages/i.test(sql)) return [{ mid: "bot-own" }];
+        if (/min\(created_at\) AS since FROM travel_outbound_messages/i.test(sql)) return [{ since: "2097-01-01T00:00:00.000Z" }];
+        if (/INSERT INTO travel_echo_events/i.test(sql)) { recorded = true; return []; }
+        if (/INSERT INTO travel_senders[\s\S]*TRUE, \$2/i.test(sql)) { paused.push(`${params[0]}:${params[1]}`); return []; }
+        return undefined;
+      } });
+      const raw = Buffer.from(JSON.stringify({ object: "instagram", entry: [{ id: IG_ACCOUNT, messaging: [{ sender: { id: IG_ACCOUNT }, recipient: { id: "ig-customer-echo" },
+        message: { mid, is_echo: true, text: "Сайн байна уу, суудал байгаа" } }] }] }));
+      assert.equal(await post(webhook, raw, await hubHeaders(raw)), 200);
+      await settle(() => recorded, 5000);
+      assert.equal(recorded, true);
+      assert.deepEqual(paused, pauses ? ["ig-customer-echo:operator_reply"] : []);
+    });
+  }
 });

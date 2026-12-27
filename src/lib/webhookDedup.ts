@@ -507,7 +507,7 @@ function enqueuePendingConversation(
 export async function hasConversationLockConsistent(conversationKey: string) {
   if (activeConversations.has(conversationKey)) return true;
   if (env.redisConversationEnabled) {
-    const redisBusy = await withRedis("webhook.conversation_lock_exists", async (redis) => {
+    const redisBusy = await withRedisTwice("webhook.conversation_lock_exists", async (redis) => {
       const exists = await redis.exists(conversationLockRedisKey(conversationKey));
       return exists > 0;
     });
@@ -525,7 +525,7 @@ export async function hasConversationLockConsistent(conversationKey: string) {
 export async function acquireConversationLockConsistent(conversationKey: string) {
   if (!env.redisConversationEnabled) return null;
   const lockToken = `${Date.now()}:${Math.random().toString(36).slice(2, 10)}`;
-  const acquired = await withRedis("webhook.conversation_lock_acquire", async (redis) => {
+  const acquired = await withRedisTwice("webhook.conversation_lock_acquire", async (redis, retry) => {
     const result = await redis.set(
       conversationLockRedisKey(conversationKey),
       lockToken,
@@ -533,7 +533,8 @@ export async function acquireConversationLockConsistent(conversationKey: string)
       env.redisLockTtlMs,
       "NX",
     );
-    return result === "OK";
+    // The first try may have been stored and only answered late: then the lock is already ours.
+    return result === "OK" || (retry && (await redis.get(conversationLockRedisKey(conversationKey))) === lockToken);
   });
   if (acquired === true) return lockToken;
   if (acquired === false) return "";
@@ -550,7 +551,7 @@ export async function releaseConversationLockConsistent(
   lockToken: string | null,
 ) {
   if (!lockToken || !env.redisConversationEnabled) return;
-  const released = await withRedis("webhook.conversation_lock_release", async (redis) => {
+  const released = await withRedisTwice("webhook.conversation_lock_release", async (redis) => {
     const result = await redis.eval(
       REDIS_CONVERSATION_UNLOCK_LUA,
       1,
@@ -571,7 +572,7 @@ export async function refreshConversationLockConsistent(
   lockToken: string | null,
 ) {
   if (!lockToken || !env.redisConversationEnabled) return true;
-  const refreshed = await withRedis("webhook.conversation_lock_refresh", async (redis) => {
+  const refreshed = await withRedisTwice("webhook.conversation_lock_refresh", async (redis) => {
     const result = await redis.eval(
       REDIS_CONVERSATION_REFRESH_LUA,
       1,
@@ -657,7 +658,8 @@ export async function enqueuePendingConversationConsistent(
   payload: PendingConversationPayload,
 ) {
   if (env.redisConversationEnabled) {
-    const redisQueued = await withRedis("webhook.pending_enqueue", async (redis) => {
+    // Safe to repeat: a message already queued under its event key is not queued twice (the script answers 2).
+    const redisQueued = await (payload.eventKey ? withRedisTwice : withRedis)("webhook.pending_enqueue", async (redis) => {
       const key = conversationPendingRedisKey(conversationKey);
       return await redis.eval(
         REDIS_PENDING_ENQUEUE_LUA,
@@ -697,7 +699,7 @@ export async function peekPendingConversationConsistent(
   conversationKey: string,
 ): Promise<PendingConversationHead | null> {
   if (env.redisConversationEnabled) {
-    const head = await withRedis("webhook.pending_peek", async (redis) => {
+    const head = await withRedisTwice("webhook.pending_peek", async (redis) => {
       const raw = await redis.lindex(conversationPendingRedisKey(conversationKey), 0);
       return { head: raw === null ? null : { payload: parsePendingPayload(raw), receipt: raw } };
     });
@@ -716,9 +718,11 @@ export async function acknowledgePendingConversationConsistent(
   expectedHead: PendingConversationHead,
 ): Promise<boolean> {
   if (env.redisConversationEnabled) {
-    const result = await withRedis("webhook.pending_ack", async (redis) => redis.eval(
-      REDIS_PENDING_ACK_LUA, 1, conversationPendingRedisKey(conversationKey), expectedHead.receipt,
-    ));
+    const result = await withRedisTwice("webhook.pending_ack", async (redis, retry) => {
+      const acknowledged = await redis.eval(REDIS_PENDING_ACK_LUA, 1, conversationPendingRedisKey(conversationKey), expectedHead.receipt);
+      // Receipts are unique: no longer at the head on the second try means the first one took it off.
+      return retry && acknowledged === 0 ? 1 : acknowledged;
+    });
     if (result === 0) return false;
     if (result === 1) {
       recordCounter("webhook.pending_drained_total", 1, { backend: "redis" });
@@ -846,6 +850,8 @@ export function getWebhookRuntimeDiagnostics() {
     redisConversationEnabled: env.redisConversationEnabled,
   };
 }
+/** The settings this module read when it loaded. */
+export const webhookEnvForTests = () => env;
 export function resetWebhookStateForTests() {
   processedEvents.clear();
   processingEvents.clear();

@@ -130,7 +130,10 @@ async function connectRedis(urgent = false): Promise<Redis | null> {
   const client = ensureRedisClient();
   if (!client) return null;
 
-  if (!urgent && Date.now() < nextConnectAttemptAt) {
+  // One slow answer on a working connection refuses nobody: on 2026-12-27 the step right after it was refused and the
+  // customer's message was lost with it. Repeated failures still pause every command for a moment.
+  const oneSlowAnswer = client.status === "ready" && consecutiveFailures < 2;
+  if (!urgent && !oneSlowAnswer && Date.now() < nextConnectAttemptAt) {
     return null;
   }
 

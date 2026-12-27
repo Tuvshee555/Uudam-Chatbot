@@ -18,7 +18,8 @@ Messenger does not change: it stays on `FACEBOOK_PAGES` and the UUDAM app.
 | Token | For each Instagram entry, the hub lends the UUDAM Page's token (`POST /api/meta/page-token`). It is used only if the hub's Page is linked to that same Instagram account. It is kept in memory for 10 minutes (`lentPageTokens.ts`), never stored or logged. No token, no reply (`webhook.hub_token_unavailable`). |
 | `appsecret_proof` | The hub sends its own proof with the token, since this deployment never holds the Ursgal app's secret. Every Graph call takes its proof from `appsecretProofFor` (`env.ts`). |
 | Replies | Through the same paths as before (`deliverFastPathReply`, the model path), sent as the Instagram account (`POST /{ig-id}/messages`). |
-| Echoes | Recorded in `travel_echo_events` with `delivered_by = 'hub'`. A consultant's Instagram reply does **not** pause the bot yet: the echo is observed only, as on Messenger before 2026-10-31. Staff pause an Instagram customer in the admin panel. Enforcement comes only after the echo matrix shows which app ids staff replies carry. |
+| Echoes | Recorded in `travel_echo_events` with `delivered_by = 'hub'`. Instagram gives no app id, so the message itself is judged (`instagramHub.ts` `verifyInstagramEcho`): the bot's own recorded ids, Meta's greeting within 20 seconds of the customer, otherwise a consultant, who then owns the chat until «Ботод буцаах», as on Messenger. |
+| Failures | Nobody redelivers after the 200, so the bot tries a failed delivery twice more itself (1.5 s, 5 s) and leaves staff a lead if it still fails (`finishHubDelivery`). |
 
 ## Settings (Vercel → uudam-chatbot → Production only)
 
@@ -74,3 +75,5 @@ change.
   WhatsApp card, sent on a customer's first message. It arrives as an echo with no app id
   (`classification: unknown`), so it pauses nothing. Until App Review, it is the only answer most
   customers get. Afterwards, decide whether to keep it next to the bot's reply.
+- 2026-12-27: the first messages from ordinary customers arrived (03:05 and 07:15 UTC). Both were lost to one slow Redis
+  answer each; fixed the same day (retries above).
