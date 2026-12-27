@@ -38,7 +38,7 @@ A transfer screenshot is only a suggestion. Nothing is counted until staff check
 
 ## The China arrival card
 
-«Хятадын карт» on a booking's people (`arrivalPack.ts`, `ArrivalPack.tsx`) downloads one file for the side panel that fills in the Chinese form: the photos, and our reading of each passport when nothing in it is in doubt. The panel compares it with the Chinese site's own reading. No visa number, trip day or purpose is put in: staff type what is true. Nothing is sent from here.
+«Хятадын карт» on a booking's people (`arrivalPack.ts`, `ArrivalPack.tsx`) opens the side panel of the company's Chrome extension at that booking. The panel reads `GET /api/admin/arrival-cards` with the staff member's own sign-in: everybody who still has to enter (from two days ago to three months ahead; no cancelled booking or doubtful day), the photos, our reading of each passport when nothing in it is in doubt, and the days of the trip when exactly one trip fits. From those days it works out the border days and the city, compares our reading with the Chinese site's own, and stops at the visa question when no number is known, otherwise at the traveller's declaration and signature. Nothing is sent from here.
 
 ## Insurance
 

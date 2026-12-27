@@ -7,7 +7,7 @@ import ExcelJS from "exceljs";
 import type { NextApiRequest, NextApiResponse } from "next";
 import { Pool } from "pg";
 import { applyTestEnv, TEST_ADMIN_EMAILS, TEST_ADMIN_SESSION_SECRET } from "./helpers/env";
-import { expectOf, packOf, packPeople } from "../src/lib/register/arrivalPack";
+import { arrivalCards, expectOf, packPeople } from "../src/lib/register/arrivalPack";
 import type { Booking, Traveller } from "../src/lib/register/types";
 import { colourOf, nameKey, readBlocks, sheetDay, type Cell, type Colour, type Grid } from "../src/lib/register/sheet";
 
@@ -206,13 +206,33 @@ test("only an owner or the script's key may send the file, and an old key stops 
   assert.deepEqual([last.tab, last.payments, linked], ["Одоо", 2, true]);
 });
 
-test("the arrival-card file: who goes, grown-ups first, and our reading only when nothing in it is in doubt", () => {
+test("the arrival-card panel: who goes, grown-ups first, and our reading only when nothing in it is in doubt", () => {
   const person = (patch: Partial<Traveller>) => ({ status: "going", surname: "Zenora", givenName: "Orven", passportNumber: "PE 0000001", birthDate: "2060-01-02", sex: "M", photoUrl: "/p", ...patch }) as Traveller;
   assert.deepEqual(expectOf(person({})), { ywx: "ZENORA", ywm: "ORVEN", idNumber: "PE0000001", birthDate: "2060-01-02", sex: "1", nation: "MNG" });
   for (const patch of [{ surname: "Зенора" }, { passportNumber: "PEO000001" }, { birthDate: "" }, { sex: "" }, { unsure: ["register"] as unknown as Traveller["unsure"] }]) assert.equal(expectOf(person(patch)), null);
   const booking = { facts: { customer: "Орвен", phone: "утас 99000001, 88000001", startDate: "2098-12-27" }, createdOn: "2098-12-01", people: [person({ givenName: "Kid", birthDate: "2090-01-01" }), person({ status: "away" }), person({ photoUrl: "" }), person({ givenName: "Mother", sex: "F" })] } as unknown as Booking;
   const people = packPeople(booking);
   assert.deepEqual(people.map((item) => item.givenName), ["Mother", "Kid"]);
-  const [group] = packOf(booking, people, ["a", "b"]).groups;
-  assert.deepEqual([group.phone, group.people.map((item) => [item.photo, item.expect?.sex])], ["99000001", [["a", "2"], ["b", "1"]]]);
+  const facts = (patch: object, more: Partial<Booking> = {}) => ({ ...booking, id: "x", dateDoubt: false, cancelled: false, contractDeleted: false, returnDate: null, returnFor: null, ...more, facts: { ...booking.facts, trip: "Зенора", ...patch } }) as Booking;
+  const program = (name: string, title: string) => ({ name, duration: "7 өдөр", dates: [], days: [{ title, hotel: "", text: "" }] });
+  const cards = arrivalCards([facts({}, { id: "later" }), facts({ startDate: "2098-12-21" }, { id: "soon", returnDate: "2098-12-27", returnFor: "2098-12-21" }), facts({ startDate: "2098-12-17" }), facts({}, { cancelled: true }), facts({}, { dateDoubt: true }), facts({ startDate: null })], [program("Зенора", "a"), program("Кастия", "b")], TODAY);
+  assert.deepEqual(cards.families.map((item) => [item.id, item.back, item.program, item.missing]), [["soon", "2098-12-27", "Зенора", 1], ["later", "", "Зенора", 1]], "who left, was cancelled or has no sure day is not listed");
+  assert.deepEqual(cards.families[0].people.map((item) => [item.photo, item.expect?.sex]), [["/p", "2"], ["/p", "1"]]);
+  assert.deepEqual(Object.keys(cards.programs), ["Зенора"]);
+  assert.equal(arrivalCards([facts({})], [program("Зенора", "a"), program("Зенора", "b")], TODAY).families[0].program, "", "two trips that fit alike: neither is taken");
+});
+
+test("the arrival-card list is for signed-in staff, also when the trips cannot be read", async () => {
+  const { default: handler } = await import("../src/pages/api/admin/arrival-cards"), session = await import("../src/lib/adminSession");
+  const ask = async (who: string | null, method = "GET") => {
+    const token = who ? session.createAdminSessionToken(TEST_ADMIN_SESSION_SECRET, who)!.token : "", out = { status: 200, json: {} as Record<string, unknown> };
+    const res = { statusCode: 200, setHeader() { return res; }, status(code: number) { out.status = code; res.statusCode = code; return res; }, json(value: never) { out.json = value; return res; }, end() { return res; } };
+    // The panel is an extension page: its request carries no address of ours.
+    await handler({ method, url: "/", headers: { host: "admin.test", "sec-fetch-site": "none", ...(token && { cookie: `${session.ADMIN_SESSION_COOKIE}=${token}` }) }, cookies: token ? { [session.ADMIN_SESSION_COOKIE]: token } : {}, query: {}, socket: {} } as unknown as NextApiRequest, res as unknown as NextApiResponse);
+    return out;
+  };
+  assert.equal((await ask(null)).status, 401);
+  assert.equal((await ask(STAFF, "PUT")).status, 405);
+  const { status, json } = await ask(STAFF);
+  assert.deepEqual([status, Array.isArray(json.families)], [200, true]);
 });

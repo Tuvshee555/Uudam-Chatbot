@@ -52,6 +52,17 @@ export type TripLength = { name: string; duration: string; dates: string[] };
 export const tripLengths = (trips: TravelTrip[], now = new Date()): TripLength[] =>
   trips.map((trip) => ({ name: trip.route_name.trim(), duration: (trip.duration_text || "").trim(), dates: upcomingDepartures(trip, now) })).filter((trip) => trip.name && trip.duration);
 
+/** One day of a trip's own programme, as short as it can be to see where that day is spent. */
+export type ProgramDay = { title: string; hotel: string; text: string };
+export type TripProgram = TripLength & { days: ProgramDay[] };
+const textOf = (value: unknown, most: number): string => (typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, most) : "");
+/** The same trips with their days: which day the border is crossed is read from them (register/arrivalPack.ts). */
+export const tripPrograms = (trips: TravelTrip[], now = new Date()): TripProgram[] =>
+  trips.map((trip) => ({
+    name: trip.route_name.trim(), duration: (trip.duration_text || "").trim(), dates: upcomingDepartures(trip, now),
+    days: (Array.isArray(trip.extra?.itinerary_days) ? (trip.extra.itinerary_days as Array<Record<string, unknown> | null>) : []).map((day) => ({ title: textOf(day?.title, 160), hotel: textOf(day?.hotel, 100), text: textOf(day?.description, 500) })),
+  })).filter((trip) => trip.name && trip.days.length > 1);
+
 const amountOf = (fare: NormalizedPassengerFare): number | null =>
   fare.fare.kind === "exact" ? fare.fare.amount : fare.fare.kind === "free" ? 0 : null;
 

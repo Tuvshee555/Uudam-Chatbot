@@ -131,6 +131,19 @@ const alike = (a: string[], b: string[]): number => { const all = new Set([...a,
 const places = (stems: string[]) => stems.filter((word) => !COMMON.has(word));
 const plain = (name: string) => name.toLowerCase().replace(/[^\p{L}\d]+/gu, " ").trim();
 
+/** The company's own trips that can be this one, the likeliest first. */
+export function tripsLike<T extends TripLength>(trip: string, start: string, lengths: T[]): Array<{ option: T; days: number; exact: boolean; score: number }> {
+  const words = stemsOf(trip);
+  const scored = lengths.flatMap((option) => {
+    const days = tripDays(option.duration), theirs = stemsOf(option.name), exact = plain(option.name) === plain(trip), near = alike(places(words), places(theirs));
+    if (!days || (!exact && near < 0.5)) return [];
+    // «Шууд», «дамжин» tell two trips to one place apart, and so does the day it is sold on.
+    return [{ option, days, exact, score: near + alike(words, theirs) + (option.dates.includes(start) ? 1 : 0) }];
+  }).sort((a, b) => Number(b.exact) - Number(a.exact) || b.score - a.score);
+  // The contract was filled from this very trip: others only confuse.
+  return scored[0]?.exact ? scored.filter((item) => item.exact) : scored;
+}
+
 export type ReturnOffer = { day: string; days: number; /** The trip it comes from, for staff to see whether it is the same one. */ from: string };
 /**
  * Return days to offer for a trip, never filled in by themselves: what staff already wrote for the same departure, then the length
@@ -140,14 +153,6 @@ export function returnOffers(trip: string, start: string, lengths: TripLength[],
   const out: ReturnOffer[] = [];
   const add = (day: string, from: string) => { if (out.length < 3 && !out.some((offer) => offer.day === day)) out.push({ day, days: daysBetween(start, day), from }); };
   for (const other of typed) if (plain(other.trip) === plain(trip)) add(other.day, other.trip);
-  const words = stemsOf(trip);
-  const scored = lengths.flatMap((option) => {
-    const days = tripDays(option.duration), theirs = stemsOf(option.name), exact = plain(option.name) === plain(trip), near = alike(places(words), places(theirs));
-    if (!days || (!exact && near < 0.5)) return [];
-    // «Шууд», «дамжин» tell two trips to one place apart, and so does the day it is sold on.
-    return [{ option, days, exact, score: near + alike(words, theirs) + (option.dates.includes(start) ? 1 : 0) }];
-  }).sort((a, b) => Number(b.exact) - Number(a.exact) || b.score - a.score);
-  // The contract was filled from this very trip: others only confuse.
-  for (const { option, days } of scored[0]?.exact ? scored.filter((item) => item.exact) : scored) add(addDays(start, days - 1), option.name);
+  for (const { option, days } of tripsLike(trip, start, lengths)) add(addDays(start, days - 1), option.name);
   return out;
 }
