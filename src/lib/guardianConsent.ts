@@ -39,6 +39,13 @@ function namesOf(member: FamilyMember): Array<{ surname: string; given: string }
   return [...(member.surname && member.givenName ? [{ surname: member.surname, given: member.givenName }] : split(member.name)), ...split(member.otherName ?? ""), ...(last.length > 2 ? [{ surname: last.at(-2)!, given: last.at(-1)! }] : [])];
 }
 
+/** A one-line name of two words that nothing split: either word can be the surname, so neither is called the father's. */
+const orderUnknown = (member: FamilyMember): boolean => !(member.surname && member.givenName) && !member.otherName && member.name.trim().split(/\s+/).length === 2;
+const eitherWay = (member: FamilyMember) => {
+  const names = namesOf(member);
+  return orderUnknown(member) ? [...names, ...names.map(({ surname, given }) => ({ surname: given, given: surname }))] : names;
+};
+
 /** Born on this day, also from an old passport's two-digit year that nothing settled: nobody travels at a hundred, so it is 20YY. */
 function monthsOn(member: FamilyMember, day: string): number | null {
   const birth = passportDate(member.birthDate.replace(/^(\d{1,2}[\s.-]+[A-Za-z]{3,}[\s.-]+)(\d{2})$/, "$120$2"));
@@ -65,9 +72,11 @@ export function consentNotes<T extends FamilyMember>(group: T[], day: string): M
     const older = people.filter((person) => person !== child && (person.months === null || person.months >= Math.max(ADULT_MONTHS, child.months! + FATHER_OLDER_MONTHS)));
     const named = (same: (given: string, surname: string) => boolean) => older.find((person) => person.names.some((name) => surnames.some((surname) => same(nameKey(name.given), surname))));
     if (named((given, surname) => given === surname)) continue;
+    const carried = eitherWay(child.member).map((name) => nameKey(name.surname)).filter(Boolean);
+    if (older.some((person) => eitherWay(person.member).some((name) => carried.includes(nameKey(name.given))))) continue;
     const near = named(oneLetterApart);
     const age = ageText(child.months);
-    const father = child.names[0]?.surname ? ` (${child.names[0].surname})` : "";
+    const father = child.names[0]?.surname && !orderUnknown(child.member) ? ` (${child.names[0].surname})` : "";
     notes.set(child.member, { settled: settledOn(child.member.withMotherOn, day), text: near
       ? `${age}. Аавын нэр${father} «${near.names[0].given}»-тэй нэг үсгээр зөрж байна: аав нь мөн үү? Биш бол итгэмжлэл хэрэгтэй.`
       : `${age}. Аав нь${father} энд алга: хамт явахгүй бол итгэмжлэл хэрэгтэй.` });

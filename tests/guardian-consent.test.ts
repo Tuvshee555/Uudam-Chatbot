@@ -53,3 +53,13 @@ test("«Ээжтэйгээ яваа» settles it for this journey, not for one h
   assert.deepEqual(said(MOTHER, { ...CHILD, withMotherOn: "2098-05-20" }), ["ORNO|settled"]);
   assert.match(said(MOTHER, { ...CHILD, withMotherOn: "2097-06-01" })[0], /итгэмжлэл хэрэгтэй/);
 });
+
+test("the father is there: a child's name read the wrong way round raises no alarm", () => {
+  const father = { id: 1, extracted_json: { visible_text: "Surname PROVDORJ Given names ZENBAT", passport: { full_name: "ZENBAT PROVDORJ", date_of_birth: "2058-01-01" } } };
+  const child = (visible_text: string) => ({ id: 2, extracted_json: { visible_text, passport: { full_name: "ORNO ZENBAT", date_of_birth: "2090-01-10", passport_number: "PE0000002" } } });
+  assert.deepEqual(childrenWithoutFather([father, child("PASSPORT PE0000002 ZENBAT ORNO 10 JAN 2090 F")], DAY), []);
+  assert.deepEqual(childrenWithoutFather([father, child("PASSPORT")], DAY), [], "the order is not known, but the father's name is there");
+  const [alone] = childrenWithoutFather([child("PASSPORT")], DAY);
+  assert.equal(alone.text, "8 настай. Аав нь энд алга: хамт явахгүй бол итгэмжлэл хэрэгтэй.", "no word is called the father's name");
+  assert.match(childrenWithoutFather([child("PASSPORT PE0000002 ZENBAT ORNO 10 JAN 2090 F")], DAY)[0].text, /Аав нь \(ZENBAT\) энд алга/);
+});

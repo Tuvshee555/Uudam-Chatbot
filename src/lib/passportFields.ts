@@ -6,7 +6,8 @@
  * read before 2026-12-19 only have `full_name`, whose word order varies, and the page text the reader
  * copied («Surname … Given names … Personal No. …»). The fields are taken from that text here, with no
  * new model call. Nothing is guessed: a surname and given name are used only when together they are
- * exactly the words of `full_name`, and a register number without its label only when its digits carry
+ * exactly the words of `full_name` (labelled, split by the bottom line, or in the order the page prints them:
+ * the surname always stands above the given name), and a register number without its label only when its digits carry
  * the birth date. The register number stays in the letters the passport prints (Latin): turning them
  * into Cyrillic has more than one answer (U is У, Ү or Ө).
  *
@@ -203,8 +204,29 @@ const NAMES_IN_SUMMARY = new RegExp(
 
 const words = (value: string) => value.toUpperCase().split(/\s+/).filter(Boolean).sort().join(" ");
 
+/** Letters only, one space between words: «BAT-ERDENE» and «BAT ERDENE» are one spelling. */
+const spelled = (value: string) => value.toUpperCase().replace(/[^\p{L}]+/gu, " ").trim();
+
+/**
+ * Which of two words is the surname, from the bottom line («SURNAME<<GIVEN») or, failing that, from the page itself: it
+ * prints the surname first, so the two words side by side are in that order. Null when neither has both words.
+ */
+function orderOnPage(one: string, other: string, code: string, pageText: string): [string, string] | null {
+  const line = `${code} ${pageText}`.toUpperCase().replace(/\s+/g, "").match(/P[A-Z<]MNG([A-Z<]+?)<<([A-Z]+(?:<[A-Z]+)*)/);
+  const page = ` ${spelled(pageText)} `;
+  const tight = (value: string) => spelled(value).replace(/ /g, "");
+  const inLine = (first: string, second: string) => Boolean(line) && tight(line![1]) === tight(first) && tight(line![2]) === tight(second);
+  const onPage = (first: string, second: string) => page.includes(` ${spelled(first)} ${spelled(second)} `);
+  if (!spelled(one) || !spelled(other) || spelled(one) === spelled(other)) return null;
+  for (const seen of [inLine, onPage]) {
+    const [asGiven, turned] = [seen(one, other), seen(other, one)];
+    if (asGiven !== turned) return asGiven ? [one, other] : [other, one];
+  }
+  return null;
+}
+
 /** Surname and given name from the copied page text or the summary, only when they are the full name's words. */
-function namesFromText(pageText: string, summary: string, fullName: string): { surname: string; givenName: string } | null {
+function namesFromText(pageText: string, summary: string, fullName: string, code: string): { surname: string; givenName: string } | null {
   const surname = pageText.match(SURNAME_IN_PAGE)?.[1] || "";
   const given = pageText.match(GIVEN_IN_PAGE)?.[1] || "";
   const summed = summary.match(NAMES_IN_SUMMARY);
@@ -214,7 +236,9 @@ function namesFromText(pageText: string, summary: string, fullName: string): { s
     if (fullName && words(`${family} ${own}`) !== words(fullName)) continue;
     return { surname: family.toUpperCase(), givenName: own.toUpperCase() };
   }
-  return null;
+  const read = fullName.split(/\s+/).filter(Boolean);
+  const order = read.length === 2 ? orderOnPage(read[0], read[1], code, pageText) : null;
+  return order && { surname: order[0].toUpperCase(), givenName: order[1].toUpperCase() };
 }
 
 export function passportFields(extracted: Record<string, unknown> | null | undefined): PassportFields {
@@ -225,7 +249,7 @@ export function passportFields(extracted: Record<string, unknown> | null | undef
   const birthDate = text(passport.date_of_birth);
 
   const stored = { surname: text(passport.surname), givenName: text(passport.given_name) };
-  const names = stored.surname || stored.givenName ? stored : namesFromText(pageText, text(data.summary), readName);
+  const names = stored.surname || stored.givenName ? stored : namesFromText(pageText, text(data.summary), readName, text(passport.mrz));
   const surname = names?.surname || "";
   const givenName = names?.givenName || "";
   // What staff typed in «Засах» is final; otherwise a value the check digits prove beats the one read by eye.

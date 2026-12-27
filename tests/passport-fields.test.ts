@@ -62,6 +62,19 @@ test("names that are not the full name's words are not used: the name stays as i
   assert.equal(fields.fullName, "NERTEST OTHER-PERSON");
 });
 
+test("a name read the wrong way round is turned the way the passport prints it: surname first", () => {
+  const split = (full_name: string, visible_text: string, more = {}) => {
+    const fields = passportFields({ visible_text, passport: { full_name, ...more } });
+    return [fields.surname, fields.givenName, fields.fullName];
+  };
+  const page = "PASSPORT MONGOLIA PE0000001 OVOGTEST NERTEST 10 JAN 2080 F";
+  assert.deepEqual(split("NERTEST OVOGTEST", page), ["OVOGTEST", "NERTEST", "OVOGTEST NERTEST"]);
+  assert.deepEqual(split("OVOGTEST NERTEST", page), ["OVOGTEST", "NERTEST", "OVOGTEST NERTEST"]);
+  assert.deepEqual(split("NER-TEST OVOGTEST", "PE0000001 OVOGTEST NER TEST 10 JAN 2080"), ["OVOGTEST", "NER-TEST", "OVOGTEST NER-TEST"]);
+  assert.deepEqual(split("NERTEST OVOGTEST", "PASSPORT", { mrz: "PEMNGOVOGTEST<<NERTEST<<<<<<" }), ["OVOGTEST", "NERTEST", "OVOGTEST NERTEST"]);
+  assert.deepEqual(split("NERTEST OVOGTEST", "PASSPORT MONGOLIA"), ["", "", "NERTEST OVOGTEST"], "nothing to go by: left as read");
+});
+
 test("a register number without its label is taken only when its digits carry the birth date", () => {
   const page = "PASSPORT PE MNG PE0000003; OVOGTEST; NERTEST; 07 JAN 2011; M; U TS 11210733; phone AB 99000011";
   assert.equal(passportFields({ visible_text: page, passport: { date_of_birth: "2011-01-07" } }).registerNumber, "UTS11210733");
