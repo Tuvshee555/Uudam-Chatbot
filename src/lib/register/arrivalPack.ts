@@ -11,6 +11,8 @@ import type { Booking, Traveller } from "./types";
 export type Expect = { ywx: string; ywm: string; idNumber: string; birthDate: string; sex: "1" | "2"; nation: "MNG" };
 export type ArrivalFamily = {
   id: string; name: string; trip: string;
+  /** Where staff wrote that they came from: Viber, the office. */
+  channel: string;
   /** The day they set out, and the day back when staff typed one. */
   start: string; back: string;
   /** Whose days in `programs` these are; empty when no trip is surely this one. */
@@ -58,7 +60,7 @@ export function arrivalCards(bookings: Booking[], programs: TripProgram[], today
     const program = programOf(booking.facts.trip, start, programs);
     if (program) out.programs[program.name] = program.days;
     out.families.push({
-      id: booking.id, name: booking.facts.customer, trip: booking.facts.trip,
+      id: booking.id, name: booking.facts.customer, trip: booking.facts.trip, channel: booking.channel,
       start, back: booking.returnFor === start ? booking.returnDate ?? "" : "", program: program?.name ?? "",
       people: people.map((person) => ({ photo: person.photoUrl, expect: expectOf(person), document: person.documentIds[0] ?? null })), missing,
       booked: booking.facts.adults + booking.facts.children + booking.facts.infants,

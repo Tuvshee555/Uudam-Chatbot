@@ -96,18 +96,18 @@ export async function sendArrivalPicture({ bookingId, person, picture, intro }: 
 }
 
 /** Whose chat each family has and what was sent already, for the panel's list. The list works without it. */
-export async function withChats(cards: ArrivalCards, bookings: Booking[]): Promise<ArrivalCards & { families: Array<ArrivalFamily & { chat: { name: string; lastWroteAt: string | null } | null; sent: number }> }> {
+export async function withChats(cards: ArrivalCards, bookings: Booking[]): Promise<ArrivalCards & { families: Array<ArrivalFamily & { chat: { name: string; lastWroteAt: string | null; /** They wrote to the Магнай page: another inbox, and this bot cannot write there. */ magnai: boolean } | null; sent: number }> }> {
   await ensureSchema();
   const docs = await readPassportDocs(), chatOf = new Map(docs.map((doc) => [doc.id, doc.senderId]));
   const mine = new Map(cards.families.map((family) => [family.id, chatOfBooking(bookings.find((one) => one.id === family.id)!, chatOf)]));
   const ids = [...new Set([...mine.values()].filter((id): id is string => !!id))];
   const [people, sent] = await Promise.all([
-    queryNeon<{ sender_id: string; name: string | null; last: Date | string | null }>(
-      `SELECT s.sender_id, s.display_name AS name, (SELECT MAX(c.created_at) FROM travel_conversations c WHERE c.sender_id = s.sender_id AND c.role = 'user') AS last
+    queryNeon<{ sender_id: string; name: string | null; brand: string | null; last: Date | string | null }>(
+      `SELECT s.sender_id, s.display_name AS name, s.brand, (SELECT MAX(c.created_at) FROM travel_conversations c WHERE c.sender_id = s.sender_id AND c.role = 'user') AS last
          FROM travel_senders s WHERE s.sender_id = ANY($1::text[]) AND s.platform = 'facebook'`, [ids]),
     queryNeon<{ booking_id: string; n: string }>(`SELECT booking_id, COUNT(DISTINCT person)::text AS n FROM travel_arrival_sends WHERE status = 'sent' AND booking_id = ANY($1::uuid[]) GROUP BY booking_id`, [cards.families.map((family) => family.id)]),
   ]);
-  const chats = new Map(people?.rows.map((row) => [row.sender_id, { name: line(row.name, 120), lastWroteAt: row.last ? new Date(row.last).toISOString() : null }]));
+  const chats = new Map(people?.rows.map((row) => [row.sender_id, { name: line(row.name, 120), lastWroteAt: row.last ? new Date(row.last).toISOString() : null, magnai: row.brand === "magnai" }]));
   const counts = new Map(sent?.rows.map((row) => [row.booking_id, Number(row.n)]));
   return { ...cards, families: cards.families.map((family) => ({ ...family, chat: chats.get(mine.get(family.id) ?? "") ?? null, sent: counts.get(family.id) ?? 0 })) };
 }

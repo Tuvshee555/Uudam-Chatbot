@@ -158,6 +158,34 @@ function renumbered(row: PersonRow, named: Named[], pieces: Piece[]): PersonFiel
   return same.length === 1 && !pieces.some((piece) => piece.rowId !== null && digitsOf(piece.register) === digitsOf(same[0].register)) ? { ...person, register: same[0].register, birthDate: "" } : person;
 }
 
+/**
+ * A booking made outside Messenger is tied to no chat, though its people may have sent their passports in one. The chat is
+ * theirs when somebody on the booking is certainly in it, or when two of the names are. Then a photo of that chat which is
+ * for no booking yet goes to the person written here with the same whole name; another register number or birthday is another person.
+ */
+function placeByName(places: Map<Seen, Map<string, Traveller["status"]>>, bookings: Placed[], rows: PersonRow[]): void {
+  const free = new Map<string, Seen[]>(), certain = new Set<string>();
+  for (const [doc, at] of places) {
+    if (!at.size && nameKey(doc.fields.fullName)) free.set(doc.senderId, [...(free.get(doc.senderId) ?? []), doc]);
+    for (const [id, status] of at) if (status === "going") certain.add(`${id} ${doc.senderId}`);
+  }
+  if (!free.size) return;
+  const found = new Map<Seen, string[]>();
+  for (const booking of bookings) {
+    if (!booking.open || booking.senderId) continue;
+    const written = [
+      ...booking.named.map(({ name, register }) => ({ surname: "", givenName: name, register, passportNumber: "", birthDate: "", expiryDate: "", sex: "" })),
+      ...rows.flatMap((row) => (row.bookingId === booking.id && row.documentId === null && row.person && row.away !== true ? [row.person] : [])),
+    ].map((person) => fromTyped(person, { said: false, received: "" })).filter((person) => nameKey(person.name));
+    if (!written.length) continue;
+    for (const [sender, sent] of free) {
+      const mine = sent.filter((doc) => (!booking.start || booking.start >= doc.receivedOn) && written.some((person) => nameKey(person.name) === nameKey(doc.fields.fullName) && samePerson(person, fromDoc(doc, "going", false, ""))));
+      if (certain.has(`${booking.id} ${sender}`) || new Set(mine.map((doc) => nameKey(doc.fields.fullName))).size > 1) for (const doc of mine) found.set(doc, [...(found.get(doc) ?? []), booking.id]);
+    }
+  }
+  for (const [doc, ids] of found) for (const id of ids) places.get(doc)!.set(id, ids.length === 1 ? "going" : "ask");
+}
+
 /** The people of every booking. `contracts`: the words of the contract, by booking id. */
 export function travellers(bookings: Booking[], contracts: Map<string, ContractPeople>, docs: PassportDoc[], rows: PersonRow[], preview: (id: number) => string): Map<string, Traveller[]> {
   const placed: Placed[] = bookings.map((booking) => {
@@ -173,9 +201,11 @@ export function travellers(bookings: Booking[], contracts: Map<string, ContractP
     if (row.away !== null) decided.set(row.documentId, [...(decided.get(row.documentId) ?? []), row]);
     notes.set(`${row.bookingId} ${row.documentId}`, row.note);
   }
-  for (const doc of withSame(docs)) {
+  const seen = withSame(docs), places = new Map(seen.map((doc) => [doc, placesOf(doc, placed, decided)]));
+  placeByName(places, placed, rows);
+  for (const doc of seen) {
     const answered = new Set(doc.same.flatMap((id) => decided.get(id) ?? []).map((row) => row.bookingId));
-    for (const [id, status] of placesOf(doc, placed, decided)) pieces.get(id)?.push(fromDoc(doc, status, answered.has(id), notes.get(`${id} ${doc.id}`) ?? ""));
+    for (const [id, status] of places.get(doc)!) pieces.get(id)?.push(fromDoc(doc, status, answered.has(id), notes.get(`${id} ${doc.id}`) ?? ""));
   }
   for (const booking of placed) for (const { name, register } of booking.named) {
     const [surname = "", ...given] = name.split(" ");

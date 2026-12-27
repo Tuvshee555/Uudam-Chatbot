@@ -49,6 +49,23 @@ test("the contract's people without a passport are named as missing, and join th
   assert.equal(people([booking("a")], [doc(1, BOLD), doc(2, passport("TURSHILT", "TUYA", "", "E2222222"))], [], contracts)("a").length, 2);
 });
 
+test("a booking tied to no chat takes the passports of a chat that is certainly theirs, by whole name", () => {
+  const office = booking("a", { senderId: null }), DALAI = passport("TURSHILT", "DALAI", "AB15230214", "E3333333"), docs = [doc(1, BOLD), doc(2, TUYA), doc(3, DALAI)];
+  const list = (...given: string[]) => given.map((givenName, i) => row({ id: `r${i}`, person: typed({ surname: "TURSHILT", givenName }) }));
+  const photos = (found: Booking["people"]) => found.map((person) => person.documentIds.join()).sort().join("|");
+  // One is certain by the register number, the others by name.
+  const certain = people([office], docs, list("TUYA", "DALAI"), { a: { names: "Туршилт Болд Аб90010112" } })("a");
+  assert.deepEqual([photos(certain), certain.length], ["1|2|3", 3]);
+  assert.equal(photos(people([office], docs, list("BOLD", "TUYA"))("a")), "1|2", "two names are enough; whom nobody wrote down stays out");
+  assert.equal(photos(people([office], docs, list("BOLD"))("a")), "", "one name alone may be a namesake");
+  const other = row({ id: "x", person: typed({ surname: "TURSHILT", givenName: "TUYA", register: "AB70020213" }) });
+  assert.equal(photos(people([office], docs, [...list("BOLD", "DALAI"), other])("a")), "|1|3", "another register number is another person");
+  assert.equal(photos(people([booking("a", { senderId: null }, { startDate: "2027-01-20" })], docs, list("BOLD", "TUYA"))("a")), "|", "sent after they had left");
+  assert.deepEqual(names(people([office, booking("b")], docs, list("BOLD", "TUYA"))("b")), ["TURSHILT BOLD", "TURSHILT TUYA", "TURSHILT DALAI"], "photos of another booking are not taken");
+  const both = people([office, booking("b", { senderId: null })], docs, [...list("BOLD", "TUYA"), ...list("BOLD", "TUYA").map((one) => ({ ...one, id: `b${one.id}`, bookingId: "b" }))]);
+  assert.equal(both("a").filter((person) => person.documentIds.length).every((person) => person.status !== "away"), true);
+});
+
 test("a register number that lost its first letter is said in the booking until something settles it", () => {
   const short = passport("TURSHILT", "BOLD", "YU90010112", "E1111111");
   const said = (docs: PassportDoc[], contracts = {}) => { const list = people([booking("a")], docs, [], contracts)("a"); return issuesOf(list[0], booking("a", { people: list })).map((issue) => issue.text); };

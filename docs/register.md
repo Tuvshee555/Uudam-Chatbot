@@ -46,8 +46,9 @@ A transfer screenshot is only a suggestion. Nothing is counted until staff check
 - Only families whose payment staff have written down are offered (`confirmed`); the others stand folded below, and a person has to choose to fill one in anyway.
 - `POST {action:"mark"}` (`arrivalMarks.ts`, `travel_arrival_marks`) says a family is done: `filed` by the panel itself, `sent` when staff sent the QR by hand, `own` when the travellers filed it themselves. `filed` never replaces the other two.
 - `POST {action:"upload"}` (`arrivalUpload.ts`) keeps a passport photo with the booking and reads it; `POST {action:"look"}` reads a passport of somebody who is not in the register and keeps nothing but a hash. The small model reads first; the strong one is asked only when the check digits at the bottom of the passport do not prove the reading. `DAILY_UPLOADS`, `DAILY_LOOKS` and `LOOK_TRIES` cap the cost.
+- A booking tied to no chat (Viber, the office) takes the passports of a chat that is certainly theirs, by whole name (`placeByName` in `people.ts`): one passport proven by its register number, or two names in the same chat.
 - A photo with several passports is taken apart (`passportSplit.ts`): each person gets a row and a cut of the photo (`photo_cut`), and files are named after the passport.
-- The panel is installed from `public/khyatad-kart.html`. The zip and `khyatad-kart.json` (its version; an older panel shows a notice) are made by `release.py` in the extension's own repository, never by hand.
+- The panel is installed from `public/khyatad-kart.html`: `khyatad-kart.cmd` puts it into `%LOCALAPPDATA%\UudamKart` and asks for a later version every ten minutes (`khyatad-kart.json`: version and SHA-256 of the zip). The panel takes later files by itself when it is idle or closed. So pushing a new zip updates every computer. The zip and the json are made by `release.py` in the extension's own repository, never by hand.
 
 ## Insurance
 
