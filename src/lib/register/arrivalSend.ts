@@ -95,6 +95,13 @@ export async function sendArrivalPicture({ bookingId, person, picture, intro }: 
   }
 }
 
+/** The Messenger chat of a booking, or null. Looked up here, never taken from the browser. */
+export async function chatForBooking(bookingId: string): Promise<string | null> {
+  const [bookings, docs] = await Promise.all([readBookings(false), readPassportDocs()]);
+  const booking = bookings.find((one) => one.id === bookingId);
+  return booking ? chatOfBooking(booking, new Map(docs.map((doc) => [doc.id, doc.senderId]))) : null;
+}
+
 /** Whose chat each family has and what was sent already, for the panel's list. The list works without it. */
 export async function withChats(cards: ArrivalCards, bookings: Booking[]): Promise<ArrivalCards & { families: Array<ArrivalFamily & { chat: { name: string; lastWroteAt: string | null; /** They wrote to the Магнай page: another inbox, and this bot cannot write there. */ magnai: boolean } | null; sent: number }> }> {
   await ensureSchema();

@@ -8,7 +8,8 @@ import { getClientKey, rateLimitAsync } from "../../../lib/rateLimit";
 import { ARRIVAL_MARKS, arrivalMarks, setArrivalMark } from "../../../lib/register/arrivalMarks";
 import { arrivalCards } from "../../../lib/register/arrivalPack";
 import { provenDocuments, readForArrival } from "../../../lib/register/arrivalRead";
-import { MAX_PICTURE_BYTES, sendArrivalPicture, withChats } from "../../../lib/register/arrivalSend";
+import { recoverChatPhotos } from "../../../lib/chatPhotos";
+import { MAX_PICTURE_BYTES, chatForBooking, sendArrivalPicture, withChats } from "../../../lib/register/arrivalSend";
 import { lookAtPassport, uploadPassport } from "../../../lib/register/arrivalUpload";
 import { RegisterRefusal } from "../../../lib/register/base";
 import { dayFrom } from "../../../lib/register/money";
@@ -24,6 +25,7 @@ const MINUTES = 10 * 60 * 1000;
  * POST { action: "read", document }                         one more reading of a passport photo (arrivalRead.ts, paid and limited)
  * POST { action: "send", booking, person, picture, intro }  one QR picture into the family's own Messenger chat (arrivalSend.ts)
  * POST { action: "mark", booking, day, mark }                «filed», «sent», «own», or "" to take it back (arrivalMarks.ts)
+ * POST { action: "chat", booking, auto }                    photos in their Facebook chat that never reached us (chatPhotos.ts, paid and limited)
  * POST { action: "look", picture }                          a passport of somebody in no booking, read and not kept (arrivalUpload.ts, paid and limited)
  * POST { action: "upload", booking, picture }               a passport photo staff have, put on the booking (arrivalUpload.ts, paid and limited)
  */
@@ -72,6 +74,17 @@ async function act(req: NextApiRequest, res: NextApiResponse) {
     if (typeof body.booking !== "string" || !UUID.test(body.booking) || !day || (!mark && body.mark !== "")) return res.status(400).json({ error: "bad_request" });
     if (!(await setArrivalMark(body.booking, day, mark, me))) throw new Error("no_database");
     return res.status(200).json({ mark: mark ?? "" });
+  }
+  if (body.action === "chat") {
+    if (typeof body.booking !== "string" || !UUID.test(body.booking)) return res.status(400).json({ error: "bad_request" });
+    if (!(await rateLimitAsync(`arrival-chat:${getClientKey(req)}`, 90, MINUTES)).allowed) return res.status(429).json({ error: "Хэдэн минутын дараа дахин оролдоно уу." });
+    const chat = await chatForBooking(body.booking);
+    if (!chat) return res.status(404).json({ error: "Энэ айлын чат холбогдоогүй байна." });
+    try { return res.status(200).json(await recoverChatPhotos(chat, body.auto === true)); }
+    catch (error) {
+      logError("arrival_cards.chat_failed", { message: error instanceof Error ? error.message.slice(0, 80) : "unknown" });
+      return res.status(502).json({ error: "Facebook чатыг уншуулсангүй. Дараа дахин оролдоно уу." });
+    }
   }
   if (body.action === "look") {
     if (typeof body.picture !== "string" || body.picture.length > MAX_PICTURE_BYTES * 1.4) return res.status(400).json({ error: "Зураг буруу байна." });
