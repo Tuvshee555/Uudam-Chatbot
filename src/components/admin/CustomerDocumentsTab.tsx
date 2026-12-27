@@ -564,10 +564,11 @@ export function CustomerDocumentsTab({
         method: "PATCH", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id: doc.id, reread: true }),
       });
-      const json = (await response.json().catch(() => ({}))) as { document?: CustomerDocument; outcome?: string };
+      const json = (await response.json().catch(() => ({}))) as { document?: CustomerDocument; outcome?: string; added?: number };
       if (!response.ok || !json.document) { toast.error(REREAD_ERRORS[json.outcome || ""] || "Дахин уншиж чадсангүй."); return; }
       setDocuments((previous) => previous.map((item) => item.id === doc.id ? json.document! : item));
-      if (json.outcome === "updated") toast.success("Паспортын мэдээлэл нөхөгдлөө.");
+      if (json.added) toast.success(`Энэ зураг дээрх өөр ${json.added} хүний паспортыг тусад нь салгалаа. Хуудсыг шинэчлэхэд харагдана.`);
+      else if (json.outcome === "updated") toast.success("Паспортын мэдээлэл нөхөгдлөө.");
       else toast.info("Зургаас шинэ мэдээлэл уншигдсангүй. «Засах» дээр гараар бичнэ үү.");
     } catch { toast.error("Дахин уншиж чадсангүй."); }
     finally { setBusyId(null); }

@@ -43,6 +43,11 @@ A transfer screenshot is only a suggestion. Nothing is counted until staff check
 - The two readings differ, or ours is in doubt: `POST {action:"read"}` lets the strong model read the enlarged photo (`arrivalRead.ts`). Two equal readings of three win; what is still open is asked. The answer is kept with the photo, at most two tries a photo and `DAILY_READS` a day. A reading proven by the passport's own check digits (`proven`) needs no third one.
 - A person checks every card and presses once for each: only then does the panel put in their own saved signature and submit.
 - `POST {action:"send"}` puts one QR picture into the family's Messenger chat (`arrivalSend.ts`), only after staff press the button. The chat is looked up from the booking, never taken from the browser. `travel_arrival_sends` keeps what was sent, so a second press sends nothing twice. Facebook refuses whoever has not written for 24 hours; staff send those by hand from Downloads.
+- Only families whose payment staff have written down are offered (`confirmed`); the others stand folded below, and a person has to choose to fill one in anyway.
+- `POST {action:"mark"}` (`arrivalMarks.ts`, `travel_arrival_marks`) says a family is done: `filed` by the panel itself, `sent` when staff sent the QR by hand, `own` when the travellers filed it themselves. `filed` never replaces the other two.
+- `POST {action:"upload"}` (`arrivalUpload.ts`) keeps a passport photo with the booking and reads it; `POST {action:"look"}` reads a passport of somebody who is not in the register and keeps nothing but a hash. The small model reads first; the strong one is asked only when the check digits at the bottom of the passport do not prove the reading. `DAILY_UPLOADS`, `DAILY_LOOKS` and `LOOK_TRIES` cap the cost.
+- A photo with several passports is taken apart (`passportSplit.ts`): each person gets a row and a cut of the photo (`photo_cut`), and files are named after the passport.
+- The panel is installed from `public/khyatad-kart.html`. The zip and `khyatad-kart.json` (its version; an older panel shows a notice) are made by `release.py` in the extension's own repository, never by hand.
 
 ## Insurance
 

@@ -241,6 +241,7 @@ function rereadDeps(passport: Record<string, unknown>, over: Partial<RereadDeps>
     readFast: async () => null,
     readFields: async () => { state.calls += 1; return { passport: { surname: "OVOGTEST", given_name: "NERTEST", register_number: "UB90010112", sex: "" } }; },
     save: async (_id, extracted_json) => { state.doc = { ...state.doc, extracted_json }; return state.doc; },
+    saveOthers: async (_doc, _photo, others) => others.length,
     ...over,
   };
   return { state, deps };

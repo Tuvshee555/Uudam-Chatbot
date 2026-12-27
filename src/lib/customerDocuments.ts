@@ -1,3 +1,4 @@
+import { saveOtherPassports, takeApart } from "./passportSplit";
 import { createHash, randomUUID } from "crypto";
 import { askClaudeChatParts, claudeEnabled } from "./anthropicChat";
 import { waitUntil } from "@vercel/functions";
@@ -459,6 +460,11 @@ const PASSPORT_FIELD_RULES = [
   "- date_of_birth and expiry_date: YYYY-MM-DD. expiry_date is the 'Date of expiry' line, never the 'Date of issue'.",
   "- mrz: the two lines of capital letters, digits and < at the bottom of the page, character by character, joined with a space. Empty if not visible.",
 ];
+/** A family often sends two booklets in one photo: everybody becomes a document of their own (passportSplit.ts). */
+const SEVERAL_PASSPORTS_RULES = [
+  "- Several passports in one image (two booklets together, a screenshot of several photos): passport is the first page from the top, and EVERY other person's page goes into more_passports with the same fields. Never leave a person out and never mix two people's fields. The same passport twice, a cover or a visa page is not another passport.",
+  "- place: only when there are several passports, for each of them, the first one too: [left, top, right, bottom] of that person's page with its photo and mrz lines, as fractions of the image from 0 to 1. One passport: place and more_passports stay empty.",
+];
 
 export function buildExtractionParts(image: { buffer: Buffer; mimeType: string; hash: string }): OpenAIPart[] {
   return [
@@ -487,8 +493,9 @@ export function buildExtractionParts(image: { buffer: Buffer; mimeType: string; 
         '  "summary": "short Mongolian summary for staff",',
         '  "passport": {',
         '    "surname": "", "given_name": "", "full_name": "", "register_number": "",',
-        '    "passport_number": "", "date_of_birth": "", "expiry_date": "", "nationality": "", "sex": "", "mrz": ""',
+        '    "passport_number": "", "date_of_birth": "", "expiry_date": "", "nationality": "", "sex": "", "mrz": "", "place": []',
         "  },",
+        '  "more_passports": [],',
         '  "trip": {',
         '    "title": "", "destination": "", "departure_dates": [],',
         '    "price_text": "", "duration": "", "operator": ""',
@@ -510,6 +517,7 @@ export function buildExtractionParts(image: { buffer: Buffer; mimeType: string; 
         "- sender_name: who sent the money ('Илгээгч' / 'Нэр').",
         "",
         ...PASSPORT_FIELD_RULES,
+        ...SEVERAL_PASSPORTS_RULES,
         "",
         "For passports and documents, mark needs_human_review=true even if confident.",
       ].join("\n"),
@@ -632,7 +640,7 @@ export async function extractImageData(
     jsonMode: true,
     timeoutMs: 25_000,
     maxRetries: 1,
-    maxOutputTokens: 1600,
+    maxOutputTokens: 2600,
     temperature: 0,
     preferOpenAI: true,
   });
@@ -932,6 +940,9 @@ export async function processCustomerImageAttachment(
     }
 
     const { extracted, category } = await extractImageData(image, input.trace);
+    const [mine, ...others] = category === "passport" ? takeApart(extracted) : [];
+    if (mine) { extracted.passport = mine.passport; if (mine.cut) extracted.photo_cut = mine.cut; }
+    delete extracted.more_passports;
     const confidence = readNumber(extracted.confidence);
     // Resolve against the live catalog: a matched trip screenshot can be
     // answered instantly, and a payment memo naming a trip gives staff
@@ -1018,6 +1029,7 @@ export async function processCustomerImageAttachment(
     }
 
     if (!row) throw new Error("customer_document_write_failed");
+    if (others.length && !duplicateOfId) await saveOtherPassports(row, image.buffer, others);
     recordCounter("customer_documents.processed_total", 1, {
       platform: input.platform,
       category,
@@ -1697,7 +1709,7 @@ export async function listDocumentSenders(options?: {
       SELECT
         d.sender_id,
         MAX(d.platform) AS platform,
-        COALESCE(MAX(NULLIF(s.display_name, '')), '') AS display_name,
+        COALESCE(MAX(NULLIF(s.display_name, '')), MAX(d.extracted_json->>'booked_as'), '') AS display_name,
         COUNT(*)::text AS total,
         COUNT(*) FILTER (WHERE d.status = 'needs_review')::text AS needs_review,
         MAX(COALESCE(d.received_at,d.created_at))::text AS last_at,

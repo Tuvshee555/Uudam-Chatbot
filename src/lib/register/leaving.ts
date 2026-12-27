@@ -38,9 +38,11 @@ export type LeavingPayload = { today: string; rows: LeavingRow[]; loose: LooseCh
 const LOOSE_DAYS = 30;
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
+/** Photos staff added themselves to a booking without a chat (arrivalUpload.ts): kept under this name, which is nobody to write to. */
+export const STAFF_SENDER = "staff:";
 /** Their Messenger chat. Typed by hand without one: when every passport on it came from one chat, that chat is theirs. */
 export function chatOfBooking(booking: Booking, chatOf: Map<number, string>): string | null {
-  const chats = new Set(booking.people.filter((person) => person.status === "going").flatMap((person) => person.documentIds).map((id) => chatOf.get(id)).filter(Boolean));
+  const chats = new Set(booking.people.filter((person) => person.status === "going").flatMap((person) => person.documentIds).map((id) => chatOf.get(id)).filter((id) => id && !id.startsWith(STAFF_SENDER)));
   return booking.senderId ?? (chats.size === 1 ? [...chats][0]! : null);
 }
 

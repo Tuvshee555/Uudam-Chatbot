@@ -89,7 +89,7 @@ test("the list says whose chat it is and how many pictures went", async () => {
   const { sendArrivalPicture, withChats, readBookings, booking } = await setup();
   const [with1, without] = [await booking("6", "buyer-1"), await booking("7", null)];
   await sendArrivalPicture({ bookingId: with1, person: "E0000001", picture: jpeg(6), intro: true });
-  const family = (id: string) => ({ id, name: "", trip: "", start: "", back: "", program: "", people: [], missing: 0, booked: 2 });
+  const family = (id: string) => ({ id, name: "", trip: "", start: "", back: "", program: "", people: [], missing: 0, booked: 2, confirmed: true });
   const { families } = await withChats({ families: [family(with1), family(without)], programs: {} }, await readBookings(false));
   assert.deepEqual([families[0].chat?.name, families[0].sent, typeof families[0].chat?.lastWroteAt, families[1].chat, families[1].sent], ["Туршилт Чат", 1, "string", null, 0]);
 });

@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="mn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Хятадын ирэх карт бөглөгч: суулгах заавар</title>
+<style>
+  body { margin: 0; background: #f3f5f9; color: #111827; font: 18px/1.6 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 680px; margin: 0 auto; padding: 40px 20px 72px; }
+  h1 { font-size: 30px; line-height: 1.25; margin: 0 0 8px; text-wrap: balance; }
+  h2 { font-size: 21px; margin: 40px 0 8px; }
+  p { margin: 0 0 16px; }
+  .get { display: inline-block; margin: 8px 0 4px; padding: 14px 28px; border-radius: 10px; background: #1a56db; color: #fff; font-weight: 600; text-decoration: none; }
+  .get:hover, .get:focus-visible { background: #1e429f; }
+  ol { margin: 0; padding: 0; list-style: none; counter-reset: n; background: #fff; border: 1px solid #d9dee8; border-radius: 12px; }
+  li { counter-increment: n; position: relative; padding: 16px 20px 16px 60px; border-top: 1px solid #e5e9f0; }
+  li:first-child { border-top: 0; }
+  li::before { content: counter(n); position: absolute; left: 18px; top: 16px; width: 28px; height: 28px; border-radius: 50%; background: #e8effd; color: #1e429f; font-weight: 700; text-align: center; line-height: 28px; }
+  code { padding: 2px 8px; border-radius: 6px; background: #eef1f6; font: 600 17px Consolas, monospace; user-select: all; }
+  a { color: #1a56db; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Хятадын ирэх карт бөглөгч</h1>
+  <p>Паспортын зургаас Хятадын ирэх картыг бөглөж, хүн бүрийн QR-ийг компьютерт хадгална. Компьютерын Chrome дээр нэг удаа суулгана.</p>
+  <a class="get" href="/khyatad-kart.zip" download>Татаж авах</a>
+
+  <h2>Суулгах</h2>
+  <ol>
+    <li>Дээрх <b>«Татаж авах»</b> дарна.</li>
+    <li>Downloads хавтсанд татагдсан <b>khyatad-kart</b> файл дээр хулганы баруун товч дараад <b>Extract All</b>, дараа нь <b>Extract</b> дарна. Гарч ирсэн хавтсыг устгаж болохгүй.</li>
+    <li>Chrome-ийн хаягийн мөрөнд <code>chrome://extensions</code> гэж бичээд Enter дарна.</li>
+    <li>Баруун дээд буланд байгаа <b>Developer mode</b>-г асаана.</li>
+    <li>Зүүн дээд буланд гарсан <b>Load unpacked</b> дараад <b>khyatad-kart</b> хавтсыг сонгоно.</li>
+    <li>Chrome-ийн баруун дээд буланд байгаа эвлүүлэг хэлбэртэй товчийг дараад <b>«Хятадын ирэх карт бөглөгч»</b>-ийн хажуугийн зүүг дарна. Товч нь дээр үргэлж харагдана.</li>
+  </ol>
+
+  <h2>Хэрэглэх</h2>
+  <ol>
+    <li><a href="/admin" target="_blank">Админд</a> нэвтэрнэ.</li>
+    <li>Chrome-ийн баруун дээд буланд байгаа <b>«Хятадын ирэх карт бөглөгч»</b> товчийг дарна. Явах хүмүүс өдрөөрөө гарч ирнэ.</li>
+    <li>Айлын хажуугийн <b>«Бөглөх»</b> дарна. Паспортын зураг байхгүй бол <b>«Паспорт нэмэх»</b> дарж зургуудаа сонгоно. Бүртгэлд байхгүй хүмүүст <b>«Гаднын хүмүүст QR хийх»</b> дарна.</li>
+    <li>Онгоцоор явах бол рейсийн дугаарыг нэг удаа бичнэ.</li>
+    <li>Нэр, паспортын дугаар, өдрийг зурагтай тулгаж шалгана. Эхний удаа гарын үсгээ зурж хадгална. Зөв бол илгээх товчийг дарна.</li>
+    <li>QR зургууд Downloads доторх «QR» гэж эхэлсэн хавтсанд хүний нэрээр хадгалагдана.</li>
+  </ol>
+
+  <h2>Шинэчлэх</h2>
+  <p>Шинэ хувилбар гарвал самбар дээр өөрөө хэлнэ. Дахин татаад, 2, 3, 5-р алхмыг давтана. Хадгалсан гарын үсэг хэвээр үлдэнэ.</p>
+</main>
+</body>
+</html>

@@ -10,6 +10,7 @@ import { readCustomerImage } from "../customerImageStorage";
 import { queryNeon } from "../neonDb";
 import { logWarn } from "../observability";
 import { passportFields } from "../passportFields";
+import { cropPhoto, cutFrom, type Cut } from "../passportSplit";
 import { expectOf, type Expect } from "./arrivalPack";
 import { dayFrom } from "./money";
 
@@ -17,16 +18,16 @@ export const READ_TRIES = 2, DAILY_READS = 60;
 export type ArrivalReadResult = { outcome: "read"; expect: Expect; cached: boolean } | { outcome: "not_found" | "daily_limit" | "tried" | "unread" };
 
 const PLACE = `(extracted_json->'arrival_read')`, TRIES = `COALESCE((${PLACE}->>'tries')::int, 0)`, AT = `(${PLACE}->>'at')::timestamptz`;
-/** What the card needs from a reading, or null when anything in it is missing or in doubt. */
-export function expectFromReading(passport: unknown): Expect | null {
+/** What the card needs from a reading, or null when anything in it is missing or in doubt. `doubtful`: a whole reading with a doubt counts too, where it is only compared and staff decide. */
+export function expectFromReading(passport: unknown, doubtful = false): Expect | null {
   const fields = passportFields({ passport: passport as Record<string, unknown> });
-  return expectOf({ surname: fields.surname, givenName: fields.givenName, passportNumber: fields.passportNumber, birthDate: dayFrom(fields.birthDate, 1900) ?? "", sex: fields.sex, unsure: fields.doubts.filter((doubt) => doubt !== "register") });
+  return expectOf({ surname: fields.surname, givenName: fields.givenName, passportNumber: fields.passportNumber, birthDate: dayFrom(fields.birthDate, 1900) ?? "", sex: fields.sex, unsure: doubtful ? [] : fields.doubts.filter((doubt) => doubt !== "register") });
 }
 
-async function clearPhoto(url: string): Promise<{ buffer: Buffer; mimeType: string } | null> {
+async function clearPhoto(url: string, cut: Cut | null): Promise<{ buffer: Buffer; mimeType: string } | null> {
   const blob = await readCustomerImage(url);
   if (!blob || blob.statusCode !== 200 || !blob.stream) return null;
-  const buffer = Buffer.from(await new Response(blob.stream as ReadableStream).arrayBuffer());
+  const whole = Buffer.from(await new Response(blob.stream as ReadableStream).arrayBuffer()), buffer = cut ? await cropPhoto(whole, cut) : whole;
   const sharp = (await import("sharp")).default;
   return { buffer: await sharp(buffer).rotate().resize(1568, 1568, { fit: "inside" }).normalise().sharpen().jpeg({ quality: 92 }).toBuffer(), mimeType: "image/jpeg" };
 }
@@ -34,11 +35,11 @@ const deps = { photo: clearPhoto, read: async (image: { buffer: Buffer; mimeType
 export const setArrivalReadDepsForTests = (next: Partial<typeof deps>) => Object.assign(deps, next);
 
 export async function readForArrival(documentId: number): Promise<ArrivalReadResult> {
-  const doc = (await queryNeon<{ stored_url: string; kept: { expect?: Expect; tries?: number } | null }>(
-    `SELECT stored_url, ${PLACE} AS kept FROM travel_customer_documents WHERE id = $1 AND category = 'passport' AND retention_hidden_at IS NULL AND mime_type LIKE 'image/%'`, [documentId]))?.rows[0];
+  const doc = (await queryNeon<{ stored_url: string; cut: unknown; kept: { expect?: Expect; tries?: number } | null }>(
+    `SELECT stored_url, extracted_json->'photo_cut' AS cut, ${PLACE} AS kept FROM travel_customer_documents WHERE id = $1 AND category = 'passport' AND retention_hidden_at IS NULL AND mime_type LIKE 'image/%'`, [documentId]))?.rows[0];
   if (!doc?.stored_url) return { outcome: "not_found" };
   if (doc.kept?.expect) return { outcome: "read", expect: doc.kept.expect, cached: true };
-  const image = await deps.photo(doc.stored_url).catch(() => null);
+  const image = await deps.photo(doc.stored_url, cutFrom(doc.cut)).catch(() => null);
   if (!image) return { outcome: "not_found" };
   const used = (await queryNeon<{ n: string }>(`SELECT COALESCE(SUM(${TRIES}), 0)::text AS n FROM travel_customer_documents WHERE category = 'passport' AND ${AT} > NOW() - INTERVAL '24 hours'`))?.rows[0];
   // No answer from the database: the limit cannot be checked, so nothing is spent.
@@ -55,7 +56,7 @@ export async function readForArrival(documentId: number): Promise<ArrivalReadRes
 
 /** Of these photos, those whose stored reading the passport's own check digits prove, or staff corrected by the photo. */
 export async function provenDocuments(ids: number[]): Promise<Set<number>> {
-  const { passportReadingProven } = await import("../passportFields");
+  const { cardReadingProven, passportReadingProven } = await import("../passportFields");
   const rows = ids.length ? (await queryNeon<{ id: string; passport: Record<string, unknown> | null }>("SELECT id, extracted_json->'passport' AS passport FROM travel_customer_documents WHERE id = ANY($1::bigint[])", [ids]))?.rows ?? [] : [];
-  return new Set(rows.filter(({ passport }) => passport && (passport.staff_edited === true || passportReadingProven(passport))).map((row) => Number(row.id)));
+  return new Set(rows.filter(({ passport }) => passport && (passport.staff_edited === true || passportReadingProven(passport) || cardReadingProven(passport))).map((row) => Number(row.id)));
 }

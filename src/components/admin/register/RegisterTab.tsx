@@ -196,8 +196,9 @@ export function RegisterTab({ apiFetch, onOpenContract, onOpenChat }: {
     setBusy(true);
     try {
       const response = await apiFetch("/api/admin/customer-documents", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: documentId, reread: true }) });
-      const json = (await response.json().catch(() => ({}))) as { outcome?: string };
-      if (json.outcome === "updated") toast.success("Зургаас дахин уншлаа.");
+      const json = (await response.json().catch(() => ({}))) as { outcome?: string; added?: number };
+      if (json.added) toast.success(`Нэг зураг дээр байсан өөр ${json.added} хүнийг тусад нь нэмлээ.`);
+      else if (json.outcome === "updated") toast.success("Зургаас дахин уншлаа.");
       else if (response.ok) toast.info("Шинэ мэдээлэл олдсонгүй. «Засах» дээр гараар бичнэ үү.");
       else toast.error(json.outcome === "daily_limit" ? "Өнөөдрийн дахин унших тоо дууссан. Маргааш оролдоно уу." : json.outcome === "too_soon" ? "Нэг минутын дараа дахин оролдоно уу." : "Уншиж чадсангүй. «Засах» дээр гараар бичнэ үү.");
     } catch {

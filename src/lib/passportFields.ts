@@ -317,12 +317,35 @@ export function passportReadingProven(read: Record<string, unknown>, stored: Rec
     && short(read.date_of_birth) === line.birth && short(read.expiry_date) === line.expiry;
 }
 
+/**
+ * Enough for the arrival card, which asks for the names, the number and the birthday only: the two bottom lines agree with
+ * the page, and the check digits of the number and the birthday are right. The register number may be in doubt.
+ */
+export function cardReadingProven(read: Record<string, unknown>): boolean {
+  const code = text(read.mrz), line = readMrz(code), number = text(read.passport_number).replace(/\s+/g, "").toUpperCase();
+  if (!line?.birth || passportDate(read.date_of_birth).replace(/^\d{2}(\d{2})-(\d{2})-(\d{2})$/, "$1$2$3") !== line.birth) return false;
+  const name = code.toUpperCase().replace(/\s+/g, "").match(/P[A-Z<]MNG([A-Z<]+)/)?.[1].split("<<") || [];
+  const [surname, given] = [letters(text(read.surname)), letters(text(read.given_name))];
+  if (!surname || !given || surname !== letters(name[0] || "") || given !== letters(name[1] || "")) return false;
+  // «PE0000000<9MNG»: a filler the reader put in by itself. This kind of number fills all nine places, so none belongs there.
+  const digit = /^PE\d{7}$/.test(number) ? code.toUpperCase().replace(/\s+/g, "").match(new RegExp(`${number}<?(\\d)MNG`))?.[1] : undefined;
+  return line.passportNumber ? line.passportNumber === number : digit !== undefined && checkDigitOk(number, digit);
+}
+
 export const REREAD_MAX_TRIES = 3;
+
+/** An older reading that kept one passport while its own words name two numbers. Then the photo is worth reading again. */
+export function mentionsSeveral(extracted: Record<string, unknown> | null | undefined): boolean {
+  const { visible_text, summary, photo_cut, split_from } = record(extracted);
+  if (photo_cut || split_from) return false;
+  return new Set((`${text(visible_text)} ${text(summary)}`.match(/\bP?E\s?\d{7}(?!\d)/g) ?? []).map((number) => number.replace(/\s/g, ""))).size > 1;
+}
 
 /** A copy field is empty or does not look right, or an alarming expiry date was only read by eye: worth reading the photo again. */
 export function passportNeedsReread(extracted: Record<string, unknown> | null | undefined): boolean {
   const passport = record(record(extracted).passport);
   if (text(passport.reread_at) || passport.staff_edited === true || Number(passport.reread_tries || 0) >= REREAD_MAX_TRIES) return false;
+  if (mentionsSeveral(extracted)) return true;
   const fields = passportFields(extracted);
   return !fields.surname || !fields.givenName || !fields.registerNumber || !fields.passportNumber || fields.doubts.length > 0
     || (passportExpiry(fields) !== null && !fields.expiryVerified);

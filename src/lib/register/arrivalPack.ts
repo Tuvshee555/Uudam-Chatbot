@@ -5,7 +5,7 @@
  */
 import type { ProgramDay, TripProgram } from "../contracts/fares";
 import { tripsLike } from "./insurance";
-import { addDays } from "./money";
+import { addDays, moneyOf } from "./money";
 import type { Booking, Traveller } from "./types";
 
 export type Expect = { ywx: string; ywm: string; idNumber: string; birthDate: string; sex: "1" | "2"; nation: "MNG" };
@@ -20,6 +20,8 @@ export type ArrivalFamily = {
   missing: number;
   /** How many the booking is for. More than are listed: one photo may hold two passports. */
   booked: number;
+  /** A payment is written, or staff ticked the booking as certain. A contract alone is not yet somebody who travels. */
+  confirmed: boolean;
 };
 export type ArrivalCards = { families: ArrivalFamily[]; programs: Record<string, ProgramDay[]> };
 
@@ -60,6 +62,7 @@ export function arrivalCards(bookings: Booking[], programs: TripProgram[], today
       start, back: booking.returnFor === start ? booking.returnDate ?? "" : "", program: program?.name ?? "",
       people: people.map((person) => ({ photo: person.photoUrl, expect: expectOf(person), document: person.documentIds[0] ?? null })), missing,
       booked: booking.facts.adults + booking.facts.children + booking.facts.infants,
+      confirmed: moneyOf(booking, today).confirmed,
     });
   }
   out.families.sort((a, b) => a.start.localeCompare(b.start) || a.trip.localeCompare(b.trip, "mn") || a.name.localeCompare(b.name, "mn"));

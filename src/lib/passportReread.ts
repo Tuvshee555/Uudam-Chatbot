@@ -13,16 +13,18 @@
  * model reads the same photo once. So one try is at most two calls, at most one of them on the stronger model.
  *
  * The new reading replaces the old one where it found something; a field it could not read keeps its old value.
+ * Another person's passport found in the same photo becomes a document of its own (passportSplit.ts).
  * A passport staff typed into in «Засах» is never re-read. The audit table keeps the values from before.
  */
 import { claudeEnabled, claudeFastModel } from "./anthropicChat";
 import { extractImageData, updateCustomerDocument, type CustomerDocument } from "./customerDocuments";
 import { readCustomerImage } from "./customerImageStorage";
 import { queryNeon } from "./neonDb";
-import { passportReadingProven, REREAD_MAX_TRIES } from "./passportFields";
+import { mentionsSeveral, passportReadingProven, REREAD_MAX_TRIES } from "./passportFields";
+import { cropPhoto, cutFrom, saveOtherPassports, takeApart, type Page } from "./passportSplit";
 
 export type RereadOutcome =
-  | { outcome: "updated" | "nothing_new"; document: CustomerDocument }
+  | { outcome: "updated" | "nothing_new"; document: CustomerDocument; /** People found in the same photo and added. */ added?: number }
   | { outcome: "not_found" | "not_a_passport" | "already_reread" | "too_soon" | "daily_limit" | "image_unavailable" | "read_failed" };
 
 export const DAILY_TRIES = 150;
@@ -60,6 +62,7 @@ export type RereadDeps = {
   readFast: (image: Image & { hash: string }) => Promise<Record<string, unknown> | null>;
   readFields: (image: Image & { hash: string }) => Promise<Record<string, unknown>>;
   save: (id: number, extracted: Record<string, unknown>) => Promise<CustomerDocument | null>;
+  saveOthers: (doc: CustomerDocument, photo: Buffer, others: Page[]) => Promise<number>;
 };
 
 async function storedImage(url: string): Promise<Image | null> {
@@ -107,6 +110,7 @@ const liveDeps: RereadDeps = {
     ? (await extractImageData(image, undefined, "customer_documents.reread", claudeFastModel())).extracted : null),
   readFields: async (image) => (await extractImageData(image, undefined, "customer_documents.reread")).extracted,
   save: (id, extractedJson) => updateCustomerDocument({ id, extractedJson, actor: "admin_reread" }),
+  saveOthers: saveOtherPassports,
 };
 
 export async function rereadPassport(id: number, deps: RereadDeps = liveDeps): Promise<RereadOutcome> {
@@ -116,15 +120,19 @@ export async function rereadPassport(id: number, deps: RereadDeps = liveDeps): P
   const before = record(record(doc.extracted_json).passport);
   if (text(before.reread_at) || before.staff_edited === true || Number(before.reread_tries || 0) >= REREAD_MAX_TRIES) return { outcome: "already_reread" };
   if (!doc.stored_url || !(doc.mime_type || "").toLowerCase().startsWith("image/")) return { outcome: "image_unavailable" };
-  const image = await deps.readImage(doc.stored_url).catch(() => null);
+  const stored_cut = cutFrom(record(doc.extracted_json).photo_cut);
+  const image = await deps.readImage(doc.stored_url).then(async (whole) => (whole && stored_cut ? { buffer: await cropPhoto(whole.buffer, stored_cut), mimeType: "image/jpeg" } : whole)).catch(() => null);
   if (!image) return { outcome: "image_unavailable" };
 
   const claim = await deps.claim(id);
   if (claim !== "claimed") return { outcome: claim };
   // No answer, or one without passport data (no credit, timeout, refusal): not marked as done, so it can be tried again.
   const photo = { ...image, mimeType: image.mimeType || doc.mime_type, hash: doc.image_sha256 };
-  const quick = record((await deps.readFast(photo).catch(() => null))?.passport);
-  const read = passportReadingProven(quick, before) ? quick : record((await deps.readFields(photo).catch(() => null))?.passport);
+  const number = text(before.passport_number), quick = takeApart(await deps.readFast(photo).catch(() => null), number);
+  // The cheap reader may see one person where the first reading named two.
+  const enough = (quick.length > 1 || !mentionsSeveral(doc.extracted_json)) && quick.every((page, i) => passportReadingProven(page.passport, i ? {} : before));
+  const [mine, ...others] = enough ? quick : takeApart(await deps.readFields(photo).catch(() => null), number);
+  const read = mine.passport;
   if (!Object.keys(read).length) return { outcome: "read_failed" };
 
   // Loaded again: the claim wrote to it, and staff may have saved «Засах» while the model was reading.
@@ -134,7 +142,8 @@ export async function rereadPassport(id: number, deps: RereadDeps = liveDeps): P
   const stored = record(extracted.passport);
   if (stored.staff_edited === true) return { outcome: "nothing_new", document: current };
   const { passport, changed } = mergeRereadPassport(stored, read, new Date().toISOString());
-  const updated = await deps.save(id, { ...extracted, passport });
+  const updated = await deps.save(id, { ...extracted, passport, ...(mine.cut && !stored_cut && { photo_cut: mine.cut }) });
   if (!updated) return { outcome: "not_found" };
-  return { outcome: changed.length ? "updated" : "nothing_new", document: updated };
+  const added = others.length ? await deps.saveOthers(updated, image.buffer, others) : 0;
+  return { outcome: changed.length || added ? "updated" : "nothing_new", document: updated, ...(added && { added }) };
 }
