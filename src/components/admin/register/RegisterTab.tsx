@@ -10,6 +10,7 @@ import { awaitsPayment, bookingsForShot } from "@/lib/register/shots";
 import type { Booking, BookingFacts, FoundPassport, RegisterEntry, RegisterPayload } from "@/lib/register/types";
 import { BookingDialog, MergeDialog, OwnersDialog, SameEntryDialog, type SameAnswer } from "./RegisterDialogs";
 import { RegisterDetail } from "./RegisterDetail";
+import { DriveDialog } from "./RegisterDrive";
 import { RegisterHome, type Shown } from "./RegisterHome";
 import { RegisterInsurance } from "./RegisterInsurance";
 import { RegisterMonths } from "./RegisterMonths";
@@ -52,7 +53,7 @@ export function RegisterTab({ apiFetch, onOpenContract, onOpenChat }: {
   const zoom = zoomFrom(zoomChoice);
   const setZoom = (next: number) => setZoomChoice(String(next));
   const sheet = useRef<HTMLDivElement>(null);
-  const [dialog, setDialog] = useState<"new" | "edit" | "merge" | "owners" | null>(null);
+  const [dialog, setDialog] = useState<"new" | "edit" | "merge" | "owners" | "drive" | null>(null);
   /** The departure whose insurance list is open, and the one booking it was opened from. */
   const [insuring, setInsuring] = useState<{ day: string; only: string | null } | null>(null);
   const [downloading, setDownloading] = useState(false);
@@ -270,6 +271,7 @@ export function RegisterTab({ apiFetch, onOpenContract, onOpenChat }: {
               : <Button size="xs" variant="secondary" loading={downloading} onClick={() => void download(false)}><Icons.download size={15} /> Excel</Button>}
             {data.owner
               ? <Menu label="Бусад тохиргоо" items={[
+                { label: "Drive-ийн Excel-ээс шинэчлэх", hint: "Шинэ төлбөр, хүн, ланд үнэ орж ирнэ.", onSelect: () => setDialog("drive") },
                 { label: showLand ? "Ланд, ашиг нуух" : "Ланд, ашиг харах", hint: showLand ? "Дэлгэцийг өөр хүнд үзүүлэхэд." : undefined, onSelect: () => { setLandChoice(showLand ? "0" : "1"); if (filter === "land" || filter === "noland") setFilter("active"); if (picked?.by === "company" || filter === "land" || filter === "noland") setPicked(null); } },
                 { label: "Ланд үнэ, ашгийг хэн харах вэ", onSelect: () => setDialog("owners") },
                 { label: "Шинэчлэх", onSelect: () => void load() },
@@ -351,6 +353,7 @@ export function RegisterTab({ apiFetch, onOpenContract, onOpenChat }: {
           onOpen={(id) => { setInsuring(null); if (!listed) show("all", { by: "leave", from: insuring.day, to: insuring.day, name: `Явах өдөр: ${bandDay(insuring.day, today)}` }); setOpenId(id); }}
           onExcel={(people) => save({}, `Даатгал ${insuring.day}.xlsx`, { action: "insuranceExcel", people })} />
       )}
+      {dialog === "drive" && <DriveDialog apiFetch={apiFetch} onDone={() => void load()} onClose={() => setDialog(null)} onOpen={(id) => { setDialog(null); show("all"); setOpenId(id); }} />}
       {dialog === "owners" && <OwnersDialog owners={data.owners} me={data.me} busy={busy} onClose={() => setDialog(null)} onSave={(owners, was) => void change({ action: "owners", owners, was }, "Хадгалагдлаа.").then((ok) => { if (ok) setDialog(null); })} />}
       {/* Waits while an amount is being typed on another line: it would take the keyboard in the middle of it. */}
       {ask && !editing && <SameEntryDialog customer={ask.customer} existing={ask.existing} fromPicture={ask.fromPicture} onAnswer={ask.answer} />}

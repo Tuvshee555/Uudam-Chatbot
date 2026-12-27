@@ -6,6 +6,7 @@ import { PhotoCopy } from "@/components/admin/PhotoCopy";
 import { linesOf } from "@/lib/register/insurance";
 import { ageOf, consentOf, issuesOf, peopleState, sheetLines } from "@/lib/register/people";
 import type { Booking, FoundPassport, PersonFields, Traveller } from "@/lib/register/types";
+import { ArrivalPackButton } from "./ArrivalPack";
 import { Section } from "./RegisterParts";
 import { toneClass, type Change } from "./registerUi";
 
@@ -146,6 +147,7 @@ export function RegisterPeople({ booking, left, busy, onChange, onFind, onDownlo
         {going.length > 0 && <Button size="xs" variant="secondary" onClick={onDownload}><Icons.download size={14} /> Excel</Button>}
         <PhotoCopy photos={going.filter((person) => person.photoUrl).map((person) => ({ url: person.photoUrl, name: nameOf(person) }))} />
         {!left && going.length > 0 && <Button size="xs" variant="secondary" onClick={onInsure}>Даатгал</Button>}
+        {!left && <ArrivalPackButton booking={booking} />}
       </div>
       {away.length > 0 && (
         <div className="text-[13px] text-ink">

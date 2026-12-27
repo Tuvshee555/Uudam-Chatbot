@@ -36,6 +36,10 @@ A transfer screenshot is only a suggestion. Nothing is counted until staff check
 - A passport is missing only for a trip still ahead. History never asks for one.
 - Passport photos are hidden after 180 days, but not while their customer has a trip ahead or one that ended within a month (`customerDocuments.ts`).
 
+## The China arrival card
+
+«Хятадын карт» on a booking's people (`arrivalPack.ts`, `ArrivalPack.tsx`) downloads one file for the side panel that fills in the Chinese form: the photos, and our reading of each passport when nothing in it is in doubt. The panel compares it with the Chinese site's own reading. No visa number, trip day or purpose is put in: staff type what is true. Nothing is sent from here.
+
 ## Insurance
 
 «Даатгал» on a departure lists everybody who leaves that day (`insurance.ts`, `RegisterInsurance.tsx`). Staff copy the list or download the Excel and send it to the insurer themselves. Nothing is sent from here.
@@ -61,6 +65,18 @@ A transfer screenshot is only a suggestion. Nothing is counted until staff check
 ## Travellers' instructions
 
 «Аяллын заавар» is a box in the trip editor (`extra.trip_instructions`) and a section on the trip's page of the website. The bot does not read it.
+
+## Her Excel in Google Drive
+
+The boss still types in her own Excel. `sheet.ts` reads it, `sheetPlan.ts` compares, `sheetStore.ts` writes, `/api/admin/register-sheet` is the route, «Drive-ийн Excel-ээс шинэчлэх» in the gear menu the screen (owners only). One direction: nothing goes back to her file.
+
+- The tab with the most departures around today is read. One customer = the lines from a day in P to the next one: name N or M, people Q, fares T with their sum, paid U, left V. A second price per person in U moves paid to V and left to W.
+- Money is used only when her numbers prove each other: paid + left = total. A green «left» came in, a pink one did not. Any other colour is a question, unless a transfer picture of that amount is in the customer's chat.
+- A new payment takes its day and picture from that transfer. No picture = no day; it is never guessed.
+- What a person typed is never changed or removed. Rows this sync wrote (`created_by = 'Drive'`) follow her corrections. An amount staff took out does not come back.
+- The land price must multiply out and be for as many people as pay.
+- Everything else goes on the list of doubts in the dialog and is not written: totals or payments that differ, two contracts, a wrong year, somebody who is not in her file.
+- By itself: the dialog makes an Apps Script with a key of its own (only its hash is kept). It looks every 15 minutes and sends the file only when it has changed, so an idle file never wakes the database.
 
 ## Who sees land and profit
 
@@ -103,4 +119,4 @@ The first screen until somebody chooses another (`admin.register.view`). `overvi
 
 - Anything new about land or money that only an owner may see must be left out in `readBookings(owner)`, not hidden on the screen. `tests/register-store.test.ts` checks the raw answer.
 - Writes go through `inTransaction`, one at a time, so two people cannot enter the same transfer twice.
-- `node --import tsx --test tests/register-money.test.ts tests/register-insurance.test.ts tests/register-overview.test.ts tests/register-people.test.ts tests/register-store.test.ts`
+- `node --import tsx --test tests/register-money.test.ts tests/register-insurance.test.ts tests/register-overview.test.ts tests/register-people.test.ts tests/register-sheet.test.ts tests/register-store.test.ts`
