@@ -25,7 +25,9 @@ import { childrenWithoutFather } from "@/lib/guardianConsent";
 import { passportCopyLines, passportFields, passportNeedsReread, passportSheetLine } from "@/lib/passportFields";
 import { onePerPassport } from "@/lib/photoFiles";
 import { documentKind, PhotoLightbox } from "./CustomerDocumentPreview";
+import { LeavingList } from "./LeavingList";
 import { PhotoCopy } from "./PhotoCopy";
+import { useStored } from "./useStored";
 import {
   DOCUMENT_CATEGORY_ICONS,
   DOCUMENT_CATEGORY_LABELS,
@@ -241,7 +243,12 @@ export function CustomerDocumentsTab({
   onCreateContract?: (customer: { senderId: string; name: string }) => void;
 }) {
   const toast = useToast();
-  const [view, setView] = useState<"people" | "all">("people");
+  const [storedView, setView] = useStored("admin.photos.view", "leaving");
+  const view = storedView === "people" || storedView === "all" ? storedView : "leaving";
+  const [leavingReload, setLeavingReload] = useState(0);
+  const [leavingCount, setLeavingCount] = useState("");
+  /** The customer opened from «Явах өдрөөр»: their name is known there before the list of customers is read. */
+  const [openedName, setOpenedName] = useState("");
   const [senders, setSenders] = useState<DocumentSenderSummary[]>([]);
   const [sendersLoading, setSendersLoading] = useState(false);
   const [sendersMore, setSendersMore] = useState(false);
@@ -331,6 +338,7 @@ export function CustomerDocumentsTab({
   }, [apiFetch, category, dateFrom, dateTo, selectedSender, showDeleted, search, toast]);
 
   useEffect(() => {
+    if (view === "leaving" && !selectedSender) return;
     if (view === "people" && !selectedSender) {
       void loadSenders();
     } else {
@@ -682,13 +690,13 @@ export function CustomerDocumentsTab({
   }
 
   const showPeopleList = view === "people" && !selectedSender;
-  const showPersonDetail = view === "people" && Boolean(selectedSender);
+  const showPersonDetail = view !== "all" && Boolean(selectedSender);
+  const showLeaving = view === "leaving" && !selectedSender;
   const editingCategory = editing ? documentCategory(editing.category) : "other";
   const anyLoading = sendersLoading || loading;
-  const resultCount = showPeopleList
+  const resultText = showLeaving ? leavingCount : `${showPeopleList
     ? `${filteredSenders.length}${sendersMore ? "+" : ""}`
-    : `${visibleDocuments.length}${documentsMore ? "+" : ""}`;
-  const resultNoun = showPeopleList ? "хэрэглэгч" : "зураг";
+    : `${visibleDocuments.length}${documentsMore ? "+" : ""}`} ${showPeopleList ? "хэрэглэгч" : "зураг"}`;
 
   return (
     <div className="space-y-3">
@@ -700,6 +708,21 @@ export function CustomerDocumentsTab({
       <Card className="space-y-2.5 p-3.5">
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex rounded-md border border-line-strong bg-surface-sunken p-0.5">
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedSender(null);
+                setSearch("");
+                setShowDeleted(false);
+                setView("leaving");
+              }}
+              className={cx(
+                "rounded-[6px] px-3 py-1.5 text-xs font-medium transition-colors",
+                view === "leaving" ? "bg-surface text-ink shadow-xs" : "text-ink-muted hover:text-ink",
+              )}
+            >
+              Явах өдрөөр
+            </button>
             <button
               type="button"
               onClick={() => {
@@ -746,7 +769,7 @@ export function CustomerDocumentsTab({
           <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
             {view === "all" && category === "passport" && copyAllLinesButton(visibleDocuments)}
             {view === "all" && category === "passport" && rereadMissingButton(visibleDocuments)}
-            <button
+            {!showLeaving && <button
               type="button"
               onClick={() => setShowDeleted((value) => !value)}
               aria-pressed={showDeleted}
@@ -758,17 +781,17 @@ export function CustomerDocumentsTab({
               )}
             >
               <span className="inline-flex items-center gap-1.5"><Icons.trash size={13} /> Устгасан</span>
-            </button>
+            </button>}
             <IconButton
               label="Шинэчлэх"
-              onClick={() => (showPeopleList ? void loadSenders() : void loadDocuments())}
+              onClick={() => (showLeaving ? setLeavingReload((value) => value + 1) : showPeopleList ? void loadSenders() : void loadDocuments())}
             >
               {anyLoading ? <Spinner className="h-4 w-4" /> : <Icons.refresh size={17} />}
             </IconButton>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        {!showLeaving && <div className="flex flex-wrap items-center gap-2">
           <div className="flex flex-wrap gap-1.5">
             {DATE_PRESETS.map((preset) => (
               <button
@@ -803,13 +826,15 @@ export function CustomerDocumentsTab({
               aria-label="Дуусах өдөр"
             />
           </div>
-        </div>
+        </div>}
 
         <div className="flex items-center gap-2.5">
           <div className="min-w-0 flex-1">
           <Input
             placeholder={
-              showPeopleList
+              showLeaving
+                ? "Нэр, аялал, утсаар хайх…"
+                : showPeopleList
                 ? "Нэр, ID-аар хайх…"
                 : "Нэр, утас, дүн, журнал №, паспорт, аялалаар хайх…"
             }
@@ -820,12 +845,16 @@ export function CustomerDocumentsTab({
           </div>
           {!anyLoading && (
             <span className="shrink-0 text-xs text-ink-subtle">
-              {resultCount} {resultNoun}
+              {resultText}
             </span>
           )}
         </div>
       </Card>
 
+      {view === "leaving" && (
+        <LeavingList apiFetch={apiFetch} search={search} reload={leavingReload} hidden={!showLeaving} onCount={setLeavingCount}
+          onOpen={(senderId, name) => { setDateFrom(""); setDateTo(""); setCategory("all"); setSearch(""); setDocuments([]); setOpenedName(name); setSelectedSender(senderId); }} />
+      )}
       {showPeopleList && (
         <>
           {sendersLoading && senders.length === 0 ? (
@@ -900,12 +929,12 @@ export function CustomerDocumentsTab({
             <IconButton label="Буцах" onClick={() => setSelectedSender(null)}>
               <Icons.chevronLeft size={17} />
             </IconButton>
-            <Avatar name={selectedSenderSummary?.display_name || ""} size="sm" />
+            <Avatar name={selectedSenderSummary?.display_name || (view === "leaving" ? openedName : "")} size="sm" />
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold text-ink">
                 {selectedSenderSummary
                   ? senderTitle(selectedSenderSummary)
-                  : "Нэргүй хэрэглэгч"}
+                  : (view === "leaving" && openedName) || "Нэргүй хэрэглэгч"}
               </p>
               {selectedSenderSummary && (
                 <p className="text-xs text-ink-muted">
@@ -920,7 +949,7 @@ export function CustomerDocumentsTab({
                 <span className="text-xs text-ink-muted">Утасны дугаар үлдээгээгүй</span>
               ) : null}
               {onCreateContract && selectedSender && !showDeleted && (
-                <Button size="sm" onClick={() => onCreateContract({ senderId: selectedSender, name: selectedSenderSummary?.display_name || "" })}>
+                <Button size="sm" onClick={() => onCreateContract({ senderId: selectedSender, name: selectedSenderSummary?.display_name || (view === "leaving" ? openedName : "") })}>
                   <Icons.edit size={14} /> Гэрээ үүсгэх
                 </Button>
               )}
@@ -1037,7 +1066,7 @@ export function CustomerDocumentsTab({
           )}
         </>
       )}
-      {!showPeopleList && documentsMore && (
+      {!showPeopleList && !showLeaving && documentsMore && (
         <div className="flex justify-center"><Button variant="secondary" loading={loading}
           onClick={() => void loadDocuments(documents.length)}>Цааш харах</Button></div>
       )}

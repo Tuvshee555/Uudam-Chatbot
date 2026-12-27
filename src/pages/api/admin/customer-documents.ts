@@ -56,6 +56,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         const stats = await getCustomerDocumentStats();
         return res.status(200).json({ ok: true, stats });
       }
+      if (req.query.group === "leaving") {
+        const { readLeaving } = await import("../../../lib/register/leavingStore");
+        return res.status(200).json({ ok: true, ...(await readLeaving()) });
+      }
       if (req.query.group === "senders") {
         const dateFrom = typeof req.query.from === "string" ? req.query.from : undefined;
         const dateTo = typeof req.query.to === "string" ? req.query.to : undefined;

@@ -12,6 +12,12 @@ import { isSharedTripPost } from "./sharedTripPost";
 
 const MOBILE = /(?<!\d)[689]\d{3}[\s-]?\d{4}(?!\d)/g;
 const MAX_PHONES = 3;
+/** «АБ90010112», «RN 90010112»: a register number, whose digits are a birthday (20 added to the month from 2000). «ут 99…» is a phone. */
+const REGISTER_LETTERS = /(?<!\p{L})(?!(?:ут|ut|yt|tel|dug|gar)\s?$)(?:\p{L}{2}|[a-z]{3,4})\s?$/iu;
+const isRegister = (before: string, digits: string): boolean => {
+  const [month, day] = [Number(digits.slice(2, 4)), Number(digits.slice(4, 6))];
+  return REGISTER_LETTERS.test(before) && ((month >= 1 && month <= 12) || (month >= 21 && month <= 32)) && day >= 1 && day <= 31;
+};
 
 /** Mongolian mobile numbers in one text, in the order written; ours left out. */
 export function customerPhonesIn(text: string): string[] {
@@ -19,6 +25,7 @@ export function customerPhonesIn(text: string): string[] {
   const found: string[] = [];
   for (const match of text.matchAll(MOBILE)) {
     const phone = match[0].replace(/\D/g, "");
+    if (isRegister(text.slice(Math.max(0, match.index - 8), match.index), phone)) continue;
     if (!isCompanyPhone(phone) && !found.includes(phone)) found.push(phone);
   }
   return found;

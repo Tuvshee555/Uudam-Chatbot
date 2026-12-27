@@ -314,6 +314,8 @@ test("a customer's phone: mobile numbers they typed, never a number of ours or o
   registerPrimaryPhones("Утас: 9100 0066");
   assert.deepEqual(customerPhonesIn("91000066 руу залгасан авахгүй байна"), [], "our own number");
   assert.deepEqual(customerPhonesIn("захиалгын дугаар 1299000011"), [], "part of a longer number");
+  assert.deepEqual(customerPhonesIn("АБ90010112, RN 90010113, chl90210114"), [], "the digits of a register number are a birthday");
+  assert.deepEqual(customerPhonesIn("ут 99010112, ABC 99550011, утас 88010112"), ["99010112", "99550011", "88010112"]);
 });
 
 test("the lead's number comes first, then typed ones, then those on photos; three at most, none twice", () => {
