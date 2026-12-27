@@ -18,6 +18,8 @@ export type ArrivalFamily = {
   people: Array<{ photo: string; expect: Expect | null }>;
   /** Going, but with no passport photo yet. Nobody at all is known when `people` is empty and this is 0. */
   missing: number;
+  /** How many the booking is for. More than are listed: one photo may hold two passports. */
+  booked: number;
 };
 export type ArrivalCards = { families: ArrivalFamily[]; programs: Record<string, ProgramDay[]> };
 
@@ -57,6 +59,7 @@ export function arrivalCards(bookings: Booking[], programs: TripProgram[], today
       id: booking.id, name: booking.facts.customer, trip: booking.facts.trip,
       start, back: booking.returnFor === start ? booking.returnDate ?? "" : "", program: program?.name ?? "",
       people: people.map((person) => ({ photo: person.photoUrl, expect: expectOf(person) })), missing,
+      booked: booking.facts.adults + booking.facts.children + booking.facts.infants,
     });
   }
   out.families.sort((a, b) => a.start.localeCompare(b.start) || a.trip.localeCompare(b.trip, "mn") || a.name.localeCompare(b.name, "mn"));
