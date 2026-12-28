@@ -15,6 +15,7 @@ import { sanitizeTripForCustomers } from "../travelFastPathsSearch";
 import type { TravelTrip } from "../travelTypes";
 import { buildFarePriceLines, dateIsOnSale, onSaleFareGroups, shortDate, upcomingDepartures } from "../tripFareBlock";
 import { readableTripName } from "../tripNameText";
+import { pagePhotoOrder, tripPagePhotos } from "./pagePhotos";
 
 /** Bump when the design changes, so every stored picture is drawn again. */
 export const TRIP_CARD_DESIGN = "v5";
@@ -48,18 +49,15 @@ export type TripCardContent = {
   dependsOn: string;
   soldOut: boolean;
   days: PageDay[];
-  /** The trip's photos in staff's order: the drawing takes the first one large enough for a whole page (render.ts). */
+  /** The trip's photos, its page's own first (pagePhotos.ts): the drawing takes the first large enough for a page (render.ts). */
   photos: string[];
   phones: string[];
   site: string;
 };
 
-const MAX_PHOTOS = 12;
-
 // The page's fonts hold no emoji and no arrows: they would print as empty boxes.
 const clean = (value: unknown): string => typeof value === "string"
   ? brandText(value).replace(/\s*[→➔➜⟶»]\s*/gu, " – ").replace(/\p{Extended_Pictographic}|\u{FE0F}|\u{200D}/gu, "").replace(/\s+/g, " ").trim() : "";
-const httpsUrl = (value: unknown): value is string => typeof value === "string" && value.startsWith("https://");
 
 /** The first whole sentences that fit; one over-long sentence is cut at a word, with "…". */
 export function dayExcerpt(value: string, limit: number): string {
@@ -167,7 +165,7 @@ function monthsOf(dates: string[], now: Date): PageMonth[] {
   return months;
 }
 
-export function buildTripCardContent(saved: TravelTrip, options: { phones?: string[]; now?: Date } = {}): TripCardContent {
+export function buildTripCardContent(saved: TravelTrip, options: { phones?: string[]; now?: Date; photoOwners?: ReadonlyMap<string, string> } = {}): TripCardContent {
   const now = options.now ?? new Date();
   // The trip as every answer reads it. Cleaning an already clean trip changes nothing.
   const trip = sanitizeTripForCustomers(saved);
@@ -200,7 +198,7 @@ export function buildTripCardContent(saved: TravelTrip, options: { phones?: stri
   const choice = rows.some((row) => row.adult?.from || row.child?.from) ? [named("Буудал: "), named("Багц: ")] : [false, false];
   const infants = [...new Set(of(spoken, "Нярай").map((fare) => fare.value))];
   const childBands = rows.some((row) => row.child) ? childBandsOf(of(spoken, "Хүүхэд")) : [];
-  const photos = [...(trip.photo_urls || []), ...(Array.isArray(trip.extra?.itinerary_days) ? (trip.extra.itinerary_days as unknown[]).map((day) => (day as Row | null)?.photo) : [])];
+  const photos = tripPagePhotos(trip);
   return {
     tripId: trip.id,
     title: evenDashes(readableTripName(clean(trip.route_name))),
@@ -215,7 +213,7 @@ export function buildTripCardContent(saved: TravelTrip, options: { phones?: stri
     dependsOn: choice[0] && choice[1] ? "Үнэ буудал, багцаас хамаарна" : choice[0] ? "Үнэ буудлаас хамаарна" : choice[1] ? "Үнэ багцаас хамаарна" : "",
     soldOut: block.kind === "sold_out" && trip.status !== "paused" && trip.status !== "cancelled",
     days: programmeOf(trip),
-    photos: [...new Set(photos.filter(httpsUrl))].slice(0, MAX_PHOTOS),
+    photos: options.photoOwners ? pagePhotoOrder(trip.id, photos, options.photoOwners) : photos,
     phones: options.phones ?? [],
     site: getBrand().websiteHost,
   };

@@ -114,7 +114,7 @@ for (const [label, reading] of [["no trip meant", { certainty: "none", intent: "
       const list = textOf((await say("Yamar yamar aylal bgan", { certainty: "none", intent: "catalog" } as never)).sends);
       const second = /2\. ([^\n·]+)/u.exec(list)?.[1].trim();
       assert.ok(second, list);
-      assert.equal(textOf((await say("Medeelel", reading as never)).sends).trim(), "Аль аялал вэ?");
+      assert.equal(textOf((await say("Medeelel", reading as never)).sends).trim(), "Ямар аялал сонирхож байна вэ? Чиглэл эсвэл явах сараа бичээрэй 😊");
       const picked = await say("2", reading as never);
       assert.ok(textOf(picked.sends).includes(second), `row 2 (${second}), not silence: «${textOf(picked.sends)}»`);
       assert.equal(picked.leads.length, 0, "answered: no hand-off");
@@ -130,7 +130,7 @@ test("«Аль аялал вэ?» with no list above it: a number typed next is 
   harness.catalog([trip("l1", "ЛУМИА ХОТЫН АЯЛАЛ", ["2098-02-10"], [1_900_000, 1_700_000, null]), trip("k", "КОРВИН АЯЛАЛ", ["2098-02-16"], [2_500_000, 2_300_000, null])]);
   try {
     const none = { certainty: "none", intent: "other", topics: [] } as never;
-    assert.equal(textOf((await harness.turn("nolist", "Medeelel", none)).sends).trim(), "Аль аялал вэ?");
+    assert.equal(textOf((await harness.turn("nolist", "Medeelel", none)).sends).trim(), "Ямар аялал сонирхож байна вэ? Чиглэл эсвэл явах сараа бичээрэй 😊");
     const number = await harness.turn("nolist", "2", none);
     assert.deepEqual(number.sends, []);
     assert.equal(number.leads.length, 1);

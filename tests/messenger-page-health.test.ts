@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { appWebhookOf, checkMessengerPage, checkMessengerPages, inboxActivity, metaErrorOf } from "../src/lib/messengerPageHealth";
+import { appWebhookOf, checkLentInstagram, checkMessengerPage, checkMessengerPages, inboxActivity, metaErrorOf } from "../src/lib/messengerPageHealth";
 
 test("the app's webhook report says what is switched on and where, without its query string", () => {
   assert.deepEqual(appWebhookOf({ data: [{ object: "page", active: false, callback_url: "https://bot.example/api/webhook?x=1", fields: [{ name: "messages", version: "v1" }] }] }),
@@ -39,6 +39,15 @@ test("a good token with no message subscription is an outage too", async () => {
   assert.equal(health.tokenAccepted, true);
 });
 
+test("a token that may not read the subscription is alive: no outage, and the page says it could not be read", async () => {
+  const health = await checkMessengerPage(page, answer(403, { error: { code: 200, type: "OAuthException", message: "(#200) Requires pages_manage_metadata permission to manage the object" } }));
+  assert.equal(health.ok, true);
+  assert.equal(health.tokenAccepted, true);
+  assert.equal(health.messagesSubscribed, null);
+  assert.equal(health.error?.code, 200, "Meta's reason is kept");
+  assert.equal((await checkMessengerPage(page, answer(400, { error: { code: 100, message: "Unsupported get request" } }))).ok, false, "any other refusal is still an outage");
+});
+
 test("an unreachable Meta is reported, never thrown", async () => {
   const health = await checkMessengerPage(page, async () => { throw new TypeError("network down"); });
   assert.equal(health.ok, false);
@@ -59,4 +68,16 @@ test("a token inside Meta's message is never repeated", () => {
   const token = `EAA${"b".repeat(40)}`;
   assert.equal(metaErrorOf({ error: { message: `Bad token ${token} here` } })?.message, "Bad token [token] here");
   assert.equal(metaErrorOf({ data: [] }), null);
+});
+
+test("an Instagram login Meta refuses is an outage; anything unclear is not", async () => {
+  const lent = { instagramId: "17840000000001234", token: "lent-token", appsecretProof: "a".repeat(64) };
+  const refused = await checkLentInstagram(lent, answer(400, { error: { code: 190, error_subcode: 460, type: "OAuthException", message: "The session has been invalidated because the user changed their password" } }));
+  assert.equal(refused?.ok, false);
+  assert.equal(refused?.error?.subcode, 460);
+  assert.equal(JSON.stringify(refused).includes("lent-token"), false, "never the token");
+  assert.equal((await checkLentInstagram(lent, answer(200, { id: lent.instagramId })))?.ok, true);
+  assert.equal(await checkLentInstagram(lent, answer(400, { error: { code: 100, message: "Unsupported get request" } })), null);
+  assert.equal(await checkLentInstagram(lent, async () => { throw new TypeError("network down"); }), null);
+  assert.equal(await checkLentInstagram(null), null);
 });

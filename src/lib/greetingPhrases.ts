@@ -94,7 +94,7 @@ const GREETING_CORE_WORDS = new Set([
 ]);
 const GREETING_FILLER_WORDS = new Set([
   "байна", "бна", "бну", "бнуу", "бн", "уу", "юу", "өдрийн", "оройн", "өглөөний",
-  "bn", "bna", "bnu", "bnuu", "baina", "bainuu", "uu", "yu", "oroin", "udriin", "ugluunii",
+  "ээ", "ee", "dear", "bn", "bna", "bnu", "bnuu", "baina", "bainuu", "uu", "yu", "oroin", "udriin", "ugluunii",
 ]);
 
 /**

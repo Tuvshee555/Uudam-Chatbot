@@ -30,8 +30,10 @@ import {
 import { customerTurn, intentTextOf, joinContextAndTurn, markNoTrip } from "./customerTurn";
 import { unmetNote, unknownRequirementNote, widenedNote, type Understanding } from "./tripUnderstanding";
 import { NEAREST_DATES_MARKER } from "./dateAlternatives";
-import { asksReturnDate, departureForReturn, departureReturningOn, lengthsOfList, returnDateReply, returnDaysReply, returningTripsReply, tripsLeavingOn, typedLeavingDay, tripsReturningOn, wantedReturnDate } from "./returnDate";
+import { asksReturnDate, departureForReturn, departureReturningOn, lengthsOfList, returnDateReply, returnDaysReply, returningTripsReply, returnsOfList, tripsLeavingOn, typedLeavingDay, tripsReturningOn, wantedReturnDate } from "./returnDate";
 import { answerFromAd, getAdContext } from "./adContext";
+import { weekdayWishReply } from "./weekdayWish";
+import { countryAskReply, namedCountry } from "./countryAsk";
 import { departuresBefore, offeredList, programmesOfList, rememberOfferedList, type ReadyReply } from "./listFollowUps";
 import { asksTestList, checkupTrips, testListAnswer, withoutTestWords } from "./checkupTests";
 import { DATE_REJECTION_MARKER, buildDateRejectionReply, datesAlreadyOffered, doesNotSuit, isDateRejection, rejectedDates, rejectedDayOfMonth, rejectionPool, rejectionPreference } from "./dateRejection";
@@ -65,7 +67,7 @@ import { otherPlacesQuestion } from "./otherPlacesOffer";
 import { noFlightThere, passedThroughOnly } from "./placeOffer";
 import { pointsBackAtTrip, verdictAgainstAnchor } from "./tripIdentity";
 import { websiteTripLinksInText } from "./bookingWebsite";
-import { asksForTripInfo } from "./reply";
+import { asksForTripInfo, WHICH_TRIP_CLARIFY_REPLY } from "./reply";
 import { upcomingDepartures } from "./tripFareBlock";
 import { tripFromRecentMenu, tripMenuQuestionIndex } from "./tripMenuChoice";
 import { holidayWindowOf } from "./askedWindow";
@@ -73,7 +75,7 @@ import { asksWhatExists } from "./catalogListing";
 import { DATE_FOLLOWUP_WORDS } from "./dateWords";
 import { getInheritedDateScope } from "./inheritedDateScope";
 import { unknownPlaceTokens, slippedPlaces, CITY_COUNT, tripsOfCityCount } from "./placeLikeTokens";
-import { placesMissingFromTrip, tripDescribesWord } from "./placeCoverage";
+import { placesMissingFromTrip, placesMissingIn, tripDescribesWord } from "./placeCoverage";
 import { departureAvailability, departureIsClosed } from "./departureAvailability";
 import { normalizeTripOffers } from "./tripOffers";
 import { evaluateTripRequirement } from "./tripFacts";
@@ -201,6 +203,7 @@ export function tripByNamedHotel(text: string, trips: TravelTrip[], now = new Da
 }
 
 // "<kind> аялал байна уу / бий юу / bga yu", "<kind> аяллууд": whether trips of a kind exist.
+const WHICH_TRIPS_THEN = /(?:^|\s)(?:ямар|yamar|ymar)\s+(?:аял|a[iy]a?l)/iu;
 const ASKS_FOR_TRIP_KIND = /(?:аял\p{L}*|ayl\p{L}*|ayal\p{L}*)\s+(?:байна\s*уу|бна\s*уу|бну|бий\s*юу|байгаа\s*юу|бга\s*юу|байдаг\s*уу|bga\s*yu|bgaa\s*yu|bn\s*uu|bnuu|bnu|baigaa\s*yu|bii\s*yu)|(?:аяллууд|аялалууд|aylaluud)(?:[^\p{L}]|$)/iu;
 
 
@@ -565,6 +568,15 @@ async function routeCoveringPlaces(input: Parameters<typeof routeFastPathTextInn
   return { matchText: markNoTrip(input.text), scopedClarify: null, unsupportedRequest: true };
 }
 
+const THIS_WORD = /(?:^|\s)(?:энэ|ene)(?=\s)/iu;
+const INFO_ASKED = /мэдээл|medeel|medel|дэлгэрэнгүй|delgeren|танилцуулга|taniltsuulga/iu;
+const ABOUT_OTHERS = /аялл?ууд|a[iy]a?ll?uud|(?:^|\s)(?:өөр|бусад|бүх|бүгд|ямар|хаашаа|uur|busad|buh|bvh|yamar|haashaa)(?=\s|$)/iu;
+
+/** «Мэдээлэл авъя», «энэ аялалыг сонирхож байна»: words about the trip being talked about, naming none and no other. */
+function asksAboutTripInHand(text: string): boolean {
+  return isGenericTripRequest(text) && (THIS_WORD.test(text) || INFO_ASKED.test(text)) && !ABOUT_OTHERS.test(text);
+}
+
 async function routeFastPathTextInner(input: {
   senderId: string;
   text: string;
@@ -692,6 +704,13 @@ async function routeFastPathTextInner(input: {
     if (!/[а-яөүё]/iu.test(text)) requestText = `${text} үнэд багтсан уу`;
     return chose(tripInPlay, undefined, false, true);
   }
+  // «Энэ аялалыг сонирхож байна», «Мэдээлэл», «medeelel avya» while one trip is being talked about is about that trip:
+  // it was answered «Аль аялал вэ?» or met silence (chats of 12-22..28).
+  if (tripInPlay?.status === "active" && upcomingDepartures(tripInPlay, now).length > 0 && !numericChoice && asksAboutTripInHand(text)
+    && (THIS_WORD.test(text) || (!asksForTripInfo(text) && (await getTripSelectionAgeMs(senderId) ?? 0) <= FRESH_START_AFTER_MS))
+    && !buildTripRequest(text, trips, undefined, now).topics.length && !isTripChoiceQuestion((input.history && lastAssistantReply(input.history)) || "")) {
+    return chose(tripInPlay, undefined, true, true);
+  }
   // --- Several rows were just answered at once («1 3», «4, 7»; webhook multi-pick) ---
   // The list and its numbered pictures are still on screen: a bare «3» is row 3 (the pending list below, never the 3rd
   // date of the last answer), «эхнийх нь …» is the first pick, «нөгөөх нь …» the other one. Anything else that names
@@ -746,6 +765,10 @@ async function routeFastPathTextInner(input: {
       const named = endedTripNamedIn(text, ended, trips);
       // The trip on screen keeps a question about a place its own programme holds ("Диснейлэнд орох уу").
       const selected = previousSelection ? trips.find((trip) => trip.id === previousSelection.tripId) : undefined;
+      // An open trip that holds every place typed is the one asked about, not the ended one that shares most of them.
+      const openTrip = named ? resolve(text, trips) : null;
+      if (named && openTrip?.status === "verified" && upcomingDepartures(openTrip.trip, now).length
+        && !(await placesMissingFromTrip(text, openTrip.trip, trips, input.getEndedTrips)).length && placesMissingIn(text, named)) return chose(openTrip.trip);
       if (named && !(selected && !(await placesMissingFromTrip(text, selected, trips, input.getEndedTrips)).length)) return endedRoute(named);
     }
   }
@@ -776,7 +799,15 @@ async function routeFastPathTextInner(input: {
   const openRows = choice && !pendingTrips.length ? await offeredList(senderId) : [];
 
   if (!choice && !tappedOwnButton) {
-    const programmes = programmesOfList(text, pendingTrips) ?? lengthsOfList(text, pendingTrips);
+    const otherDays = weekdayWishReply(text, pendingTrips, now);
+    if (otherDays) {
+      await setClarificationState(senderId, otherDays.tripIds);
+      return { matchText: text, scopedClarify: null, ready: otherDays };
+    }
+    const lastAsked = input.history?.findLast((message) => message.role === "user" && !asksReturnDate(message.text))?.text;
+    const listDay = lastAsked ? requestedDepartureScope(intentTextOf(lastAsked, trips), now) : null;
+    const programmes = programmesOfList(text, pendingTrips) ?? lengthsOfList(text, pendingTrips)
+      ?? returnsOfList(text, pendingTrips, listDay?.kind === "dates" && listDay.dates.length === 1 ? listDay.dates[0] : null, now);
     if (programmes) {
       await setClarificationState(senderId, pendingTrips.map((trip) => trip.id), hiddenTrips.map((trip) => trip.id));
       return { matchText: text, scopedClarify: null, ready: programmes };
@@ -802,12 +833,15 @@ async function routeFastPathTextInner(input: {
   }
   if (!choice && !tappedOwnButton && resolve(text, trips).status === "not_found") {
     const counted = tripsOfCityCount(text, trips);
-    if (counted.length === 1) return chose(counted[0], undefined, isGenericTripRequest(text.replace(CITY_COUNT, " ")) || ONLY_TRIP_WORD.test(text.replace(CITY_COUNT, " ")), true);
+    const beside = (namedCountry(text, trips, now)?.rest ?? text).replace(CITY_COUNT, " ");
+    if (counted.length === 1) return chose(counted[0], undefined, !beside.trim() || isGenericTripRequest(beside) || ONLY_TRIP_WORD.test(beside), true);
     if (counted.length > 1) {
       await setClarificationState(senderId, counted.map((trip) => trip.id));
       return { matchText: text, scopedClarify: counted };
     }
   }
+  const country = !choice && !tappedOwnButton && resolve(text, trips).status === "not_found" ? countryAskReply(text, trips, now) : null;
+  if (country) return { matchText: markNoTrip(text), scopedClarify: null, ready: country };
   // What the ad the chat opened from shows answers a message that names no trip (adContext.ts).
   if (!pendingTrips.length && !previousSelection && !tappedOwnButton && !choice?.namePrefix) {
     const fromAd = answerFromAd({ context: await getAdContext(senderId), text, trips, previousReply, now,
@@ -874,6 +908,10 @@ ${returnDateReply(found[0].trip, leave, now)}`, tripId: found[0].trip.id } };
     }
     const days = focus && !departure && !leave ? returnDaysReply(focus, now) : null;
     if (focus && days) return { matchText: text, scopedClarify: null, returnDate: { reply: days, tripId: focus.id } };
+    // «Hi, ene hezee irhu» with no trip in hand, on screen or typed: which trip is meant is asked (live 12-26: silence).
+    if (!focus && !listTrips.length && !leave && !/\d/u.test(text) && text.trim().split(/\s+/u).length <= 6 && resolve(text, trips).status === "not_found" && !unknownPlaceTokens(text, trips).length) {
+      return { matchText: markNoTrip(text), scopedClarify: null, ready: { reply: WHICH_TRIP_CLARIFY_REPLY, tripIds: [], tag: "return_date_which_trip" } };
+    }
     // The departure is known but the trip does not say how long it lasts: no data, no answer; staff are told.
     if (focus && departure) return { matchText: markNoTrip(text), scopedClarify: null, dateAlternatives: { reply: "REFER", tripIds: [] } };
   }
@@ -906,6 +944,11 @@ ${returnDateReply(found[0].trip, leave, now)}`, tripId: found[0].trip.id } };
   // the rejected one first (live 2026-11-13), and the model being down made it "the system is down".
   // The rejection may also NAME the date ("2/19 тохирохгүй", "2 сарын 19 таарахгүй") or only its day ("19 нь таарахгүй").
   const askedScope = tappedOwnButton ? null : requestedDepartureScope(intentTextOf(text, trips), now);
+  // «Маргааш эсвэл нөгөөдөр гарах ямар аялал байна» beside a trip in hand asks what there is then, not about that trip.
+  if (previousSelection && !pendingTrips.length && !choice && !tappedOwnButton && askedScope && WHICH_TRIPS_THEN.test(text) && resolve(text, trips).status === "not_found") {
+    return { matchText: markNoTrip(text), scopedClarify: null };
+  }
+
   const typedDates = askedScope?.kind === "dates" && doesNotSuit(text) ? askedScope.dates : [];
   const typedDay = !askedScope && doesNotSuit(text) ? rejectedDayOfMonth(text) : null;
   if (!choice && !tappedOwnButton && ((isDateRejection(text) && !askedScope) || typedDates.length || typedDay)) {

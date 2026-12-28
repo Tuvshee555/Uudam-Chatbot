@@ -16,7 +16,7 @@ test("an English first message that names no trip gets one short question", asyn
   const { whichTripClarifyReply, WHICH_TRIP_CLARIFY_REPLY } = await import("../src/lib/reply");
   for (const text of ["Can you tell me more about your ad?", "hello, price please", "How much is the tour?", "Hi, I want more information"]) {
     assert.equal(isGenericTripRequest(text), true, text);
-    assert.equal(whichTripClarifyReply(text), "Which trip?");
+    assert.equal(whichTripClarifyReply(text), "Which trip are you interested in? A city or a month is enough 😊");
   }
   // A destination makes it a real question, and Mongolian stays Mongolian-only.
   assert.equal(isGenericTripRequest("Do you have a Bali tour?"), false);

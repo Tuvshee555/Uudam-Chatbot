@@ -120,7 +120,7 @@ test("the need gate: what the customer needs is read before any trip is looked u
       const reply = await say("quote", "Бид Лумара руу 14-18 хооронд энгийн аяллын хөтөлбөрт хамрагдахгүйгээр нислэг, 4 шөнийн буудал, трансфер, даатгалтай нийт үнийн санал авмаар байна. 1 том 2 хүүхэд 9, 11 настай.", { certainty: "several", trips: ["T1", "T2", "T3"] });
       assert.ok(reply.sends.length <= 1);
       if (reply.sends.length) assert.match(reply.text, CATALOGUE_ANSWER);
-      assert.doesNotMatch(reply.text, /Нийт:|ЛУМАРА|Аль аялал вэ|Аль аяллыг/, "no totals, no candidate list");
+      assert.doesNotMatch(reply.text, /Нийт:|ЛУМАРА|Аль аялал вэ|Ямар аялал сонирхож|Аль аяллыг/, "no totals, no candidate list");
       assert.doesNotMatch(reply.text, /\d{1,3}(?:,\d{3})+₮/);
       const lead = leadOf("quote")!;
       assert.match(lead.context, /нийт үнийн санал/, "the whole quote request reaches staff");
@@ -298,9 +298,9 @@ test("the need gate: what the customer needs is read before any trip is looked u
       const party = await say("pc-group", "2 том 2 хүүхэд");
       assert.match(party.text, /Нийт: 6,764,000₮/);
       const book = await say("pc-book", "Норвел аяллыг захиалъя", one("city"));
-      assert.match(book.text, /Утасны дугаараа бичнэ үү/, "a real booking request still starts the collector");
+      assert.match(book.text, /Захиалахад тань тусалъя/, "a real booking request still starts the collector");
       const discount = await say("pc-discount", "Норвел 3 сард хямдрал байна уу", one("city", { topics: ["discount"] }));
-      assert.match(discount.text, /баталгаажсан идэвхтэй хямдралын мэдээлэл алга/, "a trip discount question keeps its honest no-data answer");
+      assert.match(discount.text, /зарласан хямдрал алга байна/, "a trip discount question keeps its honest no-data answer");
     });
 
     await context.test("the gate is logged without customer text, and persisted for the observe/enforce comparison", async () => {

@@ -86,7 +86,7 @@ test("the chats of 12-16..18: dates, head counts and questions that were answere
       assert.doesNotMatch(await said("hello", "hi medeelel uguuch"), /Which trip/u);
     });
     await context.test("the programme typo «хатөлбөр» asks which trip", async () => {
-      assert.equal(await said("typo", "хатөлбөр үнэ авья"), "Аль аялал вэ?");
+      assert.equal(await said("typo", "хатөлбөр үнэ авья"), "Ямар аялал сонирхож байна вэ? Чиглэл эсвэл явах сараа бичээрэй 😊");
     });
     await context.test("how big the group is goes to staff", async () => {
       await choose("size");

@@ -161,7 +161,7 @@ add(
 
 // ======================================================================= an existing booking
 const existing = (id: string, text: string, expect: Expect): Scenario => scenario(["need", "existing", "nonmodel"], { id, title: `existing booking: ${text}`, model: M.none, turns: [{ text, expect }] });
-const noPhoneAsk: Expect = { allowSilence: true, leadIfSilent: true, mustNotMatch: [/Утасны дугаараа бичнэ үү/], noTripContent: true, noOutage: true };
+const noPhoneAsk: Expect = { allowSilence: true, leadIfSilent: true, mustNotMatch: [/Захиалахад тань тусалъя/], noTripContent: true, noOutage: true };
 add(
   existing("EXB-01", "Захиалга маань юу болсон бэ?", noPhoneAsk),
   existing("EXB-02", "Би захиалга өгсөн, төлбөр төлсөн, баталгаажсан уу", noPhoneAsk),

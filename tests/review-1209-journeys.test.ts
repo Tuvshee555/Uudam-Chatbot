@@ -178,7 +178,7 @@ test("an ad that names a destination of several trips: its price button and «te
     await openFromAd("ad2");
     const more = textOf((await harness.turn("ad2", "Can you tell me more about your ad?", { unavailable: true })).sends);
     assert.match(more, /ВЕЛМОРА/u, more);
-    assert.doesNotMatch(more, /^Which trip\?/mu, more);
+    assert.doesNotMatch(more, /^Which trip/mu, more);
     // Without an ad the same button is still a question («which trip?»), never silence.
     const bare = textOf((await harness.turn("ad3", "Аяллын үнийг түрээслэх боломжтой юу?", { unavailable: true })).sends);
     assert.ok(bare.length > 0, "a customer with no ad context is asked which trip, not silenced");

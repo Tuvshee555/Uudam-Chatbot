@@ -904,13 +904,27 @@ const DAY_LIST_WORD = /^(?:хөтөлб\p{L}*|h[uo]t[uo]lb\p{L}*|хуваар\p{
 /** The fare, asked beside «аялал» only: a bare «10sar хэд вэ» is the price of the trip in hand, not a search for a day. */
 const DAY_PRICE_WORD = /^(?:үнэ\p{L}*|үнийн|une\p{L}*|vne\p{L}*|хэд|hed)$/u;
 const TRIP_WORD = /^(?:аял|a[iy]a?l|yal+a?l)/u;
+/** «2 сарын эхээр сонирхож байна»: the wish itself (live 12-27: silence). */
+const DAY_WISH_WORD = /^(?:сонирхо\p{L}*|sonirho\p{L}*|сонирхдог)$/u;
 /** «12/23d suudal bga u», «12.25-наас эхлэх үү», «12 sar 28,29,30 udruud 1sar1,2»: a day and nothing else but the question (silent, live 12-16..18). */
 function asksOnlyAboutDays(text: string): boolean {
   const words = text.normalize("NFKC").toLowerCase()
     .replace(/\d{1,2}\s*-?\s*(?:р\s*)?(?:сарын|сард|сар|sard|sar(?:iin|in|yn|un)?)(?!\p{L})/gu, " ").replace(/\d+/g, " ").replace(/[^\p{L}\s]+/gu, " ").split(/\s+/).filter(Boolean);
   const ofTrips = words.some((word) => TRIP_WORD.test(word));
-  return words.length > 0 && words.every((word) => BARE_DATE_FILLER.has(word) || DAY_ASK_WORD.test(word) || DAY_LIST_WORD.test(word)
+  return words.length > 0 && words.every((word) => BARE_DATE_FILLER.has(word) || DAY_ASK_WORD.test(word) || DAY_LIST_WORD.test(word) || DAY_WISH_WORD.test(word)
     || (ofTrips && DAY_PRICE_WORD.test(word)));
+}
+
+/** Going, and who goes: what stands around a day in «1 sariin 3nd yavbal tom hun hed ve». */
+const DAY_PARTY_WORD = /^(?:явбал|явахад|явах|явна|явъя|ya?[vw]a?(?:bal|had|ad|h|na|ya)|гарахад|garahad|нэг|neg|хоёр|hoyor|том|tom|хүн\p{L}*|h[uv]n\p{L}*|хүүхэд\p{L}*|huuhed\p{L}*|хүүхд\p{L}*|нярай|нас\p{L}*|nas\p{L}*|we|вэ|бэ|нийт|niit)$/u;
+
+/** A named day and the fare, with no trip or place: the trips leaving that day, each with its fare, are the answer. */
+export function asksFareOnDay(text: string, now = new Date()): boolean {
+  if (requestedDepartureScope(text, now)?.kind !== "dates") return false;
+  const words = text.normalize("NFKC").toLowerCase()
+    .replace(/\d{1,2}\s*-?\s*(?:р\s*)?(?:сарын|сард|сар|sard|sar(?:iin|in|yn|un)?)(?!\p{L})/gu, " ").replace(/\d+/g, " ").replace(/[^\p{L}\s]+/gu, " ").split(/\s+/).filter(Boolean);
+  return words.some((word) => DAY_PRICE_WORD.test(word))
+    && words.every((word) => BARE_DATE_FILLER.has(word) || DAY_ASK_WORD.test(word) || DAY_LIST_WORD.test(word) || DAY_PRICE_WORD.test(word) || DAY_PARTY_WORD.test(word));
 }
 
 export function hasDepartureDateAvailabilityIntent(text: string, now = new Date()): boolean {
@@ -1548,7 +1562,7 @@ export function buildDepartureDateAvailabilityReply(input: {
   const userText = splitReturnClause(input.userText)?.departureText ?? input.userText;
   const requested = resolveRequestedDate(userText, now);
   // «… yvaad 16 nd ireh»: the day of coming back is what makes it a trip ask (the leaving clause alone names no trip).
-  if (!hasDepartureDateAvailabilityIntent(userText, now) && !hasDepartureDateAvailabilityIntent(input.userText, now)) return null;
+  if (!asksFareOnDay(input.userText, now) && !hasDepartureDateAvailabilityIntent(userText, now) && !hasDepartureDateAvailabilityIntent(input.userText, now)) return null;
   const focusTrip = input.focusTrip && input.focusTrip.status === "active" ? input.focusTrip : null;
   const scopedTrips = focusTrip ? [focusTrip] : input.trips;
 

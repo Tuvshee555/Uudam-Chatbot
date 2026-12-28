@@ -5,6 +5,7 @@
  * lead, and their first reply still takes the chat over. A complaint, a bare «hello?» or «за» stays theirs.
  */
 import { NEED_TAG } from "./needDispatch";
+import { customerPhoneIn } from "./webhookMedia";
 import { requestedDepartureScope } from "./travelDates";
 import { isGenericTripRequest, resolveTripFromUserMessage } from "./travelFastPathsSearch";
 import { listTrips } from "./travelOps";
@@ -25,6 +26,8 @@ export function asksAboutATrip(text: string, trips: TravelTrip[], now = new Date
 
 export async function waitingCustomerAsks({ senderId, text }: { senderId: string; text: string }): Promise<boolean> {
   try {
+    // The number a consultant is to ring, typed right after asking for one, was met with silence (four chats, 12-22..28).
+    if (customerPhoneIn(text)) return true;
     const lead = await latestCustomerLead(senderId);
     if (lead?.context.includes(NEED_TAG("complaint"))) return false;
     return asksAboutATrip(text, (await listTrips({ limit: 5000 })).filter((trip) => trip.status === "active"));

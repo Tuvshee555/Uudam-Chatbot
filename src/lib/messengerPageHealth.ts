@@ -9,7 +9,8 @@
 import { GRAPH_API_BASE } from "./metaGraph";
 
 export type MetaErrorInfo = { code: number | null; subcode: number | null; type: string; message: string };
-export type PageHealth = { page: string; ok: boolean; tokenAccepted: boolean; messagesSubscribed: boolean; error: MetaErrorInfo | null };
+/** `messagesSubscribed` null: Meta does not let this token read it. */
+export type PageHealth = { page: string; ok: boolean; tokenAccepted: boolean; messagesSubscribed: boolean | null; error: MetaErrorInfo | null };
 
 /** Meta's error body as code, subcode and message (anything shaped like a token removed); null when there is none. */
 export function metaErrorOf(body: unknown): MetaErrorInfo | null {
@@ -53,6 +54,12 @@ export function inboxActivity(body: unknown, pageId: string, sinceIso: string): 
   return { newestActivity: times[0] ?? null, threadsSince: threads.length, waitingForAnswer: waiting.length, newestWaiting: waiting[0] ?? null };
 }
 
+/**
+ * «(#200) Requires pages_manage_metadata permission»: Meta knows the token and only refuses this one question. The page
+ * still receives and answers. Read as a dead page it raised 348 false alarms in three weeks. A dead token is code 190.
+ */
+const mayNotRead = (error: MetaErrorInfo | null) => error?.code === 10 || (error?.code ?? 0) >= 200 && (error?.code ?? 0) < 300;
+
 type Fetch = (url: string, init?: RequestInit) => Promise<Pick<Response, "status" | "json">>;
 
 export async function checkMessengerPage(page: { pageId: string; token: string }, fetchImpl: Fetch = fetch): Promise<PageHealth> {
@@ -62,9 +69,11 @@ export async function checkMessengerPage(page: { pageId: string; token: string }
       headers: { Authorization: `Bearer ${page.token}` }, signal: AbortSignal.timeout(10_000),
     });
     const body = await response.json().catch(() => ({})) as { data?: Array<{ subscribed_fields?: string[] }> };
-    const tokenAccepted = response.status === 200;
-    const messagesSubscribed = tokenAccepted && (body.data ?? []).some((app) => (app.subscribed_fields ?? []).includes("messages"));
-    return { page: label, ok: messagesSubscribed, tokenAccepted, messagesSubscribed, error: metaErrorOf(body) };
+    const error = metaErrorOf(body);
+    const unreadable = response.status !== 200 && mayNotRead(error);
+    const tokenAccepted = response.status === 200 || unreadable;
+    const messagesSubscribed = unreadable ? null : tokenAccepted && (body.data ?? []).some((app) => (app.subscribed_fields ?? []).includes("messages"));
+    return { page: label, ok: tokenAccepted && messagesSubscribed !== false, tokenAccepted, messagesSubscribed, error };
   } catch (error) {
     return { page: label, ok: false, tokenAccepted: false, messagesSubscribed: false,
       error: { code: null, subcode: null, type: "network", message: error instanceof Error ? error.name : "request failed" } };
@@ -78,4 +87,25 @@ export async function checkMessengerPage(page: { pageId: string; token: string }
 export async function checkMessengerPages(pages: Array<{ pageId: string; token: string }>, fetchImpl: Fetch = fetch): Promise<{ ok: boolean; pages: PageHealth[] }> {
   const results = await Promise.all(pages.map((page) => checkMessengerPage(page, fetchImpl)));
   return { ok: results.some((page) => page.ok), pages: results };
+}
+
+/**
+ * The Instagram account answered with the Page login the Ursgal hub lends (docs/ursgal-hub-instagram.md). When the person
+ * who connected the Page changes their Facebook password, Meta refuses that login (code 190) and every Instagram customer
+ * is met with silence: 2026-12-28, found only by reading the logs. Null while Meta or the hub gives no clear answer.
+ */
+export async function checkLentInstagram(lent: { instagramId: string; token: string; appsecretProof?: string | null } | null, fetchImpl: Fetch = fetch): Promise<PageHealth | null> {
+  if (!lent) return null;
+  try {
+    const proof = lent.appsecretProof ? `&appsecret_proof=${encodeURIComponent(lent.appsecretProof)}` : "";
+    const response = await fetchImpl(`${GRAPH_API_BASE}/${lent.instagramId}?fields=id${proof}`, {
+      headers: { Authorization: `Bearer ${lent.token}` }, signal: AbortSignal.timeout(10_000),
+    });
+    const error = metaErrorOf(await response.json().catch(() => ({})));
+    const page = `Instagram …${lent.instagramId.slice(-4)}`;
+    if (response.status === 200) return { page, ok: true, tokenAccepted: true, messagesSubscribed: null, error: null };
+    return error?.code === 190 ? { page, ok: false, tokenAccepted: false, messagesSubscribed: null, error } : null;
+  } catch {
+    return null;
+  }
 }

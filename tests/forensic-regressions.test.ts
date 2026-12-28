@@ -50,11 +50,11 @@ test("customer turns from real conversations get grounded answers, not the free-
       await harness.turn("book-picked", "Нислэг газар хосолсон", listAsk);
       await harness.turn("book-picked", "1");
       const start = await harness.turn("book-picked", "zahialga hiie");
-      assert.equal(start.sends[0]?.text, "Утасны дугаараа бичнэ үү.");
+      assert.equal(start.sends[0]?.text, "Захиалахад тань тусалъя 😊 Утасны дугаараа бичээрэй, зөвлөх залгана.");
       const done = await harness.turn("book-picked", "90000000");
       assert.equal(done.leads.length, 1);
       assert.match(done.leads[0].context, /ЛУМАРА А ГАЗАР НИСЛЭГ ХОСОЛСОН/);
-      assert.equal(done.sends[0]?.text, "ЛУМАРА А ГАЗАР НИСЛЭГ ХОСОЛСОН\nЗахиалгын хүсэлтийг хүлээн авлаа.");
+      assert.equal(done.sends[0]?.text, "ЛУМАРА А ГАЗАР НИСЛЭГ ХОСОЛСОН\nБаярлалаа! Захиалгын хүсэлтийг тань авлаа 😊");
       assert.doesNotMatch(done.sends.map((send) => send.text).join("\n"), /Аль аялал/);
     });
 

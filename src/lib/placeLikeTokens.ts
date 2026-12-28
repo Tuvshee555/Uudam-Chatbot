@@ -203,7 +203,9 @@ export function respelledPlaces(text: string, trips: TravelTrip[]): string | nul
   const said = text.replace(/\p{L}+/gu, (typed) => {
     const word = typed.toLowerCase();
     if (word.length < MIN_MISSPELLED_PLACE || GENERIC_ROUTE_WORDS.has(word) || isVerbOrFunctionWord(word) || isAttributeWord(word) || isHomeCityWord(word)) return typed;
-    const forms = [...new Set([word, word.replace(PLACE_CASE_ENDING, "")])].map(phoneticLatinText).filter((form) => form.length >= MIN_MISSPELLED_PLACE);
+    // A letter doubled before the ending is no letter of the name: «valmorriin» is «valmor» with its ending.
+    const forms = [...new Set([word, word.replace(PLACE_CASE_ENDING, ""), word.replace(PLACE_CASE_ENDING, "").replace(/(\p{L})\1$/u, "$1")])]
+      .map(phoneticLatinText).filter((form) => form.length >= MIN_MISSPELLED_PLACE);
     if (forms.some((form) => known.has(form))) return typed;
     const bare = phoneticLatinText(word.replace(PLACE_CASE_ENDING, ""));
     for (const distance of [1, 2]) {
@@ -245,6 +247,21 @@ export function slippedPlaces(text: string, trips: TravelTrip[]): string | null 
   // «Vel Mora» for «Велмора»: a name typed as two words.
   for (let index = 1; index < said.length; index += 1) beside.push(...(known.get(placeSound(said[index - 1] + said[index]))?.tripIds ?? []));
   let changed = false;
+  // «Vel Mora» for «Велмора»: two words, neither a place alone, that said together are one place's name.
+  const alone = (word: string) => word.length >= 3 && !GENERIC_ROUTE_WORDS.has(word) && !isAttributeWord(word) && !isHomeCityWord(word) && !known.has(placeSound(word));
+  const words = [...text.matchAll(/\p{L}+/gu)];
+  for (let index = 1; index < words.length; index += 1) {
+    const first = words[index - 1], second = words[index];
+    const gap = text.slice(first.index + first[0].length, second.index);
+    const pair = [first[0].toLowerCase(), second[0].toLowerCase().replace(PLACE_CASE_ENDING, "")];
+    if ((gap !== " " && gap !== "-") || !pair.every(alone)) continue;
+    const sound = placeSound(pair.join(""));
+    // One letter off counts only when neither half is an everyday word by itself.
+    const slip = pair.some(isVerbOrFunctionWord) ? 0 : 1;
+    const near = sound.length < 7 ? [] : [...known].filter(([other]) => other.slice(0, 2) === sound.slice(0, 2) && editWithin(sound, other, slip));
+    if (!near.length || near.some(([, entry]) => ![...entry.tripIds].some((id) => near[0][1].tripIds.has(id)))) continue;
+    return text.slice(0, first.index) + near[0][1].word + text.slice(second.index + second[0].length);
+  }
   const fixed = text.replace(/\p{L}+/gu, (typed) => {
     const word = typed.toLowerCase(), sound = placeSound(word);
     if (skipped(word) || sound.length < 5 || known.has(sound) || known.has(placeSound(word.replace(PLACE_CASE_ENDING, "")))) return typed;
@@ -260,7 +277,7 @@ export function slippedPlaces(text: string, trips: TravelTrip[]): string | null 
 }
 
 /** «4 хотын аялал», «4hotiin aylal»: the trips named by how many cities they visit (12-23: silence). */
-export const CITY_COUNT = /(?<![\d.,/-])([2-9])\s*-?\s*(?:н\s+|n\s+)?(?:хотын|хоттой|[hx]ot(?:iin|in|oin|toi|tei))(?!\p{L})/iu;
+export const CITY_COUNT = /(?<![\d.,/-])([2-9])\s*-?\s*(?:н\s+|n\s+)?(?:хотын|хоттой|[hx]ot(?:iin|in|oin|toi|tei)|(?:хот|[hx]ot)(?=\s*[?.!]*$))(?!\p{L})/iu;
 export const tripsOfCityCount = (text: string, trips: TravelTrip[]): TravelTrip[] => {
   const count = CITY_COUNT.exec(text)?.[1];
   return count ? trips.filter((trip) => trip.status === "active" && CITY_COUNT.exec(trip.route_name)?.[1] === count) : [];

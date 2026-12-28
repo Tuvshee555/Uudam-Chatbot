@@ -324,3 +324,31 @@ test("first ask: an answer about one trip without a link brings the link and the
     delete process.env.TRIP_CARDS;
   }
 });
+
+// Live 2026-12-28 (owner: "two trip had same two photo"): a list goes out as an album, and five pairs of sister trips
+// showed the same picture side by side, because each page took its own trip's first photo.
+test("no two trips' pages show the same photo while there are enough of them", async () => {
+  const { pagePhotoOwners } = await import("../src/lib/tripCards/pagePhotos");
+  const { buildTripCardContent, tripCardHash } = await load();
+  const url = (name: string) => `https://example.test/${name}.jpg`;
+  const with_ = (id: string, created_at: string, names: string[]) =>
+    trip({ id, created_at, photo_urls: names.map(url), extra: { website_slug: id, website_published: true } });
+  const older = with_("velmor-1", "2098-01-01", ["shore", "tower"]);
+  const newer = with_("velmor-2", "2098-01-02", ["shore", "lake", "tower"]);
+  const only = with_("velmor-3", "2098-01-03", ["shore"]);
+  const cover = (trips: TravelTrip[], one: TravelTrip) => buildTripCardContent(one, { now: NOW, photoOwners: pagePhotoOwners(trips) }).photos[0];
+
+  assert.equal(cover([newer, older], older), url("shore"), "the older trip keeps staff's first photo");
+  assert.equal(cover([newer, older], newer), url("lake"));
+  // A trip with one photo gets it; the others have more to choose from.
+  const all = [older, newer, only];
+  assert.deepEqual(all.map((one) => cover(all, one)), [url("tower"), url("lake"), url("shore")]);
+  // Two trips with one and the same photo: the second still shows its photo, never an empty page.
+  const twin = with_("velmor-4", "2098-01-04", ["shore"]);
+  assert.equal(cover([only, twin], twin), url("shore"));
+  // A photo too small for a page is skipped (render.ts): the next tried is never another trip's page photo while the trip has others.
+  assert.deepEqual(buildTripCardContent(newer, { now: NOW, photoOwners: pagePhotoOwners(all) }).photos, [url("lake"), url("shore"), url("tower")]);
+  // The order trips are read in changes nothing: the list's check and the drawing agree on the picture.
+  const hash = (trips: TravelTrip[]) => tripCardHash(buildTripCardContent(newer, { now: NOW, photoOwners: pagePhotoOwners(trips) }));
+  assert.equal(hash(all), hash([...all].reverse()));
+});

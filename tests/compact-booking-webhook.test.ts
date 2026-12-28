@@ -15,7 +15,7 @@ test("compact booking asks one missing detail, saves the request, and permits qu
     harness.catalog([trip]);
     const start = await harness.turn("compact-book-known", `${trip.route_name} захиалга хийе`);
     assert.equal(start.sends.length, 1);
-    assert.equal(start.sends[0].text, "Утасны дугаараа бичнэ үү.");
+    assert.equal(start.sends[0].text, "Захиалахад тань тусалъя 😊 Утасны дугаараа бичээрэй, зөвлөх залгана.");
     assert.equal(start.leads.length, 0, "asking for contact does not claim a booking is received");
     const done = await harness.turn("compact-book-known", "99112233");
     assert.equal(done.leads.length, 1, "a phone alone suffices; a name is optional");
@@ -23,17 +23,17 @@ test("compact booking asks one missing detail, saves the request, and permits qu
     assert.ok(done.leads[0].context.includes(trip.route_name), "the known trip survives without repeating it in the prompt");
     assert.ok(done.leads[0].context.includes("99112233"));
     assert.equal(done.sends.length, 1);
-    assert.equal(done.sends[0].text, `${trip.route_name}\nЗахиалгын хүсэлтийг хүлээн авлаа.`);
+    assert.equal(done.sends[0].text, `${trip.route_name}\nБаярлалаа! Захиалгын хүсэлтийг тань авлаа 😊`);
 
     const unknown = await harness.turn("compact-book-unknown", "Захиалах");
-    assert.equal(unknown.sends[0].text, "Утасны дугаараа бичнэ үү.");
+    assert.equal(unknown.sends[0].text, "Захиалахад тань тусалъя 😊 Утасны дугаараа бичээрэй, зөвлөх залгана.");
     // The phone completes the request at once: no "Аль аялал вэ?" holding the lead back.
     const contact = await harness.turn("compact-book-unknown", "99113344");
     assert.equal(contact.leads.length, 1, "the lead is written when the phone arrives");
     assert.ok(contact.leads[0].context.includes("99113344"));
     assert.ok(contact.leads[0].context.includes("Захиалах"), "staff see what the customer wrote");
     assert.equal(contact.sends.length, 1);
-    assert.equal(contact.sends[0].text, "Захиалгын хүсэлтийг хүлээн авлаа.");
+    assert.equal(contact.sends[0].text, "Баярлалаа! Захиалгын хүсэлтийг тань авлаа 😊");
     assert.doesNotMatch(contact.sends[0].text, /Аль аялал|утасны|холбогдоно|https?:/i);
 
     await harness.turn("compact-book-question", `${trip.route_name} захиалга хийе`);

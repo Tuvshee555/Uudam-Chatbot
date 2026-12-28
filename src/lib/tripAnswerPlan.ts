@@ -442,7 +442,14 @@ export function buildTripAnswerPlan(input: {
     : askedWindow && !scopedDates.length ? request.range ? midpoint(request.range)
       : request.dates?.[0] || (request.month ? `${request.year || today(now).slice(0, 4)}-${String(request.month).padStart(2, "0")}-15` : null)
       : null;
-  const nearest = missedAnchor ? nearestDepartures(dates.filter((date) => dateIsOnSale(trip, date, now)), missedAnchor) : [];
+  // Never a day with fewer seats left than the people asked for, unless no other day is open.
+  const nearestOpen = (anchor: string) => {
+    const travellers = pricePassengers.reduce((sum, passenger) => sum + passenger.count, 0) || (request.groupSize ?? 0);
+    const open = dates.filter((date) => dateIsOnSale(trip, date, now));
+    const roomy = open.filter((date) => (websiteAvailability.find((row) => row.date === date)?.seatsLeft ?? travellers) >= travellers);
+    return nearestDepartures(roomy.length ? roomy : open, anchor);
+  };
+  const nearest = missedAnchor ? nearestOpen(missedAnchor) : [];
   if (missedAnchor && nearest.length) {
     // The Oct 24 family heard only "not then, here are the dates": the nearest departures
     // are said first, then every other part of the message is answered for them.
@@ -497,13 +504,26 @@ export function buildTripAnswerPlan(input: {
       const bookable = result.options.filter((date) => dateIsOnSale(trip, date, now));
       if (bookable.length && bookable.length < result.options.length) result = { ...result, options: bookable };
     }
-    const unavailable = unavailableText(result);
+    // A day staff closed is «цуцлагдсан» / «дүүрсэн», in the website's own words, not «no such departure».
+    const closedRow = result.status === "unavailable" && result.reason === "departure_not_offered" && result.date
+      ? websiteAvailability.find((row) => row.date === (result as { date?: string | null }).date && departureIsClosed(row)) : undefined;
+    const unavailable = closedRow ? `${mnDate(closedRow.date)}: ${closedDepartureWording(closedRow)}` : unavailableText(result);
     const recurringFares = result.status === "missing" && result.reason === "departure_date_missing" && recurring.length && !pricePassengers.length
       ? recurringFareLines(trip, preferences.full || preferences.fareKinds.length ? preferences.fareKinds : ["adult", "child"]) : null;
     if (unavailable) {
-      sections.availability = unavailable;
+      // «12 сарын 25: гаралт цуцлагдсан. Хэдэн хүн явах вэ?» left nothing to answer with (chats of 12-22): a closed day is
+      // said with the open ones nearest to it, and the closed one is no longer the chosen day.
+      const closedDay = result.status === "unavailable" ? result.date : null;
+      const open = closedDay ? nearestOpen(closedDay).filter((date) => date !== closedDay) : [];
+      sections.availability = [unavailable, ...(open.length ? ["Ойрын гарах өдрүүд:", ...open.map((date) => `• ${mnDate(date)}`)] : [])].join("\n");
+      if (open.length) {
+        selection.date = null;
+        answered.add("dates");
+      }
       // A closed offer cannot be sold or priced as an available booking.
       if (request.topics.includes("price")) answered.add("price");
+      // «5 хүн» or «үнэ» on a closed day asks no availability: it was worked out and never said, and the customer got silence.
+      if (!request.topics.includes("availability")) lines.push(sections.availability);
     } else if (recurringFares) {
       // "Солмар үнэ хэд вэ" for a trip that leaves every Friday: the fares and the schedule.
       if (request.topics.includes("price")) sections.price = [trip.hotel ? `Буудал: ${trip.hotel}` : null, recurringFares].filter(Boolean).join("\n");
@@ -690,7 +710,7 @@ export function buildTripAnswerPlan(input: {
   if (request.topics.includes("discount")) {
     const discounts = offers.filter((offer) => offer.discount?.active && (!selection.date || !offer.dateScoped || offer.dates.includes(selection.date)) && (!selection.hotel || !offer.hotel || offer.hotel.toLowerCase() === selection.hotel.toLowerCase()));
     const conditions = [...new Set(discounts.flatMap((offer) => offer.discount?.condition ? [offer.discount.condition] : []))];
-    if (!discounts.length) sections.discount = "Одоогоор баталгаажсан идэвхтэй хямдралын мэдээлэл алга.";
+    if (!discounts.length) sections.discount = "Энэ аялалд одоогоор зарласан хямдрал алга байна.";
     else if (conditions.length) sections.discount = `Хямдралын нөхцөл:\n${conditions.map((condition) => `• ${condition}`).join("\n")}\nТанд тохирох нөхцөлийг баталгаажуулсны дараа хямдарсан үнийг тооцно.`;
     else if (result?.status === "ready") sections.discount = "Сонгосон гаралт, буудалд үйлчлэх баталгаажсан хямдралыг үнэд тооцсон.";
   }

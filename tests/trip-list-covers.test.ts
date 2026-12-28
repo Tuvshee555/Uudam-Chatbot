@@ -237,7 +237,7 @@ test("several picks belong to the open numbered list: every number a row of it, 
   assert.equal(listMultiPick("2, 5", history, pending), null, "row 5 is not on the list");
   assert.equal(listMultiPick("2, 4", history, null), null, "no open list");
   assert.equal(listMultiPick("2, 4", history, { candidateTripIds: ["a"], createdAt: Date.now() }), null, "a list of one");
-  assert.equal(listMultiPick("2, 4", [...history, { role: "assistant", text: "Дугаарыг бүртгэлээ." }], pending), null, "the list is not the last word");
+  assert.equal(listMultiPick("2, 4", [...history, { role: "assistant", text: "Баярлалаа! Дугаарыг тань авлаа 😊" }], pending), null, "the list is not the last word");
   // The ask for at most three keeps the list open, is sent whole, and never reads as the phone question.
   assert.ok(MULTI_PICK_LIMIT_REPLY.includes(AMBIGUOUS_REPLY_MARKER));
   assert.doesNotMatch(MULTI_PICK_LIMIT_REPLY, /дугаараа/u);

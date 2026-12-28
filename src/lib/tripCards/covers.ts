@@ -12,14 +12,22 @@ import { logWarn } from "../observability";
 import { getTravelBotSettings, listTrips } from "../travelDb";
 import type { TravelTrip } from "../travelTypes";
 import { buildTripCardContent, tripCardHash, type TripCardContent } from "./content";
+import { pagePhotoOwners } from "./pagePhotos";
 import { tripCardsEnabled } from "./send";
 import { warmTripCards } from "./warm";
 
-/** The content a trip's pictures are drawn from: the same here and in store.ts, so both compute the same hash. */
-export function cardContentOf(trip: TravelTrip, settings: { extra?: unknown } | null | undefined, now = new Date()): TripCardContent {
+/**
+ * The content a trip's pictures are drawn from: the same here and in store.ts, so both compute the same hash. `owners`
+ * is {@link coverPhotoOwners} of every active trip.
+ */
+export function cardContentOf(trip: TravelTrip, settings: { extra?: unknown } | null | undefined, owners: ReadonlyMap<string, string>, now = new Date()): TripCardContent {
   const phones = parsePhones(getBrand().contactPhones || contactSettingsOf(settings?.extra).phones);
-  return buildTripCardContent(trip, { phones, now });
+  return buildTripCardContent(trip, { phones, now, photoOwners: owners });
 }
+
+/** Which published trip's page shows which photo, so no two pages of a list show the same one. */
+export const coverPhotoOwners = (activeTrips: TravelTrip[]): Map<string, string> =>
+  pagePhotoOwners(activeTrips.filter((trip) => publishedTripWebsiteLink(trip)));
 
 /** A page drawn without its photo (the photo host was down) counts for an hour only, then it is drawn again. */
 export const LASTING_PAGE = "(complete OR created_at > NOW() - INTERVAL '1 hour')";
@@ -35,8 +43,9 @@ export async function storedCoverVersions(tripIds: string[], now = new Date()): 
     // The RAW trips, as store.ts reads them: the webhook's sanitized trips hash differently.
     const [trips, settings] = await Promise.all([listTrips({ status: "active", limit: 5000 }), getTravelBotSettings()]);
     const wanted = new Set(tripIds);
+    const owners = coverPhotoOwners(trips);
     const hashes = new Map(trips.filter((trip) => wanted.has(trip.id) && publishedTripWebsiteLink(trip))
-      .map((trip) => [trip.id, tripCardHash(cardContentOf(trip, settings, now))] as const));
+      .map((trip) => [trip.id, tripCardHash(cardContentOf(trip, settings, owners, now))] as const));
     if (!hashes.size) return found;
     const ids = [...hashes.keys()];
     const result = await queryNeon<{ trip_id: string; version: string }>(

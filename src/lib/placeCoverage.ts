@@ -23,13 +23,28 @@ import type { TravelTrip } from "./travelTypes";
 
 const MIN_PLACE_WORD = 4;
 
+/**
+ * The trip's names and the places its programme visits. An ad named four cities of an open trip, one of them only among
+ * its places: the title typed back was read as an ended trip's city and got silence (live 2026-12-28).
+ */
+function namesAndPlaces(trip: TravelTrip): string {
+  const places = (trip.extra as { destinations?: unknown } | undefined)?.destinations;
+  return [getTripNameHaystack(trip), ...(Array.isArray(places) ? places.filter((place) => typeof place === "string") : [])].join(" ").toLowerCase();
+}
+
 function stemOf(word: string): string {
   return word.slice(0, Math.max(4, word.length - 3));
 }
 
-/** Is `word` (any script) one of the trip's own name / alias / destination words, case endings allowed? */
-function tripHasWord(trip: TravelTrip, word: string): boolean {
-  const haystack = getTripNameHaystack(trip);
+const placeWordsOf = (text: string): string[] => [...new Set(String(text || "")
+  .split(/[^\p{L}]+/u)
+  .map((word) => word.toLowerCase())
+  // A travel mode or trip kind ("газраар", "нислэгтэй", "хосолсон") is how a trip travels, never where it
+  // goes: an ended trip's own text holding "газраар" made every "<city> газраар ..." question silence.
+  .filter((word) => word.length >= MIN_PLACE_WORD && !isHomeCityWord(word) && !isVerbOrFunctionWord(word) && !isAttributeWord(word)))];
+
+/** Is `word` (any script) one of the trip's own name / alias words, case endings allowed? */
+function tripHasWord(trip: TravelTrip, word: string, haystack = getTripNameHaystack(trip)): boolean {
   if (haystack.includes(stemOf(word))) return true;
   const latin = phoneticLatinText(word);
   if (latin.length < MIN_PLACE_WORD) return false;
@@ -63,6 +78,12 @@ export function tripDescribesWord(trip: TravelTrip, word: string): boolean {
   return latin.length >= MIN_PLACE_WORD && phoneticLatinText(text).includes(stemOf(latin));
 }
 
+/** Is a word typed (no travel mode, no verb) that this trip's names and places do not hold? */
+export function placesMissingIn(text: string, trip: TravelTrip): boolean {
+  const held = namesAndPlaces(trip);
+  return placeWordsOf(text).some((word) => !tripHasWord(trip, word, held));
+}
+
 /** Does `word` alone name a trip of `pool` other than `trip`? */
 function namesAnotherTrip(word: string, trip: TravelTrip, pool: TravelTrip[]): boolean {
   if (!pool.length) return false;
@@ -79,13 +100,7 @@ function namesAnotherTrip(word: string, trip: TravelTrip, pool: TravelTrip[]): b
  */
 export async function placesMissingFromTrip(text: string, trip: TravelTrip, trips: TravelTrip[],
   endedTrips?: () => Promise<TravelTrip[]>): Promise<string[]> {
-  const words = [...new Set(String(text || "")
-    .split(/[^\p{L}]+/u)
-    .map((word) => word.toLowerCase())
-    // A travel mode or trip kind ("газраар", "нислэгтэй", "хосолсон") is how a trip travels, never where it
-    // goes: an ended trip's own text holding "газраар" made every "<city> газраар ..." question silence.
-    .filter((word) => word.length >= MIN_PLACE_WORD && !isHomeCityWord(word) && !isVerbOrFunctionWord(word) && !isAttributeWord(word)))]
-    .filter((word) => !tripHasWord(trip, word));
+  const words = placeWordsOf(text).filter((word) => !tripHasWord(trip, word, namesAndPlaces(trip)));
   if (!words.length) return [];
   const missing = words.filter((word) => namesAnotherTrip(word, trip, trips));
   const unexplained = words.filter((word) => !missing.includes(word) && !trips.some((other) => tripHasWord(other, word)));

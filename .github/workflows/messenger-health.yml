@@ -47,5 +47,5 @@ jobs:
               exit 0
             fi
           done
-          echo "::error::$BOT cannot receive Messenger messages"
+          echo "::error::$BOT cannot receive or answer messages (see the pages and instagram above)"
           exit 1

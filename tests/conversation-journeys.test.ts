@@ -82,7 +82,7 @@ test("customer journeys reach their goal with grounded facts", async (context) =
       await say("list-fare", "Нислэг газар хосолсон", comboList);
       const child = await say("list-fare", "хүүхдийн үнэ");
       for (const fare of ["2,591,000₮", "2,251,000₮", "1,891,000₮"]) assert.ok(child.text.includes(fare), `child fare ${fare}: ${child.text}`);
-      assert.doesNotMatch(child.text, /^Аль аялал вэ\?$/m, "not just a counter-question");
+      assert.doesNotMatch(child.text, /^Ямар аялал сонирхож байна вэ\?/m, "not just a counter-question");
       assert.equal(child.answerModelCalls, 0, "answered from the catalogue");
       await say("list-fare-latin", "Нислэг газар хосолсон", comboList);
       const latin = await say("list-fare-latin", "huuhdiin une hed ve");
@@ -96,13 +96,13 @@ test("customer journeys reach their goal with grounded facts", async (context) =
     await context.test("booking intent then a phone writes one lead with the trip, then staff own the chat", async () => {
       await say("book", "Нислэг газар хосолсон", comboList);
       await say("book", "1");
-      assert.equal((await say("book", "Захиалга өгье")).text, "Утасны дугаараа бичнэ үү.");
+      assert.equal((await say("book", "Захиалга өгье")).text, "Захиалахад тань тусалъя 😊 Утасны дугаараа бичээрэй, зөвлөх залгана.");
       const phone = await say("book", "90000000");
       assert.equal(phone.leads.length, 1);
       assert.equal(phone.leads[0].kind, "booking");
       assert.match(phone.leads[0].context, /ЛУМАРА А ГАЗАР НИСЛЭГ ХОСОЛСОН/);
       assert.match(phone.leads[0].context, /90000000/);
-      assert.equal(phone.text, "ЛУМАРА А ГАЗАР НИСЛЭГ ХОСОЛСОН\nЗахиалгын хүсэлтийг хүлээн авлаа.");
+      assert.equal(phone.text, "ЛУМАРА А ГАЗАР НИСЛЭГ ХОСОЛСОН\nБаярлалаа! Захиалгын хүсэлтийг тань авлаа 😊");
       // Live 2026-10-30: the booked customer's "хэзээ холбогдох вэ" got silence (the bot's own
       // booking pause), and nobody saw it. Now: one reply from the lead record, and the question
       // goes onto the lead. Never a confirmation or a call time.

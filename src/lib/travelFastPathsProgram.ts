@@ -3,6 +3,7 @@
  * "send me the program" reply builder.
  */
 
+import { placesMissingIn } from "./placeCoverage";
 import { TRIP_MEDIA_UNAVAILABLE_SILENT } from "./reply";
 import { buildFareSection } from "./tripFareBlock";
 import { intentTextOf } from "./customerTurn";
@@ -585,9 +586,10 @@ export function buildArchivedTripNotice(
   // The open catalogue answers first (an open trip typed in full must never be called "inactive" because an ended
   // trip shares a word with it) - unless the customer typed a word that ONLY the ended trip's name holds
   // ("<city> НАМРЫН аялал 2097": the ended trip itself, whose open sibling shares the city).
+  // A place typed that the ended trip does not hold («<A> <B> <C> <D>», ended without <D>) is not that trip's name (12-28).
   if (activeTrips?.length) {
     const open = resolveTripFromUserMessage(text, activeTrips, { allowLooseFallback: false, includeSoldOut: true });
-    if (open.status !== "not_found" && !namesEndedTripAlone(text, resolution.trip, activeTrips)) return null;
+    if (open.status !== "not_found" && (!namesEndedTripAlone(text, resolution.trip, activeTrips) || placesMissingIn(text, resolution.trip))) return null;
   }
   const reason = (resolution.trip.extra as Record<string, unknown> | undefined)?.archived_reason;
   // Owner, 2026-11-22: the trip "has ended", and a group of ten or more can still go on it on a date they choose.

@@ -8,7 +8,7 @@ import { getBrand } from "../brand";
 import { queryNeon } from "../neonDb";
 import { getTravelBotSettings, listTrips } from "../travelDb";
 import { tripCardHash } from "./content";
-import { cardContentOf, LASTING_PAGE } from "./covers";
+import { cardContentOf, coverPhotoOwners, LASTING_PAGE } from "./covers";
 import { renderTripPage } from "./render";
 
 let tableReady: Promise<boolean> | null = null;
@@ -61,7 +61,7 @@ export async function ensureTripCards(tripId: string, now = new Date()): Promise
   if (!trip || !publishedTripWebsiteLink(trip) || !(await ensureTable())) return null;
   const brand = getBrand();
   // The same content the list's cover check hashes (covers.ts).
-  const content = cardContentOf(trip, settings, now);
+  const content = cardContentOf(trip, settings, coverPhotoOwners(trips), now);
   const hash = tripCardHash(content);
   const stored = await storedSet(brand.key, tripId, hash);
   if (stored) return stored;

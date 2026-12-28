@@ -334,8 +334,8 @@ export function hasPriceObjectionIntent(text: string): boolean {
 export function buildPriceObjectionReply(text: string): string | null {
   if (!hasPriceObjectionIntent(text)) return null;
   return /\d[\d,. ]*\s*(?:₮|төгрөг|сая|мянга)|төсөв.{0,20}\d/iu.test(text)
-    ? "Ойлголоо."
-    : "Төсөв хэд вэ?";
+    ? "Ойлголоо 😊 Ямар чиглэл, хэдэн сард явмаар байна вэ?"
+    : "Ойлголоо 😊 Хэдэн төгрөгт багтаамаар байна вэ? Тохирох аяллыг нь хайгаад өгье.";
 }
 
 export function buildDiscountReply(

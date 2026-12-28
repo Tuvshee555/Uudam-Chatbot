@@ -29,7 +29,7 @@ test("the chats of 12-16..19: customers from an ad, and short questions that got
         await fromAd(`ad${index}`, "a2");
         const reply = await said(`ad${index}`, text);
         assert.match(reply, /ЗУНЫ БАЯРЫН ТАРВИН|tarvin-feast/iu, reply);
-        assert.doesNotMatch(reply, /Аль аялал вэ|КОРВИН|ЛОРНАН/iu, reply);
+        assert.doesNotMatch(reply, /Аль аялал вэ|Ямар аялал сонирхож|КОРВИН|ЛОРНАН/iu, reply);
       });
     }
     await context.test("an ad that lists several trips gets those trips, not «Аль аялал вэ?»", async () => {

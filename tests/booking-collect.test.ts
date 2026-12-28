@@ -21,7 +21,7 @@ test("the flow starts at the contact step and pre-fills the trip being discussed
   assert.equal(state.step, "phone");
   assert.equal(state.trip, TRIP);
   const prompt = mod.promptForStep(state.step);
-  assert.equal(prompt, "Утасны дугаараа бичнэ үү.");
+  assert.equal(prompt, "Захиалахад тань тусалъя 😊 Утасны дугаараа бичээрэй, зөвлөх залгана.");
   assert.doesNotMatch(prompt, /Нэр|https?:|\n/);
 });
 
@@ -41,7 +41,7 @@ test("a volunteered name is kept without adding another required question", () =
   assert.equal(result.kind, "ask");
   if (result.kind !== "ask") return;
   assert.equal(result.state.name, "Бат");
-  assert.equal(result.prompt, "Утасны дугаараа бичнэ үү.");
+  assert.equal(result.prompt, "Захиалахад тань тусалъя 😊 Утасны дугаараа бичээрэй, зөвлөх залгана.");
   const done = mod.advanceCollectState(result.state, "99112233", "99112233");
   assert.equal(done.kind, "done");
 });
@@ -123,10 +123,10 @@ test("buildLeadContext includes only the fields that were actually collected", (
 });
 
 test("completion confirms the saved request without a callback or reservation promise", () => {
-  assert.equal(mod.buildCompletionMessage(), "Захиалгын хүсэлтийг хүлээн авлаа.");
+  assert.equal(mod.buildCompletionMessage(), "Баярлалаа! Захиалгын хүсэлтийг тань авлаа 😊");
   assert.doesNotMatch(mod.buildCompletionMessage(), /холбогдоно|баталгааж|https?:|\n/);
-  assert.equal(mod.buildCompletionMessage({ trip: TRIP }), `${TRIP}\nЗахиалгын хүсэлтийг хүлээн авлаа.`);
-  assert.equal(mod.BOOKING_ALREADY_RECEIVED_REPLY, "Захиалгын хүсэлт бүртгэгдсэн.");
+  assert.equal(mod.buildCompletionMessage({ trip: TRIP }), `${TRIP}\nБаярлалаа! Захиалгын хүсэлтийг тань авлаа 😊`);
+  assert.equal(mod.BOOKING_ALREADY_RECEIVED_REPLY, "Таны захиалгын хүсэлт бүртгэлтэй байгаа 😊");
 });
 
 test("isBareBookingRequest recognises a repeated 'book it' but not a new question", () => {

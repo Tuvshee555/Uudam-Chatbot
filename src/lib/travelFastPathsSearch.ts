@@ -2131,8 +2131,11 @@ export function isAdPrefillMessage(text: string): boolean {
   return AD_PREFILL_RE.test(text.trim()) || AD_PREFILL_MORE_RE.test(text.trim()) || isAdPricePreset(text);
 }
 
+/** «Suudal bnu» on its own: seats of which trip? (12-26: silence). */
+const SEATS_ONLY = /^(?:суудал|suudal|sudal)\s*(?:бай?на|бий|бга|байгаа|бн\p{L}*|bai?na|bii|bga+|baigaa|bn\p{L}*)?\s*(?:уу|юу|uu|yu+)?[\s?.!]*$/iu;
+
 export function isGenericTripRequest(text: string): boolean {
-  if (isAdPrefillMessage(text)) return true;
+  if (isAdPrefillMessage(text) || SEATS_ONLY.test(text.trim())) return true;
   const tokens = normText(text).split(/\s+/).filter(Boolean);
   if (tokens.length === 0 || tokens.length > 10) return false;
   return tokens.every((token, index) => {

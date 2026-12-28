@@ -28,6 +28,13 @@ export function buildScopedNotScheduledReply(trips: TravelTrip[], askText: strin
   if (holiday) {
     const listing = holidayWindowListing({ pool: trips.filter((trip) => trip.status === "active"), resolution: holiday, now, choice: trips.length > 1,
       party: requestedPassengersFromText(askText) });
+    // «Цагаан сарын аялал байна уу» asks for the holiday's trips; the one in hand not running then is no «schedule is not
+    // out yet» while others do (live 12-27).
+    if (listing && !listing.matched && /аял|a[iy]a?l/iu.test(askText) && !/(?:^|\s)(?:энэ|ийм|тэр|ene|iim|ter)(?=\s)/iu.test(askText)) {
+      const others = holidayWindowListing({ pool: catalogue.filter((trip) => trip.status === "active" && !/шинжилгээ/iu.test(trip.route_name)), resolution: holiday, now, choice: true,
+        party: requestedPassengersFromText(askText) });
+      if (others?.matched) return `${trips.length === 1 ? "Энэ аялал" : "Эдгээр аялал"} тэр үеэр гарахгүй. Харин:\n\n${others.reply}`;
+    }
     if (listing) return listing.reply;
   }
   // The departures closest to the asked date first (dateAlternatives.ts); the old "each trip's soonest

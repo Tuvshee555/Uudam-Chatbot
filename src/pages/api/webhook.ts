@@ -7,7 +7,7 @@ import { askOpenAIChatParts } from "../../lib/openaiFallback";
 import { matchFlow, findTriggeredFlow, getFlowState, setFlowState, clearFlowState, newRuntimeState, runFlowFrom, resumeFlowWithInput, type FlowRule, type FlowDoc, type FlowEffects, type FlowRuntimeState, type RunOutcome, } from "../../lib/flowEngine";
 import { BOT_MESSAGE_METADATA, IMAGES_MESSAGE_TIMEOUT_MS, replyToComment, sendImageMessage, sendQuickReplies } from "../../lib/messenger";
 import { recordOutboundMessage } from "../../lib/outboundMessages";
-import { shortWordsWrittenOut } from "../../lib/fromDay";
+import { readableHistory, shortWordsWrittenOut } from "../../lib/fromDay";
 import { finishHubDelivery, verifyInstagramEcho } from "../../lib/instagramHub";
 import { withInfantAskButton } from "../../lib/infantFareAsk";
 import { sendQuickReplies as sendIgQuickReplies } from "../../lib/instagram";
@@ -53,7 +53,7 @@ import { unanswerableForList } from "../../lib/listCompleteness";
 import { decideTripAnswer, type TripAnswerDecision } from "../../lib/tripAnswerDecision";
 import { verifyTripReply } from "../../lib/tripReplyVerification";
 import { presentAssistantReply, replyPreferences } from "../../lib/chatbotReplyPolicy";
-import { displayedClarificationTrips } from "../../lib/clarificationOptions";
+import { displayedClarificationTrips, numberedTripRows } from "../../lib/clarificationOptions";
 import { recordPrimaryReplyDelivery, recordReplyPresentation } from "../../lib/chatbotReplyTelemetry";
 import { getReplyMediaPolicy, limitReplyPhotos, recordReplyMediaDelivery } from "../../lib/replyMediaPolicy";
 import type { TripSelection } from "../../lib/tripRequest";
@@ -90,7 +90,7 @@ import { adGreetingFor, numberWithoutList, openedTripIds, WHERE_TO_REPLY } from 
 import { dbAppendAdminMessage, dbClaimGoodbye, dbClaimQuickInfo, dbReleaseQuickInfo, dbGetRecentAdminMessages, dbPauseSender, getBotControl, getTravelBotSettings, isPagePaused, listTrips, } from "../../lib/travelOps";
 import { dbAppendStaffMessages, dbClearPause, dbHasRecentStaffMessage } from "../../lib/travelDb";
 import { quickReplyWords } from "../../lib/quickReplyTitle";
-import { hasDepartureDateAvailabilityIntent, requestedDepartureScope, requestedReturnScope, requestsDateWindow } from "../../lib/travelDates";
+import { asksFareOnDay, hasDepartureDateAvailabilityIntent, requestedDepartureScope, requestedReturnScope, requestsDateWindow } from "../../lib/travelDates";
 import { AMBIGUOUS_REPLY_MARKER, appendLeadCaptureCta, buildAmbiguousPassengerTotalReply, buildAmbiguousTripReply, buildArchivedTripNotice, buildBudgetReply, buildClarificationButtons, buildCompareReply, comparedListRows, buildDiscountReply, buildPriceObjectionReply, buildProgramOrStructuredReply, buildSeatsReply, buildSmartButtons, buildStandalonePriceLookupReply, buildBarePriceOrBudgetReply, isBarePriceMessage, buildStructuredTripReply, buildDateQuestionReply, buildGroupSizeReply, largeGroupSize, hasBudgetIntent, hasCompareIntent, hasDiscountIntent, hasSeatsIntent, hasStandalonePriceLookupIntent, hasProgramIntent, isGenericTripRequest, isStructuredTripQuestion, resolveTripFromUserMessage, sanitizeTripForCustomers, buildSoldOutPrecedenceReply, withoutHiddenTrips, } from "../../lib/travelFastPaths";
 import { buildHandoffReplyWithContact, claimSeasonSend, extractTripPhotosForReply, getActiveSeason, GREETING_BUTTONS, hasTripPhotoIntent, isFirstMessage, isGreetingButton, matchSeasonByText, resolveGoodbyeContactText, resolveGoodbyeEnabled, resolveGreetingConfig, resolveSeasons, sampleWelcomePhotos, } from "../../lib/welcomeFlow";
 import { handlePhotoOnlyMode } from "../../lib/webhookPhotoOnly";
@@ -242,7 +242,9 @@ async function handleMessageTurn(
   pick?: MultiPickTurn,
 ) {
   // Under a pick sub-turn the bare number is never stored as the customer's message (the outer turn stored theirs).
-  const storeCustomerText = () => pick ? Promise.resolve(null) : appendMessage(senderId, "user", text);
+  // A message whose spelling alone was written out for the rules (customerSpelling.ts) is stored as the customer typed it.
+  let typedText: string | null = null;
+  const storeCustomerText = () => pick ? Promise.resolve(null) : appendMessage(senderId, "user", typedText ?? text);
   const assertLockHealthy = async () => {
     if (ensureLockHealthy) await ensureLockHealthy();
   };
@@ -446,7 +448,7 @@ async function handleMessageTurn(
   const replyStartedAt = Date.now();
   // How long the checks above took (sender, pause, the Messenger thread): the customer waits for them too.
   logInfo("webhook.checks_done", { requestId: trace?.requestId, correlationId: trace?.correlationId, platform, checksMs: replyStartedAt - turnStartedAt });
-  const [history, customerMemory, groundingPending, groundingSelection, groundingRecent, groundingOpened] = await Promise.all([
+  const [savedHistory, customerMemory, groundingPending, groundingSelection, groundingRecent, groundingOpened] = await Promise.all([
     pick ? pick.history : getHistory(senderId),
     getCustomerMemoryText(senderId),
     getClarificationState(senderId),
@@ -454,6 +456,7 @@ async function handleMessageTurn(
     getRecentTripIds(senderId),
     openedTripIds(senderId, text),
   ]);
+  const history = readableHistory(savedHistory);
   // "1" under a bulleted hotel / package / date question is that option, not a number with no list.
   // "тийм" under a programme offer (sent until 2026-12-22) is the «Хөтөлбөр үзэх» button (programOffer.ts).
   // Right after several rows were answered at once, a bare «3» is row 3 of the numbered pictures still on screen, not
@@ -462,7 +465,12 @@ async function handleMessageTurn(
     && Number(text.trim().replace(/\D/gu, "")) <= (groundingPending?.candidateTripIds.length ?? 0)
     && Boolean(picksOnScreen(groundingPending, history.findLast((message) => message.role === "assistant")?.text));
   const listedDepartures = !rowAfterPicks && mayNameADay(text) ? departuresByTripName(withoutHiddenTrips(await listTrips({ limit: 5000 }))) : undefined;
-  if (!rowAfterPicks) text = programOfferAccepted(history, text) ?? otherPlacesOfferAccepted(history, text) ?? adultCountAnswer(history, text) ?? childAgeAnswer(history, text) ?? optionChosenByNumber(history, text) ?? dayOfOfferedDate(history, text, listedDepartures) ?? partyCountAnswer(history, text) ?? shortWordsWrittenOut(text);
+  if (!rowAfterPicks) {
+    const answered = programOfferAccepted(history, text) ?? otherPlacesOfferAccepted(history, text) ?? adultCountAnswer(history, text) ?? childAgeAnswer(history, text) ?? optionChosenByNumber(history, text) ?? dayOfOfferedDate(history, text, listedDepartures) ?? partyCountAnswer(history, text);
+    const spelled = answered ?? shortWordsWrittenOut(text);
+    if (!answered && spelled !== text) typedText = text;
+    text = spelled;
+  }
   // "<place> биш / хэрэггүй / орохгүй / -гүй / -аас бусад" rules that place out: only the rest is matched,
   // and the trips it names are left out of this turn's catalogue (negatedTrip.ts).
   const excludedTripIds = new Set<string>();
@@ -472,6 +480,7 @@ async function handleMessageTurn(
     const active = withoutHiddenTrips(await listTrips({ limit: 5000 })).filter((trip) => trip.status === "active").map(sanitizeTripForCustomers);
     const corrected = ruleOutNegatedTrips(text, active);
     for (const id of corrected.excludedTripIds) excludedTripIds.add(id);
+    if (corrected.text !== text) typedText = null;
     text = corrected.text;
   }
   const contextualUserText = buildContextualUserText(history, text);  const sessionId = `${platform}:${pageId}:${senderId}`;
@@ -498,7 +507,7 @@ async function handleMessageTurn(
   const captureLead = async (
     input: Omit<Parameters<typeof ensureDurableLead>[0], "platform" | "senderId" | "customerMessage"> & { customerMessage?: string },
   ) => {
-    const details = { platform, senderId, customerMessage: text, ...input };
+    const details = { platform, senderId, customerMessage: typedText ?? text, ...input };
     return ensureDurableLead(details);
   };
   let pauseAfterContactCapture = false;
@@ -1199,7 +1208,7 @@ async function handleMessageTurn(
     if (isPhoneOnlyMessage(text)) {
       await storeCustomerText();
       await deliverFastPathReply({
-        reply: "Дугаарыг бүртгэлээ.",
+        reply: "Баярлалаа! Дугаарыг тань авлаа 😊",
         failTag: "phone_capture_confirmation", rememberSource: "api.webhook.phone_capture_confirmation",
       });
       await pauseBookedCustomer(senderId);
@@ -1430,7 +1439,9 @@ async function handleMessageTurn(
     // names no trip has no programme to send — list the trips leaving in that window (a
     // "which trip?" the customer can pick from) instead of silence (2026-10-16).
     || (hasProgramIntent(intentText) && (requestsDateWindow(intentText) || requestedDepartureScope(intentText)?.kind === "dates")
-      && resolveTripFromUserMessage(text, await getTrips(), { allowLooseFallback: false }).status === "not_found");
+      && resolveTripFromUserMessage(text, await getTrips(), { allowLooseFallback: false }).status === "not_found")
+    // «1 sariin 3nd yavbal tom hun hed ve» with no trip in hand: that day's trips, each with its fare (12-25: silence).
+    || (!hasTripContext && asksFareOnDay(intentText));
 
   // Staff/catalog maintenance notes are not customer questions. They often
   // contain dates, "суудал дүүрсэн", and duration numbers; answering those as
@@ -1695,10 +1706,11 @@ async function handleMessageTurn(
       if (backBy) {
         const safe = backBy === "REFER" ? backBy : appendLeadCaptureCta(enforceWebsiteForPayment(sanitizeAssistantReply(backBy)), phoneAlreadyRequested);
         const cards = cardsInstead(safe, scoped);
-        const listedTrips = cards?.displayed ?? (safe.includes(AMBIGUOUS_REPLY_MARKER) ? displayedClarificationTrips(safe, scoped) : []);
+        const numbered = cards ? null : numberedTripRows(safe, scoped);
+        const listedTrips = cards?.displayed ?? numbered?.displayed ?? (safe.includes(AMBIGUOUS_REPLY_MARKER) ? displayedClarificationTrips(safe, scoped) : []);
         if (listedTrips.length >= 2) await setClarificationState(senderId, listedTrips.map((trip) => trip.id));
         await deliverFastPathReply({
-          reply: cards?.reply ?? safe,
+          reply: cards?.reply ?? numbered?.reply ?? safe,
           listCovers: cards?.covers,
           failTag: "date_availability_reply",
           catalogTripIds: scoped.map((trip) => trip.id),
@@ -1889,7 +1901,7 @@ async function handleMessageTurn(
   }
   if (isGenericTripRequest(text)
     && resolveTripFromUserMessage(await getFastPathText(), await getTrips(), { allowLooseFallback: false }).status === "not_found") {
-    await deliverFastPathReply({ reply: whichTripClarifyReply(text), failTag: "generic_trip_request",
+    await deliverFastPathReply({ reply: whichTripClarifyReply(text, lastBotReply), failTag: "generic_trip_request",
       rememberSource: "api.webhook.generic_trip_request", counter: "webhook.generic_trip_request_total" });
     return;
   }
@@ -1961,7 +1973,7 @@ async function handleMessageTurn(
         // the bot was the most common way a real customer got no answer.
         if (isGenericTripRequest(text)) {
           await deliverFastPathReply({
-            reply: whichTripClarifyReply(text),
+            reply: whichTripClarifyReply(text, lastBotReply),
             failTag: "generic_trip_request",
             rememberSource: "api.webhook.generic_trip_request",
             counter: "webhook.generic_trip_request_total",
@@ -1995,10 +2007,11 @@ async function handleMessageTurn(
       );
       // A numbered list of trips («12/20 гараад 25 нд ирэх»: the closest trips) is a «which trip?» question: «1» picks row 1.
       const cards = cardsInstead(safeDateReply, routed.scopedClarify || trips);
-      const listedTrips = cards?.displayed ?? (safeDateReply.includes(AMBIGUOUS_REPLY_MARKER) ? displayedClarificationTrips(safeDateReply, routed.scopedClarify || trips) : []);
+      const numbered = cards ? null : numberedTripRows(safeDateReply, routed.scopedClarify || trips);
+      const listedTrips = cards?.displayed ?? numbered?.displayed ?? (safeDateReply.includes(AMBIGUOUS_REPLY_MARKER) ? displayedClarificationTrips(safeDateReply, routed.scopedClarify || trips) : []);
       if (listedTrips.length >= 2) await setClarificationState(senderId, listedTrips.map((trip) => trip.id));
       await deliverFastPathReply({
-        reply: cards?.reply ?? safeDateReply,
+        reply: cards?.reply ?? numbered?.reply ?? safeDateReply,
         listCovers: cards?.covers,
         failTag: "date_availability_reply",
         catalogTripIds: tripsNamedIn(dateAvailabilityReply, routed.scopedClarify || trips).map(trip => trip.id),
@@ -2449,7 +2462,7 @@ async function handleMessageTurn(
     // The question needs no model, so it is asked during an AI outage too (on 10-05/06
     // an empty OpenAI balance silenced dozens of "Medeelel" / "Асуулт асуух" openers).
     await deliverFastPathReply({
-      reply: whichTripClarifyReply(text),
+      reply: whichTripClarifyReply(text, lastBotReply),
       failTag: "generic_trip_request_ai",
       rememberSource: "api.webhook.generic_trip_request_ai",
       counter: "webhook.generic_trip_request_total",
@@ -2567,7 +2580,7 @@ async function handleMessageTurn(
   // "Уучлаарай, энэ талаар мэдээлэл өгөх боломжгүй…" (2026-10-18) instead of "which trip?".
   if ((isReferReply(safeReply) || shouldSilenceNoDataReply(safeReply)) && isGenericTripRequest(text)) {
     await deliverFastPathReply({
-      reply: whichTripClarifyReply(text),
+      reply: whichTripClarifyReply(text, lastBotReply),
       failTag: "generic_trip_request_guarded",
       rememberSource: "api.webhook.generic_trip_request_guarded",
       counter: "webhook.generic_trip_request_total",

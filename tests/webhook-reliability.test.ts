@@ -881,7 +881,7 @@ test("a bare price question with no trip named asks which trip, instead of handi
   for (const [index, text] of ["Үнэ", "Vne", "Хэд хоногийн аялал хэдэн төг вээ"].entries()) {
     const { sends } = await runInstagramText(`ig-user-generic-${index}`, `ig-mid-generic-${index}`, text);
     assert.equal(sends.length, 1, `"${text}" must get exactly one reply`);
-    assert.match(sends[0], /Аль аялал вэ\?/, `"${text}" must ask which trip`);
+    assert.match(sends[0], /Ямар аялал сонирхож байна вэ\?/, `"${text}" must ask which trip`);
     assert.doesNotMatch(sends[0], /зөвлөхөд дамжууллаа/, `"${text}" must not be handed off as no-data`);
   }
 });

@@ -131,7 +131,7 @@ test("an open trip's shared post gets its card, and a month it does not run gets
       const post = await say(POST);
       assert.ok(post.said.startsWith(`✈️ ${ENDED_NAME}`), `${label}: the shared post gets the trip's card: ${post.said}`);
       assert.match(post.said, /1\/21/u);
-      assert.doesNotMatch(post.said, /^Утасны дугаараа бичнэ үү\.?$/mu, `${label}: a shared post is not a booking request`);
+      assert.doesNotMatch(post.said, /Захиалахад тань тусалъя/u, `${label}: a shared post is not a booking request`);
       assert.ok(!post.leads.some((lead) => lead.kind === "booking"), `${label}: no phone lead from the post's company numbers`);
 
       const february = await say("Энэ аялал 2098оны 2сард байгаа юу? Цагаан сарын үеэр");

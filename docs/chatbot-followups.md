@@ -11,6 +11,26 @@ were received but never handled (`dailyCheck.ts`, rules only, no model, read-onl
 one line, most people first; the admin's own answer is beside it and is the right one (owner: she is always right). Start a
 chat review from this list. Chats a person holds are left out.
 
+## 2026-12-28 — the whole week 12-21 .. 12-28 (`tests/review-1228-journeys.test.ts`, `tests/trip-cards.test.ts`)
+
+Fixed, each with a journey that fails without the fix:
+- Phone spellings («hvn», «hvvhed», «авий», «Une ged be», «12сарийн29») are written out for the rules only
+  (`customerSpelling.ts`); the history and the lead keep what the customer typed.
+- «Энэ аялалыг сонирхож байна», «Мэдээлэл» with a trip in hand; «ямар аялал» + a day beside a trip in hand; a country asked
+  with no city (`countryAsk.ts`); a place typed as two words; an open trip that an ended look-alike replaced.
+- A day's trips are a numbered list everywhere, so «2», «буцах хугацаа» and a weekday that does not suit (`weekdayWish.ts`)
+  are answered. Without trip pictures (Instagram) the rows were bullets nobody remembered (`numberedTripRows`).
+- A cancelled or full day is said with the nearest open days that have room, and is no longer the chosen day.
+- A phone number typed while waiting for a consultant is taken.
+- Two trips' pages never show the same photo (`tripCards/pagePhotos.ts`).
+- Warmer wording for the which-trip question, booking steps and phone confirmation (owner: "texting like a robot"); the
+  which-trip question asked twice in a row gives the departures page instead of repeating itself.
+- `/api/cron/messenger-health` no longer calls a page dead because its token may not read the subscription (348 false alarms
+  in three weeks), and it does fail when Meta refuses the Instagram login the hub lends: that login died on 12-28 at 00:16
+  UTC (password changed) and nothing said so.
+
+Left to staff on purpose: «… хийхгүй бол хямдрах уу», somebody leaving the group on the way, bare numbers with no list.
+
 ## 2026-12-28 — ad buttons, ads that lost their trip, chats Meta's greeting took (`tests/review-1224-journeys.test.ts`, `tests/ad-trips.test.ts`)
 
 - «Шинжилгээний жагсаалт» went to staff in silence. A check-up trip whose description holds the list is answered with the

@@ -38,7 +38,7 @@ test("a customer mentioning an earlier phone conversation gets one clarification
 test("a reply that is only a stripped phrase is kept, never emptied into silence", () => {
   // Live 2026-10-30: a returning customer tapped "Захиалга өгөх", the booking flow's one
   // phone question was filtered to "", and the empty reply was suppressed as "no data".
-  const ask = "Утасны дугаараа бичнэ үү.";
+  const ask = "Захиалахад тань тусалъя 😊 Утасны дугаараа бичээрэй, зөвлөх залгана.";
   for (const userText of ["Захиалга өгөх", "Бүртгүүлэх", "zahialga"]) {
     for (const phoneAlreadyRequested of [true, false]) {
       assert.equal(presentAssistantReply({ userText, reply: ask, phoneAlreadyRequested }), ask);

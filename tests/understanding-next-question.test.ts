@@ -108,7 +108,7 @@ test("the phone ask (owner, 2026-11-14: 'wanted numbers most'): from the first a
 test("null: a full or unknown trip is not sold further; nothing worth asking is nothing", () => {
   assert.equal(ask({ selection: select("dalan") }), null, "a sold-out trip");
   assert.equal(ask({ selection: select("missing") }), null, "a trip no longer in the catalogue");
-  assert.equal(ask({ reply: "Аль аялал вэ?" }), null, "the bot just asked which trip");
+  assert.equal(ask({ reply: "Ямар аялал сонирхож байна вэ? Чиглэл эсвэл явах сараа бичээрэй 😊" }), null, "the bot just asked which trip");
 });
 
 test("asked slots are read from questions only: a date list heading asks nothing", () => {

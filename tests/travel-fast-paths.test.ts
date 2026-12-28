@@ -1658,19 +1658,19 @@ test("ambiguous passenger total question shows totals for each possible trip", (
 test("fresh expensive objection gets a generic budget follow-up without route guessing", () => {
   const reply = buildPriceObjectionReply("Үнэтэй юм байна");
 
-  assert.equal(reply, "Төсөв хэд вэ?");
+  assert.equal(reply, "Ойлголоо 😊 Хэдэн төгрөгт багтаамаар байна вэ? Тохирох аяллыг нь хайгаад өгье.");
   assert.doesNotMatch(reply || "", /Сэлвин|шинжилгээ|хямдрал/i);
 });
 
 test("generic discount negotiation asks only for the missing budget", () => {
   const reply = buildPriceObjectionReply("2 том хүн 1 хүүхэд явна, хямдруулж болох уу?");
 
-  assert.equal(reply, "Төсөв хэд вэ?");
+  assert.equal(reply, "Ойлголоо 😊 Хэдэн төгрөгт багтаамаар байна вэ? Тохирох аяллыг нь хайгаад өгье.");
   assert.doesNotMatch(reply || "", /Сэлвин|Саргол хот|Торвал|шинжилгээ/i);
 });
 
 test("an expensive objection with a supplied budget stops without re-asking", () => {
-  assert.equal(buildPriceObjectionReply("2 сая бол үнэтэй санагдаж байна"), "Ойлголоо.");
+  assert.equal(buildPriceObjectionReply("2 сая бол үнэтэй санагдаж байна"), "Ойлголоо 😊 Ямар чиглэл, хэдэн сард явмаар байна вэ?");
 });
 
 test("price objection helper does not swallow real price questions", () => {

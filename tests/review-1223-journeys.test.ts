@@ -71,7 +71,7 @@ test("the chats of 12-20..23: silences, lost places and wrong head counts", asyn
       });
     }
     await context.test("a chartered train is not a booking", async () => {
-      assert.doesNotMatch(await said("charter", "Захиалгат галт тэрэгний аялалууд сонирхсон юмаа"), /Утасны дугаараа бичнэ үү/u);
+      assert.doesNotMatch(await said("charter", "Захиалгат галт тэрэгний аялалууд сонирхсон юмаа"), /Захиалахад тань тусалъя/u);
     });
     await context.test("parents and two daughters are four people", async () => {
       await said("family", "2 сарын 8 Тарвина арлын шууд нислэгтэй");

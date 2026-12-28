@@ -2,7 +2,7 @@
 import { didYouMeanPlace } from "../../lib/placeDidYouMean";
 import type { NextApiRequest, NextApiResponse } from "next";
 import { groundedTripIds, tripsNamedIn } from "../../lib/tripGrounding";
-import { displayedClarificationTrips } from "../../lib/clarificationOptions";
+import { displayedClarificationTrips, numberedTripRows } from "../../lib/clarificationOptions";
 import { askOpenAI } from "../../lib/openaiProvider";
 import { askOpenAIChatParts } from "../../lib/openaiFallback";
 import {
@@ -13,6 +13,7 @@ import {
 import { readBusinessData } from "../../lib/businessData";
 import { AFTER_CATALOGUE, appendMessage as appendConversationMessage, buildPromptParts, getHistory, hasAskedForPhone } from "../../lib/conversation";
 import { buildContextualUserText } from "../../lib/contextualText";
+import { readableHistory, shortWordsWrittenOut } from "../../lib/fromDay";
 import { isLikelyCatalogMaintenanceText } from "../../lib/customerTextClassification";
 import { isKnownGreetingPhrase, isThanksOnly, MID_CONVERSATION_GREETING_REPLY, THANKS_REPLY } from "../../lib/greetingPhrases";
 import { stripTripNamesForIntent } from "../../lib/customerTurn";
@@ -44,7 +45,7 @@ import { buildContactReply, contactSettingsOf } from "../../lib/contactReplies";
 import { buildHandoffAcknowledgement, enforcePaymentNeverSelfConfirmed, enforceWebsiteForPayment, extractButtons, guardInventedBookingTerms, guardUnverifiedDates, guardUnverifiedPrices, hasPaymentClaimIntent, isReferReply, PAYMENT_VERIFICATION_DEFERRAL_REPLY, reconcilePhotoAttachmentReply, rewriteRepeatedGenericClarifier, sanitizeAssistantReply, shouldSilenceNoDataReply, stripRepeatedGreeting, whichTripClarifyReply } from "../../lib/reply";
 import { findWrongTripReference } from "../../lib/tripConsistency";
 import { dbGetRecentAdminMessages, getTravelBotSettings, listTrips } from "../../lib/travelOps";
-import { hasDepartureDateAvailabilityIntent, requestsDateWindow } from "../../lib/travelDates";
+import { asksFareOnDay, hasDepartureDateAvailabilityIntent, requestsDateWindow } from "../../lib/travelDates";
 import { AMBIGUOUS_REPLY_MARKER, appendLeadCaptureCta, buildAmbiguousPassengerTotalReply, buildAmbiguousTripReply, buildArchivedTripNotice, buildBudgetReply, buildClarificationButtons, buildCompareReply, buildDiscountReply, buildPriceObjectionReply, buildProgramOrStructuredReply, buildSeatsReply, buildSmartButtons, buildStandalonePriceLookupReply, buildBarePriceOrBudgetReply, isBarePriceMessage, buildStructuredTripReply, buildDateQuestionReply, buildGroupSizeReply, hasBudgetIntent, hasCompareIntent, hasDiscountIntent, hasSeatsIntent, hasStandalonePriceLookupIntent, hasProgramIntent, isGenericTripRequest, isStructuredTripQuestion, resolveTripFromUserMessage, sanitizeTripForCustomers, buildSoldOutPrecedenceReply } from "../../lib/travelFastPaths";
 import { extractTripPhotosForReply } from "../../lib/welcomeFlow";
 import { buildReplyMedia } from "../../lib/replyMediaPolicy";
@@ -154,7 +155,8 @@ export default async function handler(
     // language and the deterministic strings change.
     const isEnglishDemo = lang === "en";
 
-    const normalizedText = text.trim();
+    // The customer's phone spelling is read the same way as on Messenger.
+    const normalizedText = shortWordsWrittenOut(text.trim());
     if (!normalizedText) return res.status(400).json({ error: "missing text" });
     if (normalizedText.length > DEMO_MAX_TEXT_CHARS) {
       return res.status(413).json({ error: "text_too_long", max: DEMO_MAX_TEXT_CHARS });
@@ -266,7 +268,7 @@ export default async function handler(
         }
         return sendJson(body);
       };
-      const history = await getHistory(sessionId);
+      const history = readableHistory(await getHistory(sessionId));
       const [groundingSelection, groundingClarification, groundingRecent, groundingOpened] = await Promise.all([
         getTripSelection(sessionId), getClarificationState(sessionId), getRecentTripIds(sessionId), openedTripIds(sessionId, normalizedText),
       ]);
@@ -309,7 +311,7 @@ export default async function handler(
       if (detectedPhone && isPhoneOnlyMessage(normalizedText)) {
         const confirmation = isEnglishDemo
           ? "Phone received."
-          : "Дугаарыг хүлээн авлаа.";
+          : "Баярлалаа! Дугаарыг тань авлаа 😊";
         await appendMessage(sessionId, "user", normalizedText);
         await appendMessage(sessionId, "assistant", confirmation);
         await rememberTurn();
@@ -460,7 +462,8 @@ export default async function handler(
     // names no trip has no programme to send — list the trips leaving in that window (a
     // "which trip?" the customer can pick from) instead of silence (2026-10-16).
     || (hasProgramIntent(intentText) && requestsDateWindow(intentText)
-      && resolveTripFromUserMessage(normalizedText, await getTrips(), { allowLooseFallback: false }).status === "not_found");
+      && resolveTripFromUserMessage(normalizedText, await getTrips(), { allowLooseFallback: false }).status === "not_found")
+        || (!(await getTripSelection(sessionId))?.tripId && !(await getClarificationState(sessionId))?.candidateTripIds?.length && asksFareOnDay(intentText));
 
       if (isLikelyCatalogMaintenanceText(normalizedText)) {
         await appendMessage(sessionId, "user", normalizedText);
@@ -764,10 +767,11 @@ export default async function handler(
             // No destination named at all ("Үнэ", "Хөтөлбөр"): ask which trip,
             // exactly like the webhook.
             if (isGenericTripRequest(normalizedText)) {
+              const whichTrip = whichTripClarifyReply(normalizedText, history.findLast((message) => message.role === "assistant")?.text);
               await appendMessage(sessionId, "user", normalizedText);
-              await appendMessage(sessionId, "assistant", whichTripClarifyReply(text));
+              await appendMessage(sessionId, "assistant", whichTrip);
               await rememberTurn();
-              return res.status(200).json({ reply: whichTripClarifyReply(text), buttons: [] });
+              return res.status(200).json({ reply: whichTrip, buttons: [] });
             }
             return returnHandoff();
           }
@@ -790,10 +794,13 @@ export default async function handler(
             botSettings.handoff_enabled && isBookingIntent(normalizedText) && !isSharedTripPost(normalizedText)
               ? " Захиалгаа баталгаажуулах бол нэр, утасны дугаараа үлдээгээрэй."
               : "";
-          const safeReply = appendLeadCaptureCta(
+          const dateAnswer = appendLeadCaptureCta(
             enforceWebsiteForPayment(sanitizeAssistantReply(fixMojibake(`${dateReply}${bookingNudge}`))),
             phoneAlreadyRequested,
           );
+          const numbered = numberedTripRows(dateAnswer, routed.unavailableDateWithinScope ? trips : routed.scopedClarify || trips);
+          if (numbered) await setClarificationState(sessionId, numbered.displayed.map((trip) => trip.id));
+          const safeReply = numbered?.reply ?? dateAnswer;
           factualScope = tripsNamedIn(safeReply, routed.unavailableDateWithinScope ? trips : routed.scopedClarify || trips);
           await appendMessage(sessionId, "user", normalizedText);
           if (shouldHandoffSilently(safeReply)) return returnHandoff();

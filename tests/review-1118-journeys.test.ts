@@ -71,7 +71,7 @@ test("'<date> ямар үнэтэй бна' is a price question, not a price com
     await harness.turn("price-q", "ВЕЛМОРА – МАРИН АЯЛАЛ-Лхагва", { unavailable: true });
     const asked = await harness.turn("price-q", "2/18 ямар үнэтэй бна", { unavailable: true });
     const said = textOf(asked.sends);
-    assert.doesNotMatch(said, /Төсөв хэд вэ/u, `a fare question is not met with a budget question: ${said}`);
+    assert.doesNotMatch(said, /Хэдэн төгрөгт багтаамаар/u, `a fare question is not met with a budget question: ${said}`);
     assert.ok(!asked.sends.length || said.includes("2,990,000₮"), `answered with the fare, or left to staff: ${said}`);
   } finally {
     await harness.close();

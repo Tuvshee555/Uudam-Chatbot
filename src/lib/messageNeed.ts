@@ -474,6 +474,12 @@ function bareDiscountQuestion(p: Prepared, context: NeedContext): boolean {
   return DISCOUNT_CUE.test(p.norm) && asksSomething(p) && p.tokens.length <= 8 && !TRAVEL_CUE.test(p.norm) && !AGE_WORD.test(p.norm);
 }
 
+/** «Нэг хүн тэнд үлдэхээр», «neg n uldeherr»: somebody leaves the group on the way. Not a seat, a payment or a number left. */
+const STAYS_BEHIND = /(?:^|\s)(?:үлд(?:эх|эе|ээд|ье|мээр|вэл|эж)|uld(?:eh|ey|eed|meer|vel|wel|ej))\p{L}*/u;
+const LEFT_OVER = /суудал|suudal|төлбөр|tulbur|tolbor|мөнгө|mungu|дугаар|dugaar|хэд|hed|хоног|honog/u;
+/** «X хийхгүй бол хямдрах уу»: a price for a trip taken apart, which only staff can give. */
+const CHEAPER_WITHOUT = /(?:гүй|gui|gvi)\s+(?:бол|bol)(?=\s|$)|хасвал|has[vw]al/u;
+
 function commercialPolicy(p: Prepared, size: number | null, context: NeedContext = {}): string[] | null {
   const signals: string[] = [];
   if (BARTER.test(p.norm)) signals.push("barter");
@@ -484,7 +490,9 @@ function commercialPolicy(p: Prepared, size: number | null, context: NeedContext
   if (PAYMENT_TERMS.test(p.norm)) signals.push("payment_terms");
   if (CARD_PAY.test(p.norm)) signals.push("card");
   if (!signals.length && DISCOUNT_CUE.test(p.norm) && (GROUP_WORD.test(p.norm) || (size !== null && size >= 10)) && !orgHits(p).strong) signals.push("group_discount");
+  if (!signals.length && DISCOUNT_CUE.test(p.norm) && CHEAPER_WITHOUT.test(p.norm) && asksSomething(p)) signals.push("cheaper_without");
   if (!signals.length && bareDiscountQuestion(p, context)) signals.push("discount");
+  if (!signals.length && p.tokens.length <= 12 && STAYS_BEHIND.test(p.norm) && !LEFT_OVER.test(p.norm)) signals.push("stays_behind");
   return signals.length ? signals : null;
 }
 

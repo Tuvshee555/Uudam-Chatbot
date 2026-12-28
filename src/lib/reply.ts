@@ -41,11 +41,14 @@ export const NO_DATA_HANDOFF_REPLY =
  * can, by asking the same thing a person would.
  */
 export const WHICH_TRIP_CLARIFY_REPLY =
-  "Аль аялал вэ?";
+  "Ямар аялал сонирхож байна вэ? Чиглэл эсвэл явах сараа бичээрэй 😊";
+
+/** Asked a second time in a row: not the same line again, but where every trip and day can be seen. */
+export const WHICH_TRIP_AGAIN_REPLY = `Бүх аялал, гарах өдөр, үнэ эндээс харагдана: ${BOOKING_WEBSITE_URL}/departures\nТаалагдсан аяллынхаа нэр эсвэл чиглэлийг бичээрэй, дэлгэрэнгүйг нь хэлж өгье 😊`;
 
 /** The same single question for a customer writing English. */
 export const WHICH_TRIP_CLARIFY_REPLY_EN =
-  "Which trip?";
+  "Which trip are you interested in? A city or a month is enough 😊";
 
 const TRIP_WORD = /аял|ayal|ayl/iu;
 const INFO_WORD = /мэдээлэл|medeelel|medelel/iu;
@@ -62,10 +65,11 @@ export function asksForTripInfo(text: string): boolean {
 
 /** The bot's own «which trip?» question, in either language. */
 export function isWhichTripQuestion(reply: string): boolean {
-  return [WHICH_TRIP_CLARIFY_REPLY, WHICH_TRIP_CLARIFY_REPLY_EN].includes(reply.trim());
+  return [WHICH_TRIP_CLARIFY_REPLY, WHICH_TRIP_AGAIN_REPLY, WHICH_TRIP_CLARIFY_REPLY_EN].includes(reply.trim());
 }
 
-export function whichTripClarifyReply(text: string): string {
+export function whichTripClarifyReply(text: string, lastBotReply?: string | null): string {
+  if (lastBotReply && isWhichTripQuestion(lastBotReply)) return WHICH_TRIP_AGAIN_REPLY;
   if (asksForTripInfo(text)) return TRIP_INFO_REPLY;
   // «hi medeelel uguuch» is Mongolian with a greeting on it, not English (live 12-18).
   const mongolian = /\b(?:medee?lel|medelel|uguu\p{L}*|ugnu|avii|avya|bn|bna|baina|bga|yu|uu|ve|hed|une|aylal|ayalal|sain)\b/iu.test(text);

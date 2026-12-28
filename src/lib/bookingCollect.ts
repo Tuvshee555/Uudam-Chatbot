@@ -98,7 +98,7 @@ export { BOOKING_WEBSITE_URL } from "./bookingWebsite";
 
 /** Ask for one missing contact detail; the selected trip stays in flow state. */
 export function buildBookingStartPrompt(): string {
-  return "Утасны дугаараа бичнэ үү.";
+  return "Захиалахад тань тусалъя 😊 Утасны дугаараа бичээрэй, зөвлөх залгана.";
 }
 
 /** Returns the question to ask for the current step. */
@@ -108,7 +108,7 @@ export function promptForStep(step: CollectStep): string {
     case "phone":
       return buildBookingStartPrompt();
     case "trip":
-      return "Аль аялал вэ?";
+      return "Аль аялалд захиалах вэ? 😊";
     default:
       return "";
   }
@@ -211,11 +211,11 @@ export function buildLeadContext(state: CollectState): string {
 
 export function buildCompletionMessage(state?: Pick<CollectState, "trip">): string {
   // Keep the selected identity visible to the shared grounding check.
-  return [state?.trip, "Захиалгын хүсэлтийг хүлээн авлаа."].filter(Boolean).join("\n");
+  return [state?.trip, "Баярлалаа! Захиалгын хүсэлтийг тань авлаа 😊"].filter(Boolean).join("\n");
 }
 
 /** Reply to "Захиалах" when this customer's booking request is already with staff. */
 export const BOOKING_ALREADY_RECEIVED_REPLY =
-  "Захиалгын хүсэлт бүртгэгдсэн.";
+  "Таны захиалгын хүсэлт бүртгэлтэй байгаа 😊";
 
 logInfo("booking_collect.module_loaded", {});
