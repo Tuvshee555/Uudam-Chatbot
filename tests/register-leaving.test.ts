@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { passportFields } from "../src/lib/passportFields";
-import { leavingMatches, leavingRows, looseChats } from "../src/lib/register/leaving";
+import { leavingMatches, leavingRows, looseChats, paidBy } from "../src/lib/register/leaving";
 import { travellers, type PassportDoc } from "../src/lib/register/people";
 import type { Booking } from "../src/lib/register/types";
 
@@ -36,6 +36,16 @@ test("each line says what is still missing: passports, money, a child's paper", 
   assert.deepEqual([a.passports, a.missing, a.paid, a.owed, a.chatName], [1, 1, 400_000, 600_000, "Zul T"]);
   assert.deepEqual([b.missing, b.owed, b.consent, b.chatName], [0, 0, ["ZENBAT NERD"], ""]);
   assert.equal(c.owed, null, "no price written is not «paid»");
+});
+
+test("a payment marked on the list stays with its line, says how it was paid, and only payments are there", () => {
+  const entry = (id: string, amount: number, name: string, kind: "payment" | "extra" = "payment") => ({ id, bookingId: "a", kind, amount, day: null, name, documentId: null, createdBy: "staff@example.com" });
+  const [row] = leavingRows([booking("a", "2027-04-01", { entries: [entry("p1", 700_000, "Pocket"), entry("p2", 400_000, ""), entry("x1", 100_000, "Хил", "extra")] })], [], TODAY);
+  assert.deepEqual([row.total, row.paid, row.owed], [1_100_000, 1_100_000, 0]);
+  assert.deepEqual(row.payments, [{ id: "p1", amount: 700_000, day: null, name: "Pocket" }, { id: "p2", amount: 400_000, day: null, name: "" }]);
+  assert.equal(paidBy(row.payments), "Pocket");
+  assert.equal(paidBy([{ id: "p", amount: 5_000, day: null, name: "покетоор төлсөн" }, { id: "q", amount: 5_000, day: null, name: "бэлнээр" }]), "Pocket, Бэлэн", "typed by hand in the register");
+  assert.equal(paidBy([{ id: "p", amount: -5_000, day: null, name: "Pocket буцаалт" }]), "", "money given back is not a way it was paid");
 });
 
 test("a booking typed without a chat opens the one chat its passports came from, never a guess between two", () => {

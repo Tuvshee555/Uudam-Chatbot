@@ -36,6 +36,12 @@ A transfer screenshot is only a suggestion. Nothing is counted until staff check
 - A passport is missing only for a trip still ahead. History never asks for one.
 - Passport photos are hidden after 180 days, but not while their customer has a trip ahead or one that ended within a month (`customerDocuments.ts`).
 
+## Payments on «Явах өдрөөр»
+
+- The payment on a line of «Ирсэн зургууд» → «Явах өдрөөр» is a button (`LeavingPay.tsx`): the amount left is filled in, staff choose «Дансаар», «Pocket» or «Бэлэн» and press «Төлсөн гэж бичих». Lines without a chat have it too.
+- It is an ordinary payment (`action: "entry"` of the same route), so «Бүртгэл» and the arrival card agree. How it was paid is the payment's own note (`PAY_WAYS`, `paidBy` in `leaving.ts`); the line then reads «Бүрэн төлсөн · Pocket», also when «покет» was typed in «Бүртгэл».
+- A payment written by mistake is taken out in the same window, and can be put back.
+
 ## The China arrival card
 
 «Хятадын карт» on a booking's people (`arrivalPack.ts`, `ArrivalPack.tsx`) opens the side panel of the company's Chrome extension at that booking. The panel reads `GET /api/admin/arrival-cards` with the staff member's own sign-in: everybody who still has to enter (from two days ago to three months ahead; no cancelled booking or doubtful day), the photos, our reading of each passport when nothing in it is in doubt, and the days of the trip when exactly one trip fits. From those days it works out the border days and the city, compares our reading with the Chinese site's own, and stops at the declaration and signature. A Mongolian passport without a visa enters visa-free for up to 30 days; a longer trip needs the visa number.

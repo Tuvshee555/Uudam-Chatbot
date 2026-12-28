@@ -70,7 +70,7 @@ test("a token inside Meta's message is never repeated", () => {
   assert.equal(metaErrorOf({ data: [] }), null);
 });
 
-test("an Instagram login Meta refuses is an outage; anything unclear is not", async () => {
+test("an Instagram login Meta refuses is told as refused; anything unclear is not", async () => {
   const lent = { instagramId: "17840000000001234", token: "lent-token", appsecretProof: "a".repeat(64) };
   const refused = await checkLentInstagram(lent, answer(400, { error: { code: 190, error_subcode: 460, type: "OAuthException", message: "The session has been invalidated because the user changed their password" } }));
   assert.equal(refused?.ok, false);

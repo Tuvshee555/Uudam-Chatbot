@@ -4,7 +4,15 @@
  */
 import { addDays, inOrder, listDay, moneyOf, partyText } from "./money";
 import { consentOf, peopleState, type PassportDoc } from "./people";
-import type { Booking } from "./types";
+import type { Booking, RegisterEntry } from "./types";
+
+/** One amount the customer paid, as it stands in the register. */
+export type LeavingPayment = Pick<RegisterEntry, "id" | "amount" | "day" | "name">;
+/** How a payment can be marked besides a bank transfer: written as the payment's own note, so «Бүртгэл» shows it too. */
+export const PAY_WAYS = ["Pocket", "Бэлэн"] as const;
+const WAY_WORDS: Record<(typeof PAY_WAYS)[number], RegExp> = { Pocket: /pocket|покет/iu, "Бэлэн": /бэлэн|бэлнээр/iu };
+/** «Pocket», also when it was typed by hand in «Бүртгэл». */
+export const paidBy = (payments: LeavingPayment[]): string => PAY_WAYS.filter((way) => payments.some((payment) => payment.amount > 0 && WAY_WORDS[way].test(payment.name))).join(", ");
 
 export type LeavingRow = {
   id: string;
@@ -27,6 +35,7 @@ export type LeavingRow = {
   paid: number;
   /** Still to be paid; null when the price is not known. */
   owed: number | null;
+  payments: LeavingPayment[];
   /** Children to ask about «итгэмжлэл». */
   consent: string[];
   phone: string;
@@ -54,6 +63,7 @@ function rowOf(booking: Booking, today: string, chatOf: Map<number, string>): Le
     trip: booking.facts.trip, day: listDay(booking), daysLeft: money.daysLeft, party: partyText(booking.facts), people: state.need,
     passports: state.passports, missing: state.missing, check: state.grave + state.ask,
     total: money.total, paid: money.paid, owed: money.problem ? null : money.owed,
+    payments: booking.entries.filter((entry) => entry.kind === "payment").map(({ id, amount, day, name }) => ({ id, amount, day, name })),
     consent: booking.people.flatMap((person) => { const note = consentOf(person, booking); return note && !note.settled ? [person.name] : []; }),
     phone: booking.facts.phone,
   };

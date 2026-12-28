@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button, Card, cx, EmptyState, Icons, Spinner } from "@/components/ui";
-import { leavingMatches, type LeavingPayload, type LeavingRow, type LooseChat } from "@/lib/register/leaving";
+import { leavingMatches, paidBy, type LeavingPayload, type LeavingRow, type LooseChat } from "@/lib/register/leaving";
 import { ConsentBadge } from "./ConsentAlarm";
+import { LeavingPay } from "./LeavingPay";
 import { bandDay, moneyShort, shortDay, TONE_CLASS } from "./register/registerUi";
 
-const COLUMNS = "lg:grid lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1.6fr)_8.5rem_9rem_9.5rem_6.5rem_1rem] lg:items-center lg:gap-3";
+const COLUMNS = "lg:grid lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1.6fr)_8.5rem_9rem_11.5rem_6.5rem_1rem] lg:items-center lg:gap-3";
 const PINK = `${TONE_CLASS.pink} rounded px-1.5 py-0.5 font-semibold`;
 const GREEN = `${TONE_CLASS.green} rounded px-1.5 py-0.5 font-semibold`;
 const untilText = (days: number): string => (days === 0 ? "Өнөөдөр" : days === 1 ? "Маргааш" : `${days} хоногийн дараа`);
@@ -17,7 +18,7 @@ function passportsOf(row: LeavingRow) {
 }
 function moneyCell(row: LeavingRow) {
   if (row.owed === null) return <span className={PINK}>Үнэ бичигдээгүй</span>;
-  if (row.owed <= 0) return <span className={GREEN}>Бүрэн төлсөн</span>;
+  if (row.owed <= 0) return <span className={GREEN}>{["Бүрэн төлсөн", paidBy(row.payments)].filter(Boolean).join(" · ")}</span>;
   return <span className={PINK} title={`Нийт ${row.total.toLocaleString("en-US")}₮, төлсөн ${row.paid.toLocaleString("en-US")}₮`}>{row.paid > 0 ? "Үлдэгдэл" : "Төлөөгүй"} {moneyShort(row.owed)}</span>;
 }
 
@@ -34,6 +35,8 @@ export function LeavingList({ apiFetch, search, reload, hidden, onOpen, onCount 
   const [data, setData] = useState<LeavingPayload | null>(null);
   const [failed, setFailed] = useState(false);
   const [opened, setOpened] = useState("");
+  /** Whose payment is open. */
+  const [paying, setPaying] = useState("");
   const openedRow = useRef<HTMLElement | null>(null);
 
   const load = useCallback(async () => {
@@ -59,24 +62,29 @@ export function LeavingList({ apiFetch, search, reload, hidden, onOpen, onCount 
   const mark = (key: string) => (key === opened ? { ref: (element: HTMLElement | null) => { openedRow.current = element; } } : {});
 
   function line(row: LeavingRow) {
+    const chat = row.senderId;
+    const name = row.name || row.chatName || "Нэргүй";
     const cells = (
       <>
         <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="font-semibold">{row.name || row.chatName || "Нэргүй"}</span>
+          {chat ? <button type="button" className="text-left font-semibold">{name}</button> : <span className="font-semibold">{name}</span>}
           {row.chatName && row.name && <span className="text-xs">({row.chatName})</span>}
           {row.consent.length > 0 && <ConsentBadge names={row.consent} />}
         </span>
         <span className="block min-w-0 lg:truncate" title={row.trip}>{row.trip}</span>
         <span>{row.party}</span>
         <span>{passportsOf(row)}</span>
-        <span>{moneyCell(row)}</span>
+        <span>
+          <button type="button" aria-label={`Төлбөр бичих: ${name}`} title="Төлбөр бичих, засах" onClick={(event) => { event.stopPropagation(); setPaying(row.id); }}
+            className="-my-1 inline-flex min-h-8 items-center gap-1 rounded text-left hover:ring-2 hover:ring-brand/40">{moneyCell(row)}<Icons.edit size={13} /></button>
+        </span>
         <span className="whitespace-nowrap font-mono text-[13px] font-semibold tracking-tight">{phoneText(row.phone)}</span>
       </>
     );
     const shape = cx("flex w-full flex-wrap items-center gap-x-3 gap-y-1 px-3.5 py-2 text-left text-[13px] text-ink", COLUMNS, row.id === opened && "shadow-[inset_4px_0_0_var(--color-brand)]");
-    const chat = row.senderId;
+    // The whole line opens the chat, for the keyboard by the name in it; the payment on it is a button of its own.
     return chat
-      ? <button key={row.id} type="button" {...mark(row.id)} onClick={() => open(row.id, chat, row.chatName || row.name)} className={cx(shape, "transition-colors hover:bg-brand-soft")}>{cells}<Icons.chevronRight size={15} /></button>
+      ? <div key={row.id} {...mark(row.id)} onClick={() => open(row.id, chat, row.chatName || row.name)} className={cx(shape, "cursor-pointer transition-colors hover:bg-brand-soft")}>{cells}<Icons.chevronRight size={15} /></div>
       : <div key={row.id} className={shape} title="Энэ захиалгад чат холбогдоогүй. «Бүртгэл» дээр харна уу.">{cells}<span aria-hidden="true" /></div>;
   }
 
@@ -100,8 +108,10 @@ export function LeavingList({ apiFetch, search, reload, hidden, onOpen, onCount 
       ? <Card className="flex flex-wrap items-center gap-3 p-4 text-sm text-ink">Жагсаалтыг ачаалж чадсангүй. <Button size="sm" variant="secondary" onClick={() => void load()}>Дахин оролдох</Button></Card>
       : <div className="flex justify-center py-8"><Spinner className="h-6 w-6 text-brand" /></div>;
   }
+  const payingRow = data.rows.find((row) => row.id === paying);
   return (
     <div className="space-y-3">
+      {payingRow && <LeavingPay key={paying} row={payingRow} today={data.today} apiFetch={apiFetch} onChanged={load} onClose={() => setPaying("")} />}
       {failed && <p role="status" className={cx("text-[13px] text-ink", PINK)}>Шинэчилж чадсангүй. Өмнөх жагсаалтыг харуулж байна.</p>}
       {!rows.length && !loose.length && <Card className="p-4"><EmptyState icon={<Icons.calendar size={26} />} title={search.trim() ? "Олдсонгүй" : "Явах хүн алга"} description="«Гэрээ» эсвэл «Бүртгэл» дээр явах өдөртэй хүн нэмэгдмэгц энд гарна." /></Card>}
       {days.map(({ day, rows: list }) => {

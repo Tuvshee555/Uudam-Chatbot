@@ -26,8 +26,9 @@ Fixed, each with a journey that fails without the fix:
 - Warmer wording for the which-trip question, booking steps and phone confirmation (owner: "texting like a robot"); the
   which-trip question asked twice in a row gives the departures page instead of repeating itself.
 - `/api/cron/messenger-health` no longer calls a page dead because its token may not read the subscription (348 false alarms
-  in three weeks), and it does fail when Meta refuses the Instagram login the hub lends: that login died on 12-28 at 00:16
-  UTC (password changed) and nothing said so.
+  in three weeks). A refused Instagram login is shown in its answer (`instagram`) and never fails the run: the owner left
+  Instagram out until Meta's App Review (12-28). The bot has never answered an ordinary customer there: 5 people wrote on
+  12-27 and 12-28, none got a reply from it. Before turning it on: the App Review, then connect the page again in the hub.
 
 Left to staff on purpose: «… хийхгүй бол хямдрах уу», somebody leaving the group on the way, bare numbers with no list.
 
