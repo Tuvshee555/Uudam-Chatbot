@@ -33,6 +33,7 @@ import { NEAREST_DATES_MARKER } from "./dateAlternatives";
 import { asksReturnDate, departureForReturn, departureReturningOn, lengthsOfList, returnDateReply, returnDaysReply, returningTripsReply, tripsLeavingOn, typedLeavingDay, tripsReturningOn, wantedReturnDate } from "./returnDate";
 import { answerFromAd, getAdContext } from "./adContext";
 import { departuresBefore, offeredList, programmesOfList, rememberOfferedList, type ReadyReply } from "./listFollowUps";
+import { asksTestList, checkupTrips, testListAnswer, withoutTestWords } from "./checkupTests";
 import { DATE_REJECTION_MARKER, buildDateRejectionReply, datesAlreadyOffered, doesNotSuit, isDateRejection, rejectedDates, rejectedDayOfMonth, rejectionPool, rejectionPreference } from "./dateRejection";
 import { hasReferentialHint, isLikelyContextDependentText, lastAssistantReply, pickFastPathMatchText } from "./contextualText";
 import { departureMatchesScope, hasDepartureDateAvailabilityIntent, parseDepartureDateText, requestedDepartureScope, requestsDateWindow, resolveRequestedDate, resolveRequestedMonth, tripMatchesRequestedDate, tripDepartsInMonth } from "./travelDates";
@@ -455,6 +456,8 @@ export type FastPathRoute = {
   returnDate?: { reply: string; tripId: string };
   /** A whole answer built from the trips' own data (listFollowUps.ts, returnDate.ts): sent as it is. */
   ready?: ReadyReply;
+  /** Part of the question is staff's to answer: the lead written with this reply. */
+  staffNote?: string;
   /** The trip of the ad the customer came from: the first row of the list. */
   leadTripId?: string;
   /**
@@ -492,13 +495,47 @@ export async function routeFastPathText(typed: Parameters<typeof routeFastPathTe
   // A place typed with its letters swapped, or one letter off beside a place of the same trip, is read as that place.
   const respelled = parseNumberedChoice(typed.text) ? null : slippedPlaces(typed.text, typed.trips);
   const input = respelled ? { ...typed, text: respelled, contextualUserText: (typed.contextualUserText ?? "").replace(typed.text, () => respelled) } : typed;
-  const read = await routeCoveringPlaces(input);
+  const read = await testListRoute(input) ?? await testListOfPick(await routeCoveringPlaces(input), input.trips);
   const routed = respelled && !read.requestText ? { ...read, requestText: respelled } : read;
   const route = await withOtherPlacesQuestion(input, routed).catch(() => routed);
   // The customer's constraints outlive any one trip (constraintLedger.ts); never a reason to fail a turn.
   await recordConstraints(input.senderId, { text: route.requestText || input.text, trips: input.trips,
     request: buildTripRequest(route.requestText || input.text, input.trips, route.understanding, input.now || new Date()) }).catch(() => {});
   return route;
+}
+
+/** «Шинжилгээний жагсаалт»: about the trip named, else the list on screen, the trip in hand, the ad's trips, every check-up trip. */
+async function testListRoute(input: Parameters<typeof routeFastPathTextInner>[0]): Promise<FastPathRoute | null> {
+  const { senderId, text, trips, history } = input;
+  if (!asksTestList(text)) return null;
+  const now = input.now || new Date();
+  const open = checkupTrips(trips).filter((trip) => upcomingDepartures(trip, now).length > 0);
+  const rest = withoutTestWords(text);
+  const about = resolveTripFromUserMessage(rest, trips, { allowLooseFallback: false });
+  if (!open.length || about.status === "not_found" && unknownPlaceTokens(rest, trips).length) return null;
+  const within = (ids: Array<string | undefined>) => open.filter((trip) => ids.includes(trip.id));
+  const previousReply = history && lastAssistantReply(history);
+  const selection = await getTripSelection(senderId);
+  const onScreen = previousReply && isTripChoiceQuestion(previousReply) ? within((await getClarificationState(senderId))?.candidateTripIds ?? []) : [];
+  const asked = about.status === "verified" ? within([about.trip.id]) : about.status === "ambiguous" ? within(about.candidates.map((trip) => trip.id))
+    : [onScreen, within([selection?.tripId]), within((await getAdContext(senderId))?.tripIds ?? []), open].find((found) => found.length) ?? [];
+  const time = requestedDepartureScope(rest, now);
+  const scope = time ? asked.filter((trip) => upcomingDepartures(trip, now).some((date) => departureMatchesScope(date, time))) : asked;
+  if (!scope.length) return null;
+  const answer = testListAnswer(text, scope);
+  const staffNote = answer.staffNote ? { staffNote: answer.staffNote } : {};
+  if ("choose" in answer) return { matchText: markNoTrip(text), scopedClarify: answer.choose, scopedClarifyNote: answer.note, ...staffNote };
+  const tripId = answer.ready.tripIds[0];
+  if (answer.offered.length > 1) await setClarificationState(senderId, answer.offered);
+  else if (selection?.tripId !== tripId) await setTripSelection(senderId, { tripId, date: null, hotel: null, package: null, passengers: [] });
+  return { matchText: markNoTrip(text), scopedClarify: null, ready: answer.ready, ...staffNote };
+}
+
+/** A number picked under «Аль аяллын шинжилгээний жагсаалт вэ?»: that trip's tests, when it has them (else its card). */
+async function testListOfPick(route: FastPathRoute, trips: TravelTrip[]): Promise<FastPathRoute> {
+  const trip = route.requestText && asksTestList(route.requestText) ? trips.find((own) => own.id === route.chosenTripId) : undefined;
+  const answer = trip ? testListAnswer(route.requestText!, [trip]) : null;
+  return answer && "ready" in answer && !answer.staffNote ? { ...route, ready: answer.ready } : route;
 }
 
 /** «Энэ шууд нислэгтэй юу» right after a picture the bot has not answered: «энэ» is the picture. */

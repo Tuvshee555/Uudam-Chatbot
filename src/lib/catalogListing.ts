@@ -480,7 +480,7 @@ const HOLIDAY_SCHEDULE_DAYS = 45;
  * left out of a holiday list that names no place, unless the customer asked for check-ups.
  */
 const CHECKUP_RE = /шинжилгээ|эрүүл\s*мэнд|үзлэг|checkup|check-up|shinjilgee|jinjilgee/iu;
-function isCheckupTrip(trip: TravelTrip): boolean {
+export function isCheckupTrip(trip: TravelTrip): boolean {
   return CHECKUP_RE.test(`${trip.route_name} ${trip.category || ""}`);
 }
 

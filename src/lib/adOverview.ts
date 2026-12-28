@@ -6,6 +6,7 @@
 import { getBrand } from "./brand";
 import { adDestination, adTitle, type AdRow, type AdSource } from "./adOverviewTypes";
 import { tripsOfAd } from "./adContext";
+import { EARLIER_TRIP_SQL } from "./adReferral";
 import { ensureAdTable } from "./adStore";
 import { queryNeon } from "./neonDb";
 import type { TravelTrip } from "./travelTypes";
@@ -14,7 +15,7 @@ const MAX_ADS = 40;
 const AD_ID = /^\d{5,32}$/;
 
 type Row = { ad_id: string; people: string; phones: string; last_at: Date | string; title: string | null; post_id: string | null; is_video: boolean | null; thumb: string | null;
-  image_text: string | null; staff_trip_ids: unknown };
+  image_text: string | null; staff_trip_ids: unknown; earlier_trip_id: string | null };
 
 const ids = (value: unknown): string[] => Array.isArray(value) ? value.map(String) : [];
 
@@ -27,18 +28,19 @@ export async function listAds(days: number, trips: TravelTrip[], now = new Date(
               (array_agg(r.referral->'ads_context_data' ORDER BY r.id DESC))[1] AS shown
        FROM travel_ad_referrals r JOIN travel_senders s ON s.sender_id = r.sender_id AND s.brand = $1
        WHERE r.created_at > now() - make_interval(days => $2) AND r.referral->>'ad_id' IS NOT NULL AND r.sender_id NOT LIKE 'demo:%'
-       GROUP BY 1, 2)
+       GROUP BY 1, 2), earlier AS (${EARLIER_TRIP_SQL})
      SELECT c.ad_id, count(*) AS people, max(c.last_at) AS last_at,
             count(*) FILTER (WHERE EXISTS (SELECT 1 FROM travel_leads l WHERE l.sender_id = c.sender_id AND l.contact_phone <> '' AND l.created_at >= c.first_at)) AS phones,
             max(COALESCE(NULLIF(a.title, ''), c.shown->>'ad_title')) AS title, max(COALESCE(a.post_id, c.shown->>'post_id')) AS post_id,
             bool_or(COALESCE(a.is_video, c.shown->>'photo_url' IS NULL AND c.shown->>'video_url' IS NOT NULL)) AS is_video,
-            max(a.thumb) AS thumb, max(a.image_text) AS image_text, COALESCE((array_agg(a.staff_trip_ids))[1], '[]'::jsonb) AS staff_trip_ids
-     FROM came c LEFT JOIN travel_ads a ON a.ad_id = c.ad_id
+            max(a.thumb) AS thumb, max(a.image_text) AS image_text, COALESCE((array_agg(a.staff_trip_ids))[1], '[]'::jsonb) AS staff_trip_ids,
+            max(e.trip_id) AS earlier_trip_id
+     FROM came c LEFT JOIN travel_ads a ON a.ad_id = c.ad_id LEFT JOIN earlier e ON e.ad_id = c.ad_id
      GROUP BY c.ad_id ORDER BY count(*) DESC, max(c.last_at) DESC LIMIT ${MAX_ADS}`, [getBrand().storageKey, days]);
   if (!result) throw new Error("ads_unavailable");
   return result.rows.map((row) => {
     const title = (row.title || "").replace(/\s+/g, " ").trim();
-    const sold = tripsOfAd({ title, imageText: row.image_text || "", staffTripIds: ids(row.staff_trip_ids), trips, now });
+    const sold = tripsOfAd({ title, imageText: row.image_text || "", staffTripIds: ids(row.staff_trip_ids), earlierTripId: row.earlier_trip_id, trips, now });
     return { adId: row.ad_id, title: adTitle(title, row.image_text), link: adDestination(row.post_id), isVideo: Boolean(row.is_video), thumb: row.thumb, people: Number(row.people), phones: Number(row.phones),
       lastAt: new Date(row.last_at).toISOString(), trips: sold.trips.map((trip) => ({ id: trip.id, name: trip.route_name })), by: sold.by, priceDiffers: sold.priceDiffers };
   });

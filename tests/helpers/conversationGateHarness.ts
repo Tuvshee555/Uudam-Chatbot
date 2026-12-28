@@ -125,6 +125,14 @@ export async function conversationGateHarness(context: TestContext, options: {
       released.set(sender, new Date().toISOString());
       return result();
     }
+    // A hold that ended by itself (dbClearPause): no release time is recorded.
+    if (/UPDATE travel_senders SET paused = FALSE, pause_reason = '', paused_at = NULL, expires_at = NULL, updated_at/i.test(sql)) {
+      pauses.delete(sender);
+      return result();
+    }
+    if (/SELECT text FROM travel_conversations WHERE sender_id=\$1 AND role='staff'/i.test(sql)) {
+      return result(history.filter((row) => row.sender_id === sender && row.role === "staff").map(({ text }) => ({ text })).reverse());
+    }
     // The upkeep's one-row lock (trafficSweep.ts): one claim per 4 minutes of the mocked clock.
     if (/INSERT INTO travel_sweep_lock/i.test(sql)) {
       const minutes = Number(params[0] || 4);

@@ -70,7 +70,7 @@ const REPLY_MAX_OUTPUT_TOKENS = 1_000;
 import { ensureTravelSchema } from "../../lib/travelSchema";
 import { analyzeBeforeReply, buildTripIndexLines, shouldAnalyzeBeforeReply } from "../../lib/replyReasoning";
 import { buildContactReply, contactSettingsOf, isAddressRequest, isPhoneRequest, isRepeatOfLastReply } from "../../lib/contactReplies";
-import { detectStaffTakeover, fetchThreadMessages, markStaffReply, takeoverRisk, type TakeoverCheck } from "../../lib/staffTakeover";
+import { detectStaffTakeover, fetchThreadMessages, heldByMetaTextOnly, markStaffReply, takeoverRisk, type TakeoverCheck } from "../../lib/staffTakeover";
 import { isStaffCheckIn } from "../../lib/staffCheckIn";
 import { isStaffTakeoverSendBlocked } from "../../lib/takeoverGuard";
 import { classifyEcho, echoEnforcementEnabled, recordEchoEvent, verifyHumanEcho, type EchoVerdict } from "../../lib/echoObserver";
@@ -88,7 +88,8 @@ import { mayNegateTrip, ruleOutNegatedTrips } from "../../lib/negatedTrip";
 import { pickReferral, rememberAdReferral } from "../../lib/adReferral";
 import { adGreetingFor, numberWithoutList, openedTripIds, WHERE_TO_REPLY } from "../../lib/adContext";
 import { dbAppendAdminMessage, dbClaimGoodbye, dbClaimQuickInfo, dbReleaseQuickInfo, dbGetRecentAdminMessages, dbPauseSender, getBotControl, getTravelBotSettings, isPagePaused, listTrips, } from "../../lib/travelOps";
-import { dbAppendStaffMessages, dbHasRecentStaffMessage } from "../../lib/travelDb";
+import { dbAppendStaffMessages, dbClearPause, dbHasRecentStaffMessage } from "../../lib/travelDb";
+import { quickReplyWords } from "../../lib/quickReplyTitle";
 import { hasDepartureDateAvailabilityIntent, requestedDepartureScope, requestedReturnScope, requestsDateWindow } from "../../lib/travelDates";
 import { AMBIGUOUS_REPLY_MARKER, appendLeadCaptureCta, buildAmbiguousPassengerTotalReply, buildAmbiguousTripReply, buildArchivedTripNotice, buildBudgetReply, buildClarificationButtons, buildCompareReply, comparedListRows, buildDiscountReply, buildPriceObjectionReply, buildProgramOrStructuredReply, buildSeatsReply, buildSmartButtons, buildStandalonePriceLookupReply, buildBarePriceOrBudgetReply, isBarePriceMessage, buildStructuredTripReply, buildDateQuestionReply, buildGroupSizeReply, largeGroupSize, hasBudgetIntent, hasCompareIntent, hasDiscountIntent, hasSeatsIntent, hasStandalonePriceLookupIntent, hasProgramIntent, isGenericTripRequest, isStructuredTripQuestion, resolveTripFromUserMessage, sanitizeTripForCustomers, buildSoldOutPrecedenceReply, withoutHiddenTrips, } from "../../lib/travelFastPaths";
 import { buildHandoffReplyWithContact, claimSeasonSend, extractTripPhotosForReply, getActiveSeason, GREETING_BUTTONS, hasTripPhotoIntent, isFirstMessage, isGreetingButton, matchSeasonByText, resolveGoodbyeContactText, resolveGoodbyeEnabled, resolveGreetingConfig, resolveSeasons, sampleWelcomePhotos, } from "../../lib/welcomeFlow";
@@ -359,7 +360,12 @@ async function handleMessageTurn(
     }
     return lead || await latestCustomerLead(senderId).catch(() => null);
   };
-  const activePause = await pauseReason(senderId);
+  let activePause = await pauseReason(senderId);
+  if (activePause === "operator_reply" && await heldByMetaTextOnly(senderId)) {
+    await dbClearPause(senderId);
+    activePause = null;
+    logInfo("webhook.false_takeover_released", { requestId: trace?.requestId, correlationId: trace?.correlationId, platform, senderHash: hashIdentifier(senderId) });
+  }
   // The bot's own marker after a booking request ("booked_customer") does not silence it on
   // Facebook: a customer waiting for a consultant keeps getting help, and the thread check below
   // stops the bot as soon as a consultant replies. Instagram has no thread check, so there the
@@ -1540,8 +1546,9 @@ async function handleMessageTurn(
         rememberSource: "api.webhook.return_date", counter: "webhook.return_date_total" });
       return;
     }
-    const ready = (await getRouted()).ready;
+    const { ready, staffNote } = await getRouted();
     if (ready) {
+      if (staffNote) await captureLead({ kind: "handoff", contactPhone: detectedPhone || "", context: staffNote });
       await deliverFastPathReply({ reply: sanitizeAssistantReply(ready.reply), failTag: ready.tag, catalogTripIds: ready.tripIds,
         rememberSource: `api.webhook.${ready.tag}`, counter: "webhook.ready_reply_total" });
       return;
@@ -1752,6 +1759,7 @@ async function handleMessageTurn(
           rememberSource: "api.webhook.scoped_clarify_unanswerable", counter: "webhook.scoped_clarify_unanswerable_total" });
         return;
       }
+      if (routed.staffNote) await captureLead({ kind: "handoff", contactPhone: detectedPhone || "", context: routed.staffNote });
       const totalReply = buildAmbiguousPassengerTotalReply(await getFastPathText(), routed.scopedClarify);
       const group = largeGroupSize(await getFastPathText());
       if (group) await captureLead({ kind: "handoff", contactPhone: detectedPhone || "",
@@ -3220,10 +3228,7 @@ export default async function handler(
                     : "");
               // A tapped quick reply: the payload is our full label; the text is
               // Messenger's 20-character title ("1. <name cut off>...").
-              const quickReplyPayload =
-                typeof event?.message?.quick_reply?.payload === "string"
-                  ? event.message.quick_reply.payload.trim()
-                  : "";
+              const quickReplyPayload = quickReplyWords(event?.message);
               const messageText =
                 quickReplyPayload ||
                 (typeof event?.message?.text === "string" ? event.message.text.trim() : "");

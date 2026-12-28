@@ -100,6 +100,17 @@ function ensureTable() {
   return tableReady;
 }
 
+/** The trip most clicks on this ad were matched to, or null. */
+export const EARLIER_TRIP_SQL = `SELECT DISTINCT ON (ad_id) ad_id, trip_id FROM (
+  SELECT referral->>'ad_id' AS ad_id, matched_trip_id AS trip_id, count(*) AS clicks, max(id) AS last_id
+  FROM travel_ad_referrals WHERE matched_trip_id IS NOT NULL GROUP BY 1, 2) matched ORDER BY ad_id, clicks DESC, last_id DESC`;
+async function earlierTripOf(adId: string | undefined): Promise<string | null> {
+  if (!adId) return null;
+  await ensureTable();
+  const found = await queryNeon<{ trip_id: string }>(`SELECT trip_id FROM (${EARLIER_TRIP_SQL}) known WHERE ad_id = $1`, [adId]).catch(() => null);
+  return found?.rows[0]?.trip_id ?? null;
+}
+
 /**
  * Records the referral (so what Meta really sends can be read back) and, when the ad names
  * exactly one trip, makes it the customer's selected trip so a first "vne" is about it.
@@ -122,9 +133,9 @@ export async function rememberAdReferral(input: {
     const adTrips = trip || exactRef ? [] : tripsFromAdText(referralText(input.referral, postText), input.trips);
     if (adTrips.length > 1) await setClarificationState(input.senderId, [], adTrips.map((candidate) => candidate.id));
     // What the ad's picture prints says more than its cut-off title; it answers the messages that name no trip (adContext.ts).
-    const record = exactRef ? null : await adRecordFor(input.referral);
+    const [record, earlierTripId] = exactRef ? [null, null] : await Promise.all([adRecordFor(input.referral), earlierTripOf(input.referral.ad_id)]);
     const sold = exactRef ? null : tripsOfAd({ title: referralText(input.referral, postText), imageText: record?.imageText ?? "",
-      staffTripIds: record?.staffTripIds ?? [], trips: input.trips });
+      staffTripIds: record?.staffTripIds ?? [], earlierTripId, trips: input.trips });
     const advertised = sold ? advertisedTrip(trip, sold) : trip;
     if (advertised !== trip) {
       trip = advertised;

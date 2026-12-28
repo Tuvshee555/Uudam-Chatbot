@@ -7,7 +7,7 @@ export type AdRow = {
   people: number; phones: number;
   /** The trips the bot answers about for this ad, and what told it so. */
   trips: Array<{ id: string; name: string }>;
-  by: "staff" | "picture" | "title" | "kind" | "none";
+  by: "staff" | "picture" | "title" | "earlier" | "kind" | "none";
   /** The picture prints an adult fare the trip no longer sells. */
   priceDiffers: boolean;
 };

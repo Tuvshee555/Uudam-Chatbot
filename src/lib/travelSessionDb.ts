@@ -603,14 +603,17 @@ export async function dbPauseReason(senderId: string): Promise<string | null> {
   const row = result?.rows[0];
   if (!row) return null;
   if (pauseRowStillActive(row)) return row.pause_reason || "manual";
-  if (row.paused) {
-    // Expired, or never given an expiry — clear it so the row stops lying.
-    await queryNeon(
-      `UPDATE travel_senders SET paused = FALSE, pause_reason = '', paused_at = NULL, expires_at = NULL, updated_at = NOW() WHERE sender_id = $1`,
-      [senderId],
-    );
-  }
+  // Expired, or never given an expiry — clear it so the row stops lying.
+  if (row.paused) await dbClearPause(senderId);
   return null;
+}
+
+/** The hold ends. Unlike «Ботод буцаах» (dbResumeSender) a consultant's message still in the thread takes the chat again. */
+export async function dbClearPause(senderId: string): Promise<void> {
+  await queryNeon(
+    `UPDATE travel_senders SET paused = FALSE, pause_reason = '', paused_at = NULL, expires_at = NULL, updated_at = NOW() WHERE sender_id = $1`,
+    [senderId],
+  );
 }
 
 const MAX_PAUSE_MS = AUTO_PAUSE_RESET_DAYS * 24 * 60 * 60 * 1000;

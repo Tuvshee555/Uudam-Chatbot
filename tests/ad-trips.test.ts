@@ -36,6 +36,14 @@ test("an ad's picture settles which trips it sells", async (context) => {
     assert.equal(ids("ФАЛДЕН ХОТ 2/25 3,690,000₮"), null);
     assert.equal(ids("ТАРВИН АРАЛ РУУ АЯЛЦГААЯ"), null);
   });
+  await context.test("an ad keeps the trip it was matched to when its printed day or fare is gone, while that trip is on sale", () => {
+    const ad = { title: 'Post: "ДУЛААН ОРОНД ШУУД НИСЛЭГТЭЙ АЯЛАЛ"', imageText: "ТАРВИН 2/18 Том хүн 5,090,000₮", staffTripIds: [], trips, now };
+    assert.equal(tripsOfAd(ad).trips.length > 1, true, "the picture fits nothing now: the kind of trip it advertises");
+    assert.deepEqual(tripsOfAd({ ...ad, earlierTripId: "t1" }), { trips: [trips[0]], priceDiffers: false, by: "earlier" });
+    const ended = trips.map((own) => own.id === "t1" ? { ...own, departure_dates: ["2098-01-10"] } as TravelTrip : own);
+    assert.notEqual(tripsOfAd({ ...ad, trips: ended, earlierTripId: "t1" }).by, "earlier", "a trip with no departure left is not offered");
+    assert.deepEqual(tripsOfAd({ ...ad, imageText: "ТАРВИН 2/25 Том хүн 3,690,000₮", earlierTripId: "t1" }).trips.map((own) => own.id), ["t2"], "what the picture proves today wins");
+  });
   await context.test("staff's own choice wins, a closed trip falls back to the picture", () => {
     const ad = { title: "", imageText: "ТАРВИН 2/25 Том хүн 3,690,000₮", trips, now };
     assert.deepEqual(tripsOfAd({ ...ad, staffTripIds: ["t4"] }).trips.map((own) => own.id), ["t4"]);

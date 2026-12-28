@@ -112,7 +112,10 @@ test("1. Meta's automated greeting that opens the conversation never silences th
   assert.equal(latestStaffReply({ messages, now, botMids: new Set(), ...recorded }), null);
   assert.equal(classifyPageMessage(messages[0], null, recorded, true), "automation");
   // A full page of 25 messages may not start at the conversation's start: nothing is assumed there.
-  assert.equal(latestStaffReply({ messages, now, botMids: new Set(), ...recorded, threadComplete: false })?.origin, "staff_web");
+  const unknown = [page("2099-05-10T08:00:00Z", "web", "Сайн байна уу, юугаар туслах вэ?", "m_greeting"), messages[1]];
+  assert.equal(latestStaffReply({ messages: unknown, now, botMids: new Set(), ...recorded, threadComplete: false })?.origin, "staff_web");
+  // Meta's own English greeting is known by its words wherever it stands: read as a consultant, it silenced 7 people (12-24).
+  assert.equal(latestStaffReply({ messages, now, botMids: new Set(), ...recorded, threadComplete: false }), null);
   // Only the opening run: a web message the bot did not send, after the bot's own message, is a
   // consultant even when the thread shows no customer message before it.
   assert.equal(latestStaffReply({ messages: [page("2099-05-10T08:00:00Z", "web", "НОРВЕЛ", "m_bot0"),

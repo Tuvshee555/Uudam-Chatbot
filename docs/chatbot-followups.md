@@ -11,6 +11,16 @@ were received but never handled (`dailyCheck.ts`, rules only, no model, read-onl
 one line, most people first; the admin's own answer is beside it and is the right one (owner: she is always right). Start a
 chat review from this list. Chats a person holds are left out.
 
+## 2026-12-28 — ad buttons, ads that lost their trip, chats Meta's greeting took (`tests/review-1224-journeys.test.ts`, `tests/ad-trips.test.ts`)
+
+- «Шинжилгээний жагсаалт» went to staff in silence. A check-up trip whose description holds the list is answered with the
+  tests (`checkupTests.ts`); without a list the customer gets the trips and that a consultant sends it, and staff get a lead.
+- An ad whose printed day was cancelled or changed its fare turned into a list of trips. It keeps the trip its earlier
+  clicks were matched to while that trip still departs (`tripsOfAd`, `by: "earlier"`); staff, picture and title win.
+- Meta's own «Hi …! Please let us know how we can help you.» was read as a consultant and silenced the chat. It is a notice
+  now, and a chat held by nothing but Meta's text goes back to the bot at the customer's next message.
+- A question written in an ad arrives with the code `custom_question_N`: its text is read, not the code.
+
 ## 2026-12-27 — the chats of 12-24 .. 12-27 (`tests/review-1227-journeys.test.ts`)
 
 Fixed, each with a journey:
@@ -50,7 +60,6 @@ Free replay of the same chats (139 people, 292 messages, no model): silent 73 �
 
 Open:
 - The always-on video ad of the second brand often opens with a lone «3»; nothing Meta sends says what it stands for.
-- «Шинжилгээний жагсаалт» (the list of tests) under a list of check-up trips still gets the trips, not the tests.
 - A departure and a return day together («12.26 yavaad 1.3 irheer») go to staff when no trip fits both.
 - `npm run qa:live` was not run: the OpenAI balance it uses is empty on purpose.
 

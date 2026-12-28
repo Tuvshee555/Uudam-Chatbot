@@ -51,8 +51,12 @@ export async function getAdContext(senderId: string): Promise<AdContext | null> 
 
 const CHECKUP = /шинжилгээ/iu;
 
-/** The trips an ad sells: what staff set, else what its picture prints, else what its title names, else the kind of trip. */
-export function tripsOfAd(input: { title: string; imageText: string; staffTripIds: string[]; trips: TravelTrip[]; now?: Date }): { trips: TravelTrip[]; priceDiffers: boolean; by: "staff" | "picture" | "title" | "kind" | "none" } {
+/**
+ * The trips an ad sells: what staff set, else what its picture prints, else what its title names, else the kind of trip.
+ * `earlierTripId`: the trip its earlier customers were matched to. An advertised day that was cancelled or changed its fare
+ * leaves the picture fitting no trip, but the ad still sells that one (12-23: 52 people's ad turned into a list of twelve).
+ */
+export function tripsOfAd(input: { title: string; imageText: string; staffTripIds: string[]; earlierTripId?: string | null; trips: TravelTrip[]; now?: Date }): { trips: TravelTrip[]; priceDiffers: boolean; by: "staff" | "picture" | "title" | "earlier" | "kind" | "none" } {
   const now = input.now ?? new Date();
   const open = input.trips.filter((trip) => trip.status === "active");
   const set = input.staffTripIds.map((id) => open.find((trip) => trip.id === id)).filter((trip): trip is TravelTrip => Boolean(trip));
@@ -62,6 +66,8 @@ export function tripsOfAd(input: { title: string; imageText: string; staffTripId
   if (matched) return { trips: matched.trips, priceDiffers: matched.priceDiffers, by: "picture" };
   const named = input.title.trim() ? resolveTripFromUserMessage(input.title, open, { allowLooseFallback: false }) : null;
   if (named?.status === "verified") return { trips: [named.trip], priceDiffers: false, by: "title" };
+  const earlier = input.earlierTripId ? open.find((trip) => trip.id === input.earlierTripId && upcomingDepartures(trip, now).length > 0) : undefined;
+  if (earlier) return { trips: [earlier], priceDiffers: false, by: "earlier" };
   if (named?.status === "ambiguous") return { trips: named.candidates.slice(0, MAX_TRIPS), priceDiffers: false, by: "title" };
   // «ГАЗРЫН АЯЛЛУУД», «ШИНЖИЛГЭЭТЭЙ АЯЛАЛ», «ШИНЭ ЖИЛ»: the kind of trip advertised, read as the same words typed.
   const ask = kindWords(words);

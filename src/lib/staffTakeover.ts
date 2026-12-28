@@ -59,7 +59,9 @@ export const HUMAN_TYPING_CHARS_PER_SECOND = 6;
 const TYPED_TEXT_MIN_CHARS = 40;
 // Meta's own inbox notices and prompts, shown in the thread as Page messages (14-day study,
 // 2026-10-31: "Lead stage set to …" in 50 conversations, comment private-reply notices).
-const META_NOTICE = /(?:replied to|responded to|responding to a (?:user )?comment|clicked (?:on )?(?:your|an) ad|via an ad|from an ad|automated (?:welcome )?message|started (?:this|a) conversation|lead stage set to|call now for faster service)/i;
+// "Hi <name>! Please let us know how we can help you." is Meta's own greeting: at the top of a thread too long to be read
+// from its start it was taken for a consultant, and the customer was never answered again (7 people by 2026-12-24).
+const META_NOTICE = /(?:replied to|responded to|responding to a (?:user )?comment|clicked (?:on )?(?:your|an) ad|via an ad|from an ad|automated (?:welcome )?message|started (?:this|a) conversation|lead stage set to|call now for faster service|^\s*hi\b.{0,80}! please let us know how we can help you)/i;
 
 export type ClassifyContext = {
   pageId: string;
@@ -301,6 +303,18 @@ async function latestTakeover(input: Parameters<typeof latestStaffReply>[0], sen
     if (!sent || !(await isStaffCheckIn(senderId, String(sent.message ?? "")))) return staff;
     messages = messages.filter((message) => message !== sent);
   }
+}
+
+/**
+ * Did nothing but Meta's own text take this chat from the bot (operator_reply)? Then no consultant is in it, and it goes
+ * back to the bot. A chat with any other stored message, or with none, stays held.
+ */
+export async function heldByMetaTextOnly(senderId: string): Promise<boolean> {
+  const { queryNeon } = await db();
+  const rows = (await queryNeon<{ text: string }>(
+    "SELECT text FROM travel_conversations WHERE sender_id=$1 AND role='staff' ORDER BY created_at DESC LIMIT 60", [senderId],
+  ).catch(() => null))?.rows ?? [];
+  return rows.length > 0 && rows.every((row) => META_NOTICE.test(String(row.text ?? "")));
 }
 
 /**
