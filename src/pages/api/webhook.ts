@@ -70,6 +70,7 @@ const REPLY_MAX_OUTPUT_TOKENS = 1_000;
 import { ensureTravelSchema } from "../../lib/travelSchema";
 import { analyzeBeforeReply, buildTripIndexLines, shouldAnalyzeBeforeReply } from "../../lib/replyReasoning";
 import { buildContactReply, contactSettingsOf, isAddressRequest, isPhoneRequest, isRepeatOfLastReply } from "../../lib/contactReplies";
+import { returnsToTheBot } from "../../lib/returningCustomer";
 import { detectStaffTakeover, fetchThreadMessages, heldByMetaTextOnly, markStaffReply, takeoverRisk, type TakeoverCheck } from "../../lib/staffTakeover";
 import { isStaffCheckIn } from "../../lib/staffCheckIn";
 import { isStaffTakeoverSendBlocked } from "../../lib/takeoverGuard";
@@ -363,10 +364,13 @@ async function handleMessageTurn(
     return lead || await latestCustomerLead(senderId).catch(() => null);
   };
   let activePause = await pauseReason(senderId);
-  if (activePause === "operator_reply" && await heldByMetaTextOnly(senderId)) {
-    await dbClearPause(senderId);
-    activePause = null;
-    logInfo("webhook.false_takeover_released", { requestId: trace?.requestId, correlationId: trace?.correlationId, platform, senderHash: hashIdentifier(senderId) });
+  if (activePause === "operator_reply") {
+    const metaOnly = await heldByMetaTextOnly(senderId);
+    if (metaOnly) await dbClearPause(senderId);
+    // Two days without a staff message and a new trip question (owner, 2026-12-29): the bot answers it.
+    const back = metaOnly || (platform === "facebook" && Boolean(token) && !attachmentReply && !pick && await returnsToTheBot({ senderId, text, pageId, thread: staffThread }));
+    if (back) activePause = null;
+    if (back) logInfo(metaOnly ? "webhook.false_takeover_released" : "webhook.returning_customer", { requestId: trace?.requestId, correlationId: trace?.correlationId, platform, senderHash: hashIdentifier(senderId) });
   }
   // The bot's own marker after a booking request ("booked_customer") does not silence it on
   // Facebook: a customer waiting for a consultant keeps getting help, and the thread check below

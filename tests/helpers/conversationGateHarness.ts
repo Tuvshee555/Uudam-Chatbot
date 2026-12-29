@@ -60,7 +60,9 @@ export async function conversationGateHarness(context: TestContext, options: {
   const drawn: string[] = [];
   const images: Array<{ senderId: string; url: string; quickReplies: number; message: number }> = [];
   let imageMessages = 0;
-  const pauses = new Map<string, { paused: boolean; expires_at: string | null; pause_reason: string }>();
+  const pauses = new Map<string, { paused: boolean; expires_at: string | null; pause_reason: string; paused_at?: string }>();
+  /** Customers with a contract, a payment, a passport or a booking request (returningCustomer.ts). */
+  const bookedSenders = new Set<string>();
   const logs: Array<{ level: string; event: string; senderHash: string; fields: Record<string, unknown> }> = [];
   const failingRecipients = new Set<string>();
   const seen = new Map<string, number>();
@@ -124,6 +126,25 @@ export async function conversationGateHarness(context: TestContext, options: {
       pauses.delete(sender);
       released.set(sender, new Date().toISOString());
       return result();
+    }
+    // A new trip question two days after the last staff message (returningCustomer.ts): what is known about the chat,
+    // its stored messages, and the release, which a consultant who wrote meanwhile stops.
+    if (/AS booked,[\s\S]*AS upset/i.test(sql)) {
+      const own = leads.filter((lead) => lead.sender_id === sender), held = pauses.get(sender);
+      return result([{ pause_reason: held?.pause_reason ?? null, paused_at: held?.paused_at ?? null, staff_at: lastStaffReply.get(sender) ?? null,
+        booked: bookedSenders.has(sender) || own.some((lead) => lead.kind === "booking" || lead.lead_status !== "new_lead"),
+        upset: own.some((lead) => lead.context.includes(String(params[1]))) }]);
+    }
+    if (/SELECT role, text, created_at AS at,[\s\S]*AS files/i.test(sql)) {
+      return result(history.filter((row) => row.sender_id === sender).sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at) || b.id - a.id)
+        .map((row) => ({ role: row.role, text: row.text, at: row.created_at, files: row.attachments.length })));
+    }
+    if (/UPDATE travel_senders SET paused = FALSE[\s\S]*bot_released_at = NOW\(\)[\s\S]*RETURNING sender_id/i.test(sql)) {
+      const held = pauses.get(sender), quietSince = Date.parse(String(params[1])), staffAt = lastStaffReply.get(sender);
+      if (held?.pause_reason !== "operator_reply" || !(Date.parse(String(held.paused_at)) <= quietSince) || (staffAt && Date.parse(staffAt) > quietSince)) return result();
+      pauses.delete(sender);
+      released.set(sender, new Date().toISOString());
+      return result([{ sender_id: sender }]);
     }
     // A hold that ended by itself (dbClearPause): no release time is recorded.
     if (/UPDATE travel_senders SET paused = FALSE, pause_reason = '', paused_at = NULL, expires_at = NULL, updated_at/i.test(sql)) {
@@ -261,7 +282,7 @@ export async function conversationGateHarness(context: TestContext, options: {
     }
     if (/SELECT paused, expires_at(?:, pause_reason)? FROM travel_senders/i.test(sql)) return result(pauses.has(sender) ? [pauses.get(sender)!] : []);
     if (/INSERT INTO travel_senders \(sender_id, paused,/i.test(sql)) {
-      pauses.set(sender, { paused: true, expires_at: String(params[2]), pause_reason: String(params[1]) }); return result();
+      pauses.set(sender, { paused: true, expires_at: String(params[2]), pause_reason: String(params[1]), paused_at: new Date().toISOString() }); return result();
     }
     if (/INSERT INTO travel_senders \(sender_id, platform,/i.test(sql)) {
       senderPlatform.set(sender, String(params[1] ?? ""));
@@ -524,7 +545,9 @@ export async function conversationGateHarness(context: TestContext, options: {
     /** Waits (up to 2 s) for fire-and-forget writes — persisted logs, echo rows — to land. */
     settle,
     /** A staff member took this conversation over: the stored pause the webhook honours. */
-    pause(senderId: string, until = new Date(Date.now() + 3 * 86_400_000).toISOString(), reason = "manual") { pauses.set(senderId, { paused: true, expires_at: until, pause_reason: reason }); },
+    pause(senderId: string, until = new Date(Date.now() + 3 * 86_400_000).toISOString(), reason = "manual") { pauses.set(senderId, { paused: true, expires_at: until, pause_reason: reason, paused_at: new Date().toISOString() }); },
+    /** The customer has a contract, a payment, a passport or a booking request on record. */
+    booked(senderId: string) { bookedSenders.add(senderId); },
     /** Staff changed the lead in the Leads tab (seen, or a CRM status such as "no_answer"). */
     updateLead(id: number, fields: Partial<Pick<LeadRow, "lead_status" | "status" | "seen_at">>) { Object.assign(leads.find(lead => lead.id === id)!, fields); },
     reset() { webhook.resetWebhookStateForTests(); },

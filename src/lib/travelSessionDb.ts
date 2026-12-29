@@ -621,7 +621,8 @@ const MAX_PAUSE_MS = AUTO_PAUSE_RESET_DAYS * 24 * 60 * 60 * 1000;
 /**
  * A person's take-over with no chosen duration — a consultant's Messenger reply ("operator_reply")
  * or "Би хариулна" / «Гараар» ("manual") — lasts until staff press «Ботод буцаах» (owner,
- * 2026-10-31): time alone never hands a consultant's customer back to the bot. Stored as a
+ * 2026-10-31): time alone never hands a consultant's customer back to the bot. One exception (owner, 2026-12-29): after
+ * two days without a staff message a NEW trip question does, for "operator_reply" only (returningCustomer.ts). Stored as a
  * far-future expiry, never NULL — a NULL expiry reads as expired (pauseRowStillActive), the guard
  * against the forever-silent rows of 2026-09-11. While held, every customer message still reaches
  * staff as a lead follow-up.
@@ -661,6 +662,22 @@ export async function dbResumeSender(senderId: string): Promise<void> {
      WHERE sender_id = $1`,
     [senderId],
   );
+}
+
+/**
+ * A consultant's hold ends for a customer who came back with a new trip question (returningCustomer.ts). Their messages up
+ * to now no longer take the chat; a new one does. One statement: a consultant who wrote meanwhile (a fresh paused_at or
+ * last_staff_reply_at) keeps it. False when nothing was released.
+ */
+export async function dbReturnToBot(senderId: string, staffQuietSince: Date): Promise<boolean> {
+  const released = await queryNeon<{ sender_id: string }>(
+    `UPDATE travel_senders SET paused = FALSE, pause_reason = '', paused_at = NULL, expires_at = NULL, bot_released_at = NOW(), updated_at = NOW()
+      WHERE sender_id = $1 AND paused AND pause_reason = 'operator_reply' AND paused_at <= $2::timestamptz
+        AND (last_staff_reply_at IS NULL OR last_staff_reply_at <= $2::timestamptz)
+      RETURNING sender_id`,
+    [senderId, staffQuietSince.toISOString()],
+  );
+  return Boolean(released?.rows.length);
 }
 
 export async function dbStoreSenderName(senderId: string, name: string): Promise<void> {

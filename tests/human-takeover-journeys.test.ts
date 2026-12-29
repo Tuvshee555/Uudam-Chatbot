@@ -282,7 +282,9 @@ test("human takeover journeys", async (context) => {
       const { UNTIL_RELEASED_AT } = await import("../src/lib/travelSessionDb");
       assert.equal(harness.pauseState("owned")?.expires_at, UNTIL_RELEASED_AT, "no end date");
       tick(4 * 86_400_000);
-      const later = await fb("owned", "Норвел аялал хэзээ гарах вэ?");
+      // Owner, 2026-12-29: a new trip question goes to the bot after two quiet days (returning-customer-journeys);
+      // anything about their own booking still waits for the consultant, however long.
+      const later = await fb("owned", "Төлбөрөө хэзээ төлөх вэ?");
       assert.equal(later.sends.length, 0, "four days later the consultant still has the conversation");
       harness.resume("owned"); // staff press «Ботод буцаах»
       tick(MIN);

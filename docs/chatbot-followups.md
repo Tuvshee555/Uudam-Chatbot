@@ -369,6 +369,12 @@ answered, and the Messenger menu carries «Хүнтэй холбогдох» (`s
 45 conversations held at the switch were re-verified against Meta's threads and moved over (one false
 take-over — Meta's welcome burst — was released instead). Every customer message while held still
 reaches staff as a lead follow-up in the admin Leads tab (there is no realtime staff alert).
+**After two quiet days a NEW trip question goes to the bot (owner, 2026-12-29).** `returningCustomer.ts`, for `operator_reply`
+on Facebook only: no staff message for 48 h (stored rows, `paused_at` and Meta's thread read at that moment), no contract,
+register row, payment, passport, booking request or complaint, no bank account / contract / ticket talk in the chat, nothing
+for a person since the last staff message, and a message that names a trip, place, day or asks for the list by itself. Rules
+only, no model; every doubt keeps the hold. A new staff message takes the chat back at once. `manual` still holds until
+release. Checked on every message of six months of staff-held chats: 39 late messages pass, all of them trip questions.
 **OPEN — desktop consultant within 20 s.** Meta tags a consultant on a computer and its own automations
 alike; a desktop consultant's FIRST reply within 20 s of the customer's message reads as an automation,
 so the bot may answer the customer's next message once (`test.todo`). 14 days of threads held no
