@@ -12,7 +12,7 @@ import { namesAHotel } from "./tripHotelNames";
 
 export const TRIP_TOPICS = ["price", "availability", "dates", "hotel", "duration", "transport", "program", "includes", "booking_terms", "weather", "photos", "comparison", "budget", "discount"] as const;
 export type TripTopic = typeof TRIP_TOPICS[number];
-export type RequestedPassenger = { kind: "adult" | "child" | "infant"; count: number; age?: number; ageUnit?: "year" | "month" };
+export type RequestedPassenger = { kind: "adult" | "child" | "infant"; count: number; age?: number; ageUnit?: "year" | "month"; /** Typed by the customer, never worked out from an age. */ birthYear?: number };
 export type TripDateScope = { month: number | null; year: number | null; range: [string, string] | null; dates?: string[] };
 export type TripSelection = { tripId: string; date: string | null; hotel: string | null; package: string | null; passengers: RequestedPassenger[]; dateScope?: TripDateScope };
 export type TripRequest = {
@@ -56,7 +56,8 @@ export function parseRequestedPassengers(value: unknown): RequestedPassenger[] {
     if (!Number.isInteger(count) || count < 1 || count > 100 || (age !== undefined && (!Number.isFinite(age) || age < 0 || age > (ageUnit === "month" ? 1440 : 120)))) return [];
     const kind = row.kind;
     if (kind !== "adult" && kind !== "child" && kind !== "infant") return [];
-    return [{ kind, count, ...(age === undefined ? {} : { age }), ...(ageUnit ? { ageUnit } : {}) }];
+    const birthYear = Number(row.birthYear);
+    return [{ kind, count, ...(age === undefined ? {} : { age }), ...(ageUnit ? { ageUnit } : {}), ...(Number.isInteger(birthYear) && birthYear > 1900 && birthYear < 2200 ? { birthYear } : {}) }];
   });
 }
 
@@ -72,7 +73,7 @@ const AGES_THEN_CHILDREN = /(?<![\d.,/-])((?:\d{1,2}\s*[,\s]\s*)+\d{1,2})\s*-?\s
 const BOTH_PARENTS = /(?<!\p{L})(?:аав|aa[wv])\s*,?\s*(?:(?:ба|болон|ba|bolon)\s+)?(?:ээж|eej)(?!\p{L})/iu;
 const SAME_AGE_CHILDREN = /(?<![\d.,/-]|(?:\d|болон|ба|ba|bolon)\s+)(\d{1,2})\s*(?:настай|насны|nastai|nasnii|nasny)\s+([2-9])\s*(?=хүүх|huuh)/iu;
 
-function parsePassengerText(text: string): { passengers: RequestedPassenger[]; unsupported: boolean } {
+function parsePassengerText(text: string, now = new Date()): { passengers: RequestedPassenger[]; unsupported: boolean } {
   // «явмаар байна..13 настай»: dots typed as a pause are not a decimal point.
   text = canonicalPartyWords(text.replace(/\.{2,}/gu, " "))
     // «15, 11, 4 тэй 3 хүүхэд»: as many numbers as children are their ages.
@@ -120,7 +121,7 @@ function parsePassengerText(text: string): { passengers: RequestedPassenger[]; u
     result.splice(result.indexOf(children[0]), 1);
   }
   if (children.length && !result.some((row) => row.kind === "adult") && BOTH_PARENTS.test(text)) result.unshift({ kind: "adult", count: 2 });
-  const ages: Array<{ age: number; ageUnit: "year" | "month" }> = [];
+  const ages: Array<{ age: number; ageUnit: "year" | "month"; birthYear?: number }> = [];
   // "6 болон 2 насны 2 хүүхэдтэй" (Oct 24 shape): ages joined by "болон" and given as "насны"
   // were not read, so the family's children lost their ages.
   // A list may also be separated by spaces only ("2 хүүхэд 4 7 настай", "3 huuhed 4 7 10 nastai", live
@@ -155,7 +156,8 @@ function parsePassengerText(text: string): { passengers: RequestedPassenger[]; u
     for (const part of parts) {
       const age = Number(part);
       if (!Number.isFinite(age) || age < 0 || age > (ageUnit === "month" ? 1440 : 120)) unsupported = true;
-      else ages.push({ age, ageUnit });
+      // «төрсөн 14, 11 настай»: birth years the customer typed (customerSpelling.ts).
+      else ages.push({ age, ageUnit, ...(/төрсөн\s*$/iu.test(beforeAge) ? { birthYear: now.getUTCFullYear() - age } : {}) });
     }
   }
   // «4үүлээ … 13 настай 2 хүүхэдтэй»: four in all, so the two who are not children are the adults. Never beside a count
@@ -170,9 +172,9 @@ function parsePassengerText(text: string): { passengers: RequestedPassenger[]; u
     const shared = ages.length === 1 && SAME_AGE_CHILDREN.exec(text);
     if (shared && Number(shared[2]) === childCount) ages.push(...Array.from({ length: childCount - 1 }, () => ages[0]));
     if (childCount > ages.length) return { passengers: result, unsupported };
-    return { passengers: [...adults, ...ages.map(({ age, ageUnit }) => {
+    return { passengers: [...adults, ...ages.map(({ age, ageUnit, birthYear }) => {
       const years = ageUnit === "month" ? age / 12 : age;
-      return { kind: (years < 2 ? "infant" : years < 12 ? "child" : "adult") as RequestedPassenger["kind"], count: 1, age, ...(ageUnit === "month" ? { ageUnit } : {}) };
+      return { kind: (years < 2 ? "infant" : years < 12 ? "child" : "adult") as RequestedPassenger["kind"], count: 1, age, ...(ageUnit === "month" ? { ageUnit } : {}), ...(birthYear ? { birthYear } : {}) };
     })], unsupported };
   }
   return { passengers: result, unsupported };
@@ -306,7 +308,7 @@ export function buildTripRequest(text: string, trips: TravelTrip[], understandin
     ? [requestedRange.startYmd, requestedRange.endYmd]
     : onward ? [onward.startYmd, onward.endYmd] : null;
   if (date) topics.add("availability");
-  const passengerText = parsePassengerText(turn);
+  const passengerText = parsePassengerText(turn, now);
   const explicitPassengers = passengerText.unsupported ? [] : passengerText.passengers;
   const passengerLanguage = /том\s*хүн|хүүх|нярай|настай|насны|сартай|tom\s*hun|huuhe|nyarai|nas(?:tai)?|adult|child|infant|years?\s*old|months?\s*old/i.test(turn);
   const passengers = explicitPassengers.length ? explicitPassengers : passengerLanguage && !passengerText.unsupported ? parseRequestedPassengers(understanding?.passengers) : [];
@@ -407,6 +409,25 @@ export function buildTripRequest(text: string, trips: TravelTrip[], understandin
 }
 
 /**
+ * «2014» after «12 настай»: the birth year of a child already in the party, not a new party. Null unless every year fits a
+ * child of that age (or a year younger, the birthday still to come) whose year was not known.
+ */
+function withBirthYears(party: RequestedPassenger[], supplied: RequestedPassenger[]): RequestedPassenger[] | null {
+  if (!party.length || !supplied.length || supplied.some((row) => row.birthYear === undefined)) return null;
+  let rows = party;
+  for (const [index, child] of supplied.entries()) {
+    // Routing and the answer both merge the same turn: a year already written down (once per twin) is that merge.
+    const known = party.reduce((sum, row) => sum + (row.birthYear === child.birthYear ? row.count : 0), 0);
+    if (supplied.slice(0, index).filter((row) => row.birthYear === child.birthYear).length < known) continue;
+    const at = rows.findIndex((row) => row.birthYear === undefined && row.ageUnit !== "month" && (row.age === child.age || row.age === child.age! - 1));
+    if (at < 0) return null;
+    const { count, ...row } = rows[at];
+    rows = [...rows.slice(0, at), ...(count > 1 ? [{ ...row, count: count - 1 }] : []), { ...row, count: 1, birthYear: child.birthYear }, ...rows.slice(at + 1)];
+  }
+  return rows;
+}
+
+/**
  * `carry`: what the customer stated before this trip (constraintLedger.ts) — the party and the window
  * belong to the customer, not to one trip, so a trip that is new to the selection starts from them.
  * Absent or null, the merge is exactly the selection's own.
@@ -433,16 +454,17 @@ export function mergeTripSelection(tripId: string, request: TripRequest, previou
     && request.passengers.every((passenger) => same.passengers.some((row) => row.kind === passenger.kind && row.age === passenger.age)));
   const alreadyMerged = agesMerged || request.passengers.length === 1 && !request.passengersExclusive && Boolean(party?.passengers.some((passenger) =>
     passenger.kind === request.passengers[0].kind && passenger.count === request.passengers[0].count && passenger.age === request.passengers[0].age));
-  let passengers = request.passengers.length
+  const dated = withBirthYears(party?.passengers || [], request.passengers);
+  let passengers = dated ?? (request.passengers.length
     ? alreadyMerged ? party!.passengers
     : keepsOthers
       ? [...(party?.passengers || []).filter((passenger) => !suppliedKinds.has(passenger.kind)
         || isTeen(passenger) && request.passengers.every((row) => row.age === undefined)), ...request.passengers]
       : request.passengers
-    : party?.passengers || [];
+    : party?.passengers || []);
   // An answer to the child-age question refines the existing people even if
   // the supplied age moves them into another fare category.
-  if (same && !alreadyMerged && request.passengerAgeFollowup && request.passengers.length && request.passengers.every(passenger => passenger.age !== undefined)) {
+  if (same && !dated && !alreadyMerged && request.passengerAgeFollowup && request.passengers.length && request.passengers.every(passenger => passenger.age !== undefined)) {
     const waiting = same.passengers.filter(passenger => passenger.kind !== "adult" && passenger.age === undefined);
     const waitingCount = waiting.reduce((count, passenger) => count + passenger.count, 0);
     const suppliedCount = request.passengers.reduce((count, passenger) => count + passenger.count, 0);

@@ -66,19 +66,24 @@ const SPELLINGS: Array<[RegExp, string]> = [
 ];
 
 const CHILD = /хүүх|huuh|нярай|nyarai/iu;
-const BIRTH_YEAR = /(?<![\d./-])(20[0-3]\d)(?!\d|[./-]\d|\s*(?:он\p{L}*|on\p{L}*)?\s*\d{1,2}\s*-?\s*(?:р\s*)?(?:сар|sar))\s*(?:(?:он|on)(?:ы|д|ii|nii|d|y)?(?!\p{L}))?/giu;
+const BIRTH_YEAR = /(?<![\d./-])(20\d\d)(?!\d|[./-]\d|\s*(?:он\p{L}*|on\p{L}*)?\s*\d{1,2}\s*-?\s*(?:р\s*)?(?:сар|sar))\s*(?:(?:он|on)(?:ы|д|ii|nii|d|y)?(?!\p{L}))?/giu;
+const SAID_AGES = /(?<!\d)\d{1,2}(?:\s+\d{1,2})*\s*(?:настай|нас|nastai|nas)(?!\p{L})/giu;
 
 /**
  * «3 хүүхэд 2012, 2015, 2019 оны», «2012 bolon 2015 bolon 2019»: children told by the year they were born in, as some fares
- * are written (live 2026-12-26: read as no party at all). Written as ages; only beside a child word, or years alone.
+ * are written (live 2026-12-26: read as no party at all). Written as ages with a mark («төрсөн 14, 11 настай»), so the request
+ * keeps the exact year (tripRequest.ts); only beside a child word, or years alone.
  */
 function birthYearsAsAges(text: string, now: Date): string {
   const years = [...text.matchAll(BIRTH_YEAR)].map((match) => Number(match[1]));
-  const ages = years.map((year) => now.getFullYear() - year);
+  const ages = years.map((year) => now.getUTCFullYear() - year);
   if (!ages.length || ages.some((age) => age < 0 || age > 17)) return text;
   const rest = text.replace(BIRTH_YEAR, " ").replace(/(?<!\p{L})(?:болон|ба|bolon|ba|төрсөн|tursun|torson)(?!\p{L})|[,.;:&+]/giu, " ").replace(/\s+/gu, " ").trim();
-  if (rest ? !CHILD.test(rest) || /аялал|a[iy]a?lal|үнэ|(?<!\p{L})une/iu.test(rest) : ages.length < 2) return text;
-  return `${rest} ${ages.join(", ")} настай`.trim();
+  // «2014 онд төрсөн 12 настай»: the age is already said, and is the same child.
+  const said = [...rest.matchAll(SAID_AGES)].flatMap((match) => match[0].match(/\d{1,2}/g) ?? []);
+  if (said.length && said.length !== ages.length) return text;
+  if (rest ? !CHILD.test(rest) || /аялал|a[iy]a?lal|үнэ|(?<!\p{L})une/iu.test(rest) : ages.length < 2 && ages[0] < 1) return text;
+  return `${rest.replace(SAID_AGES, " ")} төрсөн ${ages.join(", ")} настай`.replace(/\s+/gu, " ").trim();
 }
 
 /** The message with these words written out; the same string when there is nothing to change. */

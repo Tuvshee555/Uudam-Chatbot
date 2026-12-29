@@ -531,9 +531,10 @@ function covers(band: OfferAgeBand, passenger: PassengerSelection): boolean | nu
  */
 function faresByBirthYear(fares: NormalizedPassengerFare[], passenger: PassengerSelection, now: Date): NormalizedPassengerFare[] | "unsure" | null {
   const tiers = fares.filter((fare) => fare.ageBand?.unit === "birth_year");
-  if (!tiers.length || passenger.age === undefined || passenger.birthYear !== undefined || passenger.ageUnit === "month") return null;
-  const latest = Number(now.toISOString().slice(0, 4)) - Math.floor(passenger.age);
-  const [older, younger] = [latest - 1, latest].map((birthYear) => tiers.filter((fare) => covers(fare.ageBand!, { count: 1, birthYear })));
+  if (!tiers.length || passenger.age === undefined || passenger.ageUnit === "month") return null;
+  // A birth year the customer typed is the one year; an age leaves two.
+  const latest = passenger.birthYear ?? Number(now.toISOString().slice(0, 4)) - Math.floor(passenger.age);
+  const [older, younger] = [passenger.birthYear ?? latest - 1, latest].map((birthYear) => tiers.filter((fare) => covers(fare.ageBand!, { count: 1, birthYear })));
   if (older.length && older.every((fare) => younger.includes(fare)) && younger.length === older.length) return older;
   const oldest = Math.min(...tiers.map((fare) => fare.ageBand!.min));
   const adults = latest < oldest ? fares.filter((fare) => fare.kind === "adult" && fare.ageBand?.unit !== "birth_year") : [];

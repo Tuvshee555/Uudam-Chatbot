@@ -39,9 +39,11 @@ test("words typed on a phone are read", () => {
   const now = new Date("2098-01-10T00:00:00Z");
   // The years read only up to 2039; the clock here is a year such children live in.
   const then = new Date("2026-12-26T00:00:00Z");
-  assert.equal(readableSpelling("2012 bolon 2015 bolon 2019", then), "14, 11, 7 настай");
-  assert.equal(readableSpelling("3 huuhed 2012, 2015, 2019 onii", then), "3 huuhed 14, 11, 7 настай");
-  for (const text of ["2027 оны 2 сарын аялал", "2026", "2027.02.14", "2026 оны хүүхдийн аялал үнэ"]) assert.equal(readableSpelling(text, then), text);
+  assert.equal(readableSpelling("2012 bolon 2015 bolon 2019", then), "төрсөн 14, 11, 7 настай");
+  assert.equal(readableSpelling("3 huuhed 2012, 2015, 2019 onii", then), "3 huuhed төрсөн 14, 11, 7 настай");
+  assert.equal(readableSpelling("2014 онд төрсөн", then), "төрсөн 12 настай");
+  assert.equal(readableSpelling("2 том хүн 2014 онд төрсөн 12 настай хүүхэд", then), "2 том хүн хүүхэд төрсөн 12 настай");
+  for (const text of ["2027 оны 2 сарын аялал", "2026", "2027", "2027.02.14", "2026 оны хүүхдийн аялал үнэ"]) assert.equal(readableSpelling(text, then), text);
   assert.equal(readableSpelling("2012 bolon 2015", now), "2012 bolon 2015");
 });
 
@@ -152,10 +154,54 @@ test("«Шууд нислэгтэй нь» under a country's list never picks th
 test("«1 том хүн» after the children's ages keeps every child, one paying the adult fare too", async () => {
   const { buildTripRequest, mergeTripSelection } = await import("../src/lib/tripRequest");
   const trips = catalogue(), now = new Date("2098-02-01T04:00:00Z");
-  const children = mergeTripSelection("t1", buildTripRequest("14, 11, 7 настай", trips, undefined, now), null);
+  const children = mergeTripSelection("t1", buildTripRequest("төрсөн 14, 11, 7 настай", trips, undefined, now), null);
   const party = mergeTripSelection("t1", buildTripRequest("1 том хүн", trips, undefined, now), children);
   assert.equal(party?.passengers.reduce((sum, row) => sum + row.count, 0), 4, JSON.stringify(party));
   // A new count of grown-ups still replaces the old one.
   const two = mergeTripSelection("t1", buildTripRequest("2 том хүн", trips, undefined, now), mergeTripSelection("t1", buildTripRequest("1 том хүн", trips, undefined, now), null));
   assert.equal(two?.passengers.reduce((sum, row) => sum + row.count, 0), 2, JSON.stringify(two));
+});
+
+test("a trip priced by birth year: a 12-year-old gets both totals, a typed year gets the one", async (context) => {
+  const { harness, said } = await start(context);
+  const priced = (id: string, name: string, dates: string[]) => trip(id, name, dates, [1_600_000, 0, null], { child_price: null, extra: { ...kind("land", ["Мелдор"]), age_rules: {},
+    price_groups: [{ passenger_prices: [
+      { label: "Том хүн", age_range: "", price: 1_600_000 }, { label: "Хүүхэд", age_range: "2086-2087 он", price: 1_400_000 }, { label: "Хүүхэд", age_range: "2088-2095 он", price: 1_300_000 },
+    ] }] } });
+  harness.catalog([priced("b1", "МЕЛДОР ХОТЫН АЯЛАЛ", ["2098-02-14", "2098-02-26"]), priced("b2", "КОРВАНИ АЯЛАЛ", ["2098-02-20"])]);
+  try {
+    for (const [index, turns] of [["Мелдор аялал", "2 том хүн 12 настай хүүхэд"], ["Мелдор аялал", "2 том хүн 1 хүүхэд", "12 настай"], ["Корвани аялал", "2 том хүн 12 настай хүүхэд"]].entries()) {
+      await context.test(`«${turns.join("» → «")}»`, async () => {
+        const { reply } = await said(`both${index}`, ...turns);
+        assert.match(reply, /12 настай хүүхэд 2086 онд төрсөн бол нийт 4,600,000₮, 2085 онд төрсөн бол нийт 4,800,000₮/u, reply);
+        assert.match(reply, /1,400,000/u, reply);
+      });
+    }
+    await context.test("«2086» after that is the child's birth year: one total", async () => {
+      const { reply } = await said("year", "Мелдор аялал", "2 том хүн 12 настай хүүхэд", "2086");
+      assert.match(reply, /Нийт: 4,600,000₮/u, reply);
+      assert.doesNotMatch(reply, /төрсөн бол|хуваарь байхгүй/u, reply);
+    });
+    await context.test("«2085» is before every child line: the adult fare", async () => {
+      const { reply } = await said("earlier", "Мелдор аялал", "2 том хүн 12 настай хүүхэд", "2085 онд төрсөн");
+      assert.match(reply, /Нийт: 4,800,000₮/u, reply);
+      assert.doesNotMatch(reply, /хуваарь байхгүй/u, reply);
+    });
+    await context.test("birth years typed at once", async () => {
+      const { reply } = await said("typed", "Мелдор аялал", "2 том хүн 2 хүүхэд 2086, 2090 оны");
+      assert.match(reply, /Нийт: 5,900,000₮/u, reply);
+      assert.doesNotMatch(reply, /хуваарь байхгүй/u, reply);
+    });
+    await context.test("two children on two lines: their birth years are asked, and answer it", async () => {
+      const asked = await said("two", "Мелдор аялал", "2 том хүн 2 хүүхэд 12, 10 настай");
+      assert.match(asked.reply, /12, 10 настай хүүхдүүд хэдэн онд төрсөн бэ\?/u, asked.reply);
+      const { reply } = await said("two", "2086 2088");
+      assert.match(reply, /Нийт: 5,900,000₮/u, reply);
+      assert.doesNotMatch(reply, /хуваарь байхгүй/u, reply);
+    });
+    await context.test("an age inside one line is a total as before", async () => {
+      const { reply } = await said("plain", "Мелдор аялал", "2 том хүн 7 настай хүүхэд");
+      assert.match(reply, /Нийт: 4,500,000₮/u, reply);
+    });
+  } finally { await harness.close(); }
 });

@@ -21,6 +21,7 @@ import { formatPassengerPriceLines } from "./travelFastPathsPricing";
 import { GENERIC_ROUTE_WORDS, normText } from "./travelTextNorm";
 import { isReferReply } from "./reply";
 import { ADULT_COUNT_QUESTION } from "./selectionAnswer";
+import { birthYearTotals, undecidedByBirthYear } from "./birthYearTotals";
 
 
 /** "Баасан гараг бүр", "өдөр бүр": a recurring schedule written as text, with no calendar dates. */
@@ -396,6 +397,16 @@ export function buildTripAnswerPlan(input: {
   // one the word "хүүхэд" names — a one-year-old was quoted the child fare (dev evaluation 2026-11-02).
   let minorKinds: PassengerKind[] | null = minorsOnly
     ? [...new Set(partyPassengers.flatMap((passenger): PassengerKind[] => passenger.kind === "adult" ? ["adult", "child"] : [passenger.kind]))] : null;
+  // «12 настай» on a trip priced by birth year: every fare with its years, and the total for each year it can be.
+  const yearParty = pricePassengers.length && undecidedByBirthYear(trip, pricePassengers, now).length ? pricePassengers : null;
+  if (yearParty) {
+    pricePassengers = [];
+    minorKinds = ["adult", "child"];
+  }
+  const withYearTotals = (price: string, dates: string[]): string => {
+    const totals = yearParty && birthYearTotals(trip, selection, yearParty, dates, now);
+    return totals ? `${price}\n\n${totals}` : price;
+  };
   const requirements: TripRequirement[] = [];
   if (request.days) requirements.push({ kind: "days", days: request.days });
   if (request.transport) requirements.push({ kind: "transport", transport: request.transport });
@@ -470,7 +481,7 @@ export function buildTripAnswerPlan(input: {
         ? renderOfferReplyWithConditions(trip, result, { fareKinds: minorKinds ?? [...(preferences.full || preferences.fareKinds.length || result.offer.passengerPrices.length ? preferences.fareKinds : ["adult", "child"] as const)], showTotal: wantsPartyTotal && !minorsOnly })
           ?.split("\n").filter((line) => line !== mnDate(nearest[0])).join("\n") || null
         : stableFarePreview(trip, { ...selection, passengers: pricePassengers }, result, now, intentText, minorKinds ?? undefined);
-      if (price) sections.price = price;
+      if (price) sections.price = withYearTotals(price, nearest);
       else if (result.status === "needs_selection") {
         // Fares differ by date: the date is chosen from the departures just listed.
         lines.push("Аль гарах өдрөөр аялах вэ?");
@@ -541,7 +552,7 @@ export function buildTripAnswerPlan(input: {
         // «13 настай 2 хүүхэд» paid for as adults: said, or the total reads as if the children were not heard.
         const grown = [...new Set(result.offer.passengerPrices.filter((row) => row.kind === "adult" && row.ageUnit === "year" && row.age !== null && row.age < 18).map((row) => row.age))];
         const adultFare = reply && grown.length ? `${grown.join(", ")} настай хүүхэд том хүний үнээр явна.` : null;
-        sections.price = reply ? [baseHotel ? `Буудал: ${baseHotel}` : null, reply, adultFare].filter(Boolean).join("\n") : undefined;
+        sections.price = reply ? withYearTotals([baseHotel ? `Буудал: ${baseHotel}` : null, reply, adultFare].filter(Boolean).join("\n"), [result.offer.date]) : undefined;
       }
       if (request.topics.includes("availability")) {
         if (result.offer.availability.status === "open") sections.availability = `${mnDate(result.offer.date)}: ${openDateWording(result.offer.availability)}.${unknownSeatsNote(result.offer.availability)}`;
@@ -565,7 +576,8 @@ export function buildTripAnswerPlan(input: {
       // before the date is asked, instead of a bare date menu (dev evaluation 2026-11-02).
       const hotelPreview = request.topics.includes("price") && !pricePassengers.length
         ? hotelFarePreview(trip, selection, result, now, intentText) || dateIndependentHotelPreview(trip, selection, result, now, intentText) : null;
-      const preview = hotelPreview || (wantsPreview ? stableFarePreview(trip, { ...selection, passengers: pricePassengers }, result, now, intentText, minorKinds ?? undefined) : null);
+      const fares = hotelPreview || (wantsPreview ? stableFarePreview(trip, { ...selection, passengers: pricePassengers }, result, now, intentText, minorKinds ?? undefined) : null);
+      const preview = fares && !hotelPreview && result.status === "needs_selection" && result.fields[0] === "date" ? withYearTotals(fares, result.options) : fares;
       if (preview) sections.price = preview;
       if (hotelPreview) {
         answered.add("price");
@@ -581,7 +593,7 @@ export function buildTripAnswerPlan(input: {
       const availabilityOnly = !request.topics.includes("price");
       // A party total valid for every date still needs a date to book: the total and
       // the bookable dates go out together, so neither has to be asked for again.
-      const partyTotal = Boolean(preview) && pricePassengers.length > 0;
+      const partyTotal = Boolean(preview) && (pricePassengers.length > 0 || Boolean(yearParty));
       if (question && !hotelPreview && (!preview || availabilityOnly || partyTotal)) {
         if (preview) lines.push(preview);
         lines.push(question);
