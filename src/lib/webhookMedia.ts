@@ -595,7 +595,8 @@ export function isQuestionAboutBooking(text: string): boolean {
 
 export function isBookingIntent(message: string): boolean {
   // «Захиалгат галт тэрэгний аялал» is a chartered train, not a booking (12-21: «Утасны дугаараа бичнэ үү»).
-  const text = message.replace(/(?<!\p{L})(?:захиалгат|zahialgat)(?!\p{L})/giu, " ");
+  // Nor is a link: «faceBOOK.com/share/…» asked for a phone number and recorded a booking (live 12-27).
+  const text = message.replace(/(?:https?:\/\/|www\.)\S+/giu, " ").replace(/(?<!\p{L})(?:захиалгат|zahialgat)(?!\p{L})/giu, " ");
   const normalized = normalizeLowerText(text);
   if (!normalized) return false;
   const phonetic = phoneticLatinText(text);

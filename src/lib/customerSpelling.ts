@@ -29,10 +29,21 @@ const SPELLINGS: Array<[RegExp, string]> = [
   // «Une ged be», «Үнэ хэмжээ хэд вэ».
   [/(?<=(?<!\p{L})(?:une|vne|unii|үнэ)\s+)ged(?!\p{L})/giu, "hed"],
   [/(?<!\p{L})үнэ\s+хэмжээ(?!\p{L})/giu, "үнэ"],
+  // «une hedwe», «hedve»; «medeelel garsanu».
+  [word("[hx]ed[vw]e+"), "hed ve"],
+  // «shuud nisleg munuu»: «мөн үү».
+  [/(?<=nisleg(?:tei)?\s+)m[uo]+n\s?(?:uu|vv|u)(?!\p{L})/giu, "bnu"],
+  [/(?<=(?<!\p{L})gar(?:a?san|na))u{1,2}(?!\p{L})/giu, " uu"],
   // Days and months: «12сарийн29», «30. Нд.», «12.30 niih», «11-ных», «12.30 ни».
   [/(?<=\d\s*)сар[иы]й?н(?!\p{L})/giu, " сарын "],
   [/(?<=\d)\s*\.\s*(нд|ны|ний)(?!\p{L})\.?/giu, " $1"],
-  [/(?<=\d\s?)niih(?!\p{L})/giu, "nii"],
+  [/(?<=\d\s?)(?:niih|nih|n?i{2,3})(?!\p{L})/giu, "nii"],
+  // «1.20 noor», «1.20-ноор», «20-ны орчим»: about that day; the day itself is looked up, then the nearest ones.
+  [/(?<=\d)\s*-?\s*(?:noo?r|ноо?р)(?!\p{L})/giu, "-нд"],
+  [/(?<=\d)\s*-?\s*(?:nd|нд|nii|ны|ний)\s+(?:orchim|орчим|ойролцоо|oirolts?oo)(?:oor|оор|d|д)?(?!\p{L})/giu, "-нд"],
+  // «mrgsh», «mrgshiin garah», «margaashiin», «маргашийн».
+  [word("m(?:a?rga*|rg)s?h(?:iin|iyn|in|nii)?"), "margaash"],
+  [word("марга+ш(?:ийн|ны|ын)?"), "маргааш"],
   [/(?<=\d)\s*-?\s*(?:ных|нийх)(?!\p{L})/giu, "-ний"],
   [/(?<=\d\s?)ни(?!\p{L})/giu, "ний"],
   [word("хув[иа]а?рь?"), "хуваарь"],
@@ -41,19 +52,39 @@ const SPELLINGS: Array<[RegExp, string]> = [
   // «байгаа юж», «бгаамуу», «bgamuu».
   [/(?<=(?:байгаа|бгаа)\s*)юж(?!\p{L})/giu, "юу"],
   [word("ба?й?га+м\\s?у+"), "байгаа юу"],
+  [word("ба?й?на+у+"), "байна уу"],
   [word("ba?i?ga+m\\s?u+"), "baigaa yu"],
   // «шууд нэислэг», «нислег».
   [/(?<!\p{L})(?!нислэг)н[эеи]{1,3}сл[эе]г/giu, "нислэг"],
   // «5 өдрийн аялал», «5 honogiin aylal», «7 udriin ayalal»: a trip's length, said the way the rules read it. A day of the
   // month («1 сарын 5 өдрийн») is not one.
   [/(?<!(?:сарын|сар|sariin|sar)\s*|[\d./,-]\s?)(\d{1,2})\s*-?\s*(?:өдрийн|[uoө]d[uoö]?r(?:iin|iyn|in)|[hx]on[ou]?g(?:iin|iyn|in))(?=\s+(?:аял|a[iy]a?l|хөтөлбөр|h[uo]t[uo]l))/giu, "$1 хоногийн"],
+  // The Russian spelling of a Chinese name: «чж» is the sound Mongolian writes «ж».
+  [/чж/giu, "ж"],
   // «Саынмбнуу», «Сайнбнуу»: the greeting run together.
   [/^\s*са\p{L}{1,2}н?м?бн[ау]+(?!\p{L})/iu, "сайн байна уу"],
 ];
 
+const CHILD = /хүүх|huuh|нярай|nyarai/iu;
+const BIRTH_YEAR = /(?<![\d./-])(20[0-3]\d)(?!\d|[./-]\d|\s*(?:он\p{L}*|on\p{L}*)?\s*\d{1,2}\s*-?\s*(?:р\s*)?(?:сар|sar))\s*(?:(?:он|on)(?:ы|д|ii|nii|d|y)?(?!\p{L}))?/giu;
+
+/**
+ * «3 хүүхэд 2012, 2015, 2019 оны», «2012 bolon 2015 bolon 2019»: children told by the year they were born in, as some fares
+ * are written (live 2026-12-26: read as no party at all). Written as ages; only beside a child word, or years alone.
+ */
+function birthYearsAsAges(text: string, now: Date): string {
+  const years = [...text.matchAll(BIRTH_YEAR)].map((match) => Number(match[1]));
+  const ages = years.map((year) => now.getFullYear() - year);
+  if (!ages.length || ages.some((age) => age < 0 || age > 17)) return text;
+  const rest = text.replace(BIRTH_YEAR, " ").replace(/(?<!\p{L})(?:болон|ба|bolon|ba|төрсөн|tursun|torson)(?!\p{L})|[,.;:&+]/giu, " ").replace(/\s+/gu, " ").trim();
+  if (rest ? !CHILD.test(rest) || /аялал|a[iy]a?lal|үнэ|(?<!\p{L})une/iu.test(rest) : ages.length < 2) return text;
+  return `${rest} ${ages.join(", ")} настай`.trim();
+}
+
 /** The message with these words written out; the same string when there is nothing to change. */
-export function readableSpelling(text: string): string {
+export function readableSpelling(text: string, now = new Date()): string {
   let read = text;
   for (const [typed, plain] of SPELLINGS) read = read.replace(typed, plain);
+  read = birthYearsAsAges(read, now);
   return read === text ? text : read.replace(/[^\S\n]+/gu, " ").trim();
 }

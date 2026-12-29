@@ -30,7 +30,7 @@ import {
 import { customerTurn, intentTextOf, joinContextAndTurn, markNoTrip } from "./customerTurn";
 import { unmetNote, unknownRequirementNote, widenedNote, type Understanding } from "./tripUnderstanding";
 import { NEAREST_DATES_MARKER } from "./dateAlternatives";
-import { asksReturnDate, departureForReturn, departureReturningOn, lengthsOfList, returnDateReply, returnDaysReply, returningTripsReply, returnsOfList, tripsLeavingOn, typedLeavingDay, tripsReturningOn, wantedReturnDate } from "./returnDate";
+import { asksReturnDate, dayOfLengthQuestion, departureForReturn, departureReturningOn, lengthsOfList, returnDateReply, returnDaysReply, returningTripsReply, returnsOfList, tripsLeavingOn, typedLeavingDay, tripsReturningOn, wantedReturnDate } from "./returnDate";
 import { answerFromAd, getAdContext } from "./adContext";
 import { weekdayWishReply } from "./weekdayWish";
 import { countryAskReply, namedCountry, tripsOfNamedCountry } from "./countryAsk";
@@ -65,6 +65,8 @@ import { contrastCandidates, detectContrastCue } from "./tripContrast";
 import { destinationWords, getConstraintLedger, ledgerCarryFor, recordConstraints } from "./constraintLedger";
 import { otherPlacesQuestion } from "./otherPlacesOffer";
 import { noFlightThere, passedThroughOnly } from "./placeOffer";
+import { parseNumberedChoice } from "./numberedChoice";
+import { asksIfByFlight, asksLandOrFlight, asksToJoinThere, asksTravelDetail, travelDetailUnknown } from "./wayOfTravel";
 import { pointsBackAtTrip, verdictAgainstAnchor } from "./tripIdentity";
 import { websiteTripLinksInText } from "./bookingWebsite";
 import { asksForTripInfo, WHICH_TRIP_CLARIFY_REPLY } from "./reply";
@@ -78,7 +80,7 @@ import { unknownPlaceTokens, slippedPlaces, CITY_COUNT, tripsOfCityCount } from 
 import { placesMissingFromTrip, placesMissingIn, tripDescribesWord } from "./placeCoverage";
 import { departureAvailability, departureIsClosed } from "./departureAvailability";
 import { normalizeTripOffers } from "./tripOffers";
-import { evaluateTripRequirement } from "./tripFacts";
+import { evaluateTripRequirement, tripTransport } from "./tripFacts";
 import { quotedAdultFare, tripsSellingAdultFare } from "./quotedFare";
 import { buildCatalogListingReply } from "./catalogListing";
 import { isGenericRouteToken } from "./travelTextNorm";
@@ -298,22 +300,7 @@ function dateFollowup(text: string, now: Date): string | null {
   return words.every(word => DATE_FOLLOWUP_WORDS.has(word)) ? requested.ymd : null;
 }
 
-/**
- * "2", "2.", "2)", "2-р", "2. <trip name, cut off>..." — the customer picking an
- * option from a numbered list. Deliberately NOT "2 том хүн 2 хүүхэд" or
- * "1 сард": a number followed by words is a passenger count or a month, and
- * reading it as "option 2" answered with the wrong trip (replayed from real
- * 2026-09-15 / 09-16 chats).
- */
-export function parseNumberedChoice(text: string): { index: number; namePrefix: string } | null {
-  const ordinal = /^\s*(\d{1,2})\s*-?\s*(?:р|дугаар|дахь|dahi)(?:\s+(?:нь|аялал|маршрут|хувилбар|сонголт|marshrut|ni))?\s*[.!?]?\s*$/iu.exec(text);
-  if (ordinal) return { index: Number(ordinal[1]) - 1, namePrefix: "" };
-  const numbered = /^\s*(\d{1,2})\s*(?:[.)]\s*([\s\S]*))?$/u.exec(text);
-  // «2.6-2.12 -ны аялал» is two dates, not row 2 of a list: a dotted date closed by another date, a day word or a head count.
-  if (!numbered || /^\s*\d{1,2}\.\d{1,2}\s*(?:[-–—]|\s*(?:ны|ний|нд|nd|nii|д|d|өдөр|өдрийн|udur|odor)(?!\p{L})|\s+\d{1,2}\s*(?:том|хүн|tom|hun)|\s*(?:яв|гар|ирэ|буц|yav|yvaa?d|gar|irh|ireh|buts))/u.test(text)) return null;
-  const namePrefix = (numbered[2] || "").replace(/(?:\.\.\.|…)\s*$/u, "").trim();
-  return { index: Number(numbered[1]) - 1, namePrefix };
-}
+export { parseNumberedChoice };
 
 // ── Several picks at once under a numbered list («4, 7», «4 болон 7», «2 ба 5 нь») ──────────────────────────
 // Owner 2026-12-11: customers look at the numbered pictures and name two or three of them in one message. The
@@ -672,7 +659,7 @@ async function routeFastPathTextInner(input: {
     await clearClarificationState(senderId);
     return { matchText: markNoTrip(text), scopedClarify: null, endedTrip: trip, ...(ask !== text ? { requestText: ask } : {}) };
   };
-  if (hasUnsupportedOriginRequest(text)) {
+  if (hasUnsupportedOriginRequest(text) || asksToJoinThere(text)) {
     return { matchText: markNoTrip(text), scopedClarify: null, unsupportedRequest: true };
   }
   // A shared website page identifies its trip before model interpretation,
@@ -705,6 +692,15 @@ async function routeFastPathTextInner(input: {
     // «orson uu» in Latin letters is the same question.
     if (!/[а-яөүё]/iu.test(text)) requestText = `${text} үнэд багтсан уу`;
     return chose(tripInPlay, undefined, false, true);
+  }
+  // «Газрааруу нислэгүү», «вагон нь нийтийн үү», «нислэг нь МИАТ уу» of the trip in hand (wayOfTravel.ts).
+  if (tripInPlay && !numericChoice && !isTripChoiceQuestion((input.history && lastAssistantReply(input.history)) || "")) {
+    if (travelDetailUnknown(text, tripInPlay)) return { matchText: markNoTrip(text), scopedClarify: null, unsupportedRequest: true };
+    if (asksLandOrFlight(text) || (asksIfByFlight(text) && tripTransport(tripInPlay) === "land")) {
+      requestText = "Ямар тээврээр, нислэг үү ?";
+      return chose(tripInPlay, undefined, false, true);
+    }
+    if (asksTravelDetail(text)) return chose(tripInPlay, undefined, false, true);
   }
   // «Энэ аялалыг сонирхож байна», «Мэдээлэл», «medeelel avya» while one trip is being talked about is about that trip:
   // it was answered «Аль аялал вэ?» or met silence (chats of 12-22..28).
@@ -901,6 +897,27 @@ async function routeFastPathTextInner(input: {
     return { matchText: text, scopedClarify: hiddenTrips, scopedClarifyNote: "Бусад сонголтууд:" };
   }
 
+  const leavingThatDay = async (leave: string): Promise<FastPathRoute | null> => {
+    const direct = resolve(text, trips);
+    const named = direct.status === "verified" ? [direct.trip] : direct.status === "ambiguous" ? direct.candidates : [];
+    for (const pool of named.length ? [named] : [listTrips, await tripsToAskedPlace(senderId, trips), trips]) {
+      const found = tripsLeavingOn(pool, leave, now);
+      if (found.length === 1) return { matchText: text, scopedClarify: null, returnDate: { reply: `${found[0].trip.route_name.trim()}
+${returnDateReply(found[0].trip, leave, now)}`, tripId: found[0].trip.id } };
+      const several = returningTripsReply(found, leave, now, "Тэр өдөр гарах аяллууд буцаж ирэх өдөртэйгөө:");
+      if (!several) continue;
+      await setClarificationState(senderId, found.map((row) => row.trip.id));
+      return { matchText: text, scopedClarify: null, ready: { reply: several, tripIds: found.map((row) => row.trip.id), tag: "returning_on" } };
+    }
+    return null;
+  };
+  // «12/29-ны аялал хэд хоног вэ» with no trip in hand: that day's trips were listed without their lengths (live 12-28).
+  if (!choice && !tappedOwnButton && !previousSelection && pendingTrips.length !== 1) {
+    const day = dayOfLengthQuestion(text, now);
+    const thatDay = day ? await leavingThatDay(day) : null;
+    if (thatDay) return thatDay;
+  }
+
   // «3 нд яваад хэдэнд ирэх үү» under a chosen trip asks when it gets back, not for a departure on that day
   // (live 12-16: «1 сарын 3-нд гарах аялал алга» to a customer who had chosen the 3/3 departure).
   if (!choice && !tappedOwnButton && asksReturnDate(text)) {
@@ -911,19 +928,8 @@ async function routeFastPathTextInner(input: {
     // A day of leaving is typed and no one trip in hand leaves then: the trips on screen that do, else those going to
     // the place asked for, else any (live 12-25, 12-26: the day's trips were listed with no day of return).
     const leave = departure ? null : typedLeavingDay(text, now);
-    if (leave) {
-      const direct = resolve(text, trips);
-      const named = direct.status === "verified" ? [direct.trip] : direct.status === "ambiguous" ? direct.candidates : [];
-      for (const pool of named.length ? [named] : [listTrips, await tripsToAskedPlace(senderId, trips), trips]) {
-        const found = tripsLeavingOn(pool, leave, now);
-        if (found.length === 1) return { matchText: text, scopedClarify: null, returnDate: { reply: `${found[0].trip.route_name.trim()}
-${returnDateReply(found[0].trip, leave, now)}`, tripId: found[0].trip.id } };
-        const several = returningTripsReply(found, leave, now, "Тэр өдөр гарах аяллууд буцаж ирэх өдөртэйгөө:");
-        if (!several) continue;
-        await setClarificationState(senderId, found.map((row) => row.trip.id));
-        return { matchText: text, scopedClarify: null, ready: { reply: several, tripIds: found.map((row) => row.trip.id), tag: "returning_on" } };
-      }
-    }
+    const thatDay = leave ? await leavingThatDay(leave) : null;
+    if (thatDay) return thatDay;
     const days = focus && !departure && !leave ? returnDaysReply(focus, now) : null;
     if (focus && days) return { matchText: text, scopedClarify: null, returnDate: { reply: days, tripId: focus.id } };
     // «Hi, ene hezee irhu» with no trip in hand, on screen or typed: which trip is meant is asked (live 12-26: silence).
@@ -1193,6 +1199,20 @@ ${returnDateReply(found[0].trip, leave, now)}`, tripId: found[0].trip.id } };
     if (focused && buildTripRequest(text, trips, undefined, now).topics.length) return chose(focused);
   }
 
+  // «Shuud nisleg munuu» under a list narrows that list, and keeps its day (live 12-29: every direct flight of the season was sent).
+  if (pendingTrips.length > 1 && !choice && !tappedOwnButton && asksFlightKind(text) && !BEYOND_THIS_PLACE.test(text)
+    && !requestedDepartureScope(intentTextOf(text, trips), now) && !queryNamedPlaces(text, trips).places.length && !destinationWords(text, trips).length) {
+    const day = getInheritedDateScope({ history: input.history, trips, now });
+    const ofKind = day || isAttributePickOnly(text) ? filterTripsByTransportIntent(text, listTrips) : [];
+    if (ofKind.length > 1) {
+      await setClarificationState(senderId, ofKind.map((trip) => trip.id));
+      return day ? { matchText: joinContextAndTurn(day.text, text), scopedClarify: ofKind, requestText: `${day.text}\n${text}` }
+        : { matchText: text, scopedClarify: ofKind };
+    }
+    // Before the names are read: «нислэгтэй» must not pick the by-land trip that has «нислэг» in its name.
+    if (ofKind.length === 1 && isAttributePickOnly(text)) return chose(ofKind[0], undefined, true);
+  }
+
   // A pick by quality under the offered list ("shuud nislegtei ni", "газрын нь") that fits exactly
   // one offered trip is that trip, like a number. Read by the model, list position "1" was once
   // returned as catalogue key "T1" — a different trip — and the customer got a category list
@@ -1227,8 +1247,9 @@ ${returnDateReply(found[0].trip, leave, now)}`, tripId: found[0].trip.id } };
   }
 
   // A place the trips only pass through, or one nothing flies to: said, before the list (placeOffer.ts).
-  if (!pendingTrips.length && !previousSelection && !choice && !tappedOwnButton) {
-    const offer = passedThroughOnly(text, trips, now) ?? noFlightThere(text, trips, now);
+  // «Нислэгтэй бну <place>» names its place, so a trip already in hand (the ad's) does not answer it with its fares.
+  if (!choice && !tappedOwnButton) {
+    const offer = (pendingTrips.length || previousSelection ? null : passedThroughOnly(text, trips, now)) ?? noFlightThere(text, trips, now);
     if (offer) {
       await setClarificationState(senderId, offer.trips.map((trip) => trip.id));
       return { matchText: text, scopedClarify: offer.trips, scopedClarifyNote: offer.note, informationalAlternatives: true };

@@ -86,6 +86,16 @@ export function typedLeavingDay(text: string, now: Date): string | null {
   return scope?.kind === "dates" && scope.dates.length === 1 ? scope.dates[0] : null;
 }
 
+const HOW_LONG = /(?<!\p{L})(?:хэд(?:эн)?|hed(?:en)?)\s*(?:өд(?:өр|р)|хоно|шөн|udu?r|odo?r|hon[ox]|sh[uo]n)\p{L}*/iu;
+
+/** «12/29-ны аялал хэд хоног вэ», «29 nii heden honog we»: how long the trips of one typed day are. That day, or null. */
+export function dayOfLengthQuestion(text: string, now: Date): string | null {
+  if (!HOW_LONG.test(text) || RETURN_QUESTION.test(text)) return null;
+  const typed = /\d/u.test(text) ? DAY.exec(text)?.[1] : undefined;
+  const scope = requestedDepartureScope(text, now) ?? (typed ? requestedDepartureScope(`${typed}-нд гарах аялал`, now) : null);
+  return scope?.kind === "dates" && scope.dates.length === 1 ? scope.dates[0] : null;
+}
+
 /** «ene hezee irhu» with no day chosen yet (live 12-26: only the days of leaving were sent): the next departures, each with its day of return. */
 export function returnDaysReply(trip: TravelTrip, now: Date): string | null {
   const lines = upcomingDepartures(trip, now).filter((date) => dateIsOnSale(trip, date, now)).slice(0, 3).map((date) => returnDateReply(trip, date, now));

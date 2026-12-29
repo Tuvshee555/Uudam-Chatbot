@@ -420,7 +420,9 @@ export function mergeTripSelection(tripId: string, request: TripRequest, previou
   // with the earlier children when they complete a party of minors (the answer to "Хэдэн
   // том хүн явах вэ?") or the message says it changes one count ("Одоо 3 том хүн"); both
   // used to drop the children (live replay 2026-10-30). Otherwise adults restate it.
-  const previousHasAdults = Boolean(party?.passengers.some((passenger) => passenger.kind === "adult"));
+  // A child old enough for the adult fare («14 настай») is not the grown-up who was still to be counted (live 12-26).
+  const isTeen = (passenger: RequestedPassenger) => passenger.kind === "adult" && passenger.age !== undefined && passenger.age < 18;
+  const previousHasAdults = Boolean(party?.passengers.some((passenger) => passenger.kind === "adult" && !isTeen(passenger)));
   const keepsOthers = !request.passengersExclusive && (!suppliedKinds.has("adult")
     || (request.passengers.length === 1 && (Boolean(request.passengersUpdate) || !previousHasAdults)));
   // Routing and the answer plan both merge the same turn: a selection that already holds
@@ -434,7 +436,8 @@ export function mergeTripSelection(tripId: string, request: TripRequest, previou
   let passengers = request.passengers.length
     ? alreadyMerged ? party!.passengers
     : keepsOthers
-      ? [...(party?.passengers || []).filter((passenger) => !suppliedKinds.has(passenger.kind)), ...request.passengers]
+      ? [...(party?.passengers || []).filter((passenger) => !suppliedKinds.has(passenger.kind)
+        || isTeen(passenger) && request.passengers.every((row) => row.age === undefined)), ...request.passengers]
       : request.passengers
     : party?.passengers || [];
   // An answer to the child-age question refines the existing people even if

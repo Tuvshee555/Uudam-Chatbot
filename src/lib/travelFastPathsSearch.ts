@@ -7,6 +7,7 @@
 import { readableTripName } from "./tripNameText";
 import { commaMonthDays, filterFutureDepartureDates, requestedDepartureScope, sortDepartureDatesForDisplay, weeklyScheduleRunsOn, type ResolvedDepartureDate } from "./travelDates";
 import { isAttributeWord } from "./travelModeWords";
+import { asksLandOrFlight } from "./wayOfTravel";
 import { withBookableDepartureDates } from "./departureAvailability";
 import { withPricedDepartureDates } from "./pricedDepartureDates";
 import { repairBirthYearAgeBands } from "./birthYearAgeBands";
@@ -1503,6 +1504,7 @@ export function queryExplicitlyRejectsFlight(query: string): boolean {
 }
 
 export function queryWantsLandOnlyEnhanced(query: string): boolean {
+  if (asksLandOrFlight(query)) return false;
   const normalized = normText(query);
   if (queryExplicitlyRejectsFlight(query)) return true;
 
@@ -1525,6 +1527,7 @@ export function queryWantsLandOnlyEnhanced(query: string): boolean {
 }
 
 export function queryWantsLandFlightCombo(query: string): boolean {
+  if (asksLandOrFlight(query)) return false;
   const normalized = normText(query);
   if (queryExplicitlyRejectsFlight(query)) return false;
   return (
