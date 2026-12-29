@@ -3,7 +3,6 @@ import {
   dbIsPaused,
   dbPauseReason,
   dbListPaused,
-  dbListRecent,
   dbMarkGetStarted,
   dbPauseSender,
   dbResumeSender,
@@ -19,7 +18,6 @@ export type PausedRow = {
   expires_at: string | null;
   reason?: string;
 };
-export type RecentSender = { sender_id: string; last_seen: string; display_name?: string };
 
 export async function isPaused(senderId: string): Promise<boolean> {
   return dbIsPaused(senderId);
@@ -83,13 +81,4 @@ export async function autoHandoffSender(senderId: string): Promise<void> {
 
 export async function storeSenderName(senderId: string, name: string): Promise<void> {
   await dbStoreSenderName(senderId, name);
-}
-
-export async function listRecent(): Promise<RecentSender[]> {
-  const rows = await dbListRecent();
-  return rows.map((r) => ({
-    sender_id: r.sender_id,
-    last_seen: r.last_seen,
-    display_name: r.display_name || undefined,
-  }));
 }

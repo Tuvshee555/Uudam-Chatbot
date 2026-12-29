@@ -242,6 +242,7 @@ export const Icons = {
       <path d="M21 12H9" />
     </>,
   ),
+  chat: makeIcon(<path d="M21 12a8 8 0 0 1-8 8H4l2.2-3A8 8 0 1 1 21 12z" />),
   bot: makeIcon(
     <>
       <rect x="5" y="7" width="14" height="10" rx="2" />

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Badge, Button, Card, Icons, Input, Select, Switch, Textarea, cx } from "@/components/ui";
 import type { DriveSyncDiagnostics, SettingsForm } from "@/lib/adminTypes";
 import { SectionHeading, StructuredEditor, TabHeader } from "./AdminShared";
@@ -14,6 +14,7 @@ export function SettingsTab({
   onSyncDriveNow,
   onSave,
   onRequestClear,
+  botSettings,
 }: {
   form: SettingsForm;
   setForm: React.Dispatch<React.SetStateAction<SettingsForm | null>>;
@@ -24,6 +25,8 @@ export function SettingsTab({
   onSyncDriveNow: () => void;
   onSave: () => void;
   onRequestClear: () => void;
+  /** Stopping the bot and its switches (BotSettings.tsx). */
+  botSettings: ReactNode;
 }) {
   function patch(partial: Partial<SettingsForm>) {
     setForm((prev) => (prev ? { ...prev, ...partial } : prev));
@@ -39,6 +42,7 @@ export function SettingsTab({
         title="Тохиргоо"
         description="Ботын үндсэн дүрэм, автомат хариу, товчлуур болон хүнд шилжүүлэх тохиргоо."
       />
+      {botSettings}
       {driveSync?.configured && (
       <Card className="p-4">
         <SectionHeading

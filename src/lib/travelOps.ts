@@ -38,7 +38,6 @@ export {
   dbGetHistory,
   dbIsPaused,
   dbListPaused,
-  dbListRecent,
   dbPauseSender,
   dbResumeSender,
   dbStoreSenderName,

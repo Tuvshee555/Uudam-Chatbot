@@ -9,8 +9,9 @@ import { AdminNavigation } from "@/components/admin/AdminNavigation";
 import { NAV_GROUPS } from "@/components/admin/AdminSidebarItem";
 import { AssistantTab } from "@/components/admin/AssistantTab";
 import { AnalyticsTab } from "@/components/admin/AnalyticsTab";
-import { BotTab } from "@/components/admin/BotTab";
+import { BotSettings } from "@/components/admin/BotSettings";
 import { CallAssistTab } from "@/components/admin/CallAssistTab";
+import { ChatHistoryTab } from "@/components/admin/chat/ChatHistoryTab";
 import { CustomerDocumentsTab } from "@/components/admin/CustomerDocumentsTab";
 import { ContractsTab } from "@/components/admin/contracts/ContractsTab";
 import { RegisterTab } from "@/components/admin/register/RegisterTab";
@@ -30,7 +31,7 @@ import { JsonEditorTab } from "@/components/admin/JsonEditorTab";
 import { CatalogueTab } from "@/components/admin/CatalogueTab";
 import { TripPhotoImportTab } from "@/components/admin/TripPhotoImportTab";
 import PosterTab from "@/components/admin/poster/PosterTab";
-import type { ControlState, DriveSyncDiagnostics, LeadCrmStatus, LeadStats, PageControlState, PauseRow, ReadinessReport, RecentRow, SettingsForm, TabKey, TravelBotSettings, TravelLead, TravelTrip } from "@/lib/adminTypes";
+import type { ControlState, DriveSyncDiagnostics, LeadCrmStatus, LeadStats, PageControlState, PauseRow, ReadinessReport, SettingsForm, TabKey, TravelBotSettings, TravelLead, TravelTrip } from "@/lib/adminTypes";
 import type { LeadAttentionSummary } from "@/lib/leadAttention";
 import { whileSomebodyIsHere } from "@/lib/adminIdle";
 import { changedSettingsFields } from "@/lib/adminPageUtils";
@@ -92,7 +93,6 @@ export default function AdminPage() {
   const [control, setControl] = useState<ControlState | null>(null);
   const [pageControls, setPageControls] = useState<PageControlState[]>([]);
   const [pausedRows, setPausedRows] = useState<PauseRow[]>([]);
-  const [recentRows, setRecentRows] = useState<RecentRow[]>([]);
   const [pauseReason, setPauseReason] = useState("");
   const [settings, setSettings] = useState<TravelBotSettings | null>(null);
   const [settingsForm, setSettingsForm] = useState<SettingsForm | null>(null);
@@ -160,7 +160,6 @@ export default function AdminPage() {
     setControl(null);
     setPageControls([]);
     setPausedRows([]);
-    setRecentRows([]);
     setLeads([]);
     setNewLeadCount(0);
     setLeadsLoaded(false);
@@ -243,7 +242,6 @@ export default function AdminPage() {
       setControl(pauseJson?.control || null);
       setPageControls(Array.isArray(pauseJson?.pages) ? pauseJson.pages : []);
       setPausedRows(Array.isArray(pauseJson?.paused) ? pauseJson.paused : []);
-      setRecentRows(Array.isArray(pauseJson?.recent) ? pauseJson.recent : []);
       return true;
     } catch {
       toast.error("Ботын төлөв ачаалж чадсангүй.");
@@ -519,12 +517,12 @@ export default function AdminPage() {
   // every 5 s there, every 20 s elsewhere (each poll is a database read), while somebody is
   // at the admin (adminIdle.ts).
   useEffect(() => {
-    const PAUSE_POLL_MS = tab === "bot" ? 5_000 : 20_000;
+    const PAUSE_POLL_MS = 20_000;
     return whileSomebodyIsHere(() => {
       if (authRef.current !== "signed_in") return;
       void loadPauseState();
     }, PAUSE_POLL_MS);
-  }, [loadPauseState, tab]);
+  }, [loadPauseState]);
   // Leads that need a person (leadAttention.ts), checked every 20 s even while this browser tab
   // is in the background. New activity raises a browser notification (when staff allowed it)
   // and a toast. Only an open dashboard is alerted: nothing is sent anywhere else from here.
@@ -561,10 +559,6 @@ export default function AdminPage() {
     const poll = setInterval(() => void check(), LEAD_POLL_MS);
     return () => { stopped = true; clearInterval(poll); };
   }, [authState, fetchWithAdmin, loadLeadsState, toast]);
-  const pausedIds = useMemo(
-    () => new Set(pausedRows.map((row) => row.sender_id)),
-    [pausedRows],
-  );
   const handoffRows = useMemo(
     () => pausedRows.filter((row) => row.reason === "handoff"),
     [pausedRows],
@@ -882,7 +876,7 @@ export default function AdminPage() {
     setSidebarChoice(hide ? "1" : "0");
     if (leaving) window.requestAnimationFrame(() => document.getElementById(hide ? "admin-navigation-show" : "admin-navigation-hide")?.focus());
   }
-  const fullBleed = tab === "assistant" || tab === "call" || tab === "contracts" || tab === "register";
+  const fullBleed = tab === "assistant" || tab === "call" || tab === "contracts" || tab === "register" || tab === "bot";
   if (authState !== "signed_in") {
     return (
       <AdminLoginGate
@@ -947,7 +941,7 @@ export default function AdminPage() {
         </div>
         <div className="flex shrink-0 items-center gap-2 sm:gap-3">
           {handoffRows.length > 0 && (
-            <button type="button" aria-label={`${handoffRows.length} хэрэглэгч зөвлөх хүлээж байна. Ботын хяналт нээх`} onClick={() => selectAdminTab("bot")} className="rounded-full transition-opacity hover:opacity-80">
+            <button type="button" aria-label={`${handoffRows.length} хэрэглэгч зөвлөх хүлээж байна. Чатын түүх нээх`} onClick={() => selectAdminTab("bot")} className="rounded-full transition-opacity hover:opacity-80">
               <Badge tone="warning" dot>
                 <Icons.user size={13} /> {handoffRows.length}
               </Badge>
@@ -987,8 +981,8 @@ export default function AdminPage() {
                     </p>
                   </div>
                 </div>
-                <Button size="sm" variant="secondary" onClick={() => selectAdminTab("bot")}>
-                  Ботын хяналт нээх
+                <Button size="sm" variant="secondary" onClick={() => selectAdminTab("settings")}>
+                  Сэргээх тохиргоо нээх
                 </Button>
               </div>
             </div>
@@ -1000,7 +994,7 @@ export default function AdminPage() {
               </Alert>
             </div>
           )}
-          {readiness && readiness.issues.length > 0 && tab !== "call" && (tab !== "register" || readiness.issues.some((issue) => issue.severity === "critical")) && (
+          {readiness && readiness.issues.length > 0 && tab !== "call" && ((tab !== "register" && tab !== "bot") || readiness.issues.some((issue) => issue.severity === "critical")) && (
             <details className="mb-4 border-b border-line pb-3" open={readiness.issues.some((issue) => issue.severity === "critical")}>
               <summary className="cursor-pointer text-sm font-medium text-ink-muted">Системийн шалгалт: {readiness.score}/10 · {readiness.issues.length} анхааруулга</summary>
               <Alert
@@ -1104,25 +1098,8 @@ export default function AdminPage() {
             <TripCalendarTab trips={trips} onEditTrip={beginEditTrip} />
           )}
           {tab === "bot" && (
-            <BotTab
-              control={control}
-              settings={settings}
-              pageControls={pageControls}
-              pauseReason={pauseReason}
-              setPauseReason={setPauseReason}
-              recentRows={recentRows}
-              pausedRows={pausedRows}
-              pausedIds={pausedIds}
-              busyKey={busyKey}
-              apiFetch={fetchWithAdmin}
-              onPauseAction={(action, senderId, ms, pageId) =>
-                void runPauseAction(action, senderId, ms, pageId)
-              }
-              onSettingsChanged={() => void loadSettingsState()}
-              onConversationsChanged={() => void loadPauseState()}
-              openSender={chatToOpen}
-              onOpened={clearChatToOpen}
-            />
+            <ChatHistoryTab apiFetch={fetchWithAdmin} openSender={chatToOpen} onOpened={clearChatToOpen} onChanged={() => void loadPauseState()}
+              onCreateContract={(customer) => { setContractCustomer(customer); selectAdminTab("contracts"); }} />
           )}
           {tab === "leads" && (
             <LeadsTab
@@ -1168,6 +1145,10 @@ export default function AdminPage() {
               onSyncDriveNow={() => void syncDriveNow()}
               onSave={() => void saveSettings()}
               onRequestClear={() => setConfirmClear(true)}
+              botSettings={
+                <BotSettings control={control} settings={settings} pageControls={pageControls} pauseReason={pauseReason} setPauseReason={setPauseReason} busyKey={busyKey} apiFetch={fetchWithAdmin}
+                  onPauseAction={(action, pageId) => void runPauseAction(action, undefined, undefined, pageId)} onSettingsChanged={() => void loadSettingsState()} />
+              }
             />
           )}
           {tab === "analytics" && (

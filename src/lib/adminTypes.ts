@@ -198,8 +198,6 @@ export type PauseRow = {
   reason?: string;
 };
 
-export type RecentRow = { sender_id: string; last_seen: string; display_name?: string };
-
 export type ControlState = {
   bot_paused: boolean;
   pause_reason: string | null;

@@ -691,21 +691,6 @@ export async function dbListPaused(): Promise<SenderRow[]> {
   return result?.rows ?? [];
 }
 
-export async function dbListRecent(): Promise<SenderRow[]> {
-  const ready = await ensureTravelSchema();
-  if (!ready) return [];
-  const result = await queryNeon<SenderRow>(
-    `SELECT sender_id, platform, display_name, last_seen, msg_count,
-            paused, pause_reason, paused_at, expires_at
-     FROM travel_senders
-     WHERE ${ownedBrandSql()}
-     ORDER BY last_seen DESC
-     LIMIT 50`,
-    [],
-  );
-  return result?.rows ?? [];
-}
-
 export async function dbListSendersWithoutName(): Promise<{ sender_id: string; platform: string }[]> {
   const ready = await ensureTravelSchema();
   if (!ready) return [];

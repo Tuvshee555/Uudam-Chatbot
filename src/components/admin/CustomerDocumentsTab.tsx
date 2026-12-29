@@ -60,7 +60,7 @@ function Avatar({ name, size = "md" }: { name: string; size?: "sm" | "md" }) {
 }
 
 /** A number the customer left: one click copies it. */
-function PhoneChip({ phone }: { phone: string }) {
+export function PhoneChip({ phone }: { phone: string }) {
   const [copied, setCopied] = useState(false);
   return (
     <button

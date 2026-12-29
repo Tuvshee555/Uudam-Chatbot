@@ -2,7 +2,6 @@ import type { NextApiRequest, NextApiResponse } from "next";
 import {
   isPaused,
   listPaused,
-  listRecent,
   pauseBot,
   resumeBot,
   storeSenderName,
@@ -36,7 +35,6 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       const pageControls = await listPageControls();
       return res.status(200).json({
         paused: await listPaused(),
-        recent: await listRecent(),
         control: await getBotControl(),
         pages: pageControls.map((c) => ({
           ...c,

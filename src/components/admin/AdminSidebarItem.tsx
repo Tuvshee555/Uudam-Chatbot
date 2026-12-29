@@ -25,7 +25,7 @@ export const NAV_GROUPS: Array<{
       { key: "contracts", label: "Гэрээ", icon: <Icons.edit size={16} /> },
       { key: "register", label: "Бүртгэл", icon: <Icons.users size={16} /> },
       { key: "leads", label: "Хүсэлтүүд", icon: <Icons.user size={16} /> },
-      { key: "bot", label: "Ботын хяналт", icon: <Icons.control size={16} /> },
+      { key: "bot", label: "Чатын түүх", icon: <Icons.chat size={16} /> },
       { key: "trips", label: "Аяллууд", icon: <Icons.trips size={16} /> },
       { key: "assistant", label: "AI туслах", icon: <Icons.ai size={16} /> },
       { key: "call", label: "Дуудлага", icon: <Icons.phone size={16} /> },
