@@ -629,6 +629,9 @@ export function sanitizeAssistantReply(text: string) {
     .replace(/\[([^\]]*)\]\((https?:\/\/[^)]+)\)/g, "$2")
     .replace(/https?:\/\/[^\s<>]+/g, (url) => `${urlPrefix}${urls.push(url) - 1}END`);
   const withoutInternalVocabulary = protectedText
+    // «Таны нэр <word> юу?», «<word> гэж ойлголоо.»: a joke word taken for a name (live 12-29); the bot never asks who somebody is.
+    .replace(/Таны\s+нэр\s+\p{L}+\s+(?:юу|уу|үү|юү)\s*\?\s*/giu, "")
+    .replace(/^\s*\p{L}+\s+гэж\s+ойлголоо\s*[.!]\s*/iu, "")
     .replace(/\bContext-(?:д|т)/gi, "манай аяллын мэдээлэлд")
     .replace(/\bContext\b/gi, "аяллын мэдээлэл");
   const cleaned = normalizeWhitespace(stripScoldingRepeatPhrases(stripControlTokens(stripMarkdown(stripLeakedPlaceholders(withoutInternalVocabulary)))))

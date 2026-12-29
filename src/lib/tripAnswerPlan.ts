@@ -17,10 +17,11 @@ import { customerDate as mnDate } from "./customerDate";
 import { dateIsOnSale, renderOfferReplyWithConditions } from "./tripFareBlock";
 import { formatTripHotel, tripHotels } from "./tripHotelReply";
 import { hasSeatsIntent } from "./travelFastPaths";
-import { formatPassengerPriceLines } from "./travelFastPathsPricing";
+import { formatPassengerPriceLines, hasIncludedInPriceIntent } from "./travelFastPathsPricing";
 import { GENERIC_ROUTE_WORDS, normText } from "./travelTextNorm";
 import { isReferReply } from "./reply";
 import { ADULT_COUNT_QUESTION } from "./selectionAnswer";
+import { asksAboutGoingAlone } from "./wayOfTravel";
 import { birthYearTotals, undecidedByBirthYear } from "./birthYearTotals";
 
 
@@ -656,7 +657,12 @@ export function buildTripAnswerPlan(input: {
   }
   if (request.topics.includes("includes")) {
     const asked = (item: string) => !preferences.includes.length || preferences.includes.some((target) => target.pattern.test(item));
-    const { included, excluded } = preferences.full || preferences.includes.length
+    // «Ганцаараа явж болох уу»: only what the trip says about one person in a room; nothing said, a consultant answers.
+    const alone = asksAboutGoingAlone(intentText) && request.topics.length === 1 && !preferences.includes.length && !hasIncludedInPriceIntent(intentText);
+    const forOne = (item: string) => /ганцаараа|нэг\s+өрөөнд|single/iu.test(item);
+    const { included, excluded } = alone
+      ? { included: strings(trip.extra.included_items).filter(forOne), excluded: strings(trip.extra.excluded_items).filter(forOne) }
+      : preferences.full || preferences.includes.length
       ? { included: strings(trip.extra.included_items).filter(asked), excluded: strings(trip.extra.excluded_items).filter(asked) }
       : linesAboutTheAskedItem(strings(trip.extra.included_items), strings(trip.extra.excluded_items), intentText);
     const foodTarget = preferences.requiredIncludes.find((target) => target.label === "Хоол");

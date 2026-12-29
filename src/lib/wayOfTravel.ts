@@ -47,3 +47,18 @@ export const asksTravelDetail = (text: string): boolean => detailAsked(text) !==
 /** «… нэгдээд», «… negdeed»: joining the group somewhere on the way. «Нэгдүгээр», «нэгдэх өдөр» are numbers. */
 const JOINS = /(?<!\p{L})(?:нэгд(?:ээд|эж|вэл|мээр|ье|эхээр|эх(?=\s+(?:бол|юм|гэс|уу|үү)))|negd(?:eed|ej|vel|wel|meer|eheer|eh(?=\s+(?:bol|yum|ges|uu))))(?!\p{L})/iu;
 export const asksToJoinThere = (text: string): boolean => JOINS.test(text) && /груп|баг|аял|явах|очоод|grup|group|a[iy]a?l|ya[vw]ah/iu.test(text);
+
+const ALONE = String.raw`(?:ганцаараа|gan[ct]?[sz]?aaraa)`;
+/**
+ * «өөр ганцаараа эмэгтэй хүн бгаа болов уу», «өрөөний хань олдох уу»: who else travels, to share a room. Nobody but a
+ * consultant knows; it was answered with what the fare includes (live 2026-12-29).
+ */
+const COMPANION = new RegExp([
+  String.raw`(?<!\p{L})(?:өөр|бас|uur|oor|bas)\s+(?:\p{L}+\s+){0,2}?${ALONE}\s+(?:\p{L}+\s+){0,3}?(?:хүн|хүмүүс|эмэгтэй|эрэгтэй|hun|humuus|emegtei|eregtei)`,
+  String.raw`${ALONE}\s+(?:\p{L}+\s+){0,2}?(?:эмэгтэй|эрэгтэй|хүмүүс|emegtei|eregtei|humuus)\s+(?:\p{L}+\s+)?(?:бий|бай|бга|бгаа|бн|bii|bai|bga|bn)`,
+  String.raw`(?:өрөө(?:ний|нд)|[ouө]r[ouө]+(?:nii|nd))\s*(?:хань|хамтрагч|найз|hani?|hamtragch|naiz)(?!\p{L})`,
+].join("|"), "iu");
+export const asksForCompanion = (text: string): boolean => COMPANION.test(text);
+
+/** «Ганцаараа явж болох уу»: a question about going alone, not about everything the fare covers. */
+export const asksAboutGoingAlone = (text: string): boolean => new RegExp(ALONE, "iu").test(text);

@@ -9,6 +9,7 @@ import { ALL_OF_US, GENERIC_ROUTE_WORDS, canonicalPartyWords, normText, phonetic
 import type { TripTransport } from "./tripFacts";
 import { parseRequestedFacts, requestedFactsFromText, type RequestedFact } from "./requestedFacts";
 import { namesAHotel } from "./tripHotelNames";
+import { asksAboutGoingAlone } from "./wayOfTravel";
 
 export const TRIP_TOPICS = ["price", "availability", "dates", "hotel", "duration", "transport", "program", "includes", "booking_terms", "weather", "photos", "comparison", "budget", "discount"] as const;
 export type TripTopic = typeof TRIP_TOPICS[number];
@@ -274,13 +275,15 @@ export function buildTripRequest(text: string, trips: TravelTrip[], understandin
     // traveller questions found no topic and fell to silence when the model was not consulted.
     ["dates", /hezee|garah\s*(?:udur|odor|ognoo)|ogno|хэзээ|огноо/i],
     ["duration", /hed\s*honog|honog|hugatsaa/i],
-    ["includes", /bagts|hool|orson\s*(?:uu|yu)|ганцаараа|ganz?aaraa|single/i],
+    ["includes", /bagts|hool|orson\s*(?:uu|yu)|single/i],
     ["program", /hotolbor|xutulbur|hutulbr|цуглах|уулзах|tsuglah|uulzah|marshrut|маршрут/i],
     // "3 дахь өдөр юу хийх вэ", "3 dahi udur": one day of the programme (held-out 2026-11-02).
     ["program", DAY_OF_PROGRAMME],
     ["availability", /\b(?:bga|bgaa|bn\s*uu|bnu|baigaa)\b/i],
   ];
   for (const [topic, pattern] of patterns) if (pattern.test(turn)) topics.add(topic);
+  // «Ганцаараа явж болох уу»: the single-room lines, and only when nothing else is asked (live 12-29).
+  if (!topics.size && asksAboutGoingAlone(turn)) topics.add("includes");
   // "Үлдэгдлээ хэзээ төлөх вэ" asks WHEN TO PAY, not when the trip departs (held-out 2026-11-02).
   if (/(?:хэзээ|хэдийд|hezee)\s+(?:төл|tul)|үлдэгд|uldegd/iu.test(turn)) { topics.delete("dates"); topics.delete("price"); }
   // "бээжин шууд нислэгтэй аялал" names the trip by its kind; it does not ask how one

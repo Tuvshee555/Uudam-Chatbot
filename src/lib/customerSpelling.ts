@@ -59,6 +59,12 @@ const SPELLINGS: Array<[RegExp, string]> = [
   // «5 өдрийн аялал», «5 honogiin aylal», «7 udriin ayalal»: a trip's length, said the way the rules read it. A day of the
   // month («1 сарын 5 өдрийн») is not one.
   [/(?<!(?:сарын|сар|sariin|sar)\s*|[\d./,-]\s?)(\d{1,2})\s*-?\s*(?:өдрийн|[uoө]d[uoö]?r(?:iin|iyn|in)|[hx]on[ou]?g(?:iin|iyn|in))(?=\s+(?:аял|a[iy]a?l|хөтөлбөр|h[uo]t[uo]l))/giu, "$1 хоногийн"],
+  // «Ямар2 аялал», «yamar2 aylal», «юу2 авах»: the word said twice.
+  [/(?<!\p{L})(ямар|юу|хаана|хэзээ|yamar|yuu?|haana|hezee)\s?2(?=\s+\p{L})/giu, "$1 $1"],
+  // «Ойрхон нислэг явах газар бну»: somewhere to fly to, «газар» being a place and not «by land».
+  [/(?:(?<!\p{L})(?:ойрхон|oirhon)\s+)?(?<!\p{L})(?:нисл[эе]г(?:ээр|т[эе]й)?|nisl[ei]g(?:eer|tei)?)\s+(?:(?:явах|yvah|yavah|yawah)\s+)?(?:газар|gazar)(?=\s*(?:бн|бай|бий|бол|bn|bai|bii|bga|[?.!]|$))/giu, "ямар нислэгтэй аяллууд"],
+  // «Би нь ганцаараа явах нь ээ»: one grown-up. A question («ганцаараа явж болох уу») is not one.
+  [/^\s*(?:(?:би|bi)\s+)?(?:(?:нь|ni)\s+)?(?:ганцаараа|gan[ct]?[sz]?aaraa)(?:\s+(?:явна|явах|явмаар|явъя|yavna|yvna|yavah|yvah|yawna|yawah))?(?:\s+(?:байна|бна|байгаа|юм|bna|bgaa|yum))?(?:\s+(?:нь|ni))?(?:\s*(?:ээ|аа|шүү|ee|shuu))?\s*[.!]*\s*$/iu, "1 том хүн"],
   // The Russian spelling of a Chinese name: «чж» is the sound Mongolian writes «ж».
   [/чж/giu, "ж"],
   // «Саынмбнуу», «Сайнбнуу»: the greeting run together.

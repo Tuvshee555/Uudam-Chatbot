@@ -23,8 +23,8 @@ const storedPlaces = (trip: TravelTrip): string => {
   const extra = trip.extra as { destinations?: unknown; aliases?: unknown } | null | undefined;
   return [extra?.destinations, extra?.aliases].flatMap((list) => Array.isArray(list) ? list.map(String) : []).join(" ");
 };
-const goesTo = (trip: TravelTrip, place: string) => holds(`${trip.route_name} ${storedPlaces(trip)}`, place);
-const isOpen = (trip: TravelTrip, now: Date) => trip.status === "active" && trip.extra?.customer_visible !== false && upcomingDepartures(trip, now).some((date) => dateIsOnSale(trip, date, now));
+export const goesTo = (trip: TravelTrip, place: string) => holds(`${trip.route_name} ${storedPlaces(trip)}`, place);
+export const isOpen = (trip: TravelTrip, now: Date) => trip.status === "active" && trip.extra?.customer_visible !== false && upcomingDepartures(trip, now).some((date) => dateIsOnSale(trip, date, now));
 const spelled = (place: string) => place.charAt(0).toUpperCase() + place.slice(1);
 
 /** The one place the message names, or null. */

@@ -66,7 +66,8 @@ import { destinationWords, getConstraintLedger, ledgerCarryFor, recordConstraint
 import { otherPlacesQuestion } from "./otherPlacesOffer";
 import { noFlightThere, passedThroughOnly } from "./placeOffer";
 import { parseNumberedChoice } from "./numberedChoice";
-import { asksIfByFlight, asksLandOrFlight, asksToJoinThere, asksTravelDetail, travelDetailUnknown } from "./wayOfTravel";
+import { sightAnswer } from "./sightQuestion";
+import { asksForCompanion, asksIfByFlight, asksLandOrFlight, asksToJoinThere, asksTravelDetail, travelDetailUnknown } from "./wayOfTravel";
 import { pointsBackAtTrip, verdictAgainstAnchor } from "./tripIdentity";
 import { websiteTripLinksInText } from "./bookingWebsite";
 import { asksForTripInfo, WHICH_TRIP_CLARIFY_REPLY } from "./reply";
@@ -659,7 +660,7 @@ async function routeFastPathTextInner(input: {
     await clearClarificationState(senderId);
     return { matchText: markNoTrip(text), scopedClarify: null, endedTrip: trip, ...(ask !== text ? { requestText: ask } : {}) };
   };
-  if (hasUnsupportedOriginRequest(text) || asksToJoinThere(text)) {
+  if (hasUnsupportedOriginRequest(text) || asksToJoinThere(text) || asksForCompanion(text)) {
     return { matchText: markNoTrip(text), scopedClarify: null, unsupportedRequest: true };
   }
   // A shared website page identifies its trip before model interpretation,
@@ -796,6 +797,13 @@ async function routeFastPathTextInner(input: {
   const listTrips = [...pendingTrips, ...hiddenTrips];
   const openRows = choice && !pendingTrips.length ? await offeredList(senderId) : [];
 
+  // «<place> <sight> үзүүлэх үү»: which of the trips go there, in their programmes' own words (sightQuestion.ts).
+  const sight = choice || tappedOwnButton ? null : sightAnswer(text, listTrips, pendingTrips.length ? undefined : tripInPlay, trips, now);
+  if (sight === "unknown") return { matchText: markNoTrip(text), scopedClarify: null, unsupportedRequest: true };
+  if (sight) {
+    if (sight.tripIds.length > 1 || sight.tripIds[0] !== tripInPlay?.id) await setClarificationState(senderId, sight.tripIds);
+    return { matchText: text, scopedClarify: null, ready: sight };
+  }
   if (!choice && !tappedOwnButton) {
     const otherDays = weekdayWishReply(text, pendingTrips, now);
     if (otherDays) {
