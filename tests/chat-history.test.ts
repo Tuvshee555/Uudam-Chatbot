@@ -144,3 +144,16 @@ test("one person's line for a chat opened from another tab", async () => {
   assert.equal(await chatOf("p-other"), null);
   assert.equal(await chatOf("nobody"), null);
 });
+
+test("a greeting with nothing after it is not a question; under a consultant's hand it still waits", async () => {
+  await person("p-hi", "Мэндэе", [["user", "sn bnu", 4]]);
+  await person("p-hi-asks", "Асуухан", [["user", "sn bnu une hed ve", 4]]);
+  await person("p-hi-held", "Хүлээгч", [["staff", "Бий", 30], ["user", "Сайн байна уу", 4]], { paused: "operator_reply", until: "9999-01-01" });
+  try {
+    const waiting = names(await list({ view: "waiting" }));
+    assert.ok(waiting.includes("Асуухан") && waiting.includes("Хүлээгч"), waiting.join());
+    assert.ok(!waiting.includes("Мэндэе"), waiting.join());
+  } finally {
+    for (const table of ["travel_conversations", "travel_senders"]) await db.query(`DELETE FROM ${table} WHERE sender_id LIKE 'p-hi%'`);
+  }
+});

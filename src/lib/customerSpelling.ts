@@ -42,6 +42,11 @@ const SPELLINGS: Array<[RegExp, string]> = [
   [/(?<=(?:байгаа|бгаа)\s*)юж(?!\p{L})/giu, "юу"],
   [word("ба?й?га+м\\s?у+"), "байгаа юу"],
   [word("ba?i?ga+m\\s?u+"), "baigaa yu"],
+  // «шууд нэислэг», «нислег».
+  [/(?<!\p{L})(?!нислэг)н[эеи]{1,3}сл[эе]г/giu, "нислэг"],
+  // «5 өдрийн аялал», «5 honogiin aylal», «7 udriin ayalal»: a trip's length, said the way the rules read it. A day of the
+  // month («1 сарын 5 өдрийн») is not one.
+  [/(?<!(?:сарын|сар|sariin|sar)\s*|[\d./,-]\s?)(\d{1,2})\s*-?\s*(?:өдрийн|[uoө]d[uoö]?r(?:iin|iyn|in)|[hx]on[ou]?g(?:iin|iyn|in))(?=\s+(?:аял|a[iy]a?l|хөтөлбөр|h[uo]t[uo]l))/giu, "$1 хоногийн"],
   // «Саынмбнуу», «Сайнбнуу»: the greeting run together.
   [/^\s*са\p{L}{1,2}н?м?бн[ау]+(?!\p{L})/iu, "сайн байна уу"],
 ];

@@ -9,10 +9,11 @@
 import { appendMessage } from "./conversation";
 import { rateLimitAsync } from "./rateLimit";
 import { scheduleCustomerMemoryUpdate } from "./conversationMemory";
-import { scheduleCustomerAttachmentProcessing, scheduleCustomerImageProcessing, type FileAttachmentInput } from "./customerDocuments";
+import { scheduleCustomerAttachmentProcessing, scheduleCustomerImageProcessing, tripsOnOwnAd, type FileAttachmentInput } from "./customerDocuments";
 import { reserveCustomerImages, scheduleReservedCustomerImages } from "./customerImageIngest";
 import { isPaused } from "./pause";
 import { createLead, hasRecentOpenLead, isPagePaused, listTrips } from "./travelOps";
+import { withoutHiddenTrips } from "./travelFastPathsSearch";
 import type { AttachmentReplyPayload, Platform } from "./webhookDedup";
 import {
   classifyError,
@@ -138,6 +139,18 @@ export async function buildMatchedTripReply(docs: ProcessedDocumentLike[]): Prom
   return { reply: routeName, tripId: exact[0].id };
 }
 
+/**
+ * The agency's own ad sent back as a picture («<place> аялал», or two trips on one poster) fits several trips: they are
+ * listed, as when the customer types the same words. 27 of 89 trip pictures in 45 days got silence (12-29).
+ */
+export async function buildOwnAdTripsReply(docs: ProcessedDocumentLike[]): Promise<AttachmentReplyPayload | null> {
+  const shots = docs.filter((doc) => doc.category === "trip_screenshot");
+  if (shots.length !== 1 || shots[0].extracted_json?.trip_match) return null;
+  const trips = withoutHiddenTrips(await listTrips({ status: "active" }));
+  const tripIds = tripsOnOwnAd(shots[0].extracted_json ?? {}, trips).map((trip) => trip.id);
+  return tripIds.length > 1 ? { reply: "REFER", tripIds } : null;
+}
+
 async function deliverProcessedDocuments(input: {
   platform: Platform; senderId: string; pageId: string;
   trace?: { requestId: string; correlationId: string };
@@ -146,15 +159,17 @@ async function deliverProcessedDocuments(input: {
   const { platform, senderId, pageId, trace } = input;
   scheduleCustomerMemoryUpdate({ senderId, requestId: trace?.requestId,
     correlationId: trace?.correlationId, source: "api.webhook.attachments" });
-  await leadForUnmatchedTripScreenshot(docs, { platform, senderId, trace });
-  if ((await isPagePaused(pageId)) || (await isPaused(senderId))) {
+  const stopped = (await isPagePaused(pageId)) || (await isPaused(senderId));
+  const confirmation = buildDocumentReceivedMessage(docs);
+  const listed = stopped || confirmation ? null : await buildOwnAdTripsReply(docs);
+  if (!listed) await leadForUnmatchedTripScreenshot(docs, { platform, senderId, trace });
+  if (stopped) {
     recordCounter("webhook.document_received_suppressed_total", 1, { platform });
     return;
   }
   // One response per upload: sensitive documents go to staff; a trip poster
   // identifies its canonical trip without adding an unsolicited brochure.
-  const confirmation = buildDocumentReceivedMessage(docs);
-  const reply = confirmation ? { reply: confirmation, pauseAfter: true } : await buildMatchedTripReply(docs);
+  const reply = confirmation ? { reply: confirmation, pauseAfter: true } : listed ?? await buildMatchedTripReply(docs);
   if (!reply) return;
   try {
     await input.deliverReply(reply);

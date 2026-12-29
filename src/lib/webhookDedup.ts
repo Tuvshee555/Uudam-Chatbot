@@ -22,6 +22,8 @@ export type AttachmentReplyPayload = {
   reply: string;
   /** Internal, catalog-resolved screenshot identity; never read from Meta's payload. */
   tripId?: string;
+  /** The trips the agency's own ad on the picture fits, when it fits several: they are listed. */
+  tripIds?: string[];
   pauseAfter?: boolean;
 };
 export type PendingConversationPayload = {

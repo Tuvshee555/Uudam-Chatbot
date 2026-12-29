@@ -612,6 +612,29 @@ export function matchTripFromDocument(
   return null;
 }
 
+/** Our own ad (either brand), not another company's programme. */
+const OWN_AD = /уудам|uudam|магнай|magnai/iu;
+
+/**
+ * The trips an ad of ours fits when it is no single trip: those selling at the printed prices, else those its title names.
+ * Another company's ad, or one whose title names no place of ours, gives none.
+ */
+export function tripsOnOwnAd(extracted: Record<string, unknown>, trips: TravelTrip[]): TravelTrip[] {
+  const trip = extracted.trip && typeof extracted.trip === "object" ? (extracted.trip as Record<string, unknown>) : {};
+  const title = compactValue(trip.title);
+  if (title.length < 3 || !OWN_AD.test(compactValue(trip.operator))) return [];
+  const namedBy = (words: string): TravelTrip[] => {
+    const found = resolveTripFromUserMessage(words, trips, { allowLooseFallback: false });
+    return found.status === "verified" && found.trip ? [found.trip] : found.status === "ambiguous" ? found.candidates : [];
+  };
+  const whole = namedBy(title);
+  // «<A> – <B>, <A> – <C> аялал»: one poster, two trips, each named in its own part of the title.
+  const named = [...new Map([title, ...title.split(/[,;]|\sболон\s/u)].flatMap(namedBy).map((option) => [option.id, option])).values()];
+  const amounts = screenshotAmounts(compactValue(trip.price_text));
+  const priced = named.filter((option) => tripFares(option as unknown as Record<string, unknown>).some((fare) => amounts.includes(fare)));
+  return priced.length > 1 ? priced : whole.length > 1 ? whole : [];
+}
+
 /** "Аяллын үнэ 1.234.000₮" → [1234000]; small numbers (days, ages) are not prices. */
 function screenshotAmounts(text: string): number[] {
   return (text.match(/\d{1,3}(?:[.,\s]\d{3})+|\d{6,}/g) || [])

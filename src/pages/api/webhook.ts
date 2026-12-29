@@ -49,7 +49,7 @@ import { soldOutNamedReply } from "../../lib/soldOutNamed";
 import { buildEndedTripReply } from "../../lib/endedTrip";
 import { isSharedTripPost } from "../../lib/sharedTripPost";
 import { judgeDateMiss } from "../../lib/dateMiss";
-import { unanswerableForList } from "../../lib/listCompleteness";
+import { tripsWithAskedStars, unanswerableForList } from "../../lib/listCompleteness";
 import { decideTripAnswer, type TripAnswerDecision } from "../../lib/tripAnswerDecision";
 import { verifyTripReply } from "../../lib/tripReplyVerification";
 import { presentAssistantReply, replyPreferences } from "../../lib/chatbotReplyPolicy";
@@ -775,6 +775,13 @@ async function handleMessageTurn(
   // behavior lives in webhookPhotoOnly.ts (extracted for the 2,000-line cap).
   const botSettings = await getTravelBotSettings();
   const botControl = await getBotControl();
+  if (attachmentReply?.tripIds) {
+    const fits = (await getGroundingTrips()).filter((trip) => trip.status === "active" && attachmentReply.tripIds!.includes(trip.id));
+    const reply = fits.length > 1 ? buildAmbiguousTripReply(fits) : "REFER", shown = displayedClarificationTrips(reply, fits);
+    await deliverFastPathReply({ reply, failTag: "attachment_trips", rememberSource: "api.webhook.attachment_trips", catalogTripIds: fits.map((trip) => trip.id),
+      buttons: buildClarificationButtons(shown), afterDeliver: () => setClarificationState(senderId, shown.map((trip) => trip.id), fits.map((trip) => trip.id)) });
+    return;
+  }
   if (attachmentReply) {
     // The vision pipeline has already matched this customer-supplied poster.
     // Reload its canonical ID before it can become grounding evidence.
@@ -1766,7 +1773,9 @@ async function handleMessageTurn(
     if (routed.scopedClarify && routed.scopedClarify.length > 0 && !wantsDateAvailability) {
       // A list answers "which trip?", not a question none of these trips can answer (listCompleteness.ts).
       const unanswerable = unanswerableForList({ text: routed.requestText || text, trips: await getTrips(), understanding: routed.understanding });
-      if (unanswerable.length) {
+      const starred = tripsWithAskedStars(routed.requestText || text, unanswerable, routed.scopedClarify);
+      if (starred) Object.assign(routed, { scopedClarify: starred.trips, scopedClarifyNote: routed.scopedClarifyNote || starred.note });
+      else if (unanswerable.length) {
         await deliverFastPathReply({ reply: "REFER", failTag: `scoped_clarify_unanswerable:${unanswerable.join(",")}`,
           rememberSource: "api.webhook.scoped_clarify_unanswerable", counter: "webhook.scoped_clarify_unanswerable_total" });
         return;
@@ -1855,6 +1864,8 @@ async function handleMessageTurn(
   // list it from the DB instead of a silent no-data handoff.
   {
     let listing = buildCatalogListingReply(intentText, await getTrips());
+    // «<Улс> 1 сард аялал»: the routing found the country's trips (countryAsk.ts), so its name is no unknown place.
+    if (listing?.unknownPlace && (await getRouted()).scopedClarify?.length) listing = null;
     if (listing?.unknownPlace) listing = withEndedTripNotice(listing, intentText, await getArchivedTrips());
     if (listing && (
       listing.authoritative === true ||

@@ -7,6 +7,8 @@ import { ATTENTION_DAYS } from "./leadAttention";
 import { ownedBrandSql } from "./brand";
 import { readableMessage, type ChatListResponse, type ChatRole, type ChatRow, type ChatView } from "./chatListTypes";
 import { CHAT_RETENTION_DAYS } from "./chatRetention";
+import { shortWordsWrittenOut } from "./fromDay";
+import { isKnownGreetingPhrase } from "./greetingPhrases";
 import { isSocialMessage } from "./messageNeed";
 import { queryNeon } from "./neonDb";
 import { nameKey } from "./register/sheet";
@@ -28,6 +30,8 @@ const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
 /** A sticker, a full stop, «за», «ok»: the chat ended there and nobody owes an answer. */
 const CLOSING = /^(?:\[Хэрэглэгч стикер илгээсэн\]|[\p{P}\p{S}\s]*|(?:[аa]+н*\s*)?(?:з+а+|z+a+|ok(?:ay|ey)?|ок(?:ей)?|tgi+|тэгий|тэгье|tgy)(?:\s*(?:з+а+|z+a+|ok|ок))*[\p{P}\p{S}\s]*)$/iu;
 const closes = (text: string) => text !== "" && (CLOSING.test(text) || isSocialMessage(text));
+/** «sn bnu» and nothing after it, where no consultant has taken over: the greeting was answered (often by Meta's own, which is not stored). */
+const onlyGreets = (text: string) => text !== "" && isKnownGreetingPhrase(shortWordsWrittenOut(text));
 const like = (text: string) => `%${text.replace(/[\\%_]/g, "\\$&")}%`;
 
 /** The part of a message around the searched words, so they are visible in one short line. */
@@ -51,7 +55,7 @@ function toChat(row: Row, words: string, now: number): ChatRow {
     lastRole: role,
     lastText: readableMessage(text).slice(0, SNIPPET),
     lastFile: row.file === "image" ? "image" : row.file ? "file" : "",
-    waiting: fresh && (askedForPerson || (role === "user" && !closes(text))),
+    waiting: fresh && (askedForPerson || (role === "user" && !closes(text) && (row.paused || !onlyGreets(text)))),
     paused: row.paused ? { reason: row.pause_reason ?? "", until: row.expires_at ? iso(row.expires_at) : null } : null,
     found: row.hit_id ? { id: Number(row.hit_id), role: roleOf(row.hit_role ?? ""), text: snippetAround(row.hit_text ?? "", words) } : null,
     foundBy: row.found_by ?? "",

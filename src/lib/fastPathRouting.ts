@@ -33,7 +33,7 @@ import { NEAREST_DATES_MARKER } from "./dateAlternatives";
 import { asksReturnDate, departureForReturn, departureReturningOn, lengthsOfList, returnDateReply, returnDaysReply, returningTripsReply, returnsOfList, tripsLeavingOn, typedLeavingDay, tripsReturningOn, wantedReturnDate } from "./returnDate";
 import { answerFromAd, getAdContext } from "./adContext";
 import { weekdayWishReply } from "./weekdayWish";
-import { countryAskReply, namedCountry } from "./countryAsk";
+import { countryAskReply, namedCountry, tripsOfNamedCountry } from "./countryAsk";
 import { departuresBefore, offeredList, programmesOfList, rememberOfferedList, type ReadyReply } from "./listFollowUps";
 import { asksTestList, checkupTrips, testListAnswer, withoutTestWords } from "./checkupTests";
 import { DATE_REJECTION_MARKER, buildDateRejectionReply, datesAlreadyOffered, doesNotSuit, isDateRejection, rejectedDates, rejectedDayOfMonth, rejectionPool, rejectionPreference } from "./dateRejection";
@@ -400,6 +400,8 @@ export function listMultiPick(
 /** «2 зүгээр санагдаж байна, шууд нислэгтэй юу»: row 2, and what is asked about it (12-23: every direct flight was listed). */
 /** What is left of «4-н хотын аялала» without the count: the word for a trip in any ending or slip, so nothing more was asked. */
 const ONLY_TRIP_WORD = /^[\s?!.]*(?:аял\p{L}*|a[yj]a?l\p{L}*)?[\s?!.]*$/iu;
+/** What a list of trips answers by itself: fares and days. «<Улс> виз хэрэгтэй юу» is no request for a list. */
+const LISTED_TOPICS = new Set<string>(["price", "availability", "dates"]);
 const LIKED_ROW = /^\s*(\d{1,2})\s*(?:-?\s*(?:р|дахь|dahi)\s*)?(?:нь\s+|ni\s+)?(?:зүгээр|гоё|дажгүй|таалагд\p{L}*|сонирх\p{L}*|z[uv]geer|goy|taalagd\p{L}*|sonirh\p{L}*)(?!\p{L})(?:\s+(?:санагд\p{L}*|sanagd\p{L}*|юм|yum|шиг|shig|байна|baina|бна|bna|бн|bn))*[\s,.!]*([\s\S]*)$/iu;
 
 /** Trips whose name starts with a (possibly truncated) button title. */
@@ -842,6 +844,22 @@ async function routeFastPathTextInner(input: {
   }
   const country = !choice && !tappedOwnButton && resolve(text, trips).status === "not_found" ? countryAskReply(text, trips, now) : null;
   if (country) return { matchText: markNoTrip(text), scopedClarify: null, ready: country };
+  // A country typed alone means every trip that goes there, not the one with the country in its name.
+  const ofCountry = !choice && !tappedOwnButton && !pendingTrips.length ? tripsOfNamedCountry(text, trips, now) : null;
+  // Somebody already on a trip of that country goes on about it.
+  const there = ofCountry?.trips.some((trip) => trip.id === previousSelection?.tripId) ? null : ofCountry;
+  const countryLengths = ofCountry ? lengthsOfList(ofCountry.rest, ofCountry.trips) : null;
+  if (countryLengths) {
+    await setClarificationState(senderId, countryLengths.tripIds);
+    return { matchText: markNoTrip(text), scopedClarify: null, ready: countryLengths };
+  }
+  if (there && resolve(text, trips).status !== "ambiguous"
+    && buildTripRequest(there.rest, trips, undefined, now).topics.every((topic) => LISTED_TOPICS.has(topic))
+    && resolve(there.rest, trips).status === "not_found" && !queryNamedPlaces(there.rest, trips).places.length && !unknownPlaceTokens(there.rest, trips).length) {
+    await setClarificationState(senderId, there.trips.map((trip) => trip.id));
+    // Matched without the country's word: it stands in one trip's name only, and a month beside it picked that trip again.
+    return { matchText: markNoTrip(there.rest || "аялал"), scopedClarify: there.trips };
+  }
   // What the ad the chat opened from shows answers a message that names no trip (adContext.ts).
   if (!pendingTrips.length && !previousSelection && !tappedOwnButton && !choice?.namePrefix) {
     const fromAd = answerFromAd({ context: await getAdContext(senderId), text, trips, previousReply, now,
