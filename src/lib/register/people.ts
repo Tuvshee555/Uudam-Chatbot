@@ -99,10 +99,16 @@ function fromTyped(person: PersonFields, more: Partial<Piece>): Piece {
   };
 }
 
+/** One wrong digit, or two neighbours that changed places («90011012» for «90010112»): a slip, not another number. */
+const slip = (one: string, two: string): boolean => {
+  const off = [...one].flatMap((digit, i) => (digit === two[i] ? [] : [i]));
+  return off.length === 1 || (off.length === 2 && off[1] === off[0] + 1 && one[off[0]] === two[off[1]] && one[off[1]] === two[off[0]]);
+};
 const samePerson = (a: Piece, b: Piece): boolean => {
   if (a.passportNumber && a.passportNumber.toUpperCase() === b.passportNumber.toUpperCase()) return true;
   const [one, two] = [digitsOf(a.register), digitsOf(b.register)];
-  if (one && two) return one === two && !strangers(a, b);
+  if (one && two && one !== two) return nameKey(a.name) !== "" && nameKey(a.name) === nameKey(b.name) && slip(one, two) && !(a.passportNumber && b.passportNumber);
+  if (one && two) return !strangers(a, b);
   return nameKey(a.name) !== "" && nameKey(a.name) === nameKey(b.name) && (!a.birthDate || !b.birthDate || a.birthDate === b.birthDate);
 };
 const filled = (piece: Piece) => [piece.name, piece.register, piece.passportNumber, piece.birthDate, piece.expiryDate].filter(Boolean).length;
@@ -134,12 +140,15 @@ function joined(pieces: Piece[], preview: (id: number) => string): Traveller {
   // Nobody pressed anything here: «not travelling» chosen in the contract counts unless the contract still names them.
   const ranks = said.length || inContract ? (["going", "away", "ask"] as const) : (["away", "going", "ask"] as const);
   const status = ranks.find((value) => (said.length ? said : pieces).some((piece) => piece.status === value))!;
+  // Two spellings of one number: the birthday in the passport says whose digits are right.
+  const read = first("register", latin), written = first("cyrillicRegister"), birth = first("birthDate");
+  const register = written && registerFitsBirth(read, birth) === false && registerFitsBirth(written, birth) ? read.replace(/\d{8}$/, digitsOf(written)) : read;
   const rowIds = order.flatMap((piece) => piece.rowId ?? []);
   const rowId = rowIds[0] ?? null;
   return {
     // The same for as long as they are on the booking, also when a note or a photo is added.
     key: inContract ? `r${digitsOf(pieces.find((piece) => piece.documentId === null && piece.rowId === null)!.register)}` : rowId ?? `d${Math.min(...documentIds)}`, status, rowId, rowIds, inContract, documentIds,
-    surname: named.surname, givenName: named.givenName, name: first("name", latin), register: first("register", latin), passportNumber: first("passportNumber"), birthDate: first("birthDate"),
+    surname: named.surname, givenName: named.givenName, name: first("name", latin), register, passportNumber: first("passportNumber"), birthDate: birth,
     expiryDate: dated?.expiryDate ?? "", expiryVerified: dated?.expiryVerified ?? false, unsure, withMotherOn: pieces.map((piece) => piece.withMotherOn ?? "").sort().at(-1) || undefined, sex: first("sex"), cyrillicName: first("cyrillicName"), cyrillicRegister: first("cyrillicRegister"),
     note: [...new Set(pieces.map((piece) => piece.note).filter(Boolean))].join("; "), photoUrl: documentIds.length ? preview(documentIds[0]) : "", canReread: documentIds.length > 0 && order.find((piece) => piece.documentId !== null)!.canReread,
   };

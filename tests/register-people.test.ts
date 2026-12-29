@@ -197,6 +197,16 @@ test("somebody the contract names keeps one key, and stays one person when their
   assert.deepEqual(names(at("Туршилт Сараа Аб95030314", [{ ...noted[0], away: false }])), ["Туршилт Сараа", "Туршилт Болд"]);
 });
 
+test("one slip in a register number does not make two people of one", () => {
+  // Two digits changed places in the contract, or in the reading of the photo; the birthday says which of the two is right.
+  const [wrongContract] = people([booking("a")], [doc(1, passport("TURSHILT", "BOLD", "AB90010112", "E1111111", { date_of_birth: "1990-01-01" }))], [], { a: { names: "Туршилт Болд, Аб90011012" } })("a");
+  assert.deepEqual([wrongContract.documentIds, wrongContract.inContract, wrongContract.register], [[1], true, "AB90010112"]);
+  const read = people([booking("a")], [doc(1, passport("TURSHILT", "BOLD", "AB90011012", "E1111111", { date_of_birth: "1990-01-01" }))], [], { a: { names: "Туршилт Болд, Аб90010112" } })("a");
+  assert.deepEqual([read.length, read[0].register, read[0].cyrillicRegister], [1, "AB90010112", "Аб90010112"]);
+  assert.equal(people([booking("a")], [doc(1, BOLD)], [], { a: { names: "Туршилт Болд, Аб88052217" } })("a").length, 2, "another number is another person, whatever the name");
+  assert.equal(people([booking("a")], [doc(1, BOLD)], [], { a: { names: "Туршилт Бат, Аб90011012" } })("a").length, 2, "another name too");
+});
+
 test("typed by hand, then the photo comes: one person, the photo's numbers and the typed note", () => {
   const rows = [row({ person: typed({ surname: "Туршилт", givenName: "Болд", register: "АБ90010112" }), note: "2 ортой өрөө" })];
   const list = people([booking("a")], [doc(1, BOLD)], rows)("a");
