@@ -380,6 +380,8 @@ export const PERSISTED_INFO_EVENTS: ReadonlySet<string> = new Set([
   // Inbound message trail (inboundTrace.ts): receipt, redelivery skip, deliberate ignore,
   // and what finally happened. Ids are hashed; no message text.
   "webhook.inbound_received",
+  "webhook.comment_received",
+  "webhook.comment_dm_sent",
   "webhook.inbound_duplicate",
   "webhook.inbound_outcome",
   "webhook.get_started_silent",

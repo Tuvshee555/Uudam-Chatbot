@@ -68,11 +68,12 @@ export async function verifyInstagramEcho(input: { pageId: string; customerId: s
   const { queryNeon } = await import("./neonDb");
   const received = await queryNeon<{ at: string | Date | null }>(
     `/* instagram_echo:last_customer */ SELECT MAX(created_at) AS at FROM travel_error_logs
-      WHERE event = 'webhook.inbound_received' AND sender_hash = $1 AND created_at > NOW() - INTERVAL '30 days'`,
+      WHERE event IN ('webhook.inbound_received', 'webhook.comment_received') AND sender_hash = $1 AND created_at > NOW() - INTERVAL '30 days'`,
     [hashIdentifier(input.customerId)],
   );
   const lastCustomerAt = received?.rows[0]?.at ? new Date(received.rows[0].at).getTime() : NaN;
-  // Meta's greeting to a customer whose own message was not logged yet looks the same.
+  // Meta's greeting to a customer whose own message was not logged yet looks the same. A comment counts as well: Meta's own
+  // comment reply comes seconds after it and had silenced the bot in that chat for good (live 2026-12-31).
   if (!Number.isFinite(lastCustomerAt)) return { verdict: "unverified", reason: "no_customer_message" };
   const { classifyPageMessage, takeoverContext } = await import("./staffTakeover");
   const message = { id: input.mid, from: { id: input.pageId }, message: input.text, created_time: new Date(at).toISOString(), tags: { data: [{ name: "source:web" }] } };

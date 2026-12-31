@@ -284,6 +284,7 @@ test("a consultant's Instagram reply stops the bot; Meta's greeting and the bot'
       const paused: string[] = [];
       let recorded = false;
       const { webhook } = await setup(inner, { env: { ...HUB_ENV, ECHO_TAKEOVER_MODE: "enforce" }, sql: (sql, params) => {
+        if (/instagram_echo:last_customer/.test(sql)) assert.match(sql, /webhook\.comment_received/, "Meta's own reply to a comment comes seconds after the comment");
         if (/instagram_echo:last_customer/.test(sql)) return [{ at: customerAgo === null ? null : new Date(Date.now() - customerAgo).toISOString() }];
         if (/SELECT mid FROM travel_outbound_messages/i.test(sql)) return [{ mid: "bot-own" }];
         if (/min\(created_at\) AS since FROM travel_outbound_messages/i.test(sql)) return [{ since: "2097-01-01T00:00:00.000Z" }];

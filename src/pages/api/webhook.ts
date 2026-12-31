@@ -3040,6 +3040,9 @@ export default async function handler(
             }
             for (const comment of commentsIn(payload.object, entry)) {
               somethingToDo = true;
+              // Persisted, whatever it says: it tells Meta's own comment reply from a consultant's message (instagramHub.ts).
+              logInfo("webhook.comment_received", { requestId: trace.requestId, correlationId: trace.correlationId, platform: comment.platform, pageId,
+                senderHash: hashIdentifier(comment.fromId), textLength: comment.text.length });
               const botSettings = await getTravelBotSettings();
               if (!isCommentTriggerMatch(comment.text, botSettings.comment_trigger_patterns)) continue;
               await runEventWithClaim(commentClaimKey(comment), { platform: comment.platform, eventType: "feed" }, async () => {
