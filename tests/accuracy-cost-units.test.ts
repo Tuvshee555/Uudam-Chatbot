@@ -39,15 +39,17 @@ test("asking for a person is read in Latin letters, short forms and 'not a bot' 
 
 test("typed phone and address questions in both scripts get the saved contact details; a customer's own number never does", () => {
   const contact = { phones: "7700 1234 / 9900 5678", address: "Энхтайваны өргөн чөлөө 1" };
-  for (const text of ["utasnii dugaar ugch uu", "tanai utas hed ve", "утасны дугаар хэд вэ", "Холбоо барих дугаар 😊", "Танай утасны дугаараа өгөөч"]) {
+  for (const text of ["utasnii dugaar ugch uu", "tanai utas hed ve", "утасны дугаар хэд вэ", "Холбоо барих дугаар 😊", "Танай утасны дугаараа өгөөч",
+    "Сайн байна уу, утасны дугаар", "sn bnu utasnii dugaar ugch uu", "Өдрийн мэнд! Холбоо барих дугаар 😊"]) {
     assert.ok(isPhoneRequest(text), text);
     assert.match(buildContactReply(text, contact)!, /7700 1234/);
   }
-  for (const text of ["ta nar haana bairladag ve", "Оффис хаана байдаг вэ", "Та нарын хаяг хаана вэ", "хаяг хаана вэ", "Манай хаяг 😊", "office address"]) {
+  for (const text of ["ta nar haana bairladag ve", "Оффис хаана байдаг вэ", "Та нарын хаяг хаана вэ", "хаяг хаана вэ", "Манай хаяг 😊", "office address",
+    "Сайн байна уу. Оффис хаана байдаг вэ", "hayag hna ve", "оффис хаана билээ"]) {
     assert.ok(isAddressRequest(text), text);
     assert.match(buildContactReply(text, contact)!, /Энхтайваны/);
   }
-  for (const text of ["99119911", "миний утас 99119911", "утасны дугаараа үлдээнэ үү", "Калдор буудлын хаяг", "Вэлмор хаана байдаг вэ"]) {
+  for (const text of ["99119911", "миний утас 99119911", "Сайн байна уу", "Сайн байна уу утас 99119911", "утасны дугаараа үлдээнэ үү", "Калдор буудлын хаяг", "Вэлмор хаана байдаг вэ"]) {
     assert.equal(isPhoneRequest(text) || isAddressRequest(text), false, text);
   }
 });

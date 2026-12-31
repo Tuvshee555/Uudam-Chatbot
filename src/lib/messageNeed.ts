@@ -16,6 +16,7 @@ import { normText, phoneticLatinText } from "./travelTextNorm";
 import { isBookingStatusQuestion } from "./bookedFollowup";
 import { isThanksOnly } from "./greetingPhrases";
 import { isGroupInquiryReply } from "./groupInquiry";
+import { LEADING_GREETING } from "./leadingGreeting";
 import { withoutNextQuestion } from "./nextQuestionText";
 
 /** "policy" (visa, passport, insurance, travel documents) was added 2026-11-11 at the END, so every older value keeps its meaning. */
@@ -71,9 +72,6 @@ function prepare(text: string): Prepared {
 function phonetic(p: Prepared): string {
   return phoneticLatinText(p.norm);
 }
-
-/** "Сайн байна уу.", "Sain bnuu,", "Hi!" opening a longer message: a greeting's "уу" is not a question. */
-const LEADING_GREETING = /^\s*(?:(?:сайн|сн)\s*(?:б(?:ай)?н(?:а)?\s*)?у+|сайн\s+байцгаана\s+уу|(?:sain|sn)\s*(?:b(?:ai)?n(?:a)?\s*)?u+|hi|hello|hey|өдрийн\s+мэнд|оройн\s+мэнд|өглөөний\s+мэнд|мэнд\s+хүргэе|мэндчилье)(?=[\s,.!?？…]|$)[\s,.!?？…🙏😊👋]*/u;
 
 /** The message without its opening greeting, or null when there is none (or nothing follows it). */
 function withoutLeadingGreeting(p: Prepared): Prepared | null {

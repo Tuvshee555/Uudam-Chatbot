@@ -1,0 +1,2 @@
+/** "Сайн байна уу.", "Sain bnuu,", "Hi!" opening a longer lower-case message: a greeting's "уу" is not a question. No imports: the admin page loads it too. */
+export const LEADING_GREETING = /^\s*(?:(?:сайн|сн)\s*(?:б(?:ай)?н(?:а)?\s*)?у+|сайн\s+байцгаана\s+уу|(?:sain|sn)\s*(?:b(?:ai)?n(?:a)?\s*)?u+|hi|hello|hey|өдрийн\s+мэнд|оройн\s+мэнд|өглөөний\s+мэнд|мэнд\s+хүргэе|мэндчилье)(?=[\s,.!?？…]|$)[\s,.!?？…🙏😊👋]*/u;
