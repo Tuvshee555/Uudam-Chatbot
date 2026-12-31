@@ -3036,7 +3036,7 @@ export default async function handler(
                 recordCounter("webhook.hub_token_unavailable_total", 1, { reason: lent });
                 continue;
               }
-              void ensureInstagramMenu(pageId, pageTokenForRecipient(pageId, "") ?? "");
+              waitUntil(ensureInstagramMenu(pageId, pageTokenForRecipient(pageId, "") ?? ""));
             }
             for (const comment of commentsIn(payload.object, entry)) {
               somethingToDo = true;

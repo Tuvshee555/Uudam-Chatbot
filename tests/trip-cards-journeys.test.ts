@@ -68,6 +68,7 @@ test("the first answer about a trip brings its link and its page", async (contex
       assert.match(instagram.sends[0].text, /1,391,000₮/);
       assert.equal(instagram.sends.filter((send) => LINK.test(send.text)).length, 1);
       assert.equal(picturesOf("first-ig").length, 1);
+      assert.equal(picturesOf("first-ig")[0].quickReplies, 0, "Instagram refuses chips beside a picture");
     });
     await context.test("switched off: the answer alone", async () => {
       process.env.TRIP_CARDS = "off";

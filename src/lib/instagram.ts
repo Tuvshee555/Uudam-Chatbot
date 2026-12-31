@@ -30,6 +30,9 @@ async function postToInstagram(igUserId: string, recipientId: string, message: R
   // A consultant answered while the reply was being composed (takeoverGuard.ts), as in messenger.ts.
   await assertBotMaySend(recipientId, trace);
 
+  // Instagram refuses chips beside a picture or a card («Unsupported request», live 2026-12-31): only a text carries them.
+  const text = typeof message.text === "string";
+  const outgoing = { ...message, metadata: BOT_MESSAGE_METADATA };
   const startedAt = Date.now();
   const { response, attempts } = await tracedSend(fetchWithRetry(
     graphMessagesEndpoint(igUserId, token),
@@ -39,7 +42,7 @@ async function postToInstagram(igUserId: string, recipientId: string, message: R
       body: JSON.stringify({
         messaging_type: "RESPONSE",
         recipient: options.commentId ? { comment_id: options.commentId } : { id: recipientId },
-        message: offerHumanButton({ ...message, metadata: BOT_MESSAGE_METADATA }),
+        message: text ? offerHumanButton(outgoing) : outgoing,
       }),
     },
     {
