@@ -63,11 +63,11 @@ test("the first answer about a trip brings its link and its page", async (contex
       assert.deepEqual(picturesOf("first-refused").map((image) => image.url), ["fixture-file-1"]);
       assert.equal(first.history.filter((row) => row.role === "assistant").at(-1)!.attachments.length, 2, "staff see the link and the page");
     });
-    await context.test("Instagram gets the answer alone", async () => {
+    await context.test("Instagram gets the link and the page too (owner, 2026-12-31)", async () => {
       const instagram = await say("first-ig", "ВЭЛМОР ДАЛАЙН ЭРГИЙН АЯЛАЛ үнэ хэд вэ", { certainty: "one", tripId: "T1", topics: ["price"] }, "instagram");
       assert.match(instagram.sends[0].text, /1,391,000₮/);
-      assert.ok(instagram.sends.every((send) => !LINK.test(send.text)));
-      assert.deepEqual(picturesOf("first-ig"), []);
+      assert.equal(instagram.sends.filter((send) => LINK.test(send.text)).length, 1);
+      assert.equal(picturesOf("first-ig").length, 1);
     });
     await context.test("switched off: the answer alone", async () => {
       process.env.TRIP_CARDS = "off";

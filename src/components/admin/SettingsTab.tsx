@@ -185,7 +185,7 @@ export function SettingsTab({
       <Card className="p-4">
         <SectionHeading
           title="Коммент автомат хариу"
-          description="Facebook пост дээрх комментэд хариулах тохиргоо."
+          description="Facebook, Instagram пост дээр эдгээр үгтэй коммент бичсэн хүнд бот чатаар нь бичнэ. Пост нь нэг аяллынх бол тэр аяллын холбоосыг явуулна."
         />
         <div className="mt-3 space-y-3">
           <Textarea
@@ -199,14 +199,14 @@ export function SettingsTab({
           />
           <Textarea
             label="Нийтийн хариу (комментэд)"
-            hint="Хэрэглэгчийн комментийн доор харагдах хариу."
+            hint="Комментийн доор бүх хүнд харагдах хариу. Зөвхөн Instagram дээр."
             rows={2}
             value={form.comment_public_reply}
             onChange={(e) => patch({ comment_public_reply: e.target.value })}
           />
           <Textarea
             label="Хувийн мессеж (DM)"
-            hint="Хэрэглэгчид шууд илгээх нууц хариу."
+            hint="Чатаар нь очих мессеж. Хоосон бол комментэд хариулахгүй."
             rows={3}
             value={form.comment_dm_reply}
             onChange={(e) => patch({ comment_dm_reply: e.target.value })}

@@ -623,6 +623,10 @@ export async function ensureTravelSchema() {
       await client.query(`
         ALTER TABLE travel_senders ADD COLUMN IF NOT EXISTS brand TEXT NOT NULL DEFAULT '';
       `);
+      // The public Instagram profile of a customer who wrote to us (senderNames.ts): name, username, followers, follows us.
+      await client.query(`
+        ALTER TABLE travel_senders ADD COLUMN IF NOT EXISTS profile JSONB NULL;
+      `);
       // A cheaper model's reading of a customer message beside the answering model's (understandingShadow.ts).
       await client.query(`
         CREATE TABLE IF NOT EXISTS travel_understanding_shadow (

@@ -13,6 +13,7 @@
 import { publishedTripWebsiteLink, tripsForWebsiteReference, websiteTripLinksInText } from "../bookingWebsite";
 import { getBrand } from "../brand";
 import { metaRefusalReason, sendImageCarousel, sendImageMessage, sendImagesMessage, sendTextMessage, uploadImageAttachment, type CarouselCard, type Chip } from "../messenger";
+import { sendImageMessage as sendIgImageMessage, sendTextMessage as sendIgTextMessage } from "../instagram";
 import { isMetaOutboundDisabled } from "../metaOutboundKillSwitch";
 import { queryNeon } from "../neonDb";
 import { TRIP_WEB_LINE } from "../nextQuestionText";
@@ -103,7 +104,7 @@ export function prepareTripCards(tripId: string): Promise<TripCardSet> {
 
 /** Draws the page of the trip an answer is about while its text is being sent, so it follows sooner. Never throws. */
 export function startTripCards(input: { platform: string; tripId: string | null | undefined; failTag: string }): void {
-  if (input.platform !== "facebook" || !input.tripId || !FIRST_ASK_TAGS.has(input.failTag) || !tripCardsEnabled() || isMetaOutboundDisabled()) return;
+  if (!input.tripId || !FIRST_ASK_TAGS.has(input.failTag) || !tripCardsEnabled() || isMetaOutboundDisabled()) return;
   prepareTripCards(input.tripId).catch(() => {});
 }
 
@@ -136,8 +137,13 @@ const PICTURE_FILE_TIMEOUT_MS = 8_000;
  * Returns the address of the picture that went; throws when none did.
  */
 async function sendTripPage(input: { senderId: string; trip: TravelTrip; url: string; token: string; buttons?: string[];
-  trace: Record<string, string | undefined>; late: () => boolean }): Promise<{ url: string; how: "address" | "file" | "card" }> {
+  trace: Record<string, string | undefined>; late: () => boolean; igUserId?: string | null }): Promise<{ url: string; how: "address" | "file" | "card" }> {
   const { senderId, trip, url, token, buttons, trace, late } = input;
+  // Instagram takes a picture by its address only.
+  if (input.igUserId) {
+    await sendIgImageMessage(input.igUserId, senderId, url, token, trace);
+    return { url, how: "address" };
+  }
   const photo = listPhotoOf(trip);
   const ways: Array<{ how: "address" | "file" | "card"; url: string; send: () => Promise<void> }> = [
     { how: "address", url, send: () => sendImageMessage(senderId, url, token, trace, buttons) },
@@ -176,6 +182,8 @@ async function sendTripPage(input: { senderId: string; trip: TravelTrip; url: st
 /** Follows a delivered reply with its trip's link (the first time) and page. True when the page went. Never throws. */
 export async function sendTripCardsForReply(input: {
   platform: string;
+  /** The Instagram account that answers; nothing is sent on Instagram without it. */
+  igUserId?: string | null;
   senderId: string;
   reply: string;
   token: string | null | undefined;
@@ -197,7 +205,8 @@ export async function sendTripCardsForReply(input: {
   notAfter?: number;
 }): Promise<boolean> {
   const { senderId, token } = input;
-  if (input.platform !== "facebook" || !token || !tripCardsEnabled() || isMetaOutboundDisabled()) return false;
+  const igUserId = input.platform === "instagram" ? input.igUserId || null : null;
+  if ((input.platform !== "facebook" && !igUserId) || !token || !tripCardsEnabled() || isMetaOutboundDisabled()) return false;
   const late = () => input.notAfter !== undefined && Date.now() >= input.notAfter;
   const links = websiteTripLinksInText(input.reply).slugs.length;
   const first = links === 0 && input.firstAsk && !input.firstAsk.staffOwned && FIRST_ASK_TAGS.has(input.firstAsk.failTag) ? input.firstAsk : null;
@@ -217,7 +226,9 @@ export async function sendTripCardsForReply(input: {
       if (before && !input.picked) return false;
       const link = publishedTripWebsiteLink(trip)!;
       if (!before) {
-        await sendTextMessage(senderId, `${TRIP_WEB_LINE} ${link}`, token, { ...trace, source: "api.webhook.trip_first_link" });
+        const linkTrace = { ...trace, source: "api.webhook.trip_first_link" };
+        if (igUserId) await sendIgTextMessage(igUserId, senderId, `${TRIP_WEB_LINE} ${link}`, token, linkTrace);
+        else await sendTextMessage(senderId, `${TRIP_WEB_LINE} ${link}`, token, linkTrace);
         linkSent = link;
         recordCounter("webhook.trip_first_link_sent_total", 1, { path: first.failTag });
       }
@@ -246,7 +257,7 @@ export async function sendTripCardsForReply(input: {
     if (late()) throw new Error("trip_cards_deadline");
     attempted = true;
     const url = tripCardUrl(trip.id, set.version);
-    const went = await sendTripPage({ senderId, trip, url, token: token!, buttons: input.buttons, trace: { ...trace, source: "api.webhook.trip_cards" }, late });
+    const went = await sendTripPage({ senderId, trip, url, token: token!, buttons: input.buttons, trace: { ...trace, source: "api.webhook.trip_cards" }, late, igUserId });
     pageSent = went.url;
     logInfo("webhook.trip_cards_sent", { ...trace, senderHash: hashIdentifier(senderId), tripId: trip.id, how: went.how, preparedMs, totalMs: Date.now() - startedAt });
   }

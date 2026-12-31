@@ -161,6 +161,23 @@ export async function replyToComment(
   );
 }
 
+/** A private message to the person who wrote this comment: Meta allows one per comment, within 7 days. */
+export async function sendPrivateReply(commentId: string, text: string, token: string, trace?: UpstreamTraceOptions) {
+  await postToMessenger(graphMessagesEndpoint(token),
+    { messaging_type: "RESPONSE", recipient: { comment_id: commentId }, message: { text, metadata: BOT_MESSAGE_METADATA } }, trace);
+}
+
+export type TemplateButton = { type: "phone_number"; title: string; payload: string } | { type: "web_url"; title: string; url: string };
+
+/** One message with up to three buttons under its text (button template). */
+export async function sendButtons(recipientId: string, text: string, buttons: TemplateButton[], token: string, trace?: UpstreamTraceOptions) {
+  await postToMessenger(graphMessagesEndpoint(token), {
+    messaging_type: "RESPONSE",
+    recipient: { id: recipientId },
+    message: { attachment: { type: "template", payload: { template_type: "button", text, buttons } }, metadata: BOT_MESSAGE_METADATA },
+  }, trace);
+}
+
 export async function sendTypingOn(
   recipientId: string,
   token: string,

@@ -1,11 +1,11 @@
 import { didYouMeanPlace } from "../../lib/placeDidYouMean";
 import type { NextApiRequest, NextApiResponse } from "next";
 import { waitUntil } from "@vercel/functions";
-import { isUrsgalHubDelivery, primeUrsgalHubToken, ursgalHubConfig, ursgalHubDeliveryProblem } from "../../lib/ursgalHub";
+import { hubPageToken, isUrsgalHubDelivery, primeUrsgalHubToken, ursgalHubConfig, ursgalHubDeliveryProblem } from "../../lib/ursgalHub";
 import { askOpenAI } from "../../lib/openaiProvider";
 import { askOpenAIChatParts } from "../../lib/openaiFallback";
 import { matchFlow, findTriggeredFlow, getFlowState, setFlowState, clearFlowState, newRuntimeState, runFlowFrom, resumeFlowWithInput, type FlowRule, type FlowDoc, type FlowEffects, type FlowRuntimeState, type RunOutcome, } from "../../lib/flowEngine";
-import { BOT_MESSAGE_METADATA, IMAGES_MESSAGE_TIMEOUT_MS, replyToComment, sendImageMessage, sendQuickReplies } from "../../lib/messenger";
+import { BOT_MESSAGE_METADATA, IMAGES_MESSAGE_TIMEOUT_MS, sendImageMessage, sendQuickReplies } from "../../lib/messenger";
 import { recordOutboundMessage } from "../../lib/outboundMessages";
 import { readableHistory, shortWordsWrittenOut } from "../../lib/fromDay";
 import { finishHubDelivery, verifyInstagramEcho } from "../../lib/instagramHub";
@@ -145,8 +145,11 @@ import {
   getWebhookRuntimeDiagnostics as getWebhookRuntimeDiagnosticsInternal,
   resetWebhookStateForTests as resetWebhookStateForTestsInternal,
 } from "../../lib/webhookDedup";
-import { rememberSenderName } from "../../lib/senderNames";
-import { sendPlatformMessage, recordImageMessage, recordFileMessage, sendPhotoAlbum, sendTripMediaForReply, sendFacebookTypingIndicator, normalizeLowerText, isQuickInfoKeyword, isHandoffRequest, isContactOperatorTap, isBookingIntent, customerPhoneIn, isPhoneOnlyMessage, isCommentTriggerMatch } from "../../lib/webhookMedia";
+import { rememberInstagramProfile, rememberSenderName } from "../../lib/senderNames";
+import { answerComment, commentClaimKey, commentsIn } from "../../lib/commentReplies";
+import { sendWithCallButtons } from "../../lib/callButtons";
+import { ensureInstagramMenu } from "../../lib/instagramMenu";
+import { sendPlatformMessage, recordImageMessage, recordFileMessage, sendPhotoAlbum, sendTripMediaForReply, sendFacebookTypingIndicator, isQuickInfoKeyword, isHandoffRequest, isContactOperatorTap, isBookingIntent, customerPhoneIn, isPhoneOnlyMessage, isCommentTriggerMatch } from "../../lib/webhookMedia";
 import { sendFbFileAttachment, sendFbFileByUrl } from "../../lib/fbAttachmentUpload";
 import { buildTripWeatherReply, isWeatherTurn } from "../../lib/tripWeather";
 import { placeWeatherAnswer } from "../../lib/placeWeather";
@@ -563,6 +566,8 @@ async function handleMessageTurn(
     listCovers?: ListCover[];
     /** Its own message after everything else, the trip pages included (otherPlacesOffer.ts). */
     closingQuestion?: string;
+    /** Our phone numbers in the reply become buttons under it (callButtons.ts). */
+    callButtons?: boolean;
   }) => {
     const presented = input.decision?.reply ?? presentAssistantReply({ reply: input.reply, userText: text,
       hasPriorReply: history.some((message) => message.role === "assistant"),
@@ -626,7 +631,13 @@ async function handleMessageTurn(
     recordReplyPresentation({ reply, userText: text, path: "webhook_code", latencyMs: Date.now() - replyStartedAt });
     if (!pick || pick.picturesBy > 0) startTripCards({ platform, tripId: input.decision?.plan.tripId, failTag: input.failTag });
     await assertLockHealthy();
-    let delivered = false;
+    let delivered = input.callButtons && token ? await sendWithCallButtons({ platform, senderId, text: reply, token, igUserId,
+      trace: { requestId: trace?.requestId, correlationId: trace?.correlationId, source: `api.webhook.${input.failTag}_call` } })
+      .catch((error) => {
+        if (isStaffTakeoverSendBlocked(error)) throw error;
+        logWarn("webhook.call_buttons_failed", { requestId: trace?.requestId, platform, classification: classifyError(error), message: error instanceof Error ? error.message : String(error) });
+        return false;
+      }) : false;
     let cardPictures: string[] = [];
     // Looked up while the short line is on its way.
     const pages = listCards ? listPageUrls(input.listCovers!, picturesBy).then(fetchAhead) : null;
@@ -715,7 +726,7 @@ async function handleMessageTurn(
     }
     await recordRowPictures(replyRowId, cardPictures);
     const linkSent = input.afterDeliver ? await input.afterDeliver() : undefined;
-    await sendTripCardsForReply({ platform, senderId, reply: linkSent ? `${reply}\n${linkSent}` : reply, token, trips: getGroundingTrips, replyRowId, buttons, trace,
+    await sendTripCardsForReply({ platform, igUserId, senderId, reply: linkSent ? `${reply}\n${linkSent}` : reply, token, trips: getGroundingTrips, replyRowId, buttons, trace,
       asked: getReplyMediaPolicy(text, reply).allowed || asksForTripInfo(text), picked: Boolean(pick) || parseNumberedChoice(text) !== null,
       firstAsk: { ...questionContext(), failTag: input.failTag, planTripId: input.decision?.plan.tripId }, notAfter: pick?.picturesBy });
     if (input.closingQuestion && await sendPlatformMessage(platform, senderId, input.closingQuestion, token, pageId, igUserId, trace, { allowFallback: false })) {
@@ -1135,12 +1146,9 @@ async function handleMessageTurn(
     const handoffConfirmation =
       botSettings.handoff_reply ||
       "Таны хүсэлтийг хүлээн авлаа. Манай ажилтан удахгүй тантай холбогдоно.";
-    // One bubble: confirmation + consultant numbers (Facebook only, as before).
-    const handoffMsg =
-      platform === "facebook" && token
-        ? buildHandoffReplyWithContact(handoffConfirmation, botSettings.extra)
-        : handoffConfirmation;
-    await deliverFastPathReply({ reply: handoffMsg, failTag: "handoff", rememberSource: "api.webhook.handoff" });
+    // One bubble: confirmation + consultant numbers, with a button to call.
+    const handoffMsg = token ? buildHandoffReplyWithContact(handoffConfirmation, botSettings.extra) : handoffConfirmation;
+    await deliverFastPathReply({ reply: handoffMsg, failTag: "handoff", rememberSource: "api.webhook.handoff", callButtons: true });
     await autoHandoffSender(senderId);
     const pauseMs = botSettings.handoff_pause_minutes > 0 ? botSettings.handoff_pause_minutes * 60_000 : undefined;
     await pauseBot(senderId, pauseMs, "handoff");
@@ -1181,7 +1189,7 @@ async function handleMessageTurn(
       return;
     }
     await storeCustomerText();
-    await deliverFastPathReply({ reply: contactReply || "REFER", failTag: "contact_reply", rememberSource: "api.webhook.contact_reply" });
+    await deliverFastPathReply({ reply: contactReply || "REFER", failTag: "contact_reply", rememberSource: "api.webhook.contact_reply", callButtons: true });
     return;
   }
   // Once per customer, ever: a second "Мэдээлэл" goes on to the normal answer
@@ -2728,7 +2736,7 @@ async function handleMessageTurn(
     igUserId,
     trace,
   );
-  await sendTripCardsForReply({ platform, senderId, reply: linkSent ? `${safeReply}\n${linkSent}` : safeReply, token, trips: getTrips, replyRowId, buttons: replyButtons, trace,
+  await sendTripCardsForReply({ platform, igUserId, senderId, reply: linkSent ? `${safeReply}\n${linkSent}` : safeReply, token, trips: getTrips, replyRowId, buttons: replyButtons, trace,
     asked: getReplyMediaPolicy(text, safeReply).allowed || asksForTripInfo(text), firstAsk: { ...questionContext(), failTag: "model_reply" }, notAfter: pick?.picturesBy });
   if (pauseAfterContactCapture) await pauseBookedCustomer(senderId);
 }
@@ -3001,9 +3009,12 @@ export default async function handler(
           entryCount: Array.isArray(payload?.entry) ? payload.entry.length : 0,
           deliveredBy,
         });
-        // The hub serves only UUDAM's Instagram account. Its Messenger events (the hub's app is
-        // subscribed to the Page too) are already delivered by the UUDAM app: acknowledged, dropped.
-        if (deliveredBy === "hub" && payload.object !== "instagram") {
+        // The hub serves UUDAM's Instagram account and the comments under its Facebook posts. The Page's
+        // Messenger events (the hub's app is subscribed to them too) are already delivered by the UUDAM
+        // app: acknowledged, dropped.
+        const hubPageDelivery = deliveredBy === "hub" && payload.object === "page";
+        if (deliveredBy === "hub" && payload.object !== "instagram"
+          && !(hubPageDelivery && (payload.entry ?? []).some((entry) => commentsIn("page", entry).length > 0))) {
           logInfo("webhook.hub_event_ignored", { requestId: trace.requestId, correlationId: trace.correlationId, object: payload?.object ?? null });
           return res.status(200).json({ ok: true });
         }
@@ -3018,104 +3029,39 @@ export default async function handler(
             // A hub delivery answers with the Page token the hub lends for this Instagram account
             // (env.ts pageTokenForRecipient reads it). No token, no reply: never the UUDAM app's
             // Messenger token, which has no Instagram permission.
-            if (deliveredBy === "hub") {
+            if (deliveredBy === "hub" && !hubPageDelivery) {
               const lent = await primeUrsgalHubToken(pageId, hub);
               if (lent !== "ok") {
                 logWarn("webhook.hub_token_unavailable", { requestId: trace.requestId, correlationId: trace.correlationId, pageId, reason: lent });
                 recordCounter("webhook.hub_token_unavailable_total", 1, { reason: lent });
                 continue;
               }
+              void ensureInstagramMenu(pageId, pageTokenForRecipient(pageId, "") ?? "");
             }
-            const feedChanges = Array.isArray(entry?.changes) ? entry.changes : [];
-            for (const change of feedChanges) {
-              if (change?.field !== "feed") continue;
-              const val = change?.value;
-              if (val?.item !== "comment") continue;
-              if (val?.verb !== "add") continue;
-              if (String(val?.from?.id) === pageId) continue;
-              const commenterId = String(val?.from?.id || "").trim();
-              const commentText = String(val?.message || "").trim();
-              if (!commenterId || !commentText) continue;
+            for (const comment of commentsIn(payload.object, entry)) {
               somethingToDo = true;
               const botSettings = await getTravelBotSettings();
-              const isTriggered = isCommentTriggerMatch(
-                commentText,
-                botSettings.comment_trigger_patterns,
-              );
-              if (!isTriggered) continue;
-              const commentId = String(val?.comment_id || "").trim();
-              const feedKey = commentId
-                ? `feed:${commentId}`
-                : `feed:${commenterId}:${hashIdentifier(normalizeLowerText(commentText))}`;
-              await runEventWithClaim(
-                feedKey,
-                { platform: "facebook", eventType: "feed" },
-                async () => {
-                  const token = PAGE_TOKENS.get(pageId);
-                  if (!token) {
-                    logWarn("webhook.unexpected_page", {
-                      requestId: trace.requestId,
-                      correlationId: trace.correlationId,
-                      pageId,
-                      eventType: "feed",
-                    });
-                    return;
-                  }
-                  logInfo("webhook.comment_trigger", {
-                    requestId: trace.requestId,
-                    correlationId: trace.correlationId,
-                    commenterHash: hashIdentifier(commenterId),
-                    commentId: commentId || null,
-                  });
-                  const publicReply = botSettings.comment_public_reply.trim();
-                  const dmText = botSettings.comment_dm_reply.trim();
-                  if (!dmText) {
-                    logWarn("webhook.comment_dm_skipped_missing_settings", {
-                      requestId: trace.requestId,
-                      correlationId: trace.correlationId,
-                      commenterHash: hashIdentifier(commenterId),
-                      commentId: commentId || null,
-                    });
-                    return;
-                  }
-                  const dmDelivered = await sendPlatformMessage(
-                    "facebook",
-                    commenterId,
-                    dmText,
-                    token,
-                    pageId,
-                    undefined,
-                    {
-                      requestId: trace.requestId,
-                      correlationId: trace.correlationId,
-                      source: "api.webhook.comment_dm",
-                    },
-                    { allowFallback: false },
-                  );
-                  if (!dmDelivered) {
-                    throw new RetryableWebhookError("delivery_failed:comment_dm");
-                  }
-                  if (commentId && publicReply) {
-                    try {
-                      await replyToComment(commentId, publicReply, token, {
-                        requestId: trace.requestId,
-                        correlationId: trace.correlationId,
-                        source: "api.webhook.comment_reply",
-                      });
-                    } catch (error) {
-                      logWarn("webhook.comment_reply_failed", {
-                        requestId: trace.requestId,
-                        correlationId: trace.correlationId,
-                        commentId,
-                        classification: classifyError(error),
-                        message:
-                          error instanceof Error ? error.message : String(error),
-                      });
-                    }
-                  }
-                },
-              );
+              if (!isCommentTriggerMatch(comment.text, botSettings.comment_trigger_patterns)) continue;
+              await runEventWithClaim(commentClaimKey(comment), { platform: comment.platform, eventType: "feed" }, async () => {
+                const token = comment.platform === "instagram" ? pageTokenForRecipient(pageId, comment.fromId)
+                  : deliveredBy === "hub" ? await hubPageToken(pageId, hub) : PAGE_TOKENS.get(pageId);
+                if (!token) {
+                  logWarn("webhook.unexpected_page", { requestId: trace.requestId, correlationId: trace.correlationId, pageId, eventType: "feed" });
+                  return;
+                }
+                try {
+                  await answerComment({ comment, token, privateText: botSettings.comment_dm_reply, publicText: botSettings.comment_public_reply,
+                    trips: async () => withoutHiddenTrips(await listTrips({ limit: 5000 })),
+                    trace: { requestId: trace.requestId, correlationId: trace.correlationId } });
+                } catch (error) {
+                  logWarn("webhook.comment_dm_failed", { requestId: trace.requestId, correlationId: trace.correlationId, platform: comment.platform,
+                    classification: classifyError(error), message: error instanceof Error ? error.message : String(error) });
+                  throw new RetryableWebhookError("delivery_failed:comment_dm");
+                }
+              });
             }
+            // The UUDAM app already delivers the Page's own messages: from the hub only its comments count.
+            if (hubPageDelivery) continue;
             // Conversation routing: an app that does not own the thread gets `standby` events
             // instead of `messaging`. They are never answered (Meta: "Do not respond to standby
             // messages") — only counted, as evidence of which app owns UUDAM's conversations.
@@ -3291,6 +3237,7 @@ export default async function handler(
               });
               // Staff see the customer's name, also for photo- or voice-only senders.
               if (platform === "facebook") rememberSenderName(senderId, pageId);
+              else rememberInstagramProfile(senderId, token);
               // Attachment-only message (image, voice note, sticker, share).
               // These used to be silently DROPPED — no reply, no history row;
               // a customer sending a trip-poster screenshot was just ignored.

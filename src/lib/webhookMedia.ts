@@ -629,6 +629,7 @@ export function isPhoneOnlyMessage(text: string): boolean {
   const withoutPhone = compact.replace(MONGOLIAN_MOBILE_RE, "");
   return withoutPhone.replace(/[^\p{L}\p{N}]+/gu, "").length <= 3;
 }
+/** Does the comment ask for something? The words are the admin's list, one per line; `/…/` is a regular expression. */
 export function isCommentTriggerMatch(commentText: string, patterns: string[]): boolean {
   const normalized = normalizeLowerText(commentText);
   if (!normalized) return false;
@@ -643,7 +644,14 @@ export function isCommentTriggerMatch(commentText: string, patterns: string[]): 
       }
       continue;
     }
-    if (normalized.includes(token)) return true;
+    // «+», «.»: the whole comment is that sign («+», «+++», «+1»), never a full stop inside a sentence.
+    if (!/[\p{L}\p{N}]/u.test(token)) {
+      if (normalized.includes(token) && !/\p{L}/u.test(normalized) && normalized.length <= 5) return true;
+      continue;
+    }
+    // A short word counts only as a word of its own: «үнэ» is not in «үнэхээр гоё», «hed» not in «hedgehog».
+    if (token.length <= 5 ? new RegExp(`(?<![\\p{L}\\p{N}])${token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])`, "u").test(normalized)
+      : normalized.includes(token)) return true;
   }
   return false;
 }

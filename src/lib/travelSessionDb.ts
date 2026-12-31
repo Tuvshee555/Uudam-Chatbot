@@ -691,6 +691,17 @@ export async function dbStoreSenderName(senderId: string, name: string): Promise
   );
 }
 
+/** An Instagram customer's name and public profile (senderNames.ts). */
+export async function dbStoreSenderProfile(senderId: string, name: string, profile: object): Promise<void> {
+  if (!await ensureTravelSchema()) return;
+  await queryNeon(
+    `INSERT INTO travel_senders (sender_id, platform, display_name, profile, updated_at, brand)
+     VALUES ($1, 'instagram', $2, $3::jsonb, NOW(), $4)
+     ON CONFLICT (sender_id) DO UPDATE SET display_name = $2, profile = $3::jsonb, updated_at = NOW()`,
+    [senderId, name, JSON.stringify(profile), getBrand().storageKey],
+  );
+}
+
 export async function dbListPaused(): Promise<SenderRow[]> {
   const ready = await ensureTravelSchema();
   if (!ready) return [];

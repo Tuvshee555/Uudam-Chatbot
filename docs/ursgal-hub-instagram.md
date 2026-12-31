@@ -13,7 +13,12 @@ Messenger does not change: it stays on `FACEBOOK_PAGES` and the UUDAM app.
 | Concern | Behaviour |
 |---|---|
 | Signature | A delivery with `x-ursgal-signature` is checked against `URSGAL_HUB_SECRET` and `URSGAL_HUB_ROUTE_ID` (`ursgalHub.ts`, `ursgalHubClient.ts` copied unchanged from the hub). It must be signed in the last 5 minutes. It never carries Meta's signature. Without both settings every hub delivery gets 401. |
-| What is answered | Only `object: "instagram"`. The hub's app is subscribed to the Page too. The hub drops UUDAM's Page events itself (`META_IGNORE_ACCOUNTS`, default the UUDAM Page, in the hub repo). Any non-Instagram event that still arrives is answered 200 and dropped here (`webhook.hub_event_ignored`): the UUDAM app already delivers Messenger. |
+| What is answered | `object: "instagram"`: messages and comments. `object: "page"`: only new comments under the Facebook posts. The hub's app is subscribed to the whole Page, but the hub passes on nothing else of it (`commentsOnly` in the hub repo), and what still arrives is answered 200 and dropped here (`webhook.hub_event_ignored`): the UUDAM app already delivers Messenger. |
+| Comments (31 Dec 2026) | `commentReplies.ts`. A comment with one of the admin's words («Коммент автомат хариу») gets one private message through the hub's token, once per person and post. A post that names one open trip gives that trip's page and makes it the selected trip. Under the comment itself only on Instagram: on Facebook that needs `pages_manage_engagement`, which neither app has. A 4xx from Meta is final, anything else is tried again. Fixed text, no model. |
+| Call button | `callButtons.ts`: our numbers in a contact or hand-off reply become buttons. Messenger: a real call button per number. Instagram has no call button, so «📞 Залгах» opens the website's contact page. |
+| Profile | `senderNames.ts` stores the public Instagram profile (name, username, followers, follows us) in `travel_senders.profile`; staff see «Нэр (@username)». |
+| Tap questions | `instagramMenu.ts` sets four ice breakers and the ≡ menu once, only where the account has none. |
+| Trip link and picture | `tripCards/send.ts` sends them on Instagram too since 31 Dec 2026. |
 | Timing | The hub waits 8 seconds, then tells Meta to retry. A hub delivery is answered 200 at once, and the events are processed in the background (`waitUntil`, within `maxDuration`). A retry is absorbed by the 48-hour `mid` memory. |
 | Token | For each Instagram entry, the hub lends the UUDAM Page's token (`POST /api/meta/page-token`). It is used only if the hub's Page is linked to that same Instagram account. It is kept in memory for 10 minutes (`lentPageTokens.ts`), never stored or logged. No token, no reply (`webhook.hub_token_unavailable`). |
 | `appsecret_proof` | The hub sends its own proof with the token, since this deployment never holds the Ursgal app's secret. Every Graph call takes its proof from `appsecretProofFor` (`env.ts`). |
@@ -53,8 +58,13 @@ change.
    the logs:
    - `webhook.received` with `deliveredBy: "hub"`;
    - `meta.instagram.request_success`.
-6. When App Review approves `instagram_manage_messages` for the Ursgal Digital app, every customer gets
-   answers. Nothing else to change.
+6. App Review approved the Ursgal Digital app on 26 Dec 2026: every customer gets answers.
+
+## When the token dies
+
+The hub's Page token dies when the person who connected the Page changes their Facebook password (28 Dec 2026: every
+Instagram reply failed with code 190, subcode 460, until the Page was connected again on 31 Dec). Cure: a Page admin opens
+https://www.ursgaldigital.com/holboh, chooses the Page and the Instagram account again and saves. The route stays.
 
 ## Stopping it
 

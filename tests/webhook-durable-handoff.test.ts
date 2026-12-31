@@ -42,9 +42,10 @@ test("the webhook retries unavailable grounding and handoff persistence before c
     if (url.includes("api.openai.com")) { modelCalls++; throw new Error("Unexpected model call"); }
     assert.match(url, /^https:\/\/graph\.(?:facebook|instagram)\.com\//);
     const body = JSON.parse(String(init?.body || "{}"));
-    if (body.message?.text) {
+    const said = body.message?.text ?? body.message?.attachment?.payload?.text; // with call buttons under it
+    if (said) {
       if (failedSends > 0) { failedSends--; return new Response("fixture send failure", { status: 500 }); }
-      sends.push(body.message.text);
+      sends.push(said);
     }
     return new Response(JSON.stringify({ ok: true }), { status: 200 });
   });

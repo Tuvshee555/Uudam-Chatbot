@@ -404,6 +404,9 @@ export async function conversationGateHarness(context: TestContext, options: {
           chips: (body.message.quick_replies ?? []).map((reply: { title: string; payload: string }) => ({ title: reply.title, payload: reply.payload })) });
         for (const card of cards) images.push({ senderId, url: card.image_url, quickReplies: body.message.quick_replies?.length ?? 0, message: imageMessages });
       }
+      // A message with call buttons under it (callButtons.ts) is read by its text like any other.
+      const template = body.message?.attachment?.payload;
+      if (template?.template_type === "button") body.message.text = template.text;
       if (body.message?.text) {
         rawSends.push({ senderId: String(body.recipient?.id || ""), text: body.message.text });
         sends.push({ senderId: String(body.recipient?.id || ""), text: withSavedNames(body.message.text) });

@@ -33,7 +33,8 @@ test("chat review 10-22: date window under a list, emoji, question marks, an imp
     }
     if (url.includes("/messages")) {
       const body = JSON.parse(String(init?.body || "{}"));
-      if (body.message?.text) sends.push(body.message.text);
+      const said = body.message?.text ?? body.message?.attachment?.payload?.text; // with call buttons under it
+      if (said) sends.push(said);
       return new Response(JSON.stringify({ ok: true }), { status: 200 });
     }
     return new Response("not found", { status: 404 });

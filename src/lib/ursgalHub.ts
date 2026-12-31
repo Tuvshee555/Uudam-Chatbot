@@ -67,6 +67,22 @@ export function ursgalHubDeliveryProblem(
 export type HubTokenOutcome = "ok" | "not_configured" | "other_account" | "no_proof" | "refused" | "unavailable" | "unreachable";
 
 /**
+ * The hub's token for the UUDAM Page itself, for answering its comments only. It is handed back and never registered under
+ * the Page's id: Messenger replies must keep leaving through the UUDAM app.
+ */
+export async function hubPageToken(pageId: string, config: UrsgalHubConfig | null, options: { fetch?: typeof fetch; now?: number } = {}): Promise<string | null> {
+  if (!config || config.pageId !== pageId) return null;
+  try {
+    const lent = await fetchPageToken(config.url, config.routeId, config.secret, config.pageId, options);
+    if (!lent.appsecretProof) return null;
+    rememberLentToken(`comments:${pageId}`, lent.token, lent.appsecretProof, options.now);
+    return lent.token;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Makes the hub's Page token answer for this Instagram account in this process (env.ts
  * pageTokenForRecipient / appsecretProofFor read it). The hub client caches it for 10 minutes;
  * "other_account" means the hub's Page is linked to a different Instagram account than the event.
