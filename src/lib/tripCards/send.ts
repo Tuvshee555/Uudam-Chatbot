@@ -13,7 +13,7 @@
 import { publishedTripWebsiteLink, tripsForWebsiteReference, websiteTripLinksInText } from "../bookingWebsite";
 import { getBrand } from "../brand";
 import { metaRefusalReason, sendImageCarousel, sendImageMessage, sendImagesMessage, sendTextMessage, uploadImageAttachment, type CarouselCard, type Chip } from "../messenger";
-import { sendImageMessage as sendIgImageMessage, sendTextMessage as sendIgTextMessage } from "../instagram";
+import { sendImageMessage as sendIgImageMessage, sendPictureCard, sendTextMessage as sendIgTextMessage } from "../instagram";
 import { isMetaOutboundDisabled } from "../metaOutboundKillSwitch";
 import { queryNeon } from "../neonDb";
 import { TRIP_WEB_LINE } from "../nextQuestionText";
@@ -139,10 +139,17 @@ const PICTURE_FILE_TIMEOUT_MS = 8_000;
 async function sendTripPage(input: { senderId: string; trip: TravelTrip; url: string; token: string; buttons?: string[];
   trace: Record<string, string | undefined>; late: () => boolean; igUserId?: string | null }): Promise<{ url: string; how: "address" | "file" | "card" }> {
   const { senderId, trip, url, token, buttons, trace, late } = input;
-  // Instagram takes a picture by its address only.
+  // Instagram: the page itself, and when Meta refuses it, the same page on a card.
   if (input.igUserId) {
-    await sendIgImageMessage(input.igUserId, senderId, url, token, trace);
-    return { url, how: "address" };
+    try {
+      await sendIgImageMessage(input.igUserId, senderId, url, token, trace);
+      return { url, how: "address" };
+    } catch (error) {
+      if (!refused(error)) throw error;
+      logWarn("webhook.trip_page_refused", { ...trace, tripId: trip.id, how: "address", message: error instanceof Error ? error.message : String(error), ...metaRefusalReason(error) });
+      await sendPictureCard(input.igUserId, senderId, { imageUrl: url, title: readableTripName(trip.route_name), link: publishedTripWebsiteLink(trip) || undefined }, token, trace);
+      return { url, how: "card" };
+    }
   }
   const photo = listPhotoOf(trip);
   const ways: Array<{ how: "address" | "file" | "card"; url: string; send: () => Promise<void> }> = [

@@ -436,3 +436,13 @@ test("which comments ask for something: short words count whole, a sign only alo
   for (const comment of ["үнэхээр гоё", "Баярлалаа", "❤️", "Тусдаа 2+1 өрөө гоё байсан", ""]) assert.equal(asks(comment), false, comment);
   assert.equal(isCommentTriggerMatch("???", ["????"]), false, "an unreadable list matches nothing");
 });
+
+test("a trip's page on Instagram: as a picture through /me, and on a card when Meta refuses the picture", async (context) => {
+  const { sends } = await setup(context, { sendStatus: (body) => ((body.message as { attachment?: { type?: string } }).attachment?.type === "image" ? 400 : 200) });
+  const instagram = await import("../src/lib/instagram");
+  await assert.rejects(instagram.sendImageMessage(IG_ACCOUNT, "ig-c", "https://example.test/a.jpg", LENT_TOKEN));
+  await instagram.sendPictureCard(IG_ACCOUNT, "ig-c", { imageUrl: "https://example.test/a.jpg", title: "САРУУЛ ТАЛ", link: "https://example.test/t" }, LENT_TOKEN);
+  assert.equal(new URL(sends[0].url).pathname.endsWith("/me/messages"), true);
+  assert.equal(new URL(sends[1].url).pathname.endsWith(`/${IG_ACCOUNT}/messages`), true);
+  assert.equal((sends[1].body.message as { attachment: { payload: { elements: Array<{ image_url: string }> } } }).attachment.payload.elements[0].image_url, "https://example.test/a.jpg");
+});

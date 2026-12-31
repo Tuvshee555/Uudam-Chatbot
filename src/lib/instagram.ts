@@ -22,7 +22,7 @@ function graphMessagesEndpoint(igUserId: string, token: string) {
 }
 
 async function postToInstagram(igUserId: string, recipientId: string, message: Record<string, unknown>, token: string, trace?: UpstreamTraceOptions,
-  options: { commentId?: string; timeoutMs?: number } = {}) {
+  options: { commentId?: string; timeoutMs?: number; from?: "me" } = {}) {
   if (isMetaOutboundDisabled()) {
     logMetaOutboundSuppressed(trace?.source || "meta.instagram", trace);
     return;
@@ -30,12 +30,12 @@ async function postToInstagram(igUserId: string, recipientId: string, message: R
   // A consultant answered while the reply was being composed (takeoverGuard.ts), as in messenger.ts.
   await assertBotMaySend(recipientId, trace);
 
-  // Instagram refuses chips beside a picture or a card («Unsupported request», live 2026-12-31): only a text carries them.
+  // Quick replies are for plain text only on Instagram (Meta's quick-replies page).
   const text = typeof message.text === "string";
   const outgoing = { ...message, metadata: BOT_MESSAGE_METADATA };
   const startedAt = Date.now();
   const { response, attempts } = await tracedSend(fetchWithRetry(
-    graphMessagesEndpoint(igUserId, token),
+    graphMessagesEndpoint(options.from ?? igUserId, token),
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -113,9 +113,20 @@ export async function sendButtons(igUserId: string, recipientId: string, text: s
   await postToInstagram(igUserId, recipientId, { attachment: { type: "template", payload: { template_type: "button", text, buttons } } }, token, trace);
 }
 
-/** Meta downloads the picture before it answers, so it gets the same time as on Messenger. */
+/**
+ * A picture leaves through /me/messages: the account's own address, which takes texts and cards, answers a picture with
+ * «Unsupported request - method type: post» (live 2026-12-31). Meta downloads it before it answers, so it gets the same time
+ * as on Messenger.
+ */
 export async function sendImageMessage(igUserId: string, recipientId: string, imageUrl: string, token: string, trace?: UpstreamTraceOptions) {
   await postToInstagram(igUserId, recipientId, { attachment: { type: "image", payload: { url: imageUrl } } }, token, trace,
+    { timeoutMs: Math.max(IMAGES_MESSAGE_TIMEOUT_MS, env.metaApiTimeoutMs), from: "me" });
+}
+
+/** One card: a picture with a title, opening its page when tapped (generic template). */
+export async function sendPictureCard(igUserId: string, recipientId: string, card: { imageUrl: string; title: string; link?: string }, token: string, trace?: UpstreamTraceOptions) {
+  await postToInstagram(igUserId, recipientId, { attachment: { type: "template", payload: { template_type: "generic", elements: [{ title: card.title.slice(0, 80), image_url: card.imageUrl,
+    ...(card.link ? { default_action: { type: "web_url", url: card.link }, buttons: [{ type: "web_url", url: card.link, title: "Дэлгэрэнгүй" }] } : {}) }] } } }, token, trace,
     { timeoutMs: Math.max(IMAGES_MESSAGE_TIMEOUT_MS, env.metaApiTimeoutMs) });
 }
 
