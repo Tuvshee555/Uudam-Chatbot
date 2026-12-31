@@ -20,6 +20,7 @@ const SNIPPET = 160;
 
 type Row = {
   sender_id: string; display_name: string | null; platform: string; created_at: string | Date; role: string; text: string; file: string | null;
+  profile: { username?: string; followers?: number | null; followsUs?: boolean } | null;
   pause_reason: string | null; expires_at: string | Date | null; paused: boolean;
   hit_id?: string | number | null; hit_role?: string | null; hit_text?: string | null; found_by?: string;
 };
@@ -51,6 +52,7 @@ function toChat(row: Row, words: string, now: number): ChatRow {
     senderId: row.sender_id,
     name: row.display_name?.trim() ?? "",
     instagram: row.platform === "instagram",
+    profile: row.profile?.username ? { username: row.profile.username, followers: row.profile.followers ?? null, followsUs: row.profile.followsUs === true } : null,
     lastAt: iso(row.created_at),
     lastRole: role,
     lastText: readableMessage(text).slice(0, SNIPPET),
@@ -69,7 +71,7 @@ const lastMessage = (where = "") => `last AS (
     FROM travel_conversations c
    WHERE c.created_at > NOW() - INTERVAL '${CHAT_RETENTION_DAYS} days' AND c.sender_id NOT LIKE 'demo:%' ${where}
    ORDER BY c.sender_id, c.created_at DESC, c.id DESC)`;
-const COLUMNS = `s.sender_id, s.display_name, s.platform, s.pause_reason, s.expires_at, ${PAUSED} AS paused, last.role, last.text, last.file, last.created_at`;
+const COLUMNS = `s.sender_id, s.display_name, s.platform, s.profile, s.pause_reason, s.expires_at, ${PAUSED} AS paused, last.role, last.text, last.file, last.created_at`;
 
 async function read(sql: string, params: unknown[]): Promise<Row[]> {
   const result = await queryNeon<Row>(sql, params);

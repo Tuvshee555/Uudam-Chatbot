@@ -56,6 +56,14 @@ test("everybody with a stored chat, newest first, with the last message on one l
   assert.deepEqual([photo.lastText, photo.lastFile, photo.instagram], ["Зураг илгээсэн", "image", true]);
 });
 
+test("an Instagram customer's public profile comes with the chat, a Messenger one has none", async () => {
+  await db.query("UPDATE travel_senders SET profile = $1 WHERE sender_id = 'p-photo'", [JSON.stringify({ name: "Зохиомол", username: "zohiomol.hun", followers: 1234, followsUs: true })]);
+  const { chats } = await list();
+  assert.deepEqual(chats.find((chat) => chat.senderId === "p-photo")!.profile, { username: "zohiomol.hun", followers: 1234, followsUs: true });
+  assert.equal(chats.find((chat) => chat.senderId === "p-asks")!.profile, null);
+  await db.query("UPDATE travel_senders SET profile = NULL WHERE sender_id = 'p-photo'");
+});
+
 test("waiting = a question nobody answered; thanks, a sticker, an answered or an old chat is not", async () => {
   const page = await list({ view: "waiting" });
   assert.deepEqual(page.chats.map((chat) => chat.senderId), ["p-asks", "p-photo", "p-handoff"]);

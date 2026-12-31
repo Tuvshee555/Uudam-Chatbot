@@ -189,6 +189,13 @@ export function ChatPane({ senderId, fromList, words, now, apiFetch, onBack, onC
               <p className="text-[13px] text-ink">
                 {chat?.instagram ? "Instagram" : "Messenger"} · {paused ? `${WHY[paused.reason] ?? "Бот зогссон"}${left.startsWith("«") || left === "гараар сэргээнэ" ? "" : ` · ${left}`}` : "Бот хариулж байна"}
               </p>
+              {chat?.profile && (
+                <p className="text-[13px] text-ink">
+                  <a href={`https://www.instagram.com/${encodeURIComponent(chat.profile.username)}/`} target="_blank" rel="noopener noreferrer" className="font-semibold text-brand hover:underline">@{chat.profile.username}</a>
+                  {chat.profile.followers !== null && ` · ${chat.profile.followers.toLocaleString("en-US")} дагагчтай`}
+                  {chat.profile.followsUs && " · Манай хуудсыг дагадаг"}
+                </p>
+              )}
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
               {phones.map((phone) => <PhoneChip key={phone} phone={phone} />)}
