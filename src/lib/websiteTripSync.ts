@@ -13,7 +13,7 @@ import { getEnv } from "./env";
 import { classifyTripCategory } from "./tripCategorization";
 import type { TravelTrip } from "./travelTypes";
 import { sameDatabase, websiteProjectionTransaction } from "./websiteSyncTransaction";
-import { websiteEndedProgramme } from "./endedTrip";
+import { websiteEndedProgramme, websiteListsTrip } from "./endedTrip";
 import { applyWebsiteDetailsPatch, fillWebsiteFields, mergeWebsiteContent, websiteDetailsSnapshot } from "./websiteTripDetails";
 import { sameParityValue } from "./tripWebsiteParityValue";
 import { MAX_DATE_SEATS, departureSeatsAfterTripEdit } from "./departureSeats";
@@ -518,8 +518,8 @@ async function upsertWebsiteTrip(client: PoolClient, source: TravelTrip, poster:
     // "paused" behaves exactly like sold_out here: visible, just not
     // bookable — the trip stays on the site so customers can still ask
     // about it, but every departure below reads as closed, not open.
-    isPublished: (source.status === "active" || source.status === "sold_out" || source.status === "paused")
-      && source.extra.customer_visible !== false,
+    // A trip without a date stays listed when staff keep it published (websiteListsTrip).
+    isPublished: websiteListsTrip(source, prior),
   };
   if (prior) for (const field of held) if (field in data && field !== "sourceMetadata" && field in prior) data[field] = prior[field];
   // Timestamps come from the database clock. A JS Date bound to these

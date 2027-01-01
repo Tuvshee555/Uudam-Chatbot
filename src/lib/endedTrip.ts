@@ -153,6 +153,20 @@ export function websiteEndedProgramme(trip: TravelTrip): Record<string, unknown>
   };
 }
 
+/**
+ * Whether the website lists the trip after this sync. A trip on sale (or sold out, or paused) is listed. One whose last
+ * date passes leaves the lists once; if staff then publish it again («Сайтад харагдана»), later syncs leave it listed,
+ * and a trip that never had a date is not taken off for that alone (owner, 2027-01-01: staff saw a trip marked visible
+ * that nobody could find). `prior` is the website's row before this sync; hiding it by hand always wins.
+ */
+export function websiteListsTrip(trip: TravelTrip, prior?: { isPublished?: unknown; sourceMetadata?: unknown } | null): boolean {
+  if (trip.extra?.customer_visible === false) return false;
+  if (trip.status === "active" || trip.status === "sold_out" || trip.status === "paused") return true;
+  if (!isEndedTrip(trip) || prior?.isPublished !== true) return false;
+  const alreadyClosed = (prior.sourceMetadata as { publicInfoOnly?: unknown } | null | undefined)?.publicInfoOnly === true;
+  return alreadyClosed || trip.extra?.archived_reason === "no_departure_dates";
+}
+
 /** The place words of a trip: its listed destinations, otherwise the place words of its name. */
 function placeWordsOf(trip: TravelTrip): string[] {
   const destinations = stringList(trip.extra?.destinations);

@@ -158,3 +158,24 @@ test("an ended trip keeps its website page as an ended programme; an open or sta
   assert.equal(websiteEndedProgramme({ ...ended, extra: { ...ended.extra, archived_reason: "owner_cancelled" } } as FixtureTrip), null, "staff archived it for a reason");
   assert.equal(websiteEndedProgramme({ ...ended, extra: { ...ended.extra, customer_visible: false } } as FixtureTrip), null, "a hidden trip stays hidden");
 });
+
+test("the website keeps listing a trip without a date that staff publish", async () => {
+  const { websiteListsTrip } = await import("../src/lib/endedTrip");
+  const [ended] = catalogue(true);
+  const [open] = catalogue(false);
+  const undated = { ...ended, extra: { ...ended.extra, archived_reason: "no_departure_dates" } } as FixtureTrip;
+  const listed = { isPublished: true, sourceMetadata: { publicInfoOnly: false } };
+  const closed = { isPublished: false, sourceMetadata: { publicInfoOnly: true } };
+  const publishedAgain = { isPublished: true, sourceMetadata: { publicInfoOnly: true } };
+
+  assert.equal(websiteListsTrip(open, null), true, "a trip on sale is listed");
+  assert.equal(websiteListsTrip(ended, listed), false, "a trip leaves the lists when its last date passes");
+  assert.equal(websiteListsTrip(ended, closed), false, "and stays off them");
+  assert.equal(websiteListsTrip(ended, publishedAgain), true, "staff published it again: a later sync leaves it listed");
+  assert.equal(websiteListsTrip(undated, listed), true, "having no date yet does not hide a published trip");
+  assert.equal(websiteListsTrip(undated, null), false, "a sync alone never publishes an undated trip");
+  const hidden = { ...ended, extra: { ...ended.extra, customer_visible: false } } as FixtureTrip;
+  assert.equal(websiteListsTrip(hidden, publishedAgain), false, "hiding it by hand wins");
+  const cancelled = { ...ended, extra: { ...ended.extra, archived_reason: "owner_cancelled" } } as FixtureTrip;
+  assert.equal(websiteListsTrip(cancelled, publishedAgain), false, "archived by staff for a reason");
+});
