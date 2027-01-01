@@ -78,10 +78,10 @@ test("missing tokens record outcomes and latency without attempting transport", 
 });
 
 test("album, trip media and typing helpers accept nullable tokens without transport", async (context) => {
-  const [{ sendPhotoAlbum, sendTripMediaForReply, sendFacebookTypingIndicator }] = await modules;
+  const [{ sendPhotoAlbum, sendTripMediaForReply, sendTypingIndicator }] = await modules;
   context.mock.method(globalThis, "fetch", async () => { assert.fail("missing token must not send"); });
   await sendPhotoAlbum("test-sender", ["https://example.com/photo.jpg"]);
   await sendPhotoAlbum("test-sender", ["https://example.com/photo.jpg"], null);
   await sendTripMediaForReply("facebook", "test-sender", "Surmak Felmor", "Surmak Felmor photos", null, "test-page");
-  await sendFacebookTypingIndicator("test-sender", null, "test-page");
+  await sendTypingIndicator("facebook", "test-sender", null, "test-page");
 });

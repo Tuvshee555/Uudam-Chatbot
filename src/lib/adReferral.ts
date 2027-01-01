@@ -7,7 +7,7 @@
 import type { TravelTrip } from "./travelTypes";
 import { resolveTripFromUserMessage } from "./travelFastPathsSearch";
 import { setTripSelection } from "./tripSelectionState";
-import { setClarificationState } from "./clarificationState";
+import { clearClarificationState, setClarificationState } from "./clarificationState";
 import { queryNeon } from "./neonDb";
 import { logInfo, logWarn } from "./observability";
 import { tripsForWebsiteReference } from "./bookingWebsite";
@@ -104,7 +104,7 @@ function ensureTable() {
 export const EARLIER_TRIP_SQL = `SELECT DISTINCT ON (ad_id) ad_id, trip_id FROM (
   SELECT referral->>'ad_id' AS ad_id, matched_trip_id AS trip_id, count(*) AS clicks, max(id) AS last_id
   FROM travel_ad_referrals WHERE matched_trip_id IS NOT NULL GROUP BY 1, 2) matched ORDER BY ad_id, clicks DESC, last_id DESC`;
-async function earlierTripOf(adId: string | undefined): Promise<string | null> {
+export async function earlierTripOf(adId: string | undefined): Promise<string | null> {
   if (!adId) return null;
   await ensureTable();
   const found = await queryNeon<{ trip_id: string }>(`SELECT trip_id FROM (${EARLIER_TRIP_SQL}) known WHERE ad_id = $1`, [adId]).catch(() => null);
@@ -131,7 +131,8 @@ export async function rememberAdReferral(input: {
       ? { tripId: trip.id, date: null, hotel: null, package: null, passengers: [] }
       : null);
     const adTrips = trip || exactRef ? [] : tripsFromAdText(referralText(input.referral, postText), input.trips);
-    if (adTrips.length > 1) await setClarificationState(input.senderId, [], adTrips.map((candidate) => candidate.id));
+    // A list from before the ad never answers for it.
+    await (adTrips.length > 1 ? setClarificationState(input.senderId, [], adTrips.map((candidate) => candidate.id)) : clearClarificationState(input.senderId));
     // What the ad's picture prints says more than its cut-off title; it answers the messages that name no trip (adContext.ts).
     const [record, earlierTripId] = exactRef ? [null, null] : await Promise.all([adRecordFor(input.referral), earlierTripOf(input.referral.ad_id)]);
     const sold = exactRef ? null : tripsOfAd({ title: referralText(input.referral, postText), imageText: record?.imageText ?? "",

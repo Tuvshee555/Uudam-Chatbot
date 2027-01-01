@@ -18,14 +18,20 @@ const TRIP_QUESTION = "3 сарын эхний 7 хоногт гарах аял�
 
 type Captured = { url: string; body: Record<string, unknown> };
 
+const PICTURE = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+
 let setups = 0;
 async function setup(context: TestContext, options: { env?: Record<string, string>; tokenStatus?: number; instagramId?: string;
   /** Answers a query itself (rows), or undefined for the fixture's own answer. */
   sql?: (sql: string, params: unknown[]) => unknown[] | undefined;
   /** What the Graph API says about an address other than a send (a post's text, a profile). */
-  graph?: (url: URL) => object | undefined;
+  graph?: (url: URL) => object | undefined | Promise<object | undefined>;
+  /** A picture on Meta's own servers. */
+  file?: (url: URL) => Buffer | undefined;
   /** Meta's answer to a send: a status other than 200 is a refusal. */
-  sendStatus?: (body: Record<string, unknown>) => number } = {}) {
+  sendStatus?: (body: Record<string, unknown>) => number;
+  /** Meta's code for that refusal; 10900 = the comment already has an answer. */
+  sendError?: number } = {}) {
   applyTestEnv({ NEON_DATABASE_URL: "postgres://test:test@127.0.0.1:1/ursgal-hub-fixture", TRIP_UNDERSTANDING: "off", ...(options.env ?? HUB_ENV) });
   // A minute later each time: the settings kept from the test before (5 seconds) have expired.
   context.mock.timers.enable({ apis: ["Date"], now: new Date(Date.UTC(2098, 1, 1, 4, setups++)) });
@@ -43,6 +49,7 @@ async function setup(context: TestContext, options: { env?: Record<string, strin
   context.mock.method(Pool.prototype, "query", query as unknown as typeof Pool.prototype.query);
   context.mock.method(Pool.prototype, "connect", (async () => ({ query, release() {} })) as unknown as typeof Pool.prototype.connect);
   const sends: Captured[] = [];
+  const typing: Captured[] = [];
   const tokenRequests: Array<{ headers: Record<string, string>; body: string }> = [];
   context.mock.method(globalThis, "fetch", async (input: unknown, init?: RequestInit) => {
     const url = String(input);
@@ -52,13 +59,17 @@ async function setup(context: TestContext, options: { env?: Record<string, strin
       return new Response(JSON.stringify({ token: LENT_TOKEN, instagramId: options.instagramId ?? IG_ACCOUNT, appsecretProof: LENT_PROOF }), { status: 200 });
     }
     if (url.includes("api.openai.com")) return new Response(JSON.stringify({ choices: [{ message: { content: "REFER" } }] }), { status: 200 });
-    const known = options.graph?.(new URL(url));
+    const picture = options.file?.(new URL(url));
+    if (picture) return new Response(new Uint8Array(picture), { status: 200, headers: { "content-type": "image/png" } });
+    const known = await options.graph?.(new URL(url));
     if (known) return new Response(JSON.stringify(known), { status: 200 });
     if (url.includes("/messages") || url.includes("/replies")) {
       const body = JSON.parse(String(init?.body || "{}")) as Record<string, unknown>;
+      // «Typing…» is no message: counted apart, so a test still counts what the person receives.
+      if (body.sender_action) { typing.push({ url, body }); return new Response(JSON.stringify({ recipient_id: "x" }), { status: 200 }); }
       sends.push({ url, body });
       const status = options.sendStatus?.(body) ?? 200;
-      if (status !== 200) return new Response(JSON.stringify({ error: { message: "refused", code: 10900 } }), { status });
+      if (status !== 200) return new Response(JSON.stringify({ error: { message: "refused", code: options.sendError ?? 10900 } }), { status });
       return new Response(JSON.stringify({ recipient_id: "x", message_id: `m-${sends.length}` }), { status: 200 });
     }
     return new Response("not found", { status: 404 });
@@ -77,7 +88,7 @@ async function setup(context: TestContext, options: { env?: Record<string, strin
     forgetLentTokens();
     await closeNeonPool();
   });
-  return { webhook, sends, tokenRequests };
+  return { webhook, sends, typing, tokenRequests };
 }
 
 async function post(webhook: { default: (req: never, res: never) => Promise<unknown> }, raw: Buffer, headers: Record<string, string>) {
@@ -106,7 +117,7 @@ async function settle(check: () => boolean, ms = 4000) {
 }
 
 test("a hub-signed Instagram message is answered with the Page token the hub lends, and the hub's proof", async (context) => {
-  const { webhook, sends, tokenRequests } = await setup(context);
+  const { webhook, sends, typing, tokenRequests } = await setup(context);
   const status = await post(webhook, instagramMessage("1"), await hubHeaders(instagramMessage("1")));
   assert.equal(status, 200, "the hub is answered at once");
   await settle(() => sends.length > 0);
@@ -118,6 +129,8 @@ test("a hub-signed Instagram message is answered with the Page token the hub len
   assert.equal(sent.searchParams.get("access_token"), LENT_TOKEN, "never the UUDAM app's Messenger token");
   assert.equal(sent.searchParams.get("appsecret_proof"), LENT_PROOF, "the hub's proof, not one from this deployment's secret");
   assert.match(String((sends[0].body.message as { text?: string })?.text), /ХАЙРХАН 7 АЯЛАЛ/i);
+  assert.deepEqual(typing.map(({ url, body }) => [new URL(url).pathname.endsWith("/me/messages"), body]), [[true, { recipient: { id: "ig-customer-1" }, sender_action: "typing_on" }]],
+    "«typing…» once, and never «seen»");
 });
 
 test("hub-signed Messenger events are acknowledged and dropped: the UUDAM app already delivers them", async (context) => {
@@ -330,9 +343,15 @@ test("«une hed ve» under an Instagram post is answered in the person's inbox o
   assert.equal(sends.length, 2, "Meta's second delivery sends nothing");
 });
 
+const POST_TRIP = { id: "hub-post-trip", route_name: "САРУУЛ ТАЛЫН АЯЛАЛ", currency: "MNT", status: "active", duration_text: "5 өдөр", departure_dates: ["2098-04-10"], photo_urls: [], adult_price: 1_230_000,
+  extra: { website_slug: "saruul-tal", website_published: true } };
+type Template = { attachment?: { payload: { text: string; buttons: Array<Record<string, string>> } } };
+const cardOf = (sent: Captured) => (sent.body.message as Template).attachment!.payload;
+const tripSql = (trips: unknown[], more?: (sql: string, params: unknown[]) => unknown[] | undefined) =>
+  settingsSql((sql, params) => more?.(sql, params) ?? (/SELECT[\s\S]*FROM travel_trip_entries/i.test(sql) ? trips : undefined));
+
 test("a comment on a trip's own post gets that trip's page, and the trip is remembered for the chat", async (context) => {
-  const trip = { id: "hub-post-trip", route_name: "САРУУЛ ТАЛЫН АЯЛАЛ", currency: "MNT", status: "active", duration_text: "5 өдөр", departure_dates: ["2098-04-10"], photo_urls: [],
-    extra: { website_slug: "saruul-tal", website_published: true } };
+  const trip = POST_TRIP;
   const { webhook, sends } = await setup(context, {
     sql: settingsSql((sql) => (/SELECT[\s\S]*FROM travel_trip_entries/i.test(sql) ? [trip] : undefined)),
     graph: (url) => (url.pathname.endsWith("/ig-media-2") ? { caption: "САРУУЛ ТАЛЫН АЯЛАЛ\nСуудал цөөн үлдлээ" } : undefined),
@@ -340,8 +359,13 @@ test("a comment on a trip's own post gets that trip's page, and the trip is reme
   const raw = instagramComment("2", "info");
   await post(webhook, raw, await hubHeaders(raw));
   await settle(() => sends.length > 0);
-  assert.match(messageOf(sends[0]), /\/trips\/saruul-tal/);
-  assert.match(messageOf(sends[0]), /саруул талын аялал/iu);
+  // The page is a button now, beside the trip's price and days (owner, 2027-01-01).
+  const card = cardOf(sends[0]);
+  assert.match(card.text, /саруул талын аялал/iu);
+  assert.match(card.text, /1,230,000₮/u);
+  assert.match(card.text, /4\/10/u);
+  assert.equal(card.buttons[0].title, "Хөтөлбөр, үнэ");
+  assert.match(card.buttons[0].url, /\/trips\/saruul-tal/);
   const { getTripSelection } = await import("../src/lib/tripSelectionState");
   await settle(() => false, 50);
   assert.equal((await getTripSelection("ig-commenter-2"))?.tripId, trip.id);
@@ -381,34 +405,40 @@ test("a person whose chat a consultant has gets no comment message", async (cont
   assert.deepEqual(sends, []);
 });
 
-test("asked for a phone number, Instagram gets a call button and Messenger a real one", async (context) => {
+test("asked for a phone number, Instagram gets a button that calls each number and Messenger its real ones", async (context) => {
   const settings = [{ ...COMMENT_SETTINGS, extra: { contact_phones: "7713 6633 / 8913 6633" } }];
   const { webhook, sends } = await setup(context, { sql: (sql) => (/FROM travel_bot_settings/i.test(sql) ? settings : undefined) });
   const raw = instagramMessage("phone", "Утасны дугаар");
   await post(webhook, raw, await hubHeaders(raw));
   await settle(() => sends.length > 0);
-  type Template = { attachment: { payload: { text: string; buttons: Array<Record<string, string>> } } };
-  const onInstagram = (sends[0].body.message as Template).attachment.payload;
+  const onInstagram = cardOf(sends[0]);
   assert.match(onInstagram.text, /7713 6633 \/ 8913 6633/);
-  assert.deepEqual(onInstagram.buttons.map(({ type, title }) => [type, title]), [["web_url", "📞 Залгах"]]);
+  // One button per number, each opening the phone's call screen (owner, 2027-01-01); before, one button opened the contact page.
+  assert.deepEqual(onInstagram.buttons.map(({ type, title, url }) => [type, title, new URL(url).pathname]),
+    [["web_url", "📞 7713-6633", "/call/77136633"], ["web_url", "📞 8913-6633", "/call/89136633"]]);
   const { sendWithCallButtons } = await import("../src/lib/callButtons");
   sends.length = 0;
   assert.equal(await sendWithCallButtons({ platform: "facebook", senderId: "fb-1", text: "Утас: 7713 6633 / 8913-6633, 9999 0000", token: "test-page-token" }), true);
-  assert.deepEqual((sends[0].body.message as Template).attachment.payload.buttons.map(({ type, payload }) => [type, payload]), [["phone_number", "+97677136633"], ["phone_number", "+97689136633"]]);
+  assert.deepEqual(cardOf(sends[0]).buttons.map(({ type, payload }) => [type, payload]), [["phone_number", "+97677136633"], ["phone_number", "+97689136633"]]);
   assert.equal(await sendWithCallButtons({ platform: "facebook", senderId: "fb-1", text: "Залгаарай: 9999 0000", token: "test-page-token" }), false, "never a button for somebody else's number");
 });
 
 test("the Instagram customer's public profile is stored; tap questions are set only where there are none", async (context) => {
   const profiles: unknown[][] = [];
   const { webhook } = await setup(context, {
-    sql: (sql, params) => { if (/display_name, profile/i.test(sql)) { profiles.push(params); return []; } return undefined; },
-    graph: (url) => (url.pathname.endsWith("/ig-customer-profile") ? { name: "Нэг Хүн", username: "neg.hun", follower_count: 12, is_user_follow_business: true } : undefined),
+    sql: (sql, params) => { if (/INSERT INTO travel_senders[\s\S]*display_name, profile/i.test(sql)) { profiles.push(params); return []; } return undefined; },
+    graph: (url) => (url.pathname.endsWith("/ig-customer-profile") ? { name: "Нэг Хүн", username: "neg.hun", follower_count: 12, is_user_follow_business: true, profile_pic: "https://scontent.cdninstagram.com/face.jpg" } : undefined),
+    file: (url) => (url.hostname === "scontent.cdninstagram.com" ? PICTURE : undefined),
   });
   const raw = instagramMessage("profile");
   await post(webhook, raw, await hubHeaders(raw));
   await settle(() => profiles.length > 0);
   assert.equal(profiles[0][1], "Нэг Хүн (@neg.hun)");
-  assert.deepEqual(JSON.parse(String(profiles[0][2])), { name: "Нэг Хүн", username: "neg.hun", followers: 12, followsUs: true });
+  // With the time it was read: a profile is read again after a week (profilePhotos.ts).
+  const { checkedAt, photo, ...shown } = JSON.parse(String(profiles[0][2])) as Record<string, unknown>;
+  assert.deepEqual(shown, { name: "Нэг Хүн", username: "neg.hun", followers: 12, followsUs: true });
+  assert.ok(checkedAt);
+  assert.match(String(photo), /^data:image\/webp;base64,/, "our own small copy, never Meta's link");
 
   const { ensureInstagramMenu, resetInstagramMenuForTests } = await import("../src/lib/instagramMenu");
   resetInstagramMenuForTests();
@@ -420,6 +450,19 @@ test("the Instagram customer's public profile is stored; tap questions are set o
   await ensureInstagramMenu(IG_ACCOUNT, LENT_TOKEN);
   await ensureInstagramMenu(IG_ACCOUNT, LENT_TOKEN);
   assert.deepEqual(written, ["platform,persistent_menu"], "staff's own questions stay; the menu is added once");
+  // Our own menu from before the call line is renewed; any other menu stays.
+  const { INSTAGRAM_PROFILE } = await import("../src/lib/instagramMenu");
+  const lines = INSTAGRAM_PROFILE.persistent_menu[0].call_to_actions;
+  for (const [titles, renewed] of [[lines.filter((line) => line.title !== "📞 Залгах"), 1], [lines, 0], [lines.slice(0, 2), 0]] as const) {
+    resetInstagramMenuForTests();
+    written.length = 0;
+    context.mock.method(globalThis, "fetch", async (_input: unknown, init?: RequestInit) => {
+      if (init?.method === "POST") written.push("menu");
+      return new Response(JSON.stringify({ data: [{ ice_breakers: [{ locale: "default" }], persistent_menu: [{ locale: "default", call_to_actions: titles }] }] }), { status: 200 });
+    });
+    await ensureInstagramMenu(IG_ACCOUNT, LENT_TOKEN);
+    assert.equal(written.length, renewed, titles.map((line) => line.title).join(" | "));
+  }
 });
 
 test("a private reply to an Instagram comment is remembered under the id its echo carries", async () => {
@@ -445,4 +488,188 @@ test("a trip's page on Instagram: as a picture through /me, and on a card when M
   assert.equal(new URL(sends[0].url).pathname.endsWith("/me/messages"), true);
   assert.equal(new URL(sends[1].url).pathname.endsWith(`/${IG_ACCOUNT}/messages`), true);
   assert.equal((sends[1].body.message as { attachment: { payload: { elements: Array<{ image_url: string }> } } }).attachment.payload.elements[0].image_url, "https://example.test/a.jpg");
+});
+
+const ADS_READ = /FROM travel_ads WHERE ad_id = \$1 OR post_id/i;
+
+test("a comment under a boosted post whose words name no trip: the ad's own trip answers", async (context) => {
+  const other = { ...POST_TRIP, id: "hub-other", route_name: "ХӨХ НУУРЫН АЯЛАЛ", extra: { website_slug: "khukh-nuur", website_published: true } };
+  const { webhook, sends } = await setup(context, {
+    sql: tripSql([POST_TRIP, other], (sql, params) => (ADS_READ.test(sql)
+      ? ((params[1] as string[]).includes("fb-post-9") ? [{ ad_id: "70001", title: "", image_text: null, staff_trip_ids: ["hub-other"] }] : []) : undefined)),
+    graph: (url) => (url.pathname.endsWith("/fb-post-9") ? { message: "Суудал цөөн үлдлээ 🔥" } : undefined),
+  });
+  const raw = pageComment("9", "үнэ?");
+  await post(webhook, raw, await hubHeaders(raw));
+  await settle(() => sends.length > 0);
+  assert.match(cardOf(sends[0]).text, /хөх нуурын аялал/iu);
+  assert.equal(cardOf(sends[0]).buttons[0].type, "web_url");
+});
+
+test("Meta refuses the buttons under a comment: the same answer goes as plain text with the page's address", async (context) => {
+  const { webhook, sends } = await setup(context, { sql: tripSql([POST_TRIP]), sendStatus: (body) => ((body.message as Template)?.attachment ? 400 : 200),
+    sendError: 100, graph: (url) => (url.pathname.endsWith("/ig-media-21") ? { caption: "САРУУЛ ТАЛЫН АЯЛАЛ" } : undefined) });
+  const raw = instagramComment("21", "үнэ?");
+  await post(webhook, raw, await hubHeaders(raw));
+  await settle(() => sends.length > 2);
+  assert.match(messageOf(sends[1]), /\/trips\/saruul-tal/);
+  assert.match(messageOf(sends[1]), /1,230,000₮/u);
+});
+
+test("a post about a few trips: they are listed, and a number picks one", async (context) => {
+  const trips = ["a", "b"].map((letter, index) => ({ ...POST_TRIP, id: `hub-few-${letter}`, route_name: `САРУУЛ ТАЛЫН АЯЛАЛ ${index + 4} ӨДӨР`, extra: {} }));
+  const { webhook, sends } = await setup(context, { sql: tripSql(trips, (sql) => (ADS_READ.test(sql)
+    ? [{ ad_id: "70002", title: "", image_text: null, staff_trip_ids: trips.map((trip) => trip.id) }] : undefined)) });
+  const raw = instagramComment("22", "info");
+  await post(webhook, raw, await hubHeaders(raw));
+  await settle(() => sends.length > 1);
+  assert.match(messageOf(sends[0]), /1\. САРУУЛ ТАЛЫН АЯЛАЛ 4 ӨДӨР[\s\S]*2\. САРУУЛ ТАЛЫН АЯЛАЛ 5 ӨДӨР/iu);
+  const { getClarificationState } = await import("../src/lib/clarificationState");
+  assert.deepEqual((await getClarificationState("ig-commenter-22"))?.candidateTripIds, trips.map((trip) => trip.id));
+});
+
+const instagramShare = (id: string, message: object) => Buffer.from(JSON.stringify({ object: "instagram", entry: [{ id: IG_ACCOUNT, messaging: [
+  { sender: { id: `ig-customer-${id}` }, recipient: { id: IG_ACCOUNT }, message: { mid: `ig-mid-${id}`, ...message } }] }] }));
+
+test("«үнэ?» on our story is about the story's trip", async (context) => {
+  const other = { ...POST_TRIP, id: "hub-other", route_name: "ХӨХ НУУРЫН АЯЛАЛ", adult_price: 3_450_000 };
+  const { webhook, sends } = await setup(context, { sql: tripSql([other, POST_TRIP]),
+    graph: (url) => (url.pathname.endsWith("/5550001") ? { caption: "Саруул талын аялал" } : undefined) });
+  const raw = instagramShare("story", { text: "Үнэ?", reply_to: { story: { id: "5550001", url: "https://scontent.cdninstagram.com/story.jpg" } } });
+  await post(webhook, raw, await hubHeaders(raw));
+  await settle(() => sends.length > 0);
+  const all = JSON.stringify(sends.map(({ body }) => body.message));
+  assert.match(all, /1,230,000₮/u);
+  assert.doesNotMatch(all, /3,450,000₮/u);
+});
+
+const OTHER_TRIPS = ["a", "b"].map((letter, index) => ({ ...POST_TRIP, id: `hub-list-${letter}`, route_name: `ХӨХ НУУРЫН АЯЛАЛ ${index + 4} ӨДӨР`, adult_price: 3_450_000 + index * 10_000, extra: {} }));
+const STORY = { reply_to: { story: { id: "5550011", url: "https://scontent.cdninstagram.com/story-11.jpg" } } };
+const said = (sends: Array<{ body: Record<string, unknown> }>) => JSON.stringify(sends.map(({ body }) => body.message));
+
+test("a list asked about before never answers for the story; neither does the trip they were on when the story names none", async (context) => {
+  const { setClarificationState, getClarificationState } = await import("../src/lib/clarificationState");
+  const { setTripSelection, getTripSelection } = await import("../src/lib/tripSelectionState");
+  const { appendMessage } = await import("../src/lib/conversation");
+  let caption = "Саруул талын аялал";
+  const { webhook, sends } = await setup(context, { sql: tripSql([...OTHER_TRIPS, POST_TRIP]), graph: (url) => (url.pathname.endsWith("/5550011") ? { caption } : undefined) });
+  const list = `Таны асууж байгаа аялал 2 өөр хувилбартай байна:\n1. ${OTHER_TRIPS[0].route_name}\n2. ${OTHER_TRIPS[1].route_name}\nАль аяллыг сонирхож байна вэ?`;
+  await setClarificationState("ig-customer-after-list", [], OTHER_TRIPS.map((own) => own.id));
+  await appendMessage("ig-customer-after-list", "assistant", list);
+  const first = instagramShare("after-list", { text: "Үнэ?", ...STORY });
+  await post(webhook, first, await hubHeaders(first));
+  await settle(() => sends.length > 0);
+  await settle(() => false, 200);
+  assert.match(said(sends), /1,230,000₮/u);
+  assert.doesNotMatch(said(sends), /3,4[56]0,000₮/u);
+
+  caption = "Амралтын өдрийн мэнд 🌿";
+  sends.length = 0;
+  await setTripSelection("ig-customer-unknown-story", { tripId: OTHER_TRIPS[0].id, date: null, hotel: null, package: null, passengers: [] });
+  const second = instagramShare("unknown-story", { text: "Үнэ?", ...STORY });
+  await post(webhook, second, await hubHeaders(second));
+  await settle(() => sends.length > 0, 600);
+  assert.doesNotMatch(said(sends), /3,450,000₮/u);
+  assert.equal(await getTripSelection("ig-customer-unknown-story"), null);
+
+  await setTripSelection("ig-customer-compliment", { tripId: OTHER_TRIPS[0].id, date: null, hotel: null, package: null, passengers: [] });
+  const third = instagramShare("compliment", { text: "❤️", ...STORY });
+  await post(webhook, third, await hubHeaders(third));
+  await settle(() => false, 300);
+  assert.equal((await getTripSelection("ig-customer-compliment"))?.tripId, OTHER_TRIPS[0].id, "a heart asks nothing and changes nothing");
+  assert.equal(await getClarificationState("ig-customer-after-list"), null);
+});
+
+test("a post and the words typed with it, sent as two messages, are both answered about the post's trip, in order", async (context) => {
+  const { setTripSelection } = await import("../src/lib/tripSelectionState");
+  await setTripSelection("ig-customer-pair", { tripId: OTHER_TRIPS[0].id, date: null, hotel: null, package: null, passengers: [] });
+  const { webhook, sends } = await setup(context, { sql: tripSql([...OTHER_TRIPS, POST_TRIP]),
+    graph: async (url) => { if (!url.pathname.endsWith("/5550012")) return undefined; await new Promise((done) => setTimeout(done, 250)); return { caption: "Саруул талын аялал" }; } });
+  const share = instagramShare("pair", { attachments: [{ type: "ig_reel", payload: { reel_video_id: "5550012", url: "https://lookaside.fbsbx.com/ig_messaging_cdn/?asset_id=5550012" } }] });
+  const words = Buffer.from(JSON.stringify(JSON.parse(instagramShare("pair", { text: "Үнэ?" }).toString()), (key, value) => (key === "mid" ? "ig-mid-pair-words" : value)));
+  await post(webhook, share, await hubHeaders(share));
+  await new Promise((done) => setTimeout(done, 60));
+  await post(webhook, words, await hubHeaders(words));
+  await settle(() => sends.length > 0);
+  await settle(() => false, 400);
+  assert.match(said(sends), /1,230,000₮/u);
+  assert.doesNotMatch(said(sends), /3,4[56]0,000₮/u, "never the trip of before");
+  assert.match(said(sends.slice(0, 1)), /САРУУЛ ТАЛЫН АЯЛАЛ/iu, "the post first");
+});
+
+test("a post sent while another question is being answered waits its turn; the words after it are about the post", async (context) => {
+  const { webhook, sends } = await setup(context, { sql: tripSql([...OTHER_TRIPS, POST_TRIP]),
+    graph: async (url) => { if (!/555001[34]$/.test(url.pathname)) return undefined; await new Promise((done) => setTimeout(done, 150)); return { caption: url.pathname.endsWith("3") ? OTHER_TRIPS[0].route_name : "Саруул талын аялал" }; } });
+  const message = (mid: string, content: object) => Buffer.from(instagramShare("busy", content).toString().replace("ig-mid-busy", `ig-mid-busy-${mid}`));
+  for (const raw of [message("1", { text: "Үнэ?", reply_to: { story: { id: "5550013", url: "https://scontent.cdninstagram.com/story-13.jpg" } } }),
+    message("2", { attachments: [{ type: "ig_post", payload: { ig_post_media_id: "5550014", url: "https://lookaside.fbsbx.com/ig_messaging_cdn/?asset_id=5550014" } }] }),
+    message("3", { text: "❤️" }), message("4", { text: "Энэ хэд вэ?" })]) {
+    await post(webhook, raw, await hubHeaders(raw));
+    await new Promise((done) => setTimeout(done, 20));
+  }
+  await settle(() => said(sends).includes("1,230,000₮"));
+  await settle(() => false, 300);
+  const all = said(sends);
+  assert.match(all, /3,450,000₮[\s\S]*САРУУЛ ТАЛЫН АЯЛАЛ[\s\S]*1,230,000₮/iu);
+  assert.doesNotMatch(all.slice(all.search(/САРУУЛ ТАЛЫН АЯЛАЛ/iu)), /3,450,000₮/u);
+  const state = webhook.getWebhookRuntimeDiagnostics();
+  assert.deepEqual([state.pendingMessages, state.activeConversations], [0, 0]);
+});
+
+test("the answer about a post that Meta refuses once is sent again, and the post is kept once", async (context) => {
+  const kept: unknown[][] = [];
+  let refused = 0;
+  const removed: unknown[][] = [];
+  const { webhook, sends } = await setup(context, { sendError: 2, sendStatus: () => (refused++ < 1 ? 500 : 200),
+    sql: tripSql([POST_TRIP], (sql, params) => {
+      if (/DELETE FROM travel_conversations/i.test(sql)) { removed.push(params); return []; }
+      if (/INSERT INTO travel_conversations/i.test(sql) && JSON.stringify(params).includes("пост илгээсэн")) { kept.push(params); return [{ id: 40 + kept.length }]; }
+      return undefined;
+    }),
+    graph: (url) => (url.pathname.endsWith("/5550015") ? { caption: "Саруул талын аялал" } : undefined) });
+  const raw = instagramShare("refused", { attachments: [{ type: "ig_post", payload: { ig_post_media_id: "5550015", url: "https://lookaside.fbsbx.com/ig_messaging_cdn/?asset_id=5550015" } }] });
+  await post(webhook, raw, await hubHeaders(raw));
+  await settle(() => sends.length > 1, 4000);
+  assert.ok(sends.length > 1, "tried again");
+  assert.equal(kept.length - removed.length, 1, "one line in the history");
+});
+
+test("the same story answer delivered again does not undo what the customer chose since", async (context) => {
+  const { setTripSelection, getTripSelection } = await import("../src/lib/tripSelectionState");
+  const { webhook, sends } = await setup(context, { sql: tripSql([...OTHER_TRIPS, POST_TRIP]), graph: (url) => (url.pathname.endsWith("/5550011") ? { caption: "Саруул талын аялал" } : undefined) });
+  const raw = instagramShare("again", { text: "Үнэ?", ...STORY });
+  await post(webhook, raw, await hubHeaders(raw));
+  await settle(() => sends.length > 0);
+  await settle(() => false, 200);
+  await setTripSelection("ig-customer-again", { tripId: OTHER_TRIPS[1].id, date: null, hotel: null, package: null, passengers: [] });
+  await post(webhook, raw, await hubHeaders(raw));
+  await settle(() => false, 300);
+  assert.equal((await getTripSelection("ig-customer-again"))?.tripId, OTHER_TRIPS[1].id);
+});
+
+test("only an answer to a story is surely ours; a story sent to us is read like any other post", async () => {
+  const { sharedPostIn } = await import("../src/lib/sharedPost");
+  assert.equal(sharedPostIn({ attachments: [{ type: "ig_story", payload: { id: "9", title: "Саруул талын аялал", url: "https://scontent.cdninstagram.com/x.jpg" } }] })?.kind, "post");
+  assert.equal(sharedPostIn({ text: "Үнэ?", ...STORY })?.kind, "story");
+});
+
+test("one of our posts sent with no words is answered about its trip; somebody else's goes to staff", async (context) => {
+  const leads: unknown[][] = [];
+  const { webhook, sends } = await setup(context, {
+    sql: tripSql([POST_TRIP], (sql, params) => { if (/INSERT INTO travel_leads/i.test(sql)) { leads.push(params); return [{ id: 1 }]; } return undefined; }),
+    graph: (url) => (url.pathname.endsWith("/5550002") ? { caption: "Саруул талын аялал" } : undefined) });
+  const ours = instagramShare("ours", { attachments: [{ type: "ig_post", payload: { ig_post_media_id: "5550002", title: "Саруул талын аялал", url: "https://lookaside.fbsbx.com/ig_messaging_cdn/?asset_id=5550002" } }] });
+  await post(webhook, ours, await hubHeaders(ours));
+  await settle(() => sends.length > 0);
+  assert.match(JSON.stringify(sends[0]?.body.message), /САРУУЛ ТАЛЫН АЯЛАЛ/iu);
+  assert.equal(leads.length, 0);
+  await settle(() => false, 300);
+  sends.length = 0;
+  const theirs = instagramShare("theirs", { attachments: [{ type: "ig_reel", payload: { reel_video_id: "5550003", title: "Саруул талын аялал", url: "https://lookaside.fbsbx.com/ig_messaging_cdn/?asset_id=5550003" } }] });
+  await post(webhook, theirs, await hubHeaders(theirs));
+  await settle(() => leads.length > 0);
+  assert.equal(leads.length, 1);
+  assert.deepEqual(sends, [], "another page's post is never answered with our trip");
+  const { withoutSharedPosts } = await import("../src/lib/sharedPost");
+  assert.deepEqual(withoutSharedPosts([{ type: "image" }, { type: "ig_post" }, { type: "story_mention" }, { type: "file" }]).map(({ type }) => type), ["image", "file"], "a photo beside a post is still read");
 });

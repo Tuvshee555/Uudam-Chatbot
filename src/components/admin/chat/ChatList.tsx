@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { Button, Icons, Spinner, cx } from "@/components/ui";
 import type { ChatRow, ChatView } from "@/lib/chatListTypes";
 import { Menu } from "../Menu";
+import { ChatPhoto } from "./ChatPhoto";
 import { Marked, listTime, nameOf } from "./chatView";
 
 const WHO = { user: "", assistant: "Бот: ", staff: "Ажилтан: " } as const;
@@ -17,9 +18,7 @@ function Row({ chat, open, words, now, onOpen }: { chat: ChatRow; open: boolean;
   return (
     <button type="button" onClick={onOpen} aria-current={open ? "true" : undefined}
       className={cx("flex w-full items-center gap-2.5 border-b border-line px-3 py-2 text-left transition-colors", open ? "bg-brand-soft" : "hover:bg-surface-sunken")}>
-      <span aria-hidden="true" className={cx("flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold", chat.waiting ? "bg-[#fcdce7] text-[#970f49]" : "bg-brand-soft text-brand", open && "bg-surface")}>
-        {chat.name ? chat.name.slice(0, 1).toUpperCase() : <Icons.user size={16} />}
-      </span>
+      <ChatPhoto photo={chat.photo} name={chat.name} size={40} className={cx(chat.waiting ? "bg-[#fcdce7] text-[#970f49]" : "bg-brand-soft text-brand", open && "bg-surface")} />
       <span className="min-w-0 flex-1">
         <span className="flex items-baseline gap-1.5">
           <span className="truncate text-sm font-semibold text-ink"><Marked text={name} words={words} /></span>

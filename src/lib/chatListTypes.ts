@@ -6,8 +6,12 @@ export type ChatRow = {
   senderId: string;
   name: string;
   instagram: boolean;
-  /** Their public Instagram profile, read when they write to us (senderNames.ts); null on Messenger. */
+  /** Their public Instagram profile, read when they write to us (profilePhotos.ts); null on Messenger. */
   profile: { username: string; followers: number | null; followsUs: boolean } | null;
+  /** The address of our copy of their profile picture; empty when there is none. */
+  photo: string;
+  /** Their profile was not read from Meta this week. */
+  profileDue: boolean;
   lastAt: string;
   lastRole: ChatRole;
   /** The newest message on one line; empty for a photo or a file. */

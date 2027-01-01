@@ -38,6 +38,9 @@ after(async () => {
   mock.restoreAll();
 });
 
+/** «Typing…» is no message: on Instagram too since 2027-01-01, and never counted as something the customer receives. */
+const isTyping = (init?: RequestInit) => String(init?.body || "").includes('"sender_action"');
+
 type WebhookHandler = (
   req: unknown,
   res: unknown,
@@ -154,7 +157,7 @@ test("webhook retries transient send failure then dedupes completed event", asyn
   let sendAttempts = 0;
   let openaiAttempts = 0;
 
-  globalThis.fetch = (async (input) => {
+  globalThis.fetch = (async (input, init) => {
     const url = String(input);
     if (url.includes("api.openai.com")) {
       openaiAttempts += 1;
@@ -164,6 +167,7 @@ test("webhook retries transient send failure then dedupes completed event", asyn
       );
     }
 
+    if (url.includes("/messages") && isTyping(init)) return new Response("{}", { status: 200 });
     if (url.includes("/messages")) {
       sendAttempts += 1;
       // Plain replies make one delivery attempt per signed event. Fail that
@@ -230,6 +234,7 @@ test("webhook greets with the one button that reaches a person, and no other", a
       );
     }
 
+    if (url.includes("/messages") && isTyping(init)) return new Response("{}", { status: 200 });
     if (url.includes("/messages")) {
       const body = JSON.parse(String(init?.body || "{}")) as {
         message?: { quick_replies?: Array<{ title?: string }> };
@@ -290,6 +295,7 @@ test("webhook preserves reply order for concurrent same-user requests", async ()
       );
     }
 
+    if (url.includes("/messages") && isTyping(init)) return new Response("{}", { status: 200 });
     if (url.includes("/messages")) {
       const body = JSON.parse(String(init?.body || "{}")) as {
         message?: { text?: string };
@@ -352,7 +358,7 @@ test("webhook handles long OpenAI latency without dropping event", async () => {
   const originalFetch = globalThis.fetch;
   let sendCount = 0;
 
-  globalThis.fetch = (async (input) => {
+  globalThis.fetch = (async (input, init) => {
     const url = String(input);
     if (url.includes("api.openai.com")) {
       await sleep(700);
@@ -365,6 +371,7 @@ test("webhook handles long OpenAI latency without dropping event", async () => {
       );
     }
 
+    if (url.includes("/messages") && isTyping(init)) return new Response("{}", { status: 200 });
     if (url.includes("/messages")) {
       sendCount += 1;
       return new Response(JSON.stringify({ ok: true }), { status: 200 });
@@ -421,6 +428,7 @@ test("webhook stays silent when the model refers unknown data to staff", async (
       );
     }
 
+    if (url.includes("/messages") && isTyping(init)) return new Response("{}", { status: 200 });
     if (url.includes("/messages")) {
       sendCount += 1;
       sentBody = String(init?.body || "");
@@ -480,6 +488,7 @@ test("webhook stays silent when a reply is suppressed as no-data", async () => {
       );
     }
 
+    if (url.includes("/messages") && isTyping(init)) return new Response("{}", { status: 200 });
     if (url.includes("/messages")) {
       sendCount += 1;
       sentBody = String(init?.body || "");
@@ -555,6 +564,7 @@ test("webhook acknowledges Messenger file-only attachments without waiting on ex
       );
     }
 
+    if (url.includes("/messages") && isTyping(init)) return new Response("{}", { status: 200 });
     if (url.includes("/messages")) {
       const body = JSON.parse(String(init?.body || "{}")) as {
         message?: { text?: string };
@@ -617,6 +627,7 @@ test("webhook keeps image-only unknown attachments silent while background proce
       });
     }
 
+    if (url.includes("/messages") && isTyping(init)) return new Response("{}", { status: 200 });
     if (url.includes("/messages")) {
       const body = JSON.parse(String(init?.body || "{}")) as {
         message?: { text?: string };
@@ -798,6 +809,7 @@ test("an OpenAI outage gets one short notice after the staff lead, never silence
       });
     }
 
+    if (url.includes("/messages") && isTyping(init)) return new Response("{}", { status: 200 });
     if (url.includes("/messages")) {
       sends.push(String(init?.body || ""));
       return new Response(JSON.stringify({ ok: true }), { status: 200 });
@@ -858,6 +870,7 @@ async function runInstagramText(senderId: string, mid: string, text: string, aiR
         { status: 200 },
       );
     }
+    if (url.includes("/messages") && isTyping(init)) return new Response("{}", { status: 200 });
     if (url.includes("/messages")) {
       sends.push(String(init?.body || ""));
       return new Response(JSON.stringify({ ok: true }), { status: 200 });

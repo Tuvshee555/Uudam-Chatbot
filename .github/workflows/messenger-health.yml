@@ -1,10 +1,10 @@
 name: Messenger health
 
-# Can each bot still receive and answer Messenger messages? A dead page token raises no error by itself:
+# Can each bot still receive and answer Messenger messages, and the UUDAM bot Instagram ones? A dead page token raises no error by itself:
 # the Magnai page was silent for ten days before anyone noticed (2026-12-02). A failed run is emailed by GitHub.
 # GitHub runs this repository's schedules about once a day whatever the cron says (measured 2026-12-03: this
-# workflow had never run), so every push to main checks too. A bot that stays dead fails once per 24 hours;
-# the other bot's failure is never hidden by it. Both bots share the same CRON_SECRET.
+# workflow had never run), so every push to main checks too. What stays dead fails once per 24 hours; the other
+# bot's failure is never hidden by it, nor Messenger's by Instagram's: each is a job of its own. Both bots share the same CRON_SECRET.
 on:
   schedule:
     - cron: '17 */6 * * *'
@@ -17,19 +17,21 @@ permissions:
 
 jobs:
   check:
-    name: check (${{ matrix.bot }})
+    name: check (${{ matrix.bot }}, ${{ matrix.app }})
     runs-on: ubuntu-latest
     timeout-minutes: 5
     strategy:
       fail-fast: false
       matrix:
         bot: [uudam-chatbot, magnai-chatbot]
+        app: [messenger, instagram]
     steps:
       - name: Ask Meta whether the page still works
         env:
           CRON_SECRET: ${{ secrets.PARTNER_SYNC_CRON_SECRET }}
           GH_TOKEN: ${{ github.token }}
           BOT: ${{ matrix.bot }}
+          APP: ${{ matrix.app }}
         run: |
           test -n "$CRON_SECRET"
           STATUS=$(curl --silent --show-error --retry 2 --retry-delay 15 --max-time 45 \
@@ -39,13 +41,19 @@ jobs:
           echo "HTTP $STATUS"
           cat "$RUNNER_TEMP/health.json" 2>/dev/null || true
           if [ "$STATUS" = "200" ]; then exit 0; fi
-          # Already reported in the last 24 hours for this bot: warn, do not email again.
+          # Each job fails for its own app only; no readable answer at all counts as Messenger's.
+          if [ "$APP" = "instagram" ]; then
+            jq -e '.instagram.ok == false' "$RUNNER_TEMP/health.json" >/dev/null 2>&1 || exit 0
+          elif jq -e 'any(.pages[]?; .ok)' "$RUNNER_TEMP/health.json" >/dev/null 2>&1; then
+            exit 0
+          fi
+          # Already reported in the last 24 hours for this bot and app: warn, do not email again.
           SINCE=$(date -u -d '24 hours ago' +%Y-%m-%dT%H:%M:%SZ)
           for ID in $(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/messenger-health.yml/runs?status=failure&created=%3E$SINCE&per_page=30" --jq '.workflow_runs[].id'); do
-            if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$ID/jobs" --jq '.jobs[] | select(.conclusion == "failure") | .name' | grep -qxF "check ($BOT)"; then
-              echo "::warning::$BOT still cannot receive Messenger messages (already reported in the last 24 hours)"
+            if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$ID/jobs" --jq '.jobs[] | select(.conclusion == "failure") | .name' | grep -qxF "check ($BOT, $APP)"; then
+              echo "::warning::$BOT still cannot receive $APP messages (already reported in the last 24 hours)"
               exit 0
             fi
           done
-          echo "::error::$BOT cannot receive or answer Messenger messages (see the pages above)"
+          echo "::error::$BOT cannot receive or answer $APP messages: see ok=false above. Instagram refused = connect the Facebook page again at www.ursgaldigital.com"
           exit 1

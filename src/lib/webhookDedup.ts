@@ -4,6 +4,7 @@ import type Redis from "ioredis";
 import { getEnv } from "./env";
 import { sharedMap, sharedSet } from "./processState";
 import { withRedis } from "./redisState";
+import type { SharedPost } from "./sharedPost";
 import {
   hashIdentifier,
   logError,
@@ -35,6 +36,10 @@ export type PendingConversationPayload = {
   token?: string | null;
   eventKey?: string;
   attachmentReply?: AttachmentReplyPayload;
+  /** The story or post these words were typed under; opened when their turn starts (sharedPost.ts). */
+  shared?: SharedPost;
+  /** The same with no words typed: its attachments, for the history. `text` is then our own label. */
+  sharedAlone?: Array<{ type?: string; payload?: { url?: string } }>;
   trace?: { requestId: string; correlationId: string };
 };
 export type PendingEnvelope = {

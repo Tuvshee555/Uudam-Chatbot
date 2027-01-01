@@ -11,6 +11,7 @@ import { shortWordsWrittenOut } from "./fromDay";
 import { isKnownGreetingPhrase } from "./greetingPhrases";
 import { isSocialMessage } from "./messageNeed";
 import { queryNeon } from "./neonDb";
+import { PROFILE_FRESH_MS } from "./profilePhotos";
 import { nameKey } from "./register/sheet";
 import { ensureTravelSchema } from "./travelSchema";
 
@@ -20,7 +21,7 @@ const SNIPPET = 160;
 
 type Row = {
   sender_id: string; display_name: string | null; platform: string; created_at: string | Date; role: string; text: string; file: string | null;
-  profile: { username?: string; followers?: number | null; followsUs?: boolean } | null;
+  profile: { username?: string; followers?: number | null; followsUs?: boolean; checkedAt?: string } | null; has_photo?: boolean;
   pause_reason: string | null; expires_at: string | Date | null; paused: boolean;
   hit_id?: string | number | null; hit_role?: string | null; hit_text?: string | null; found_by?: string;
 };
@@ -53,6 +54,8 @@ function toChat(row: Row, words: string, now: number): ChatRow {
     name: row.display_name?.trim() ?? "",
     instagram: row.platform === "instagram",
     profile: row.profile?.username ? { username: row.profile.username, followers: row.profile.followers ?? null, followsUs: row.profile.followsUs === true } : null,
+    photo: row.has_photo ? `/api/admin/chat-photo?${new URLSearchParams({ sender_id: row.sender_id, v: row.profile?.checkedAt ?? "" })}` : "",
+    profileDue: !row.profile?.checkedAt || now - Date.parse(row.profile.checkedAt) > PROFILE_FRESH_MS,
     lastAt: iso(row.created_at),
     lastRole: role,
     lastText: readableMessage(text).slice(0, SNIPPET),
@@ -71,7 +74,7 @@ const lastMessage = (where = "") => `last AS (
     FROM travel_conversations c
    WHERE c.created_at > NOW() - INTERVAL '${CHAT_RETENTION_DAYS} days' AND c.sender_id NOT LIKE 'demo:%' ${where}
    ORDER BY c.sender_id, c.created_at DESC, c.id DESC)`;
-const COLUMNS = `s.sender_id, s.display_name, s.platform, s.profile, s.pause_reason, s.expires_at, ${PAUSED} AS paused, last.role, last.text, last.file, last.created_at`;
+const COLUMNS = `s.sender_id, s.display_name, s.platform, s.profile - 'photo' AS profile, s.profile->>'photo' IS NOT NULL AS has_photo, s.pause_reason, s.expires_at, ${PAUSED} AS paused, last.role, last.text, last.file, last.created_at`;
 
 async function read(sql: string, params: unknown[]): Promise<Row[]> {
   const result = await queryNeon<Row>(sql, params);
@@ -134,7 +137,7 @@ async function searchChats(words: string, view: ChatView, limit: number, offset:
      SELECT ${COLUMNS}, hit.id AS hit_id, hit.role AS hit_role, hit.text AS hit_text
        FROM last JOIN travel_senders s USING (sender_id) LEFT JOIN hit USING (sender_id)
       WHERE ${ownedBrandSql("s.")} ${view === "paused" ? `AND ${PAUSED}` : ""}
-        AND (hit.id IS NOT NULL OR s.display_name ILIKE $2 OR s.sender_id = $3 OR s.sender_id = ANY($7::text[])
+        AND (hit.id IS NOT NULL OR s.display_name ILIKE $2 OR s.profile->>'username' ILIKE $2 OR s.sender_id = $3 OR s.sender_id = ANY($7::text[])
              OR EXISTS (SELECT 1 FROM travel_leads l WHERE l.sender_id = s.sender_id AND $4 <> '' AND regexp_replace(l.contact_phone, '[^0-9]', '', 'g') LIKE '%' || $4 || '%'))
       ORDER BY (s.display_name ILIKE $2 OR s.sender_id = ANY($7::text[])) IS TRUE DESC, last.created_at DESC, s.sender_id LIMIT $5 OFFSET $6`,
     [like(digits || words), like(words), words, digits, limit, offset, [...named.keys()]]);

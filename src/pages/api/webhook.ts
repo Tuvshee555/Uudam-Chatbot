@@ -103,7 +103,7 @@ import { blocksAsCardList, chooseTripListLayout, departuresByTripName, listAsCar
 import { withTripListLayout } from "../../lib/travelFastPathsPricing";
 import {
   scheduleAttachmentDocumentPipeline,
-  handleAttachmentOnlyMessage,
+  handleAttachmentOnlyMessage, receiveSharedPost,
 } from "../../lib/webhookAttachments";
 import { ensureDurableLead } from "../../lib/durableLead";
 import { logInboundMessage } from "../../lib/travelMessages";
@@ -145,11 +145,13 @@ import {
   getWebhookRuntimeDiagnostics as getWebhookRuntimeDiagnosticsInternal,
   resetWebhookStateForTests as resetWebhookStateForTestsInternal,
 } from "../../lib/webhookDedup";
-import { rememberInstagramProfile, rememberSenderName } from "../../lib/senderNames";
+import { rememberInstagramProfile } from "../../lib/profilePhotos";
+import { rememberSenderName } from "../../lib/senderNames";
 import { answerComment, commentClaimKey, commentsIn } from "../../lib/commentReplies";
 import { sendWithCallButtons } from "../../lib/callButtons";
 import { ensureInstagramMenu } from "../../lib/instagramMenu";
-import { sendPlatformMessage, recordImageMessage, recordFileMessage, sendPhotoAlbum, sendTripMediaForReply, sendFacebookTypingIndicator, isQuickInfoKeyword, isHandoffRequest, isContactOperatorTap, isBookingIntent, customerPhoneIn, isPhoneOnlyMessage, isCommentTriggerMatch } from "../../lib/webhookMedia";
+import { openSharedPost, sharedPostIn, withoutSharedPosts } from "../../lib/sharedPost";
+import { sendPlatformMessage, recordImageMessage, recordFileMessage, sendPhotoAlbum, sendTripMediaForReply, sendTypingIndicator, isQuickInfoKeyword, isHandoffRequest, isContactOperatorTap, isBookingIntent, customerPhoneIn, isPhoneOnlyMessage, isCommentTriggerMatch } from "../../lib/webhookMedia";
 import { sendFbFileAttachment, sendFbFileByUrl } from "../../lib/fbAttachmentUpload";
 import { buildTripWeatherReply, isWeatherTurn } from "../../lib/tripWeather";
 import { placeWeatherAnswer } from "../../lib/placeWeather";
@@ -852,10 +854,8 @@ async function handleMessageTurn(
     return;
   }
 
-  if (platform === "facebook") {
-    // Not waited for: the answer does not depend on it, and Meta takes up to a second to accept it.
-    void sendFacebookTypingIndicator(senderId, token, pageId, trace);
-  }
+  // Not waited for: the answer does not depend on it, and Meta takes up to a second to accept it.
+  void sendTypingIndicator(platform, senderId, token, pageId, trace);
   void logInboundMessage({ platform, senderId, text });
 
   // ── Greeting button tap handler ─────────────────────────────────────────────
@@ -2826,8 +2826,14 @@ async function processConversationWithPendingQueue(
         await withConversationLockHeartbeat(
           conversationKey,
           lockToken,
-          async (ensureLockHealthy) => traceInbound(outcome, () =>
-            handleMessage(
+          async (ensureLockHealthy) => traceInbound(outcome, async () => {
+            let attachmentReply = message.attachmentReply;
+            if (message.shared) {
+              const post = await openSharedPost({ senderId: message.senderId, shared: message.shared, words: message.sharedAlone ? "" : message.text, token: message.token, trips: customerTrips });
+              if (message.sharedAlone) attachmentReply = await receiveSharedPost({ ...message, attachments: message.sharedAlone }, post) ?? undefined;
+              if (message.sharedAlone && !attachmentReply) return;
+            }
+            return handleMessage(
               message.platform,
               message.senderId,
               message.text,
@@ -2842,8 +2848,9 @@ async function processConversationWithPendingQueue(
                 invokedAt,
               },
               ensureLockHealthy,
-              message.attachmentReply,
-            )),
+              attachmentReply,
+            );
+          }),
         );
         logInboundOutcome(message, outcome);
       } catch (error) {
@@ -2863,6 +2870,21 @@ async function processConversationWithPendingQueue(
     deleteActiveConversation(conversationKey);
     await releaseConversationLockConsistent(conversationKey, lockToken);
     updateConcurrencyGauges();
+  }
+}
+const customerTrips = async () => withoutHiddenTrips(await listTrips({ limit: 5000 }));
+/** Answers what still waits for this conversation, unless another turn holds it and will. */
+async function answerWaiting(conversationKey: string): Promise<void> {
+  const lockToken = await acquireConversationLockConsistent(conversationKey);
+  if (lockToken === "") return;
+  let transferredLock = false;
+  try {
+    const pending = await peekPendingConversationConsistent(conversationKey);
+    if (!pending) return;
+    transferredLock = true;
+    await processConversationWithPendingQueue(conversationKey, pending.payload, lockToken, pending);
+  } finally {
+    if (!transferredLock) await releaseConversationLockConsistent(conversationKey, lockToken);
   }
 }
 /** Internal document results use the same serialized and verified delivery as text. */
@@ -3054,6 +3076,7 @@ export default async function handler(
                 }
                 try {
                   await answerComment({ comment, token, privateText: botSettings.comment_dm_reply, publicText: botSettings.comment_public_reply,
+                    contactPhones: contactSettingsOf(botSettings.extra).phones,
                     trips: async () => withoutHiddenTrips(await listTrips({ limit: 5000 })),
                     trace: { requestId: trace.requestId, correlationId: trace.correlationId } });
                 } catch (error) {
@@ -3241,10 +3264,12 @@ export default async function handler(
               // Staff see the customer's name, also for photo- or voice-only senders.
               if (platform === "facebook") rememberSenderName(senderId, pageId);
               else rememberInstagramProfile(senderId, token);
-              // Attachment-only message (image, voice note, sticker, share).
-              // These used to be silently DROPPED — no reply, no history row;
-              // a customer sending a trip-poster screenshot was just ignored.
-              if (!text) {
+              // A reply to our story, or one of our posts sent to us: its trip is what they are asking about.
+              const shared = platform === "instagram" ? sharedPostIn(event.message) : null;
+              // A post with no words beside it takes its place in the chat like a typed question: words sent after it wait for its answer.
+              const sharedAlone = shared && !text && !withoutSharedPosts(attachments).length ? attachments : undefined;
+              // Attachment-only message (image, voice note, sticker): kept and answered, never dropped.
+              if (!text && !sharedAlone) {
                 const attachmentKey = buildEventKey(platform, senderId, event);
                 await runEventWithClaim(
                   attachmentKey,
@@ -3261,10 +3286,7 @@ export default async function handler(
                       stickerId: event?.message?.sticker_id,
                       deliverReply: reply => enqueueAttachmentReply({ platform, senderId, pageId, token,
                         trace: { requestId: trace.requestId, correlationId: trace.correlationId } }, reply),
-                      trace: {
-                        requestId: trace.requestId,
-                        correlationId: trace.correlationId,
-                      },
+                      trace: { requestId: trace.requestId, correlationId: trace.correlationId },
                     });
                   },
                 );
@@ -3321,9 +3343,7 @@ export default async function handler(
                     throw new RetryableWebhookError("missing_page_token:dm");
                   }
                   const conversationKey = `${platform}:${pageId}:${senderId}`;
-                  // Images riding along with text are processed in the
-                  // background — the text must be answered immediately, not
-                  // after a multi-image vision pipeline finishes.
+                  // Images riding along with text are read in the background: the text is answered at once.
                   await scheduleAttachmentDocumentPipeline({
                     platform,
                     senderId,
@@ -3331,51 +3351,35 @@ export default async function handler(
                     eventKey,
                     timestamp: event.timestamp,
                     token,
-                    attachments,
+                    attachments: shared ? withoutSharedPosts(attachments) : attachments,
                     deliverReply: reply => enqueueAttachmentReply({ platform, senderId, pageId, token,
                       trace: { requestId: trace.requestId, correlationId: trace.correlationId } }, reply),
-                    trace: {
-                      requestId: trace.requestId,
-                      correlationId: trace.correlationId,
-                    },
+                    trace: { requestId: trace.requestId, correlationId: trace.correlationId },
                   });
                   const payloadForConversation: PendingConversationPayload = {
                     platform,
                     senderId,
-                    text,
+                    text: text || "[Хэрэглэгч Instagram пост илгээсэн]",
                     pageId,
                     igUserId: platform === "instagram" ? pageId : undefined,
                     token,
-                    eventKey,
-                    trace: {
-                      requestId: trace.requestId,
-                      correlationId: trace.correlationId,
-                    },
+                    eventKey, shared: shared ?? undefined, sharedAlone,
+                    trace: { requestId: trace.requestId, correlationId: trace.correlationId },
                   };
                   const busy = await hasConversationLockConsistent(conversationKey);
                   if (busy) {
-                    await enqueuePendingConversationConsistent(
-                      conversationKey,
-                      payloadForConversation,
-                    );
+                    await enqueuePendingConversationConsistent(conversationKey, payloadForConversation);
                     return;
                   }
-                  const lockToken = await acquireConversationLockConsistent(
-                    conversationKey,
-                  );
+                  const lockToken = await acquireConversationLockConsistent(conversationKey);
                   if (lockToken === "") {
-                    await enqueuePendingConversationConsistent(
-                      conversationKey,
-                      payloadForConversation,
-                    );
+                    await enqueuePendingConversationConsistent(conversationKey, payloadForConversation);
                     return;
                   }
                   let initialPayload = payloadForConversation;
                   let transferredLock = false;
                   try {
-                    const pendingBefore = await peekPendingConversationConsistent(
-                      conversationKey,
-                    );
+                    const pendingBefore = await peekPendingConversationConsistent(conversationKey);
                     if (pendingBefore) {
                       await enqueuePendingConversationConsistent(conversationKey, payloadForConversation);
                       initialPayload = pendingBefore.payload;
@@ -3389,20 +3393,7 @@ export default async function handler(
                     if (!transferredLock) await releaseConversationLockConsistent(conversationKey, lockToken);
                   }
                 },
-                async () => {
-                  const conversationKey = `${platform}:${pageId}:${senderId}`;
-                  const lockToken = await acquireConversationLockConsistent(conversationKey);
-                  if (lockToken === "") return;
-                  let transferredLock = false;
-                  try {
-                    const pending = await peekPendingConversationConsistent(conversationKey);
-                    if (!pending) return;
-                    transferredLock = true;
-                    await processConversationWithPendingQueue(conversationKey, pending.payload, lockToken, pending);
-                  } finally {
-                    if (!transferredLock) await releaseConversationLockConsistent(conversationKey, lockToken);
-                  }
-                },
+                async () => { await answerWaiting(`${platform}:${pageId}:${senderId}`); },
               );
             }
           }

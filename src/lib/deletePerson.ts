@@ -91,6 +91,7 @@ export async function deletePerson(senderId: string, actor: string, deps = { pur
       await client.query("DELETE FROM travel_customer_documents WHERE id = ANY($1::bigint[])", [gone]);
       // A booking still shows whose chat it came from.
       if (!plan.bookings && !plan.keptFiles) await client.query("DELETE FROM travel_senders WHERE sender_id = $1", [senderId]);
+      else await client.query("UPDATE travel_senders SET profile = NULL WHERE sender_id = $1", [senderId]);
       await client.query("COMMIT");
       return true;
     } catch (error) {

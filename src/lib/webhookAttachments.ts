@@ -14,6 +14,8 @@ import { reserveCustomerImages, scheduleReservedCustomerImages } from "./custome
 import { isPaused } from "./pause";
 import { createLead, hasRecentOpenLead, isPagePaused, listTrips } from "./travelOps";
 import { withoutHiddenTrips } from "./travelFastPathsSearch";
+import type { OpenedPost } from "./sharedPost";
+import { noteInbound } from "./inboundTrace";
 import type { AttachmentReplyPayload, Platform } from "./webhookDedup";
 import {
   classifyError,
@@ -283,6 +285,27 @@ export async function scheduleAttachmentDocumentPipeline(input: {
     trace,
     onProcessed: (docs) => deliverProcessedDocuments(input, docs),
   });
+}
+
+/**
+ * A post or story sent with no words: «what about this one?». Its trip is answered as a picture of our own ad is, and a
+ * post that names no trip of ours goes to staff (null: nothing to say). A story that only mentions us asks nothing.
+ * Runs inside the customer's turn; a failure is thrown, so the delivery is tried again and then left for staff (instagramHub.ts).
+ */
+export async function receiveSharedPost(input: { platform: Platform; senderId: string; pageId: string; attachments: Array<{ type?: string; payload?: { url?: string } }> }, shared: OpenedPost): Promise<AttachmentReplyPayload | null> {
+  const { platform, senderId, pageId } = input;
+  const label = shared.kind === "mention" ? "сторидоо биднийг дурдсан" : shared.kind === "story" ? "манай сторид хариу илгээсэн" : "Instagram пост илгээсэн";
+  await appendMessage(senderId, "user", `[Хэрэглэгч ${label}]`, input.attachments.filter((a) => typeof a?.payload?.url === "string")
+    .map((a) => ({ type: a.type === "image" ? "image" as const : "file" as const, url: String(a.payload?.url) })));
+  recordCounter("webhook.shared_post_only_total", 1, { kind: shared.kind, trips: String(Math.min(shared.trips.length, 2)) });
+  const silent = (reason: string) => { noteInbound((outcome) => { outcome.silent = reason; }); return null; };
+  if (shared.kind === "mention") return silent("story_mention");
+  if (await isPagePaused(pageId) || await isPaused(senderId)) return silent("paused");
+  const [trip] = shared.trips;
+  if (trip) return shared.trips.length === 1 ? { reply: trip.route_name, tripId: trip.id } : { reply: "REFER", tripIds: shared.trips.map((own) => own.id) };
+  if (!await hasRecentOpenLead(senderId, "handoff")) await createLead({ kind: "handoff", platform, senderId, customerMessage: "[Instagram пост]",
+    context: `Хэрэглэгч Instagram дээр пост илгээсэн${shared.title ? ` («${shared.title.replace(/\s+/g, " ").slice(0, 120)}»)` : ""}, аль аялал болохыг бот тогтоож чадсангүй. Instagram дээр нь нээж хариулна уу.` });
+  return silent("shared_post_to_staff");
 }
 
 /**

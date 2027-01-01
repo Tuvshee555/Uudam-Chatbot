@@ -3,7 +3,7 @@ import { appsecretProofFor, getEnv } from "./env";
 import { isMetaOutboundDisabled, logMetaOutboundSuppressed } from "./metaOutboundKillSwitch";
 import { logInfo, logWarn } from "./observability";
 import { fetchWithRetry } from "./resilience";
-import { BOT_MESSAGE_METADATA, IMAGES_MESSAGE_TIMEOUT_MS, quickReplyTitle, type TemplateButton, type UpstreamTraceOptions } from "./messenger";
+import { BOT_MESSAGE_METADATA, IMAGES_MESSAGE_TIMEOUT_MS, quickReplyTitle, textWithButtons, type TemplateButton, type UpstreamTraceOptions } from "./messenger";
 import { midForms } from "./instagramMid";
 import { offerHumanButton } from "./humanButton";
 import { GRAPH_API_BASE } from "./metaGraph";
@@ -104,8 +104,9 @@ export async function sendQuickReplies(
 }
 
 /** A private message to the person who wrote this comment: Meta allows one per comment, within 7 days. */
-export async function sendPrivateReply(igUserId: string, commentId: string, commenterId: string, text: string, token: string, trace?: UpstreamTraceOptions) {
-  await postToInstagram(igUserId, commenterId, { text }, token, trace, { commentId });
+export async function sendPrivateReply(igUserId: string, commentId: string, commenterId: string, text: string, token: string, trace?: UpstreamTraceOptions,
+  buttons: TemplateButton[] = []) {
+  await postToInstagram(igUserId, commenterId, textWithButtons(text, buttons), token, trace, { commentId });
 }
 
 /** One message with buttons under its text. Instagram has link buttons and postbacks only, no call button. */
@@ -128,6 +129,15 @@ export async function sendPictureCard(igUserId: string, recipientId: string, car
   await postToInstagram(igUserId, recipientId, { attachment: { type: "template", payload: { template_type: "generic", elements: [{ title: card.title.slice(0, 80), image_url: card.imageUrl,
     ...(card.link ? { default_action: { type: "web_url", url: card.link }, buttons: [{ type: "web_url", url: card.link, title: "Дэлгэрэнгүй" }] } : {}) }] } } }, token, trace,
     { timeoutMs: Math.max(IMAGES_MESSAGE_TIMEOUT_MS, env.metaApiTimeoutMs) });
+}
+
+/** «Typing…» while the answer is made. Never «seen»: staff find the unread chats in the Instagram inbox by it. */
+export async function sendTypingOn(recipientId: string, token: string, trace?: UpstreamTraceOptions) {
+  if (isMetaOutboundDisabled()) return;
+  await fetchWithRetry(graphMessagesEndpoint("me", token),
+    { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ recipient: { id: recipientId }, sender_action: "typing_on" }) },
+    { upstream: "meta.instagram", timeoutMs: env.metaApiTimeoutMs, maxRetries: 0, retryBaseDelayMs: env.metaRetryBaseDelayMs,
+      requestId: trace?.requestId, correlationId: trace?.correlationId, metricPrefix: "meta_api" });
 }
 
 /** The answer everyone sees, under the comment. */

@@ -389,7 +389,7 @@ export function buildDiscountReply(
       formatTripBasePricePremium(best, now),
     ];
     if (best.departure_dates.length > 0) {
-      lines.push(`📅 Гарах өдрүүд: ${formatDepartureDates(best)}`);
+      lines.push(`📅 Гарах өдрүүд: ${formatDepartureDates(best, now)}`);
     }
     lines.push("Дэлгэрэнгүйг манай аяллын зөвлөхөөс лавлаарай.");
     return lines.join("\n");
@@ -1793,7 +1793,7 @@ export function buildStructuredTripReply(
       formatTripBasePricePremium(best, now),
     ];
     if (best.departure_dates.length > 0) {
-      fallbackLines.push(`📅 Гарах өдрүүд: ${formatDepartureDates(best)}`);
+      fallbackLines.push(`📅 Гарах өдрүүд: ${formatDepartureDates(best, now)}`);
     }
     return fallbackLines.join("\n");
   }
@@ -1983,11 +1983,11 @@ export function buildStructuredTripReply(
       if (monthDates.length > 0) {
         lines.push(`📅 ${askedMonthOnly} сарын гарах өдрүүд: ${compactDates(monthDates)}`);
       } else {
-        const departureText = formatDepartureDates(best).trim();
+        const departureText = formatDepartureDates(best, now).trim();
         if (departureText) lines.push(`📅 Гарах өдрүүд: ${departureText}`);
       }
     } else {
-      const departureText = formatDepartureDates(best).trim();
+      const departureText = formatDepartureDates(best, now).trim();
       if (departureText) lines.push(`📅 Гарах өдрүүд: ${departureText}`);
     }
   }
@@ -2002,7 +2002,7 @@ export function buildStructuredTripReply(
     if (safeDurationText(best.duration_text)) lines.push(`🗓 Хугацаа: ${safeDurationText(best.duration_text)}`);
     lines.push(formatTripBasePricePremium(best, now));
     if (best.departure_dates.length > 0) {
-      const departureText = formatDepartureDates(best).trim();
+      const departureText = formatDepartureDates(best, now).trim();
       if (departureText) lines.push(`📅 Гарах өдрүүд: ${departureText}`);
     }
   }

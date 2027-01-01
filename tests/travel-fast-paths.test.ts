@@ -506,7 +506,7 @@ test("discount questions still show regular price when no promo price is stored"
   assert.match(reply || "", /Хямдралтай үнийн мэдээлэл/);
   assert.match(reply || "", /1,430,000₮/);
   assert.match(reply || "", /1,410,000₮/);
-  assert.match(reply || "", /7 сарын 5/);
+  assert.match(reply || "", /7\/5/);
 });
 
 test("same-price comparison fails safe when date-group prices are not stored", () => {

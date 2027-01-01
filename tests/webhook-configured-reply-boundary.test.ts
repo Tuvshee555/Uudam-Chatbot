@@ -92,7 +92,10 @@ test("configured text replies share grounding and paused customers retain inboun
     if (url.includes("/conversations?")) return new Response(JSON.stringify({ data: [{ messages: { data: url.includes("staff-return")
       ? [{ from: { id: "1234567890" }, created_time: "2098-02-01T03:00:00Z", tags: { data: [{ name: "source:mobile" }] } }] : [] } }] }), { status: 200 });
     const body = JSON.parse(String(init?.body || "{}"));
-    if (body.message?.attachment) imageSends++;
+    // A contact answer carries call buttons for every number of ours, those typed in the settings too (2027-01-01).
+    const buttonText = body.message?.attachment?.payload?.template_type === "button" ? body.message.attachment.payload.text : "";
+    if (buttonText) body.message.text = buttonText;
+    else if (body.message?.attachment) imageSends++;
     if (body.message?.text) {
       if (acceptedPartBeforeFailure > 0) acceptedPartBeforeFailure--;
       else if (failPartAttempts > 0) { failPartAttempts--; return new Response("fixture part delivery failure", { status: 503 }); }

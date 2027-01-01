@@ -41,6 +41,8 @@ export function ChatHistoryTab({ apiFetch, openSender, onOpened, onChanged, onCr
   const request = useRef(0);
   const loud = useRef(false);
   const shownCount = useRef(0);
+  /** People whose profile was asked for since the page opened: one try each. */
+  const askedProfiles = useRef(new Set<string>());
   useEffect(() => { shownCount.current = list.chats.length; }, [list]);
 
   const read = useCallback(async (offset: number, limit = PAGE): Promise<ChatListResponse> => {
@@ -74,6 +76,21 @@ export function ChatHistoryTab({ apiFetch, openSender, onOpened, onChanged, onCr
     const timer = window.setTimeout(() => void load(false), 0);
     return () => window.clearTimeout(timer);
   }, [load]);
+  // The list as it is asked for now: an answer that took seconds must not bring back the list of an earlier search.
+  const newestLoad = useRef(load);
+  useEffect(() => { newestLoad.current = load; }, [load]);
+  // The public profiles of the people on the screen, read from Meta once a week each; their pictures then appear by themselves.
+  useEffect(() => {
+    const due = list.chats.filter((chat) => chat.profileDue && !askedProfiles.current.has(chat.senderId)).slice(0, PAGE).map((chat) => chat.senderId);
+    if (!due.length) return;
+    for (const senderId of due) askedProfiles.current.add(senderId);
+    void (async () => {
+      try {
+        const response = await apiFetch("/api/admin/chat-photo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sender_ids: due }) });
+        if (response.ok && ((await response.json()) as { filled?: string[] }).filled?.length) await newestLoad.current(true);
+      } catch { /* the initials stay */ }
+    })();
+  }, [list, apiFetch]);
   useEffect(() => whileSomebodyIsHere(() => { if (!query.words) void load(true); }, REFRESH_MS), [load, query.words]);
   useEffect(() => {
     const words = search.trim();
@@ -104,7 +121,7 @@ export function ChatHistoryTab({ apiFetch, openSender, onOpened, onChanged, onCr
     try {
       const done = await ensureOk<{ filled?: number }>(await apiFetch("/api/pause", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "backfill_names" }) }), "Нэр татаж чадсангүй.");
       toast.success(`${done.filled ?? 0} хүний нэрийг татлаа.`);
-      await load(true);
+      await newestLoad.current(true);
     } catch (error) { toast.error(error instanceof Error ? error.message : "Нэр татаж чадсангүй."); } finally { setFilling(false); }
   }
 

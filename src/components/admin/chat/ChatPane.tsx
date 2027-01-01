@@ -10,6 +10,7 @@ import { PhoneChip } from "../CustomerDocumentsTab";
 import { PhotoLightbox } from "../CustomerDocumentPreview";
 import { Menu } from "../Menu";
 import { PersonDelete } from "../PersonDelete";
+import { ChatPhoto } from "./ChatPhoto";
 import { MessageText, clockOf, dayKey, dayName, nameOf } from "./chatView";
 
 type Attachment = { type: "image" | "file"; url: string; caption?: string };
@@ -184,6 +185,7 @@ export function ChatPane({ senderId, fromList, words, now, apiFetch, onBack, onC
         <span className="lg:hidden"><IconButton label="Чатын жагсаалт руу буцах" size="xs" onClick={onBack}><Icons.chevronLeft size={18} /></IconButton></span>
         {renaming ? <RenameRow name={chat?.name ?? ""} busy={busy} onClose={() => setRenaming(false)} onSave={(value) => void send({ action: "rename", name: value }, "Нэрийг хадгаллаа.")} /> : (
           <>
+            <ChatPhoto photo={chat?.photo ?? ""} name={chat?.name ?? ""} size={48} className="bg-brand-soft text-brand" />
             <div className="min-w-0 flex-1 basis-40">
               <h2 className="truncate text-base font-bold text-ink">{name}</h2>
               <p className="text-[13px] text-ink">

@@ -41,6 +41,7 @@ export {
   dbPauseSender,
   dbResumeSender,
   dbStoreSenderName,
+  dbFillSenderName,
   dbListSendersWithoutName,
   dbTrackSender,
   createBroadcastRecord,

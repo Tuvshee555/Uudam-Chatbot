@@ -8,7 +8,7 @@ import {
 } from "../../lib/pause";
 import { getClientKey } from "../../lib/rateLimit";
 import { requireAdminAccess } from "../../lib/adminAccess";
-import { getBotControl, isPagePaused, listPageControls, setBotPaused, setPagePaused, setPhotoOnly, dbStoreSenderName } from "../../lib/travelOps";
+import { getBotControl, isPagePaused, listPageControls, setBotPaused, setPagePaused, setPhotoOnly, dbFillSenderName } from "../../lib/travelOps";
 import { getEnv } from "../../lib/env";
 import { getPageDisplayName } from "../../lib/pages";
 import {
@@ -124,8 +124,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           for (const conv of convs) {
             for (const p of conv.participants?.data ?? []) {
               if (p.id && p.id !== pageId && p.name?.trim()) {
-                await dbStoreSenderName(p.id, p.name.trim());
-                filled++;
+                if (await dbFillSenderName(p.id, p.name.trim())) filled++;
               }
             }
           }

@@ -38,7 +38,7 @@ export function adPictureUrl(referral: AdReferral): string | null {
   const raw = referral.ads_context_data?.photo_url || referral.ads_context_data?.video_url;
   try {
     const url = new URL(String(raw || ""));
-    return url.protocol === "https:" && /(?:^|\.)(?:fbcdn\.net|facebook\.com|cdninstagram\.com)$/i.test(url.hostname) ? url.toString() : null;
+    return url.protocol === "https:" && /(?:^|\.)(?:fbcdn\.net|facebook\.com|fbsbx\.com|cdninstagram\.com)$/i.test(url.hostname) ? url.toString() : null;
   } catch {
     return null;
   }

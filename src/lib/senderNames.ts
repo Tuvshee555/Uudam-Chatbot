@@ -10,7 +10,7 @@
 import { waitUntil } from "@vercel/functions";
 import { appsecretProofFor, getEnv } from "./env";
 import { queryNeon } from "./neonDb";
-import { dbStoreSenderName, dbStoreSenderProfile } from "./travelSessionDb";
+import { dbStoreSenderName } from "./travelSessionDb";
 import { GRAPH_API_BASE } from "./metaGraph";
 
 /** The sender's name as the page sees it, trying the page the message came to first. */
@@ -34,19 +34,21 @@ export async function lookupFacebookName(senderId: string, preferredPageId?: str
 }
 
 export type InstagramProfile = { name: string; username: string; followers: number | null; followsUs: boolean };
+/** With Meta's link to the picture, which stops working after a few days: never stored, never shown (profilePhotos.ts). */
+type InstagramAnswer = InstagramProfile & { pictureUrl?: string };
 
 /** The public profile of someone who wrote to our Instagram account (Meta shows it only after they have written). */
-export async function lookupInstagramProfile(senderId: string, token: string): Promise<InstagramProfile | null> {
-  const params = new URLSearchParams({ fields: "name,username,follower_count,is_user_follow_business", access_token: token });
+export async function lookupInstagramProfile(senderId: string, token: string): Promise<InstagramAnswer | null> {
+  const params = new URLSearchParams({ fields: "name,username,profile_pic,follower_count,is_user_follow_business", access_token: token });
   const proof = appsecretProofFor(token);
   if (proof) params.set("appsecret_proof", proof);
   try {
     const response = await fetch(`${GRAPH_API_BASE}/${encodeURIComponent(senderId)}?${params}`, { signal: AbortSignal.timeout(5000) });
     if (!response.ok) return null;
-    const data = await response.json() as { name?: string; username?: string; follower_count?: number; is_user_follow_business?: boolean };
+    const data = await response.json() as { name?: string; username?: string; profile_pic?: string; follower_count?: number; is_user_follow_business?: boolean };
     const username = data.username?.trim() ?? "";
     if (!username) return null;
-    return { name: data.name?.trim() ?? "", username, followers: data.follower_count ?? null, followsUs: data.is_user_follow_business === true };
+    return { name: data.name?.trim() ?? "", username, followers: data.follower_count ?? null, followsUs: data.is_user_follow_business === true, ...(data.profile_pic ? { pictureUrl: data.profile_pic } : {}) };
   } catch {
     return null;
   }
@@ -68,21 +70,6 @@ export async function fillSenderName(senderId: string, pageId?: string): Promise
 }
 
 const checked = new Set<string>();
-
-/** Once per warm instance per sender: the profile is read again on a later visit, since followers and names change. */
-export function rememberInstagramProfile(senderId: string, token: string | undefined): void {
-  if (!senderId || !token || checked.has(senderId)) return;
-  checked.add(senderId);
-  const work = (async () => {
-    const profile = await lookupInstagramProfile(senderId, token);
-    if (profile) await dbStoreSenderProfile(senderId, instagramDisplayName(profile), profile);
-  })().catch(() => {});
-  try {
-    waitUntil(work);
-  } catch {
-    // outside a Vercel request (tests, scripts): the promise still runs
-  }
-}
 
 /** Once per warm instance per sender, only while the name is unknown; outlives the reply. */
 export function rememberSenderName(senderId: string, pageId: string): void {

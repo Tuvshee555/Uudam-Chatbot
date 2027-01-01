@@ -81,3 +81,29 @@ test("an Instagram login Meta refuses is told as refused; anything unclear is no
   assert.equal(await checkLentInstagram(lent, async () => { throw new TypeError("network down"); }), null);
   assert.equal(await checkLentInstagram(null), null);
 });
+
+test("the health check fails when Meta refuses the Instagram login, and not when the answer is unclear", async (context) => {
+  const { applyTestEnv } = await import("./helpers/env");
+  applyTestEnv({ CRON_SECRET: "test-cron-secret-0123456789", URSGAL_HUB_ROUTE_ID: "0123456789abcdef", URSGAL_HUB_SECRET: "test-route-secret-5d2c8e1a9f7b3d6c-0a4e8c2f6b1d9a3e", URSGAL_HUB_URL: "https://hub.example.test" });
+  (await import("../src/lib/env")).resetEnvCacheForTests();
+  const handler = (await import("../src/pages/api/cron/messenger-health")).default;
+  let instagram: [number, object] = [200, { id: "17840000000001234" }];
+  context.mock.method(globalThis, "fetch", async (input: unknown) => {
+    const url = String(input);
+    const [status, body] = url.includes("/page-token") ? [200, { token: "lent-token", instagramId: "17840000000001234", appsecretProof: "a".repeat(64) }]
+      : url.includes("/subscribed_apps") ? [200, { data: [{ subscribed_fields: ["messages"] }] }] : instagram;
+    return new Response(JSON.stringify(body), { status });
+  });
+  const ask = async () => {
+    let status = 0;
+    let body: { ok?: boolean } = {};
+    const res = { status(code: number) { status = code; return res; }, json(value: object) { body = value; return res; }, end() { return res; }, setHeader() {} };
+    await handler({ method: "GET", headers: { authorization: "Bearer test-cron-secret-0123456789" } } as never, res as never);
+    return [status, body.ok];
+  };
+  assert.deepEqual(await ask(), [200, true]);
+  instagram = [400, { error: { code: 190, error_subcode: 460, message: "The session has been invalidated" } }];
+  assert.deepEqual(await ask(), [503, false]);
+  instagram = [400, { error: { code: 100, message: "Unsupported get request" } }];
+  assert.deepEqual(await ask(), [200, true]);
+});

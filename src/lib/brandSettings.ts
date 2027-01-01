@@ -21,10 +21,10 @@ function brandValue(value: unknown): unknown {
 
 export function applyBrandToSettings(settings: TravelBotSettings): TravelBotSettings {
   const brand = getBrand();
-  if (brand.isPrimary || inBrandAdminMode()) return settings;
-  // The shared list is the primary's numbers, whatever staff have typed there lately.
+  // The shared list is the primary's numbers, whatever staff have typed there lately: known as ours, and never a customer's.
   const sharedPhones = typeof settings.extra?.contact_phones === "string" ? settings.extra.contact_phones : "";
   if (sharedPhones) registerPrimaryPhones(sharedPhones);
+  if (brand.isPrimary || inBrandAdminMode()) return settings;
   const branded = brandValue(settings) as TravelBotSettings;
   const extra = { ...branded.extra };
   if (brand.contactPhones) extra.contact_phones = brand.contactPhones;

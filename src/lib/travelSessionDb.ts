@@ -691,15 +691,47 @@ export async function dbStoreSenderName(senderId: string, name: string): Promise
   );
 }
 
-/** An Instagram customer's name and public profile (senderNames.ts). */
-export async function dbStoreSenderProfile(senderId: string, name: string, profile: object): Promise<void> {
-  if (!await ensureTravelSchema()) return;
-  await queryNeon(
-    `INSERT INTO travel_senders (sender_id, platform, display_name, profile, updated_at, brand)
-     VALUES ($1, 'instagram', $2, $3::jsonb, NOW(), $4)
-     ON CONFLICT (sender_id) DO UPDATE SET display_name = $2, profile = $3::jsonb, updated_at = NOW()`,
-    [senderId, name, JSON.stringify(profile), getBrand().storageKey],
+/** A name Meta gives, for somebody who has none: it never replaces what staff or a booking wrote. */
+export async function dbFillSenderName(senderId: string, name: string): Promise<boolean> {
+  if (!await ensureTravelSchema()) return false;
+  const filled = await queryNeon(
+    `INSERT INTO travel_senders (sender_id, display_name, updated_at, brand)
+     VALUES ($1, $2, NOW(), $3)
+     ON CONFLICT (sender_id) DO UPDATE SET display_name = $2, updated_at = NOW() WHERE travel_senders.display_name = ''
+     RETURNING sender_id`,
+    [senderId, name, getBrand().storageKey],
   );
+  return Boolean(filled?.rows.length);
+}
+
+/** The name an Instagram profile gives by itself, as SQL: senderNames.ts instagramDisplayName. */
+const PROFILE_NAME_SQL = `(CASE WHEN COALESCE(travel_senders.profile->>'name', '') IN ('', travel_senders.profile->>'username') THEN '' ELSE (travel_senders.profile->>'name') || ' (' END
+  || '@' || COALESCE(travel_senders.profile->>'username', '') || CASE WHEN COALESCE(travel_senders.profile->>'name', '') IN ('', travel_senders.profile->>'username') THEN '' ELSE ')' END)`;
+
+/**
+ * A customer's public profile (profilePhotos.ts). The name staff gave them stays; the one from an earlier profile is renewed.
+ * `keepPhoto`: the new picture could not be read, the stored one stays. `onlyExisting`: a person deleted meanwhile is not made again.
+ */
+export async function dbStoreSenderProfile(senderId: string, platform: "facebook" | "instagram", name: string, profile: object,
+  { keepPhoto = false, onlyExisting = false }: { keepPhoto?: boolean; onlyExisting?: boolean } = {}): Promise<void> {
+  if (!await ensureTravelSchema()) return;
+  const set = `profile = $3::jsonb || CASE WHEN $4::boolean AND travel_senders.profile ? 'photo' THEN jsonb_build_object('photo', travel_senders.profile->'photo') ELSE '{}'::jsonb END,
+       updated_at = NOW(), display_name = CASE WHEN travel_senders.display_name = '' OR travel_senders.display_name LIKE '@%' OR travel_senders.display_name = ${PROFILE_NAME_SQL}
+         THEN $2 ELSE travel_senders.display_name END`;
+  const values = [senderId, name, JSON.stringify(profile), keepPhoto];
+  if (onlyExisting) await queryNeon(`UPDATE travel_senders SET ${set} WHERE sender_id = $1`, values);
+  else await queryNeon(
+    `INSERT INTO travel_senders (sender_id, platform, display_name, profile, updated_at, brand)
+     VALUES ($1, $5, $2, $3::jsonb, NOW(), $6)
+     ON CONFLICT (sender_id) DO UPDATE SET ${set}`,
+    [...values, platform, getBrand().storageKey],
+  );
+}
+
+/** Meta showed nothing new for this person: asked again a week after `checkedAt` (profilePhotos.ts). */
+export async function dbMarkProfileChecked(senderId: string, checkedAt = new Date()): Promise<void> {
+  await queryNeon(`UPDATE travel_senders SET profile = COALESCE(profile, '{}'::jsonb) || jsonb_build_object('checkedAt', $2::text) WHERE sender_id = $1`,
+    [senderId, checkedAt.toISOString()]);
 }
 
 export async function dbListPaused(): Promise<SenderRow[]> {

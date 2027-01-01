@@ -4,7 +4,7 @@ import {
   sendTextMessage,
   sendTypingOn,
 } from "./messenger";
-import { sendTextMessage as sendIgTextMessage } from "./instagram";
+import { sendTextMessage as sendIgTextMessage, sendTypingOn as sendInstagramTypingOn } from "./instagram";
 import { isStaffTakeoverSendBlocked } from "./takeoverGuard";
 import { appendMessage } from "./conversation";
 import { sendFbFileAttachment, sendFbFileByUrl } from "./fbAttachmentUpload";
@@ -489,7 +489,9 @@ export async function fetchAndStoreFbName(senderId: string, token: string): Prom
     // non-critical
   }
 }
-export async function sendFacebookTypingIndicator(
+/** «Typing…» on either app; it never fails the answer. */
+export async function sendTypingIndicator(
+  platform: "facebook" | "instagram",
   recipientId: string,
   token: string | null | undefined,
   pageId: string,
@@ -499,14 +501,14 @@ export async function sendFacebookTypingIndicator(
     logWarn("webhook.typing.missing_token", {
       requestId: trace?.requestId,
       correlationId: trace?.correlationId,
-      platform: "facebook",
+      platform,
       pageId,
       recipientHash: hashIdentifier(recipientId),
     });
     return;
   }
   try {
-    await sendTypingOn(recipientId, token, trace);
+    await (platform === "facebook" ? sendTypingOn : sendInstagramTypingOn)(recipientId, token, trace);
   } catch (error) {
     const msg = error instanceof Error ? error.message : String(error);
     if (msg.includes("2018048")) return;

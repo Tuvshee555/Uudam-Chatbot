@@ -82,6 +82,19 @@ export async function hubPageToken(pageId: string, config: UrsgalHubConfig | nul
   }
 }
 
+/** The same token for reading an Instagram customer's public profile outside a delivery (profilePhotos.ts); null when there is none. */
+export async function hubInstagramToken(config: UrsgalHubConfig | null, options: { fetch?: typeof fetch; now?: number } = {}): Promise<string | null> {
+  if (!config) return null;
+  try {
+    const lent = await fetchPageToken(config.url, config.routeId, config.secret, config.pageId, options);
+    if (!lent.instagramId || !lent.appsecretProof) return null;
+    rememberLentToken(lent.instagramId, lent.token, lent.appsecretProof, options.now);
+    return lent.token;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Makes the hub's Page token answer for this Instagram account in this process (env.ts
  * pageTokenForRecipient / appsecretProofFor read it). The hub client caches it for 10 minutes;

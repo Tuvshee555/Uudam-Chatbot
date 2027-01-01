@@ -2,7 +2,8 @@
  * Daily cleanup of stored chats (owner, 2026-12-12: first 15 days, then "after 3 months delete the old chats"; useless photos too).
  *
  * Deleted once older than CHAT_RETENTION_DAYS: every chat row, the inbox copies of its attachments, and the customer
- * files nobody needs again (voice clips, videos, screenshots of our own trips). Messenger keeps the real thread.
+ * files nobody needs again (voice clips, videos, screenshots of our own trips), and the public profile of somebody
+ * with no chat left. Messenger keeps the real thread.
  *
  * Kept on purpose:
  *  - passports, payment slips, travel documents, and any image the model never read: it may be one of those;
@@ -109,6 +110,8 @@ export async function runChatRetention(now = new Date(), maxFiles = 40): Promise
   }
   // A set replaced in the last day may still be on its way to a customer. (No pictures table yet = nothing to do.)
   result.pictures = (await queryNeon(REPLACED_PICTURES_SQL, [new Date(now.getTime() - 86_400_000).toISOString()]).catch(() => null))?.rowCount ?? 0;
+  await queryNeon(`UPDATE travel_senders s SET profile = NULL WHERE s.profile IS NOT NULL AND s.last_seen < $1::timestamptz
+    AND NOT EXISTS (SELECT 1 FROM travel_conversations c WHERE c.sender_id = s.sender_id)`, [cutoff]);
   logInfo("chat_retention.done", result);
   return result;
 }

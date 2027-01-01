@@ -225,13 +225,43 @@ export function respelledPlaces(text: string, trips: TravelTrip[]): string | nul
 }
 
 /**
+ * A foreign name whose first «х» Russian writes as «г» («Горвент» for «Хорвент»), or null. Only a word that is no place as
+ * typed and is one, letter for letter, with «х» (live 2027-01-01: a trip that is sold met silence).
+ */
+function russianSpelling(text: string, trips: TravelTrip[]): string | null {
+  if (!/(?<!\p{L})г\p{L}{4}/iu.test(text)) return null;
+  const known = new Set(trips.filter((trip) => trip.status === "active").flatMap((trip) => getTripNameHaystack(trip).split(" ")));
+  let changed = false;
+  const said = text.replace(/(?<!\p{L})г\p{L}{4,}/giu, (typed) => {
+    const word = typed.toLowerCase();
+    // «-ийн» after a name that itself ends in «г» is not «-гийн»; «-т/-д» and «-оор» are how a trip is asked about.
+    const forms = [word, word.replace(PLACE_CASE_ENDING, ""), word.replace(/(?:ийн|ын|ийг|ыг|аар|ээр|оор|өөр|ад|эд|од|өд|д|т)$/u, "")];
+    // «…жоу»: in Chinese names «г» and «х» are two places.
+    if (word.includes("жоу") || forms.some((form) => known.has(form)) || GENERIC_ROUTE_WORDS.has(word) || isVerbOrFunctionWord(word)) return typed;
+    const own = forms.map((form) => `х${form.slice(1)}`).find((form) => known.has(form) && !GENERIC_ROUTE_WORDS.has(form) && !isVerbOrFunctionWord(form) && !isAttributeWord(form));
+    if (!own) return typed;
+    changed = true;
+    return own;
+  });
+  return changed ? said : null;
+}
+
+/**
+ * Everyday words that lie one slip from a place's name: «яг сайхан амраад ирэх» names no city (found in real chats, 2027-01-01).
+ * By sound, so «саихан», «сайхнаа» and «sayhan» are the same word as «сайхан».
+ */
+const EVERYDAY_SOUND = /^(?:sai[hx](?:an|na)\p{L}*|(?:sanal|[hx]atan)(?:aa?|iig|ig|uud|ud|tai)?)$/u;
+
+/**
  * A slip of the fingers in a place name: its letters swapped («Vanlora» for «Valnora»), or one letter (or
  * only its vowels) off when another word of the message names a place of the same trip. Null when nothing is corrected.
  */
 export function slippedPlaces(text: string, trips: TravelTrip[]): string | null {
+  const russian = russianSpelling(text, trips);
+  if (russian) return russian;
   const known = new Map<string, { word: string; tripIds: Set<string> }>();
   const open = trips.filter((trip) => trip.status === "active");
-  const skipped = (word: string) => word.length < 5 || GENERIC_ROUTE_WORDS.has(word) || isVerbOrFunctionWord(word) || isAttributeWord(word) || isHomeCityWord(word);
+  const skipped = (word: string) => word.length < 5 || (!/^(?:ш|sh)/u.test(word) && EVERYDAY_SOUND.test(placeSound(word))) || GENERIC_ROUTE_WORDS.has(word) || isVerbOrFunctionWord(word) || isAttributeWord(word) || isHomeCityWord(word);
   for (const trip of open) for (const word of getTripNameHaystack(trip).split(" ")) {
     if (skipped(word)) continue;
     const entry = known.get(placeSound(word)) ?? { word, tripIds: new Set<string>() };
