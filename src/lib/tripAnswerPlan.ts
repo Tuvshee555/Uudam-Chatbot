@@ -23,6 +23,8 @@ import { isReferReply } from "./reply";
 import { ADULT_COUNT_QUESTION } from "./selectionAnswer";
 import { asksAboutGoingAlone } from "./wayOfTravel";
 import { birthYearTotals, undecidedByBirthYear } from "./birthYearTotals";
+import { asksWhichFreeTrips, freeOnSale } from "./freeTrips";
+import { asksForRoute, freeTripAnswer, routeLines } from "./programmeFacts";
 
 
 /** "Баасан гараг бүр", "өдөр бүр": a recurring schedule written as text, with no calendar dates. */
@@ -348,6 +350,9 @@ export function buildTripAnswerPlan(input: {
       answeredTopics: [], missingTopics: request.topics, missingFacts: ["dates.window"], mediaUrls: [], brochureUrl: null,
     };
   }
+  // «Чөлөөт аялал» about a trip that sells no free package: its own days say whether it has a programme (live 2026-12-31: silence).
+  const freeTrip = request.packagePreference === "without_program" && !selection.package && !asksWhichFreeTrips(requestText) ? freeTripAnswer(trip, freeOnSale(trip, now)) : null;
+  if (freeTrip !== null) delete request.packagePreference;
   if (request.packagePreference && !selection.package) {
     return {
       status: "handoff", tripId: trip.id, selection, request, reply: "REFER", offer: null,
@@ -378,7 +383,8 @@ export function buildTripAnswerPlan(input: {
   // "Орвелиа аялалд орчуулагч байгаа юу": a word of this trip's own included or excluded items,
   // asked about, is an inclusions question. "байгаа юу" alone read as availability and got fares
   // and dates (held-out 2026-11-02).
-  if (asksAboutTripItem(intentText, trip) && request.topics.every((topic) => topic === "availability" || topic === "price")) {
+  // «Чөлөөт аялал» is no item of it, though an item may hold the word.
+  if (freeTrip === null && asksAboutTripItem(intentText, trip) && request.topics.every((topic) => topic === "availability" || topic === "price")) {
     const keepAvailability = Boolean(request.date || request.range || request.month || request.dates);
     request.topics = [...request.topics.filter((topic) => keepAvailability || topic !== "availability"), "includes"];
   }
@@ -708,7 +714,7 @@ export function buildTripAnswerPlan(input: {
     // One day asked: that day only; a day the programme does not list is not answered from guesswork.
     if (request.itineraryDay) { if (askedDay) sections.program = askedDay; else missingFact("program", "day"); }
     else if (itinerary.length || brochureUrl || link) sections.program = [
-      ...(preferences.full ? itinerary : link ? [] : preview),
+      ...(preferences.full ? itinerary : link ? (asksForRoute(intentText) ? routeLines(trip) : []) : preview),
       ...(!preferences.full && !link && !brochureUrl && shortened ? ["Бүтэн өдөрчилсөн хөтөлбөрийг хүсвэл хэлээрэй."] : []),
       ...(link ? [link] : []), ...(!link && brochureUrl ? [brochureUrl] : []),
     ].join("\n");
@@ -759,6 +765,7 @@ export function buildTripAnswerPlan(input: {
     lines.push(ADULT_COUNT_QUESTION);
     needsSelection = true;
   }
+  if (freeTrip && lines.length) lines.unshift(freeTrip);
   // A trip new to the conversation is named: the customer may not know which one is meant. So is one answered with
   // nothing but its link (live 2026-12-03: a bare URL as the whole reply).
   if ((route.newTrip || lines.every((line) => /^https?:\/\/\S+$/u.test(line))) && lines.length && !lines[0].includes(trip.route_name)) lines.unshift(trip.route_name);

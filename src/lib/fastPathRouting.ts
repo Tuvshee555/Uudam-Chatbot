@@ -78,6 +78,7 @@ import { asksWhatExists } from "./catalogListing";
 import { DATE_FOLLOWUP_WORDS } from "./dateWords";
 import { getInheritedDateScope } from "./inheritedDateScope";
 import { unknownPlaceTokens, slippedPlaces, CITY_COUNT, tripsOfCityCount } from "./placeLikeTokens";
+import { freeTripsAsked } from "./freeTrips";
 import { placesMissingFromTrip, placesMissingIn, tripDescribesWord } from "./placeCoverage";
 import { departureAvailability, departureIsClosed } from "./departureAvailability";
 import { normalizeTripOffers } from "./tripOffers";
@@ -546,7 +547,8 @@ async function routeCoveringPlaces(input: Parameters<typeof routeFastPathTextInn
     return { matchText: markNoTrip(input.text), scopedClarify: null, unsupportedRequest: true };
   }
   const route = await routeFastPathTextInner(input);
-  if (!route.scopedClarify?.length || parseNumberedChoice(input.text) || resolveViaConnection(input.text, route.scopedClarify)?.status === "ambiguous") return route;
+  // The free trips asked for (freeTrips.ts) need not hold the country, or the place they are «other than».
+  if (!route.scopedClarify?.length || parseNumberedChoice(input.text) || freeTripsAsked(input.text, input.trips, input.now).length > 1 || resolveViaConnection(input.text, route.scopedClarify)?.status === "ambiguous") return route;
   // "A B C аялал" may ask for several trips at once, so a list need not have one trip holding every place;
   // but a place that NONE of the listed trips holds means the list ignores part of the question.
   const missingPerTrip = await Promise.all(route.scopedClarify.map((trip) => placesMissingFromTrip(input.text, trip, input.trips, input.getEndedTrips)));
@@ -686,6 +688,14 @@ async function routeFastPathTextInner(input: {
       return { matchText: text, scopedClarify: linked.candidates };
     }
     return { matchText: markNoTrip(text), scopedClarify: null };
+  }
+  // «Өөр чөлөөт аялал байна уу», «<улс> чөлөөт аялал хэд вэ»: the trips sold as free ones (freeTrips.ts).
+  const freeTrips = numericChoice ? [] : freeTripsAsked(text, trips, now);
+  if (freeTrips.length === 1) return chose(freeTrips[0], undefined, false, true);
+  if (freeTrips.length > 1) {
+    await setTripSelection(senderId, null);
+    await setClarificationState(senderId, freeTrips.map((trip) => trip.id));
+    return { matchText: markNoTrip(text), scopedClarify: freeTrips };
   }
   // «Халуун рашаан орсон уу» under one trip asks about THAT trip, also when another trip's name holds the words.
   const tripInPlay = previousSelection ? trips.find((trip) => trip.id === previousSelection.tripId) : undefined;

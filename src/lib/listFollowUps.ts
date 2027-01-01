@@ -8,6 +8,7 @@ import { withRedis } from "./redisState";
 import { customerDate } from "./customerDate";
 import { hasProgramIntent, isGenericTripRequest } from "./travelFastPathsSearch";
 import { AMBIGUOUS_REPLY_MARKER } from "./travelFastPathsPricing";
+import { isRouteOnly } from "./programmeFacts";
 import { parseDepartureDateText } from "./travelDates";
 import { dateIsOnSale, upcomingDepartures } from "./tripFareBlock";
 import type { TravelTrip } from "./travelTypes";
@@ -19,7 +20,7 @@ const INFO_ONLY = /^(?:(?:аяллын|аялалын|aylaliin|ayalaliin)\s+)?(?
 
 /** «Аяллын хөтөлбөр» under a list names none of its trips: each trip's own page, and the list stays open for a number. */
 export function programmesOfList(text: string, listed: TravelTrip[]): ReadyReply | null {
-  if (listed.length < 2 || listed.length > MAX_LINKS || !((hasProgramIntent(text) && isGenericTripRequest(text)) || INFO_ONLY.test(text.trim()))) return null;
+  if (listed.length < 2 || listed.length > MAX_LINKS || !(((hasProgramIntent(text) || isRouteOnly(text)) && isGenericTripRequest(text)) || INFO_ONLY.test(text.trim()))) return null;
   const rows = listed.map((trip) => ({ trip, link: publishedTripWebsiteLink(trip) }));
   if (rows.some((row) => !row.link)) return null;
   return {

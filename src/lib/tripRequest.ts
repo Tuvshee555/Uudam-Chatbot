@@ -237,7 +237,7 @@ function groupSizeOf(text: string): number | null {
 
 function programPreference(text: string): TripRequest["packagePreference"] {
   const normalized = normText(text);
-  if (/хөтөлбөргүй|чөлөөт\s+аялал|hutulburgui|hotolborgui|chuluut\s+aylal|without\s+(?:a\s+)?(?:program|itinerary)/i.test(normalized)) return "without_program";
+  if (/хөтөлбөргүй|(?:чөлөөт|ch[uo]l[uo]+t)\s+(?:аялал|багц|хувилбар|a[iy]a?lal|bagts?|huvilbar)|hutulburgui|hotolborgui|without\s+(?:a\s+)?(?:program|itinerary)/i.test(normalized)) return "without_program";
   if (/хөтөлбөртэй|hutulburtei|hotolbortei|with\s+(?:a\s+)?(?:program|itinerary)/i.test(normalized)) return "with_program";
   return undefined;
 }
@@ -275,7 +275,7 @@ export function buildTripRequest(text: string, trips: TravelTrip[], understandin
     // traveller questions found no topic and fell to silence when the model was not consulted.
     ["dates", /hezee|garah\s*(?:udur|odor|ognoo)|ogno|хэзээ|огноо/i],
     ["duration", /hed\s*honog|honog|hugatsaa/i],
-    ["includes", /bagts|hool|orson\s*(?:uu|yu)|single/i],
+    ["includes", /bagts(?=[a-z]|\s+(?:uu|yu)\b)|hool|orson\s*(?:uu|yu)|single/i],
     ["program", /hotolbor|xutulbur|hutulbr|цуглах|уулзах|tsuglah|uulzah|marshrut|маршрут/i],
     // "3 дахь өдөр юу хийх вэ", "3 dahi udur": one day of the programme (held-out 2026-11-02).
     ["program", DAY_OF_PROGRAMME],

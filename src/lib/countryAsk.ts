@@ -4,6 +4,7 @@
  * question a consultant asks back: which city, which month. The countries come from the trips' own places.
  */
 import { BOOKING_WEBSITE_URL } from "./bookingWebsite";
+import { withoutFreeWord } from "./programmeFacts";
 import type { ReadyReply } from "./listFollowUps";
 import { editWithin } from "./catalogue/intent";
 import { CITY_COUNT } from "./placeLikeTokens";
@@ -46,6 +47,18 @@ function isCountryWord(word: string, sound: string): boolean {
     && editWithin(typed.slice(0, sound.length), sound, 1);
 }
 
+/** Every open trip of a country the message names, however few they are. */
+export function tripsInNamedCountry(text: string, trips: TravelTrip[], now = new Date()): TravelTrip[] {
+  const words = text.match(/\p{L}+/gu) ?? [];
+  const named = new Set<string>();
+  const ofTrip = trips.map((trip) => ({ trip, countries: countriesOfTrip(trip, now) }));
+  for (const country of new Set(ofTrip.flatMap(({ countries }) => [...countries]))) {
+    const sound = phoneticLatinText(country).replace(/[iy]e/g, "e");
+    if (words.some((word) => isCountryWord(word, sound))) named.add(country);
+  }
+  return named.size ? ofTrip.filter(({ countries }) => [...countries].some((country) => named.has(country))).map(({ trip }) => trip) : [];
+}
+
 /** The country the message names and the rest of the message without it; null when it names none. */
 export function namedCountry(text: string, trips: TravelTrip[], now = new Date()): { country: string; rest: string } | null {
   for (const country of countriesOf(trips, now)) {
@@ -75,11 +88,12 @@ export function tripsOfNamedCountry(text: string, trips: TravelTrip[], now = new
 }
 
 export function countryAskReply(text: string, trips: TravelTrip[], now = new Date()): ReadyReply | null {
-  const named = namedCountry(text, trips, now);
+  const plain = withoutFreeWord(text);
+  const named = namedCountry(plain ?? text, trips, now);
   // «<Улс>ын 3 хотын аялал»: no trip is named by that count of cities, so which cities is the question to ask.
   const rest = named?.rest.replace(CITY_COUNT, " ").trim();
   if (!named || (rest && !isGenericTripRequest(rest))) return null;
   const towards = /р$/iu.test(named.country) ? "луу" : "руу";
   return { tag: "country_ask", tripIds: [],
-    reply: `Тийм ээ, ${named.country} ${towards} хэд хэдэн аялал байна 😊 Аль хот руу, хэдэн сард явмаар байна вэ?\nГарах өдрүүд: ${BOOKING_WEBSITE_URL}/departures` };
+    reply: `${plain === null ? `Тийм ээ, ${named.country} ${towards} хэд хэдэн` : `${named.country} ${towards} чөлөөт аялал одоогоор алга. Хөтөлбөртэй хэд хэдэн`} аялал байна 😊 Аль хот руу, хэдэн сард явмаар байна вэ?\nГарах өдрүүд: ${BOOKING_WEBSITE_URL}/departures` };
 }

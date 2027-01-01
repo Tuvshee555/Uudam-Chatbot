@@ -16,6 +16,7 @@
  */
 
 import { isVerbOrFunctionWord } from "./placeLikeTokens";
+import { withoutFreeWord } from "./programmeFacts";
 import { isAttributeWord } from "./travelModeWords";
 import { getTripNameHaystack, resolveTripFromUserMessage } from "./travelFastPathsSearch";
 import { isHomeCityWord, phoneticLatinText } from "./travelTextNorm";
@@ -100,7 +101,8 @@ function namesAnotherTrip(word: string, trip: TravelTrip, pool: TravelTrip[]): b
  */
 export async function placesMissingFromTrip(text: string, trip: TravelTrip, trips: TravelTrip[],
   endedTrips?: () => Promise<TravelTrip[]>): Promise<string[]> {
-  const words = placeWordsOf(text).filter((word) => !tripHasWord(trip, word, namesAndPlaces(trip)));
+  // «Чөлөөт» is how one travels, never a place the trip lacks.
+  const words = placeWordsOf(withoutFreeWord(text) ?? text).filter((word) => !tripHasWord(trip, word, namesAndPlaces(trip)));
   if (!words.length) return [];
   const missing = words.filter((word) => namesAnotherTrip(word, trip, trips));
   const unexplained = words.filter((word) => !missing.includes(word) && !trips.some((other) => tripHasWord(other, word)));

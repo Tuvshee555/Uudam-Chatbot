@@ -18,6 +18,8 @@ import { withoutHolidayNames } from "./holidayCalendar";
 import { publishedTripWebsiteLink, storedWebsiteTripSlug, tripsForWebsiteReference, websiteTripLinksInText } from "./bookingWebsite";
 import { aliasOccursInQuery } from "./aliasMatch";
 import { detectTransportType, type ItineraryDay } from "./tripTransitDays";
+import { countryWithoutFree, placeSettlesFree } from "./freeTrips";
+import { isRouteOnly, withoutFreeWord } from "./programmeFacts";
 
 /**
  * Returns a copy of the trip with past departure dates stripped, so every
@@ -1202,6 +1204,11 @@ export function resolveTripFromUserMessage(
   options: { allowLooseFallback?: boolean } & TripMatchOptions = {},
 ): TripResolution {
   if (isNoTripText(rawText)) return { status: "not_found", trip: null, candidates: [] };
+  // «<place> чөлөөт аялал» where that place has no free trip: the place decides, never other places' free trips.
+  const placeOnly = withoutFreeWord(rawText);
+  const atPlace = placeOnly ? resolveTripFromUserMessage(placeOnly, trips, options) : null;
+  if (atPlace && placeSettlesFree(rawText, [atPlace.trip, ...atPlace.candidates].filter((trip): trip is TravelTrip => Boolean(trip)), trips)) return atPlace;
+  if (atPlace?.status === "not_found" && countryWithoutFree(rawText, trips)) return atPlace;
   const website = websiteTripLinksInText(rawText);
   if (website.slugs.length > 0) {
     const linkedTrips: TravelTrip[] = [];
@@ -2138,7 +2145,7 @@ export function isAdPrefillMessage(text: string): boolean {
 const SEATS_ONLY = /^(?:суудал|suudal|sudal)\s*(?:бай?на|бий|бга|байгаа|бн\p{L}*|bai?na|bii|bga+|baigaa|bn\p{L}*)?\s*(?:уу|юу|uu|yu+)?[\s?.!]*$/iu;
 
 export function isGenericTripRequest(text: string): boolean {
-  if (isAdPrefillMessage(text) || SEATS_ONLY.test(text.trim())) return true;
+  if (isAdPrefillMessage(text) || SEATS_ONLY.test(text.trim()) || isRouteOnly(text)) return true;
   const tokens = normText(text).split(/\s+/).filter(Boolean);
   if (tokens.length === 0 || tokens.length > 10) return false;
   return tokens.every((token, index) => {

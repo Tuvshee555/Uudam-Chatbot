@@ -7,6 +7,8 @@ import { websiteTripLinksInText } from "./bookingWebsite";
 import { tripFromRecentMenu, tripMenuQuestionIndex } from "./tripMenuChoice";
 import { respelledPlaces, slippedPlaces, tripsOfCityCount } from "./placeLikeTokens";
 import { detectContrastCue } from "./tripContrast";
+import { placeSettlesFree } from "./freeTrips";
+import { withoutFreeWord } from "./programmeFacts";
 import { verdictAgainstAnchor } from "./tripIdentity";
 
 export type GroundingContext = {
@@ -58,6 +60,10 @@ export function tripsNamedIn(text: string, trips: TravelTrip[]): TravelTrip[] {
 /** Trips the customer's own words name or narrow to (a trip name, an alias, a place). */
 function tripsFromWords(text: string, trips: TravelTrip[]): TravelTrip[] {
   if (!text.trim()) return [];
+  // «<place> чөлөөт аялал»: the place, in whatever spelling, before the trips sold as free ones elsewhere.
+  const placeOnly = withoutFreeWord(text);
+  const atPlace = placeOnly ? tripsFromWords(placeOnly, trips) : [];
+  if (placeSettlesFree(text, atPlace, trips)) return atPlace;
   const website = websiteTripLinksInText(text);
   // A fully booked trip the customer names is still the trip their words point to.
   const resolution = resolveTripFromUserMessage(text, trips, { allowLooseFallback: false, includeSoldOut: true });
