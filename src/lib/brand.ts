@@ -5,8 +5,8 @@
  * - "uudam" (default, the primary): Uudam Travel. It owns the catalogue, the bot settings and every
  *   row written before brands existed.
  * - "magnai": «Магнай Травел», a second Facebook page answered by its own Vercel deployment
- *   (BRAND=magnai). Same trips, same answers; its name, its website, its phone number
- *   (BRAND_CONTACT_PHONES) and its adult/child fares (BRAND_DISCOUNT_MNT lower, brandFares.ts) differ.
+ *   (BRAND=magnai). Same trips, same answers, same prices; its name, its website and its phone
+ *   number (BRAND_CONTACT_PHONES) differ.
  *
  * A secondary brand's customers see the shared data in its words (brandText, brandFares). Its admin
  * sees and saves the shared data exactly as the primary's admin does (brandAdminMode.ts); outside
@@ -56,7 +56,6 @@ const UUDAM_SITE = "https://uudamtravel.mn";
 const UUDAM_BOT = "https://uudam-chatbot.vercel.app";
 const MAGNAI_SITE_DEFAULT = "https://magnai-travel.vercel.app";
 export const MAGNAI_BOT_DEFAULT = "https://magnai-chatbot.vercel.app";
-const MAGNAI_DEFAULT_DISCOUNT = 50_000;
 
 function siteUrl(raw: string | undefined, fallback: string): string {
   const value = (raw || "").trim();
@@ -68,12 +67,6 @@ function siteUrl(raw: string | undefined, fallback: string): string {
   } catch {
     return fallback;
   }
-}
-
-function nonNegativeInt(raw: string | undefined, fallback: number): number {
-  if (raw == null || raw.trim() === "") return fallback;
-  const n = Number(raw);
-  return Number.isFinite(n) && n >= 0 ? Math.trunc(n) : fallback;
 }
 
 function optionalText(raw: string | undefined): string | null {
@@ -96,7 +89,9 @@ export function resolveBrand(env: NodeJS.ProcessEnv = process.env): Brand {
       wordmarkSub: "TRAVEL",
       websiteUrl,
       websiteHost: new URL(websiteUrl).host,
-      fareDiscountMnt: nonNegativeInt(env.BRAND_DISCOUNT_MNT, MAGNAI_DEFAULT_DISCOUNT),
+      // Same prices as the primary since 2027-01-02 (owner); it was 50,000₮ lower before. Not read from
+      // the environment, so an old BRAND_DISCOUNT_MNT cannot bring the discount back.
+      fareDiscountMnt: 0,
       posterLogoPath: "public/poster/magnai-logo.jpg",
       posterLogoMime: "image/jpeg",
       // Its logo's midnight navy and champagne gold.
@@ -137,7 +132,7 @@ let cache: { signature: string; brand: Brand } | null = null;
 export function getBrand(): Brand {
   const env = process.env;
   const signature = [
-    env.BRAND, env.BRAND_WEBSITE_URL, env.BRAND_DISCOUNT_MNT, env.BRAND_CONTACT_PHONES,
+    env.BRAND, env.BRAND_WEBSITE_URL, env.BRAND_CONTACT_PHONES,
     env.BRAND_OFFICE_ADDRESS, env.SITE_URL, env.BRAND_PRIMARY_BOT_URL,
   ].join("\u0001");
   if (!cache || cache.signature !== signature) cache = { signature, brand: resolveBrand(env) };

@@ -3,7 +3,7 @@
  *
  * The primary builds and publishes the catalogue (versions.ts, autoRefresh.ts). A secondary brand sends the
  * SAME published version — same trips, order and codes — printed in its own name, logo, phone, website and
- * adult fares (brandFares.ts rule: −BRAND_DISCOUNT_MNT on every adult/child fare). Its copy of a published
+ * adult fares (brandFares.ts rule; the same as the primary since 2027-01-02). Its copy of a published
  * version is rendered once, by its own refresh endpoint (cron/catalogue-refresh.ts), and kept in
  * brand_catalogue_files. Until the copy exists a customer's request is held and answered with the website
  * link, exactly like a stale file (send.ts, held.ts); the copy's refresh then sends it.

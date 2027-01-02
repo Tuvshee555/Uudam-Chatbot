@@ -73,14 +73,14 @@ test("the default brand is the primary: no discount, no text change", () => {
   assert.equal(brandText("Уудам Трэвэл-д тавтай морил: uudamtravel.mn"), "Уудам Трэвэл-д тавтай морил: uudamtravel.mn");
 });
 
-test("BRAND=magnai: its own names, website, storage key and a 50,000 discount", () => {
+test("BRAND=magnai: its own names, website, storage key, and the same prices (owner, 2027-01-02)", () => {
   const brand = resolveBrand({ BRAND: "magnai", BRAND_WEBSITE_URL: "magnai-invented.example/" } as unknown as NodeJS.ProcessEnv);
   assert.equal(brand.key, "magnai");
   assert.equal(brand.isPrimary, false);
   assert.equal(brand.storageKey, "magnai");
-  assert.equal(brand.fareDiscountMnt, 50_000);
+  assert.equal(brand.fareDiscountMnt, 0);
   assert.equal(brand.websiteUrl, "https://magnai-invented.example");
-  assert.equal(resolveBrand({ BRAND: "magnai", BRAND_DISCOUNT_MNT: "70000" } as unknown as NodeJS.ProcessEnv).fareDiscountMnt, 70_000);
+  assert.equal(resolveBrand({ BRAND: "magnai", BRAND_DISCOUNT_MNT: "50000" } as unknown as NodeJS.ProcessEnv).fareDiscountMnt, 0, "an old setting cannot bring the discount back");
 });
 
 test("brand text swaps names and the website host, never text inside other URLs", () => {
@@ -317,7 +317,7 @@ test("the brand's admin edits everything except the primary's own operations", (
   assert.equal(secondaryBrandRefusesAdminWrite("api.admin.catalogue.generate", "POST"), false);
 });
 
-test("the corporate catalogue as the brand prints it: its fares (once), name, phone and website", async () => {
+test("the corporate catalogue as the brand prints it: the same fares, its own name, phone and website", async () => {
   const { brandCatalogueSnapshot } = await import("../src/lib/catalogue/brandCopy");
   const snapshot = {
     edition: "quick", generatedAt: "2099-01-01T00:00:00.000Z", asOfDay: "2099-01-01", issueLabel: "2099.01.01", seasonLabel: "2099",
@@ -340,10 +340,10 @@ test("the corporate catalogue as the brand prints it: its fares (once), name, ph
   process.env.BRAND_WEBSITE_URL = "https://magnai-site.example";
   const branded = brandCatalogueSnapshot(snapshot);
   const card = branded.trips[0] as unknown as { price: { amountMnt: number; display: string }; dates: { schedule: Array<{ adultMnt: number }> }; detailUrl: string; highlights: string[] };
-  assert.equal(card.price.amountMnt, 3_283_000);
-  assert.equal(card.price.display, "3,283,000₮-с");
-  assert.deepEqual(card.dates.schedule.map((row) => row.adultMnt), [3_283_000, 3_333_000], "each fare lowered once");
-  assert.deepEqual(card.highlights, ["MAGNAI-ын тусгай үнэ 3,333,000₮"]);
+  assert.equal(card.price.amountMnt, 3_333_000);
+  assert.equal(card.price.display, "3,333,000₮-с");
+  assert.deepEqual(card.dates.schedule.map((row) => row.adultMnt), [3_333_000, 3_383_000], "the same fares as the primary");
+  assert.deepEqual(card.highlights, ["MAGNAI-ын тусгай үнэ 3,383,000₮"]);
   assert.equal(card.detailUrl, "https://magnai-site.example/mn/trips/zorvel");
   assert.deepEqual(branded.contact, { phones: ["8765 4321"], siteLabel: "magnai-site.example", siteUrl: "https://magnai-site.example" });
 });
