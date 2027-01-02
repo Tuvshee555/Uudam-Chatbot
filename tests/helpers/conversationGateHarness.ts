@@ -154,6 +154,9 @@ export async function conversationGateHarness(context: TestContext, options: {
     if (/SELECT text FROM travel_conversations WHERE sender_id=\$1 AND role='staff'/i.test(sql)) {
       return result(history.filter((row) => row.sender_id === sender && row.role === "staff").map(({ text }) => ({ text })).reverse());
     }
+    if (/SELECT text, created_at AS at, role FROM travel_conversations WHERE sender_id=\$1/i.test(sql)) {
+      return result(history.filter((row) => row.sender_id === sender && ["staff", "user"].includes(row.role)).map(({ text, created_at, role }) => ({ text, at: created_at, role })).reverse());
+    }
     // The upkeep's one-row lock (trafficSweep.ts): one claim per 4 minutes of the mocked clock.
     if (/INSERT INTO travel_sweep_lock/i.test(sql)) {
       const minutes = Number(params[0] || 4);

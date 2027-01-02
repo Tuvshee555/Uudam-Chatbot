@@ -427,7 +427,9 @@ export async function handleAttachmentOnlyMessage(input: {
     });
     return;
   }
-  const ack = isVoiceNote ? "Дуут мессеж хүлээн авлаа." : "Файл хүлээн авлаа.";
+  // «Хүлээн авлаа» alone was a dead end: nobody learned that a person will look, or that they may type (2027-01-02).
+  const ack = isVoiceNote ? "Дуут мессеж хүлээн авлаа. Зөвлөх сонсоод хариулна. Асуултаа бичвэл би шууд хариулъя 😊"
+    : "Файл хүлээн авлаа. Аяллын талаар асуух зүйлээ бичээрэй 😊";
   try {
     await input.deliverReply({ reply: ack });
   } catch (error) {

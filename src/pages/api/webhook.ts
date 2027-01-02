@@ -70,9 +70,10 @@ const REPLY_MAX_OUTPUT_TOKENS = 1_000;
 import { ensureTravelSchema } from "../../lib/travelSchema";
 import { analyzeBeforeReply, buildTripIndexLines, shouldAnalyzeBeforeReply } from "../../lib/replyReasoning";
 import { buildContactReply, contactSettingsOf, isAddressRequest, isPhoneRequest, isRepeatOfLastReply } from "../../lib/contactReplies";
-import { returnsToTheBot } from "../../lib/returningCustomer";
+import { needsAPerson, returnsToTheBot } from "../../lib/returningCustomer";
 import { detectStaffTakeover, fetchThreadMessages, heldByMetaTextOnly, markStaffReply, takeoverRisk, type TakeoverCheck } from "../../lib/staffTakeover";
-import { isStaffCheckIn } from "../../lib/staffCheckIn";
+import { chatLines, heldByCheckInOnly, isCheckInLine } from "../../lib/staffCheckIn";
+import { DEAD_LINK_REPLY, linkOnly } from "../../lib/linkOnly";
 import { isStaffTakeoverSendBlocked } from "../../lib/takeoverGuard";
 import { classifyEcho, echoEnforcementEnabled, recordEchoEvent, verifyHumanEcho, type EchoVerdict } from "../../lib/echoObserver";
 import { asksForTripInfo, isWhichTripQuestion, AI_OUTAGE_HANDOFF_REPLY, BANK_ACCOUNT_REQUEST_REPLY, enforcePaymentNeverSelfConfirmed, enforceWebsiteForPayment, extractButtons, guardInventedBookingTerms, guardInventedCommercialClaims, guardUnverifiedDates, guardUnverifiedPrices, hasBankAccountRequest, hasPaymentClaimIntent, isReferReply, PAYMENT_VERIFICATION_DEFERRAL_REPLY, reconcilePhotoAttachmentReply, rewriteRepeatedGenericClarifier, sanitizeAssistantReply, shouldSilenceNoDataReply, stripRepeatedGreeting, whichTripClarifyReply } from "../../lib/reply";
@@ -370,7 +371,7 @@ async function handleMessageTurn(
   };
   let activePause = await pauseReason(senderId);
   if (activePause === "operator_reply") {
-    const metaOnly = await heldByMetaTextOnly(senderId);
+    const metaOnly = await heldByMetaTextOnly(senderId) || (!needsAPerson(text) && await heldByCheckInOnly(senderId));
     if (metaOnly) await dbClearPause(senderId);
     // Two days without a staff message and a new trip question (owner, 2026-12-29): the bot answers it.
     const back = metaOnly || (platform === "facebook" && Boolean(token) && !attachmentReply && !pick && await returnsToTheBot({ senderId, text, pageId, thread: staffThread }));
@@ -934,6 +935,21 @@ async function handleMessageTurn(
   // price list on "hi" ~50% of the time (found 2026-07-22). A greeting asks
   // nothing and must never re-serve a stale trip. Any attachment riding along
   // with the text is still processed by scheduleAttachmentDocumentPipeline.
+  // Only a link to somebody else's page: one line a day, never the model (linkOnly.ts).
+  const link = linkOnly(text);
+  if (link) {
+    await storeCustomerText().catch(() => {});
+    if (link === "staff") {
+      await deliverFastPathReply({ reply: "REFER", failTag: "customer_link", rememberSource: "api.webhook.customer_link" });
+      return;
+    }
+    if (!(await rateLimitAsync(`dead_link:${senderId}`, 1, 24 * 60 * 60 * 1000)).allowed) {
+      noteInbound((outcome) => { outcome.silent = "dead_link"; });
+      return;
+    }
+    await deliverFastPathReply({ reply: DEAD_LINK_REPLY, failTag: "dead_link", rememberSource: "api.webhook.dead_link" });
+    return;
+  }
   if (isKnownGreetingPhrase(text)) {
     await storeCustomerText().catch(() => {});
     const advertised = await adGreetingFor(senderId, async () => withoutHiddenTrips(await listTrips({ limit: 5000 })));
@@ -3164,7 +3180,7 @@ export default async function handler(
                   continue;
                 }
                 // A copy-pasted check-in sent to many customers is kept in the history and silences nobody.
-                if (await isStaffCheckIn(customerId, proven.text)) {
+                if (await isCheckInLine(customerId, { text: proven.text, at: proven.at.getTime() }, proven.text.trim() || !echo.attachmentTypes.every((type) => type === "image") ? [] : await chatLines(customerId))) {
                   if (echo.mid) await dbAppendStaffMessages(customerId, [{ mid: echo.mid, text: proven.text, at: proven.at }]).catch(() => {});
                   logInfo("webhook.staff_check_in", { requestId: trace.requestId, customerHash: hashIdentifier(customerId), pageId });
                   continue;

@@ -32,6 +32,9 @@ import { unmetNote, unknownRequirementNote, widenedNote, type Understanding } fr
 import { NEAREST_DATES_MARKER } from "./dateAlternatives";
 import { asksReturnDate, dayOfLengthQuestion, departureForReturn, departureReturningOn, lengthsOfList, returnDateReply, returnDaysReply, returningTripsReply, returnsOfList, tripsLeavingOn, typedLeavingDay, tripsReturningOn, wantedReturnDate } from "./returnDate";
 import { answerFromAd, getAdContext } from "./adContext";
+import { tripOfEchoedTitle, tripOfNamedFare } from "./adEcho";
+import { asksWhereItStarts, daysInPlace, joinsFromThere, onlyStaffKnow, whereItStarts } from "./tripSmallQuestions";
+import { onlyAboutParty, partySoFar } from "./partySoFar";
 import { weekdayWishReply } from "./weekdayWish";
 import { countryAskReply, namedCountry, tripsOfNamedCountry } from "./countryAsk";
 import { departuresBefore, offeredList, programmesOfList, rememberOfferedList, type ReadyReply } from "./listFollowUps";
@@ -57,7 +60,7 @@ import {
 } from "./travelFastPathsSearch";
 import { AMBIGUOUS_REPLY_MARKER, DATE_NOT_SCHEDULED_HEADING, confirmsFares, isPassengerCountOnly } from "./travelFastPathsPricing";
 import type { TravelTrip } from "./travelTypes";
-import { isKnownGreetingPhrase } from "./greetingPhrases";
+import { isBareNumber, isKnownGreetingPhrase } from "./greetingPhrases";
 import { SMART_BUTTON_LABEL_LIST } from "./smartButtonLabels";
 import { buildTripRequest, mergeTripSelection, type TripSelection } from "./tripRequest";
 import { getRecentTripIds, getTripSelection, getTripSelectionAgeMs, setTripSelection } from "./tripSelectionState";
@@ -208,6 +211,12 @@ export function tripByNamedHotel(text: string, trips: TravelTrip[], now = new Da
 
 // "<kind> аялал байна уу / бий юу / bga yu", "<kind> аяллууд": whether trips of a kind exist.
 const WHICH_TRIPS_THEN = /(?:^|\s)(?:ямар|yamar|ymar)\s+(?:аял|a[iy]a?l)/iu;
+/** «Цөөн хоногтой <place> аялал»: the trips there, each with its length. */
+const SHORT_TRIPS = /(?<!\p{L})(?:цөөн|богино|ts[uo]{1,2}n|bogino)\s+(?:хоног|өдөр|хугаца|honog|udur|hugats)/iu;
+/** «Цагаан сарын аялал», «Цагаан сараар гарах аялал»: the trips of that time, not the trip on screen. */
+const TRIPS_OF_A_TIME = /(?<!\p{L})(?:аялал|аяллууд|a[iy]a?lal|a[iy]a?laluud|aylal)(?!\p{L})/iu;
+/** «Цагаан сар тааруулсан ийм хөтөлбөртэй аялал гарах уу»: the trip on screen, at another time. */
+const LIKE_THIS_ONE = /(?<!\p{L})(?:ийм|энэ|тэр|iim|ene|ter)(?!\p{L})/iu;
 const ASKS_FOR_TRIP_KIND = /(?:аял\p{L}*|ayl\p{L}*|ayal\p{L}*)\s+(?:байна\s*уу|бна\s*уу|бну|бий\s*юу|байгаа\s*юу|бга\s*юу|байдаг\s*уу|bga\s*yu|bgaa\s*yu|bn\s*uu|bnuu|bnu|baigaa\s*yu|bii\s*yu)|(?:аяллууд|аялалууд|aylaluud)(?:[^\p{L}]|$)/iu;
 
 
@@ -490,7 +499,11 @@ export async function routeFastPathText(typed: Parameters<typeof routeFastPathTe
   const respelled = parseNumberedChoice(typed.text) ? null : slippedPlaces(typed.text, typed.trips);
   const input = respelled ? { ...typed, text: respelled, contextualUserText: (typed.contextualUserText ?? "").replace(typed.text, () => respelled) } : typed;
   const read = await testListRoute(input) ?? await testListOfPick(await routeCoveringPlaces(input), input.trips);
-  const routed = respelled && !read.requestText ? { ...read, requestText: respelled } : read;
+  const named = respelled && !read.requestText ? { ...read, requestText: respelled } : read;
+  // «Бээжин» from the ad of one of the city's trips: that trip is the first row, also when the ad's title selected it.
+  const ad = (named.scopedClarify?.length ?? 0) > 1 && !named.leadTripId && !named.unavailableDateWithinScope ? await getAdContext(input.senderId) : null;
+  const advertised = ad?.tripIds.length === 1 ? named.scopedClarify!.find((trip) => trip.id === ad.tripIds[0]) : undefined;
+  const routed = advertised ? { ...named, leadTripId: advertised.id, scopedClarify: [advertised, ...named.scopedClarify!.filter((trip) => trip !== advertised)] } : named;
   const route = await withOtherPlacesQuestion(input, routed).catch(() => routed);
   // The customer's constraints outlive any one trip (constraintLedger.ts); never a reason to fail a turn.
   await recordConstraints(input.senderId, { text: route.requestText || input.text, trips: input.trips,
@@ -662,7 +675,7 @@ async function routeFastPathTextInner(input: {
     await clearClarificationState(senderId);
     return { matchText: markNoTrip(text), scopedClarify: null, endedTrip: trip, ...(ask !== text ? { requestText: ask } : {}) };
   };
-  if (hasUnsupportedOriginRequest(text) || asksToJoinThere(text) || asksForCompanion(text)) {
+  if ((hasUnsupportedOriginRequest(text) && !asksWhereItStarts(text)) || asksToJoinThere(text) || joinsFromThere(text) || asksForCompanion(text)) {
     return { matchText: markNoTrip(text), scopedClarify: null, unsupportedRequest: true };
   }
   // A shared website page identifies its trip before model interpretation,
@@ -706,7 +719,9 @@ async function routeFastPathTextInner(input: {
   }
   // «Газрааруу нислэгүү», «вагон нь нийтийн үү», «нислэг нь МИАТ уу» of the trip in hand (wayOfTravel.ts).
   if (tripInPlay && !numericChoice && !isTripChoiceQuestion((input.history && lastAssistantReply(input.history)) || "")) {
-    if (travelDetailUnknown(text, tripInPlay)) return { matchText: markNoTrip(text), scopedClarify: null, unsupportedRequest: true };
+    if (travelDetailUnknown(text, tripInPlay) || onlyStaffKnow(text, tripInPlay)) return { matchText: markNoTrip(text), scopedClarify: null, unsupportedRequest: true };
+    const small = whereItStarts(text, tripInPlay) ?? daysInPlace(text, tripInPlay);
+    if (small) return { matchText: text, scopedClarify: null, ready: small };
     if (asksLandOrFlight(text) || (asksIfByFlight(text) && tripTransport(tripInPlay) === "land")) {
       requestText = "Ямар тээврээр, нислэг үү ?";
       return chose(tripInPlay, undefined, false, true);
@@ -790,7 +805,9 @@ async function routeFastPathTextInner(input: {
   // buttons carry the trip's name and are still honoured.
   const previousReply = input.history ? lastAssistantReply(input.history) : undefined;
   const pendingIsStale =
-    previousReply !== undefined && !isTripChoiceQuestion(previousReply) && !choice && !tappedOwnButton;
+    previousReply !== undefined && !isTripChoiceQuestion(previousReply) && !choice && !tappedOwnButton
+    // «… Аль аялал вэ?» under the listed trips' totals: the next traveller («13 настай хүүхэд») still joins that party.
+    && !(/аль\s+аялал\s+вэ/iu.test(previousReply) && onlyAboutParty(text));
   const pending = pendingIsStale ? null : await getClarificationState(senderId);
   if (pendingIsStale) await clearClarificationState(senderId);
   const pendingTrips = pending
@@ -847,7 +864,13 @@ async function routeFastPathTextInner(input: {
     return transport && evaluateTripRequirement(likedTrip, { kind: "transport", transport }, now) !== "match"
       ? routeFastPathTextInner({ ...input, text: rest, contextualUserText: rest }) : picked;
   }
+  const adOpened = await getAdContext(senderId);
+  // The title of an ad that names its trip also selects it (adReferral.ts): untouched, the trip is still only the ad's.
+  const onlyFromAd = Boolean(previousSelection && adOpened?.tripIds.length === 1 && adOpened.tripIds[0] === previousSelection.tripId
+    && !previousSelection.date && !previousSelection.passengers.length);
   if (!choice && !tappedOwnButton && resolve(text, trips).status === "not_found") {
+    const echoed = !pendingTrips.length && (!previousSelection || onlyFromAd) ? tripOfEchoedTitle(adOpened, text, trips) : null;
+    if (echoed) return chose(echoed, undefined, isGenericTripRequest(text.replace(CITY_COUNT, " ")) || ONLY_TRIP_WORD.test(text.replace(CITY_COUNT, " ")), true);
     const counted = tripsOfCityCount(text, trips);
     const beside = (namedCountry(text, trips, now)?.rest ?? text).replace(CITY_COUNT, " ");
     if (counted.length === 1) return chose(counted[0], undefined, !beside.trim() || isGenericTripRequest(beside) || ONLY_TRIP_WORD.test(beside), true);
@@ -856,6 +879,9 @@ async function routeFastPathTextInner(input: {
       return { matchText: text, scopedClarify: counted };
     }
   }
+  // «<amount> төгрөгийн аялал»: the fare the ad prints (adEcho.ts).
+  const ofFare = !pendingTrips.length && !choice && !tappedOwnButton && resolve(text, trips).status === "not_found" ? tripOfNamedFare(adOpened, text, tripInPlay, trips, now) : null;
+  if (ofFare) return chose(ofFare, undefined, true, true);
   const country = !choice && !tappedOwnButton && resolve(text, trips).status === "not_found" ? countryAskReply(text, trips, now) : null;
   if (country) return { matchText: markNoTrip(text), scopedClarify: null, ready: country };
   // A country typed alone means every trip that goes there, not the one with the country in its name.
@@ -875,9 +901,12 @@ async function routeFastPathTextInner(input: {
     return { matchText: markNoTrip(there.rest || "аялал"), scopedClarify: there.trips };
   }
   // What the ad the chat opened from shows answers a message that names no trip (adContext.ts).
-  if (!pendingTrips.length && !previousSelection && !tappedOwnButton && !choice?.namePrefix) {
-    const fromAd = answerFromAd({ context: await getAdContext(senderId), text, trips, previousReply, now,
+  if (!pendingTrips.length && (!previousSelection || onlyFromAd) && !tappedOwnButton && !choice?.namePrefix) {
+    const answered = answerFromAd({ context: adOpened, text, trips, previousReply, now,
       lastUserText: input.history?.findLast((message) => message.role === "user")?.text });
+    // A trip already selected goes on below; only a lone number, and a list of a time or of short trips, are settled here.
+    const settled = !previousSelection || (answered && ("trip" in answered ? isBareNumber(text) : SHORT_TRIPS.test(text) || requestedDepartureScope(text, now) !== null));
+    const fromAd = settled ? answered : null;
     if (fromAd && "trip" in fromAd) return chose(fromAd.trip, undefined, fromAd.pick, true);
     if (fromAd) {
       const listed = fromAd.first ? [fromAd.first, ...fromAd.list.filter((trip) => trip.id !== fromAd.first!.id)] : fromAd.list;
@@ -1029,12 +1058,16 @@ ${returnDateReply(found[0].trip, leave, now)}`, tripId: found[0].trip.id } };
   // departures just listed, so the window of that earlier turn travels with the question.
   const listedFares = async (): Promise<FastPathRoute> => {
     await setClarificationState(senderId, pendingTrips.map((trip) => trip.id));
+    // «2 том хүн», then «13 настай хүүхэд», then «6, 11 настай»: one family told bit by bit (partySoFar.ts).
+    const party = partySoFar(await getConstraintLedger(senderId), text, trips, now);
+    if (party) return { matchText: party, scopedClarify: pendingTrips, requestText: party };
     const inherited = requestedDepartureScope(intentTextOf(text, trips), now) ? null : getInheritedDateScope({ history: input.history, trips, now });
     return inherited
       ? { matchText: joinContextAndTurn(inherited.text, text), scopedClarify: pendingTrips, requestText: `${inherited.text}\n${text}` }
       : { matchText: text, scopedClarify: pendingTrips };
   };
-  if (pendingTrips.length > 1 && !choice && !tappedOwnButton && isPassengerCountOnly(text)) return listedFares();
+  if (pendingTrips.length > 1 && !choice && !tappedOwnButton
+    && (isPassengerCountOnly(text) || (resolve(text, trips).status === "not_found" && onlyAboutParty(text) && partySoFar(await getConstraintLedger(senderId), text, trips, now)))) return listedFares();
 
   // A fare question right under the list ("хүүхдийн үнэ", "4 болон 7 настай хүүхэд төлбөр хэд вэ", "2 том 2
   // хүүхэдтэй явбал нийт") asks the listed trips' fares for that party. It got "Аль аялал вэ?" (P2-1) or the
@@ -1093,7 +1126,7 @@ ${returnDateReply(found[0].trip, leave, now)}`, tripId: found[0].trip.id } };
     // for the trips this message names, answered below with that window named.
     // "Энэ аялал цагаан сараар байгаа юу?" asks about the trip in scope, not what else exists then.
     if (holidayWindowOf(intentTextOf(text, trips), now)
-      && (named.length > 1 || newPlace || (!named.length && dateScope.length > 0 && asksWhatExists(intentTextOf(text, trips)) && !refersToThisTrip(text)))) {
+      && (named.length > 1 || newPlace || (!named.length && dateScope.length > 0 && (asksWhatExists(intentTextOf(text, trips)) || (onlyFromAd && !pendingTrips.length && TRIPS_OF_A_TIME.test(text) && !LIKE_THIS_ONE.test(text))) && !refersToThisTrip(text)))) {
       await clearClarificationState(senderId);
       await setTripSelection(senderId, null);
       return { matchText: markNoTrip(text), scopedClarify: null };
@@ -1206,6 +1239,12 @@ ${returnDateReply(found[0].trip, leave, now)}`, tripId: found[0].trip.id } };
   // The same words right after the ad's price button: the whole trip, not the price it was just sent (12-22).
   if (tripInPlay && isAdPricePreset(input.history?.findLast((message) => message.role === "user")?.text ?? "") && !pendingTrips.length && !choice && !tappedOwnButton && asksForTripInfo(text) && isGenericTripRequest(text)
     && !buildTripRequest(text, trips, undefined, now).topics.length) return chose(tripInPlay, undefined, true);
+
+  // «<place> аялал мэдээлэл авья» from the ad of one of the place's trips: that whole trip, named, not its fares alone.
+  if (onlyFromAd && tripInPlay && !ABOUT_OTHERS.test(text) && !pendingTrips.length && !choice && !tappedOwnButton && asksForTripInfo(text)) {
+    const meant = resolve(text, trips);
+    if (meant.status === "ambiguous" && meant.candidates.some((trip) => trip.id === tripInPlay.id)) return chose(tripInPlay, undefined, true);
+  }
 
   // A generic follow-up on the selected trip ("хоол багтсан уу", "ene aylal dotor hool orson uu",
   // "huuhded hungulult bga yu"): no trip name, no place word, a topic the data answers. The

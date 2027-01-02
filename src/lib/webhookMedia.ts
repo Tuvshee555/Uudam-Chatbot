@@ -627,9 +627,10 @@ export function customerPhoneIn(text: string): string {
  * with a real question ("99119911 <хот> явмаар байна") continues to the AI.
  */
 export function isPhoneOnlyMessage(text: string): boolean {
-  const compact = text.replace(/[\s\-()+.]/g, "");
-  const withoutPhone = compact.replace(MONGOLIAN_MOBILE_RE, "");
-  return withoutPhone.replace(/[^\p{L}\p{N}]+/gu, "").length <= 3;
+  const besideTheNumber = (said: string) => said.replace(/[\s\-()+.]/g, "").replace(MONGOLIAN_MOBILE_RE, "").replace(/[^\p{L}\p{N}]+/gu, "").length;
+  // «Aan za 9911 …», «миний дугаар …»: a polite word and nothing else; «За 9911 … үнэ» still asks the price.
+  return besideTheNumber(text) <= 3
+    || besideTheNumber(text.replace(/(?<!\p{L})(?:аан|за+|ок|aan|za+|ok|okey|миний|minii|дугаар|dugaar|утас|utas)(?!\p{L})/giu, " ")) === 0;
 }
 /** Does the comment ask for something? The words are the admin's list, one per line; `/…/` is a regular expression. */
 export function isCommentTriggerMatch(commentText: string, patterns: string[]): boolean {

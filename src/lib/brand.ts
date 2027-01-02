@@ -163,6 +163,12 @@ export function knownWebsiteHosts(): string[] {
   return Array.from(hosts);
 }
 
+/** Every address of ours: both brands' websites and both bots (programme PDFs, the call page). */
+export function ownHosts(): string[] {
+  const brand = getBrand();
+  return [...new Set([...knownWebsiteHosts(), ...[brand.botUrl, brand.primaryBotUrl, UUDAM_BOT, MAGNAI_SITE_DEFAULT, MAGNAI_BOT_DEFAULT].map((url) => new URL(url).host)])];
+}
+
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }

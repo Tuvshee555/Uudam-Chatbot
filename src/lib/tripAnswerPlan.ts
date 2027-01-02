@@ -384,7 +384,9 @@ export function buildTripAnswerPlan(input: {
   // asked about, is an inclusions question. "байгаа юу" alone read as availability and got fares
   // and dates (held-out 2026-11-02).
   // «Чөлөөт аялал» is no item of it, though an item may hold the word.
-  if (freeTrip === null && asksAboutTripItem(intentText, trip) && request.topics.every((topic) => topic === "availability" || topic === "price")) {
+  // «2 том хүн, 3 хүүхэдтэйгээ явахаар сонирхож байна» tells who goes and asks about no item (2027-01-01).
+  const onlyTellsParty = request.passengers.length > 0 && !/[?？]|(?<!\p{L})(?:уу|үү|юу|юү|вэ|бэ|бий|биз|эсэх\p{L}*|\p{L}*(?:юмуу|даг(?:уу|юу))|uu|vv|yu|ve|be|bii|biz|yumuu|eseh\p{L}*)(?!\p{L})/iu.test(intentText);
+  if (freeTrip === null && !onlyTellsParty && asksAboutTripItem(intentText, trip) && request.topics.every((topic) => topic === "availability" || topic === "price")) {
     const keepAvailability = Boolean(request.date || request.range || request.month || request.dates);
     request.topics = [...request.topics.filter((topic) => keepAvailability || topic !== "availability"), "includes"];
   }

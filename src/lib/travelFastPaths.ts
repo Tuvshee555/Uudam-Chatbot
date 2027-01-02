@@ -1428,7 +1428,7 @@ function sameDestinationOpenTrips(best: TravelTrip, trips: TravelTrip[]): Travel
   const matchTokens = unique([
     ...keywordTokens(best.route_name),
     ...getAliases(best).flatMap((alias) => keywordTokens(alias)),
-  ]).filter((token) => token.length >= 4);
+  ]).filter((token) => token.length >= 4 && !GENERIC_ROUTE_WORDS.has(token));
   return trips
     // Only trips that can still be booked: an "open" alternative with no open date is not one.
     .filter((trip) => trip.status === "active" && trip.id !== best.id && isBookable(trip))
@@ -1436,8 +1436,8 @@ function sameDestinationOpenTrips(best: TravelTrip, trips: TravelTrip[]): Travel
       const candidateTokens = new Set([
         ...keywordTokens(trip.route_name),
         ...getAliases(trip).flatMap((alias) => keywordTokens(alias)),
-        ...keywordTokens(trip.source_description || ""),
       ]);
+      // Names and aliases only: a place mentioned in another trip's long text made it «ижил чиглэлд» (2027-01-02).
       const overlap = matchTokens.filter((token) => candidateTokens.has(token));
       return { trip, score: overlap.length, overlap };
     })

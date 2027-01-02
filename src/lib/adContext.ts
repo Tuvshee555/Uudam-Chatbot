@@ -16,14 +16,17 @@ import { BOOKING_WEBSITE_URL } from "./bookingWebsite";
 import { pointsBackAtTrip } from "./tripIdentity";
 import { refersToThisTrip } from "./endedTrip";
 import { unknownPlaceTokens } from "./placeLikeTokens";
-import { requestedDepartureScope } from "./travelDates";
+import { holidayWindowOf } from "./askedWindow";
+import { departureMatchesScope, requestedDepartureScope } from "./travelDates";
 import { isPassengerCountOnly } from "./travelFastPathsPricing";
 import { isAdPricePreset, isGenericTripRequest, queryWantsDirectFlight, queryWantsLandFlightCombo, queryWantsLandOnlyEnhanced, resolveTripFromUserMessage } from "./travelFastPathsSearch";
 import { dateIsOnSale, upcomingDepartures } from "./tripFareBlock";
 import { buildTripRequest } from "./tripRequest";
 import type { TravelTrip } from "./travelTypes";
 
-export type AdContext = { adId: string; tripIds: string[]; createdAt: number };
+export type AdContext = { adId: string; tripIds: string[]; createdAt: number;
+  /** The ad's own title: a customer often repeats its words (adEcho.ts). */
+  title?: string };
 
 const MAX_TRIPS = 12;
 const TTL_MS = 6 * 60 * 60 * 1000;
@@ -95,8 +98,8 @@ export const adGreeting = (trip: TravelTrip): string => `Сайн байна у�
 const YES = /^(?:тийм(?:ээ?)?|тиим|за+|ок|ok(?:ey|ay)?|аан|авъ?[яь]а?|авна|авии|тэгье|болно|сонирхож\s*байна|tiim(?:ee?)?|za+|avya+|avna|avii|awya|awii|tegye|bolno|yes)[\s!.🙂😊👍]*$/iu;
 
 /** The message names no trip, place, day or kind of its own: it is about what the customer is looking at. */
-function namesNothing(text: string, trips: TravelTrip[], now: Date): boolean {
-  return !requestedDepartureScope(text, now) && !queryWantsDirectFlight(text) && !queryWantsLandFlightCombo(text) && !queryWantsLandOnlyEnhanced(text)
+function namesNothing(text: string, trips: TravelTrip[], now: Date, timed = false): boolean {
+  return (timed || !requestedDepartureScope(text, now)) && !queryWantsDirectFlight(text) && !queryWantsLandFlightCombo(text) && !queryWantsLandOnlyEnhanced(text)
     // «… ямар байна?» asks how something is, not which trips there are.
     && !/(?:^|\s)(?:өөр|бусад|бүх|бүгд|ямар|хаашаа|uur|busad|buh|bvh|yamar|haashaa)(?=\s|$)/iu.test(text.replace(/(?:ямар|yamar)\s+(?:байна|байдаг|вэ|бэ|baina|baidag|ve|be)(?=[\s?.!]|$)/giu, " "))
     && resolveTripFromUserMessage(text, trips, { allowLooseFallback: false }).status === "not_found" && !unknownPlaceTokens(text, trips).length;
@@ -111,7 +114,10 @@ const THIS_ONE = /(?:^|\s)(?:энэ|ene)\s+(?:\p{L}+\s+){0,2}(?:аял|a[iy]a?l)
 /** «<sight> очих уу», «үзэх үү»: a question about what the trip does. */
 const VISITS = /(?:оч|үз|ор|och|uz|or)(?:их|эх|ох|но|нэ|ih|eh|oh|no|ne)\s*(?:юу|уу|үү|yu|uu|vv)(?!\p{L})/iu;
 const ASKS_FOR_TRIPS = /аял|ayl|ayal|гар(?:ах|на)|gar(?:ah|na)/iu;
+/** «Хугацаа», «hugatsaa»: how long the advertised trip takes. */
+const LENGTH_WORD = /^\s*(?:аяллын\s+|aylaliin\s+)?(?:хугацаа|hugats?aa?|hugacaa?)(?:\s*(?:нь|ni))?\s*[?.!]*\s*$/iu;
 
+const OTHER_COSTS = /(?:зардал|zardal).{0,20}(?:хэрэг|hereg)|(?:нэмэлт|nemelt)\s+(?:зардал|zardal)/iu;
 export type AdAnswer = { trip: TravelTrip; pick: boolean } | { list: TravelTrip[]; first?: TravelTrip } | null;
 
 /**
@@ -137,8 +143,20 @@ export function answerFromAd(input: { context: AdContext | null; text: string; t
     return refersToThisTrip(text) || THIS_ONE.test(text) || VISITS.test(text) ? { trip: candidate, pick: false } : { list: resolved.candidates, first: candidate };
   }
   if (resolved.status === "verified") return null;
+  // «Тэнд зардал хэд хэрэгтэй вэ», «нэмэлт зардал»: the ad's fare is no answer.
+  if (OTHER_COSTS.test(text)) return null;
+  const last = input.lastUserText;
   const scope = requestedDepartureScope(text, now);
   if (scope) {
+    // «2 сард гарах аялал», «2.3-2.10» after one trip's ad: that trip when nothing else is asked for, else the trips
+    // leaving then with the advertised one first (2027-01-01: silence).
+    const onAd = last === undefined || context.createdAt > now.getTime() - 60_000 || isKnownGreetingPhrase(last) || isBareNumber(last) || namesNothing(last.replace(/\d[\d./-]*/gu, " "), open, now, true);
+    if (one && onAd && scope.kind !== "dates" && scope.kind !== "unsupported" && !holidayWindowOf(text, now) && namesNothing(text.replace(/\d[\d./-]*/gu, " "), open, now, true)) {
+      const leaves = (trip: TravelTrip) => upcomingDepartures(trip, now).some((date) => departureMatchesScope(date, scope) && dateIsOnSale(trip, date, now));
+      if (!ASKS_FOR_TRIPS.test(text)) return { trip: one, pick: false };
+      const then = open.filter((trip) => trip.extra?.customer_visible !== false && leaves(trip));
+      return leaves(one) && then.length > 1 ? { list: then, first: one } : null;
+    }
     // A day the ad's trip leaves on, with no place or kind typed, is about that trip.
     if (scope.kind !== "dates" || scope.dates.length !== 1) return null;
     const leaving = own.filter((trip) => upcomingDepartures(trip, now).includes(scope.dates[0]));
@@ -152,11 +170,10 @@ export function answerFromAd(input: { context: AdContext | null; text: string; t
     return about.length && namesNothing(text.replace(/\d[\d./-]*/gu, " "), open, now) ? { trip: about[0], pick: false } : null;
   }
   if (!namesNothing(text, open, now) || isKnownGreetingPhrase(text)) return null;
-  const last = input.lastUserText;
   const stillOnAd = last === undefined || context.createdAt > now.getTime() - 60_000 || isKnownGreetingPhrase(last) || isBareNumber(last) || namesNothing(last, open, now);
   if (!stillOnAd) return null;
   const topics = buildTripRequest(text, open, undefined, now).topics;
-  const about = isBareNumber(text) || isGenericTripRequest(text) || isAdPricePreset(text) || asksForTripInfo(text) || INFO_ASK.test(text) || PRICE_ASK.test(text)
+  const about = isBareNumber(text) || isGenericTripRequest(text) || isAdPricePreset(text) || asksForTripInfo(text) || INFO_ASK.test(text) || PRICE_ASK.test(text) || LENGTH_WORD.test(text)
     || isPassengerCountOnly(text) || topics.length > 0 || pointsBackAtTrip(text);
   if (!about) return null;
   return one ? { trip: one, pick: isBareNumber(text) || !topics.length } : { list: own };
@@ -167,7 +184,9 @@ export async function adGreetingFor(senderId: string, getTrips: () => Promise<Tr
   const context = await getAdContext(senderId);
   if (context?.tripIds.length !== 1) return null;
   const [selection, pending] = await Promise.all([getTripSelection(senderId), getClarificationState(senderId)]);
-  if (selection || pending?.candidateTripIds.length) return null;
+  // The title of an ad that names its trip also selects it (adReferral.ts): untouched, it is still only the ad's.
+  const untouched = selection?.tripId === context.tripIds[0] && !selection.date && !selection.passengers.length;
+  if ((selection && !untouched) || pending?.candidateTripIds.length) return null;
   const trip = (await getTrips().catch(() => [])).find((own) => own.id === context.tripIds[0] && own.status === "active");
   return trip ? { reply: adGreeting(trip), tripId: trip.id } : null;
 }
@@ -179,7 +198,7 @@ export async function adGreetingFor(senderId: string, getTrips: () => Promise<Tr
  */
 export async function numberWithoutList(senderId: string, text: string, firstMessage: boolean): Promise<"known" | "ask" | "none"> {
   const [context, selection, rows] = await Promise.all([getAdContext(senderId), getTripSelection(senderId), offeredList(senderId)]);
-  if (context?.tripIds.length && !selection) return "known";
+  if (context?.tripIds.length && (!selection || selection.tripId === context.tripIds[0])) return "known";
   if (selection && rows.length >= Number(text.replace(/\D/gu, ""))) return "known";
   return context || firstMessage ? "ask" : "none";
 }

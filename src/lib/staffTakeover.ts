@@ -22,7 +22,7 @@
  * A lookup that fails says so ("unverified"); it never reads as "no consultant".
  */
 import { GRAPH_API_BASE } from "./metaGraph";
-import { isStaffCheckIn } from "./staffCheckIn";
+import { isCheckInLine } from "./staffCheckIn";
 
 // The database is loaded on use, so the classification above stays importable on its own.
 const db = () => import("./neonDb");
@@ -296,11 +296,13 @@ export async function detectStaffTakeover(input: { lookup: ThreadLookup; pageId:
 /** The latest consultant message that takes the conversation over: a check-in sent to many customers does not (staffCheckIn.ts). */
 async function latestTakeover(input: Parameters<typeof latestStaffReply>[0], senderId: string) {
   let messages = input.messages;
+  const lineOf = (message: ThreadMessage) => ({ text: String(message.message ?? ""), at: Date.parse(String(message.created_time)) });
+  const lines = messages.map((message) => ({ ...lineOf(message), customer: message.from?.id !== input.pageId }));
   for (;;) {
     const staff = latestStaffReply({ ...input, messages });
     if (!staff) return null;
     const sent = messages.find((message) => message.from?.id === input.pageId && Date.parse(String(message.created_time)) === staff.at.getTime());
-    if (!sent || !(await isStaffCheckIn(senderId, String(sent.message ?? "")))) return staff;
+    if (!sent || !(await isCheckInLine(senderId, lineOf(sent), lines))) return staff;
     messages = messages.filter((message) => message !== sent);
   }
 }

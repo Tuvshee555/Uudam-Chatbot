@@ -5,7 +5,7 @@ import { normText } from "./travelTextNorm";
 import { queryNamedPlaces, resolveTripFromUserMessage, tripMentionsAllPlaces } from "./travelFastPathsSearch";
 import { websiteTripLinksInText } from "./bookingWebsite";
 import { tripFromRecentMenu, tripMenuQuestionIndex } from "./tripMenuChoice";
-import { respelledPlaces, slippedPlaces, tripsOfCityCount } from "./placeLikeTokens";
+import { CITY_COUNT, respelledPlaces, slippedPlaces, tripsOfCityCount } from "./placeLikeTokens";
 import { detectContrastCue } from "./tripContrast";
 import { placeSettlesFree } from "./freeTrips";
 import { withoutFreeWord } from "./programmeFacts";
@@ -118,7 +118,9 @@ export function groundedTripIds(context: GroundingContext): Set<string> {
     const selected = context.selectionTripId ? context.trips.find((trip) => trip.id === context.selectionTripId) : undefined;
     const stays = Boolean(selected && !current.includes(selected.id) && (asksOnlyIfFeatureIncluded(context.customerText) || verdictAgainstAnchor(context.customerText,
       context.trips.filter((trip) => current.includes(trip.id)), [selected!], context.trips).kind === "stay"));
-    return new Set([...current, ...(stays ? [selected!.id] : []), ...catalog]);
+    // «4 хотын аялал» are the words of the ad as much as of another trip's name (adEcho.ts).
+    const echoed = CITY_COUNT.test(context.customerText) ? [...(context.openedTripIds || []), ...(selected ? [selected.id] : [])] : [];
+    return new Set([...current, ...echoed, ...(stays ? [selected!.id] : []), ...catalog]);
   }
   if (tripMenuQuestionIndex(context.customerText) !== null) {
     const trip = tripFromRecentMenu(context.customerText, context.history, context.trips);

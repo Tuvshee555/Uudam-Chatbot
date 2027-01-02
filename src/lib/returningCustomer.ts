@@ -6,7 +6,9 @@
  *
  * Rules only, no model. Every doubt keeps the chat with staff: silence there is what happened before.
  */
+import { getAdContext } from "./adContext";
 import { classifyMessageNeed } from "./messageNeed";
+import { asksForTripInfo } from "./reply";
 import { namedCountry } from "./countryAsk";
 import { NEED_TAG } from "./needDispatch";
 import { logWarn } from "./observability";
@@ -47,6 +49,9 @@ export function needsAPerson(text: string): boolean {
 }
 
 const TRIP_WORD = /аял|a[yj]a?l/iu;
+const PROGRAMME = /хөтөлбөр|[hx][uo]t[uo]lb[uo]r/iu;
+/** «Үнэ хэд вэ», «мэдээлэл авъя» within this time of opening one of our ads are about the ad. */
+const FRESH_AD_MS = 30 * 60 * 1000;
 /** «Хэдэн өдрийн аялал вэ» with no place is about the trip they were shown. */
 const HOW_MANY = /(?<!\p{L})(?:хэд|hed|xed)/iu;
 
@@ -55,11 +60,16 @@ export function asksForATrip(text: string, trips: TravelTrip[], now = new Date()
   if (!/\p{L}{3}/u.test(text)) return false;
   return namedCountry(text, trips, now) !== null
     || resolveTripFromUserMessage(text, trips, { allowLooseFallback: false }).status !== "not_found"
+    // «Цагаан сарын хөтөлбөр»: the trips of that time.
+    || (PROGRAMME.test(text) && requestedDepartureScope(text, now) !== null)
     || (TRIP_WORD.test(text) && !HOW_MANY.test(text) && (isGenericTripRequest(text) || requestedDepartureScope(text, now) !== null));
 }
 
 /** Words of a booking under way, in what either side wrote: a bank account, a contract, tickets, a payment. */
 const DEAL = /данс|гэрээ|паспорт|урьдчилгаа|төлбөр(?:өө|ийн|ээ)|баталгааж|шилжүүл|тийз|билет|geree|pasport|(?<!\p{L})dans(?!\p{L})|shiljuul/iu;
+
+/** A thumbs-up is stored like a file, and nobody has to look at it. */
+const STICKER = /^\[Хэрэглэгч стикер илгээсэн\]$/u;
 
 export type HeldChat = {
   pause_reason: string | null; paused_at: string | null; staff_at: string | null;
@@ -76,7 +86,7 @@ export function nobodyIsOnIt(chat: HeldChat, now = Date.now()): boolean {
   const seen = [chat.paused_at, chat.staff_at, lastStaff < 0 ? null : chat.rows[lastStaff].at].filter((at) => at !== null).map((at) => Date.parse(String(at)));
   if (!seen.length || seen.some((at) => !(now - at >= STAFF_QUIET_MS))) return false;
   if (chat.rows.some((row) => DEAL.test(row.text))) return false;
-  return !(lastStaff < 0 ? chat.rows : chat.rows.slice(0, lastStaff)).some((row) => row.role === "user" && (row.files > 0 || needsAPerson(row.text)));
+  return !(lastStaff < 0 ? chat.rows : chat.rows.slice(0, lastStaff)).some((row) => row.role === "user" && !STICKER.test(row.text) && (row.files > 0 || needsAPerson(row.text)));
 }
 
 async function readHeldChat(senderId: string): Promise<HeldChat | null> {
@@ -107,7 +117,9 @@ export async function returnsToTheBot(input: { senderId: string; text: string; p
     if (needsAPerson(input.text)) return false;
     const chat = await readHeldChat(input.senderId);
     if (!chat || !nobodyIsOnIt(chat)) return false;
-    if (!asksForATrip(input.text, (await listTrips({ limit: 5000 })).filter((trip) => trip.status === "active"))) return false;
+    const ad = await getAdContext(input.senderId);
+    const aboutAd = Boolean(ad?.tripIds.length && Date.now() - ad.createdAt < FRESH_AD_MS && (isGenericTripRequest(input.text) || asksForTripInfo(input.text)));
+    if (!aboutAd && !asksForATrip(input.text, (await listTrips({ limit: 5000 })).filter((trip) => trip.status === "active"))) return false;
     const lookup = await input.thread;
     if (lookup?.status !== "ok") return false;
     const context = await takeoverContext({ messages: lookup.messages, pageId: input.pageId, senderId: input.senderId });

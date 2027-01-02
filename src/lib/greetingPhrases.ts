@@ -90,7 +90,7 @@ export function firstFacebookMessageGreetingPolicy(
 // treated as an unknown price question and handed to staff, pausing the bot.
 const GREETING_CORE_WORDS = new Set([
   "сайн", "сайнуу", "мэнд", "мэндээ", "мэндчилье", "амар", "амарсан", "амаржуу",
-  "sain", "sn", "hi", "hii", "hello", "hey", "сонин", "mend", "mendee",
+  "sain", "sn", "сн", "hi", "hii", "hello", "hey", "сонин", "mend", "mendee",
 ]);
 const GREETING_FILLER_WORDS = new Set([
   "байна", "бна", "бну", "бнуу", "бн", "уу", "юу", "өдрийн", "оройн", "өглөөний",

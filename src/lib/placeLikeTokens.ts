@@ -83,6 +83,9 @@ const ASKING_WORDS = new Set<string>([
   // 12-20 .. 12-22: «4 hun yawnaa», «medeelel away», «хүүхдийн насны хязгаар», «төлбөртэй эсэх» met silence.
   "yawna", "yavna", "ywna", "yvna", "авья", "авя", "away", "awya", "awiya", "хязгаар", "хязгаартай", "hyazgaar", "hyzgaar", "эсэх", "эсэхийг", "eseh", "esehiig",
   "охин", "охид", "охинтой", "ohin", "ohid", "ohintoi", "ohinoo", "охиноо", "цамхаг", "цамхагт", "цамхагад", "tsamhag",
+  // 2026-12-29 .. 2027-01-02: «1.3 ni aylal hamragdah», «бүх зардал», «Дэлгэрэнгүй хөтөлбөр», «хугацааг», «haanaas ehleh ve» met silence.
+  "дэлгэрэнгүй", "дэлгэрэнгүйг", "дэлгэрүүлж", "delgerengui", "delgerenguy", "зардал", "зардлыг", "зардлын", "zardal", "zardliig", "хугацааг", "хугацааны", "hugatsaag",
+  "bolhu", "bolhuu", "төгийн", "төгрөгийн", "tugrugiin", "buudald", "буудалд", "buudal", "буудал", "төлбөрөөс", "явуулаач", "явуулаарай", "ywuulaach", "yavuulaach", "үзье", "бичих",
 ].map((word) => word.replace(/(\p{L})\1+/gu, "$1")));
 
 /** «Let me see it» as typed: "хари", "хариа", "харъя", "харж", "hari", "hariya", "khari". */
@@ -93,7 +96,7 @@ const LATIN_PROGRAMME = /^[hx][aeouv]t[aeouv]?lb[aeouv]?r\p{L}*$/u;
 
 /** Verb stems (a verb is a stem plus an ending, see VERB_ENDING). Cyrillic and Latin typing. */
 const VERB_STEMS = [
-  "гар", "яв", "оч", "ир", "ав", "хий", "үз", "мэд", "сонирх", "хүс", "тохир", "тааруул", "төлөвл", "бод", "шийд", "захиал", "бүртг", "асуу", "хэл", "өг", "илгээ",
+  "гар", "яв", "оч", "ир", "ав", "хий", "үз", "мэд", "сонирх", "хүс", "тохир", "тааруул", "төлөвл", "бод", "шийд", "захиал", "бүртг", "асуу", "хэл", "өг", "илгээ", "хамрагд", "hamragd", "бүртгүүл", "burtguul", "duur", "дүүр",
   "танилц", "танилцуул", "явуул", "харуул", "аял", "байр", "сана", "хүр", "зөвш", "дурл", "таар", "хар", "эхл", "эхэл", "дуус", "буц", "ирэ", "очи", "очо", "үзэ", "авъ", "хүлээ", "бич", "авч", "тод",
   "taniltsuul", "yav", "yaw", "yv", "yw", "gar", "och", "ir", "av", "hiy", "uz", "med", "sonirh", "hus", "tohir", "taaruul", "bod", "shiid", "zahial", "burtg", "asuu", "hel", "og", "ilgee", "ayal", "ehl", "buc", "bich", "huleel",
 ];
@@ -130,6 +133,8 @@ function isTypedFunctionWord(word: string): boolean {
 const JOINED_QUESTION = /^(?:бай?нн?у+|b(?:ai)?n+a*u+|b(?:ai)?ga+y?u+|б(?:ай)?н+а*у+|б(?:ай)?га+ю+у*)$/u;
 
 export function isVerbOrFunctionWord(word: string): boolean {
+  // «haanaas» as typed: in the list above its doubled letters go, and that is the name of a lake.
+  if (/^(?:хаанаас|haanaas|hanaas)$/u.test(word)) return true;
   if (FUNCTION_WORDS.has(word) || CALENDAR_FOLLOWUP_WORDS.has(word) || JOINED_QUESTION.test(word)) return true;
   if (isTypedFunctionWord(word) || ASKING_WORDS.has(collapseRuns(word)) || LET_ME_SEE.test(collapseRuns(word)) || LATIN_PROGRAMME.test(word)) return true;
   // A light verb in any form ("болгооч", "өгөөч", "bolgooch") is a verb, never a place.

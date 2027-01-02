@@ -142,7 +142,8 @@ export async function rememberAdReferral(input: {
       trip = advertised;
       await setTripSelection(input.senderId, trip ? { tripId: trip.id, date: null, hotel: null, package: null, passengers: [] } : null);
     }
-    await setAdContext(input.senderId, sold ? { adId: String(input.referral.ad_id ?? ""), tripIds: sold.trips.map((own) => own.id) } : null);
+    await setAdContext(input.senderId, sold ? { adId: String(input.referral.ad_id ?? ""), tripIds: sold.trips.map((own) => own.id),
+      title: referralText(input.referral, postText).slice(0, 300) } : null);
     logInfo("webhook.ad_referral", {
       source: input.referral.source ?? null, type: input.referral.type ?? null, adId: input.referral.ad_id ?? null,
       postId: input.referral.ads_context_data?.post_id ?? null, titleLength: input.referral.ads_context_data?.ad_title?.length ?? 0,

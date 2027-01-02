@@ -4,6 +4,8 @@
  * all got silence, while the same words spelled out were answered. Only words that can be nothing else; never a place
  * (places are matched against the catalogue, placeLikeTokens.ts). What is stored for the consultant stays as typed.
  */
+import { readableDates } from "./customerDateSpelling";
+
 const L = "(?<!\\p{L})", R = "(?!\\p{L})";
 const word = (source: string, flags = "giu") => new RegExp(`${L}(?:${source})${R}`, flags);
 
@@ -96,6 +98,6 @@ function birthYearsAsAges(text: string, now: Date): string {
 export function readableSpelling(text: string, now = new Date()): string {
   let read = text;
   for (const [typed, plain] of SPELLINGS) read = read.replace(typed, plain);
-  read = birthYearsAsAges(read, now);
+  read = birthYearsAsAges(readableDates(read, now), now);
   return read === text ? text : read.replace(/[^\S\n]+/gu, " ").trim();
 }
